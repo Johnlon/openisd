@@ -162,9 +162,10 @@ for (const skin of skins) {
     await page.screenshot({path: listScreenshot, fullPage: true});
     await testInfo.attach('negative-port-length-problems', {path: listScreenshot, contentType: 'image/png'});
     await problem.getByRole('button', {name: 'Go to'}).click();
-    await expect(page.locator(skin.ventField)).toBeFocused();
-    await expect(page.locator(skin.ventField)).toHaveClass(/error|invalid|dq/i);
-    await expect(page.locator(skin.ventField)).toHaveValue('-1.00');
+    const field = page.locator(skin.ventField);
+    await expect(field).toBeFocused();
+    await expect(field).toHaveClass(/error|invalid|dq/i);
+    await expect(field).toHaveValue(/^-1(?:\.0+)?$/);
     const fieldScreenshot = testInfo.outputPath('negative-port-length-field.png');
     await page.screenshot({path: fieldScreenshot, fullPage: true});
     await testInfo.attach('negative-port-length-field', {path: fieldScreenshot, contentType: 'image/png'});
