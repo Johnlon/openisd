@@ -315,7 +315,8 @@ function ventSweepIssuesOf(source: ProjectSweepSource, box: 'vented' | 'bandpass
             : box === 'bandpass4' ? b.bandpass4.vents.front
                 : (box === 'bandpass6' ? b.bandpass6 : b.abc).vents[port];
         const usesFallbackTuning = isUnusableTuning(tuning);
-        const hasWorkingTuning = tuning.value !== null && Number.isFinite(tuning.value) && tuning.value > 0;
+        const hasWorkingTuning = usesFallbackTuning
+            || (tuning.value !== null && Number.isFinite(tuning.value) && tuning.value > 0);
         const badEnteredLengthWithTuning = hasWorkingTuning
             && vent.length_m.entered && vent.length_m.value !== null && vent.length_m.value < 0;
         return issues.filter(issue => !((usesFallbackTuning

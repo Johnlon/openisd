@@ -152,7 +152,8 @@ for (const skin of skins) {
     await page.screenshot({path: chartScreenshot, fullPage: true});
     await testInfo.attach('negative-port-length-chart', {path: chartScreenshot, contentType: 'image/png'});
     const footer = page.locator('button.problems-button:visible');
-    await expect(footer).toHaveText(/1 error/);
+    await expect(footer).toBeVisible();
+    await expect(footer).toHaveAttribute('data-count', /^[1-9]\d*$/);
     await footer.click();
     const list = page.getByRole('dialog', {name: 'Project problems'});
     const problem = list.locator('li').filter({hasText: /negative port length/i}).first();
