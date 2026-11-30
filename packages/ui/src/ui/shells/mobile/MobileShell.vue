@@ -36,7 +36,8 @@ import {phoneClassicFieldVars} from './phoneClassicFieldVars.js';
 const headerVars = Object.fromEntries(PhoneHeaderSizes.CLASSIC.cssVars());
 const {
   projectOpen, destination, fileInput, openImportedFile, openNewProject, switchToDesktop, useAutomaticSkin, skinIsAutomatic,
-  menuOpen, toggleMenu, closeMenu, exportProjectsArchive, openFromDisk, isModified, saveProject, saveAllProjects, anyUnsaved, flashMessage, updateBannerVisible, reloadForUpdate, dismissUpdateBanner, dismissReconnect, revertProject, projectTitle,
+  menuOpen, toggleMenu, closeMenu, exportProjectsArchive, openFromDisk, isModified, saveProject, saveAllProjects, anyUnsaved,
+  flashMessage, dismissFlash, updateBannerVisible, reloadForUpdate, dismissUpdateBanner, dismissReconnect, revertProject, projectTitle,
   browseDrivers, optionsOpen, openOptions, about, aboutLabel, goToProject, goToAdvanced, pane, closePane, viewportHeightPx, viewportTopPx, sheetTyping, graphSheetOpen, bannersHeld, pinSpacePx, onContentScroll,
   contentEl, canScrollUp, canScrollDown,
   username, appVersion, projectsPaneOpen, openProjectsPane, closeProjectsPane, projectRows, openProjectRows, selectOpenProject, closeOpenProject, shownProjects, projectsFooter, searchOffered, projectQuery, projectOrder, projectScope, projectOrders, storeLabel, chooseProject,
@@ -116,8 +117,9 @@ const diagnostics = injectDiagnosticsModal();
       </MobilePaneDialog>
       <!-- A Graph sheet is open: the banners wait until it closes (QO427). -->
       <template v-if="!bannersHeld">
-      <div v-if="flashMessage" class="mob-update-banner mob-flash-banner" role="status" data-testid="flash-strip">
-        <span>{{ flashMessage }}</span>
+      <div v-if="flashMessage" class="mob-update-banner mob-flash-banner" data-testid="flash-strip">
+        <span :key="flashMessage" class="flash-message" role="status" tabindex="0">{{ flashMessage }}</span>
+        <button type="button" class="flash-dismiss" aria-label="Dismiss message" title="Dismiss message" @click="dismissFlash"></button>
       </div>
       <div v-else-if="updateBannerVisible" class="mob-update-banner" role="status" data-testid="update-strip">
         <span>{{ APP_UPDATE_TEXT.offer }}</span>
@@ -583,8 +585,7 @@ const diagnostics = injectDiagnosticsModal();
 }
 .mob-update-banner { display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: #e8f1fb; border-top: 1px solid #b8d4f8; color: #224466; font-size: 14px; }
 .mob-update-banner span { flex: 1; }
-/* A message of several lines (an opened project's notes) keeps its line breaks. */
-.mob-flash-banner span { white-space: pre-line; overflow-wrap: anywhere; }
+.mob-flash-banner { flex: none; padding: 4px 8px 4px 14px; }
 .mob-update-reload { min-height: 44px; padding: 0 16px; border: 1px solid var(--acc); border-radius: 4px; background: var(--acc); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
 .mob-update-later { min-height: 44px; min-width: 44px; padding: 0 8px; border: none; background: none; color: #224466; font: inherit; cursor: pointer; }
 .mob-cloud-dialog-body { padding: 16px; }
