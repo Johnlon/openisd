@@ -1,6 +1,6 @@
 /**
- * A radiator's Mms, Cms and Rms are calculated values: the project's resolve fills them from the
- * radiator's Fs, Qms, Vas and Sd through the driver consistency relations, and a typed value wins.
+ * A radiator's Mms, Cms and Rms, when not stated, are calculated: the project's resolve fills them from the radiator's Fs, Qms,
+ * Vas and Sd through the consistency relations. The chart uses the stored values, and the editor marks each field in an inconsistent group.
  */
 import {describe, expect, it} from 'vitest';
 import {type Engine, createEngine} from '@openisd/design/engine';
@@ -40,18 +40,19 @@ describe('radiator Mms, Cms and Rms are calculated', () => {
     }
   });
 
-  it('a record carrying entered Mms, Cms and Rms embeds them as calculated, driven by the four', () => {
+  it('a record carrying entered Mms, Cms and Rms keeps them as stated; they disagree with the four, so every box is marked', () => {
     const spec = prProject(createEngine(), {...four, Mms_kg: 1, Cms_m_per_N: 1, Rms_kg_per_s: 1}).box.passiveRadiator.radiator.spec;
     for (const f of [spec.Mms_kg, spec.Cms_m_per_N, spec.Rms_kg_per_s]) {
-      expect(f.entered).toBe(false);
-      expect(f.value).not.toBe(1);
+      expect(f.entered).toBe(true);
+      expect(f.value).toBe(1);
+      expect(f.dq.length).toBeGreaterThan(0);
     }
+    for (const f of [spec.Fs_hz, spec.Vas_m3, spec.Qms]) expect(f.dq.length).toBeGreaterThan(0);
   });
 
-  // PR Vas was disconnected: the New Project wizard builds the project through
-  // ProjectBuilder.radiator(); a catalogue radiator (ND140-PR) also states Mms and Cms, and those
-  // must not freeze the radiator against a later Vas, Fs, Qms or Sd edit.
-  it('a project built with a radiator stating Mms, Cms and Rms lets the four drive them', () => {
+  // A change to Vas flags the inconsistency with the catalogue Cms. When Cms is cleared,
+  // the solver derives it from Vas and the charts use that value.
+  it('a project built with a radiator stating Mms and Cms: a typed Vas marks Vas and Cms, and clearing Cms lets Vas drive', () => {
     const engine = createEngine();
     const driver = driverFromSpec(engine, {
       Fs_hz: 30, Qes: 0.4, Qms: 4, Qts: 1 / (1 / 4 + 1 / 0.4), Re_ohm: 6.4,
@@ -66,6 +67,11 @@ describe('radiator Mms, Cms and Rms are calculated', () => {
     const cms = pr.radiator.spec.Cms_m_per_N.value;
     const plan = JSON.stringify(project.sweepPlan(grid));
     pr.radiator.spec.Vas_m3.set(0.02);
+    expect(pr.radiator.spec.Cms_m_per_N.value).toBe(cms);
+    expect(pr.radiator.spec.Vas_m3.dq.length).toBeGreaterThan(0);
+    expect(pr.radiator.spec.Cms_m_per_N.dq.length).toBeGreaterThan(0);
+    expect(JSON.stringify(project.sweepPlan(grid))).toBe(plan);
+    pr.radiator.spec.Cms_m_per_N.clear();
     expect(pr.radiator.spec.Cms_m_per_N.value).not.toBe(cms);
     expect(JSON.stringify(project.sweepPlan(grid))).not.toBe(plan);
   });
@@ -77,11 +83,12 @@ describe('radiator Mms, Cms and Rms are calculated', () => {
     expect(spec.Fs_hz.calculated).toBe(true);
   });
 
-  it('a typed Mms stays entered and wins over the derived one', () => {
+  it('a typed Mms wins (QO530): the box and the charts use it and the stated Fs stays', () => {
     const spec = prProject(createEngine(), four).box.passiveRadiator.radiator.spec;
     spec.Mms_kg.set(0.123);
-    expect(spec.Mms_kg.entered).toBe(true);
     expect(spec.Mms_kg.value).toBe(0.123);
+    expect(spec.Mms_kg.entered).toBe(true);
+    expect(spec.Fs_hz.entered).toBe(true);
   });
 
   it('without a Qms there is no Rms', () => {

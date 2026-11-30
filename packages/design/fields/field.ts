@@ -49,9 +49,6 @@ import {
   FILTER_BW_LIMITS, FILTER_FC_LIMITS, FILTER_GAIN_LIMITS, FILTER_ORDER_LIMITS, FILTER_Q_LIMITS,
   FILTER_T_LIMITS, PEAK_HIGHPASS_GAIN_LIMITS,
 } from './filterLimits.js';
-import {
-  DEFAULT_NEW_PROJECT_QA, DEFAULT_NEW_PROJECT_QICL, DEFAULT_NEW_PROJECT_QP, DEFAULT_NEW_PROJECT_VENTED_QL,
-} from './defaults.js';
 import type {SelectorOption} from './options.js';
 import type {SpinRule} from './spinnerStep.js';
 import {
@@ -73,27 +70,6 @@ export type FieldKind = 'number' | 'enum' | 'text' | 'toggle' | 'date';
  *   so it can be zero or negative; so can a field whose floor nobody has stated.
  */
 export type ValueFloor = 'positive' | 'non-negative' | 'none';
-
-/**
- * What a value loaded from a file (an OpenISD project, a WinISD `.wpr`, a stored project) is
- * repaired to on opening when the field cannot hold it — the one load repair pass
- * (`domain/project/loadRepair.ts`) reads it. Typing such a value is refused with a note instead.
- * The repair is automatic (QO953.c26); it is told in
- * the opening message only, never as a mark on the box (QO953.c30, c31).
- *
- * - `breaks` — which of the field's own rules the loaded value breaks: below `limits.min`, not
- *   past `floor`, or outside `limits` (`band`: below `min` or above `max`).
- * - `to` — the value it is set to, or `'empty'`: the box is emptied, as if the file never gave it.
- *   A 0 counts as clearing the value (QO953.c28): a field
- *   the app can calculate (air density, a port's tuning) is then calculated, an air condition takes
- *   the app's own value (Options).
- * - `described` — how the opening message names that value ("the 10 mV minimum").
- */
-export interface LoadRepair {
-  readonly breaks: 'min' | 'floor' | 'band';
-  readonly to: number | 'empty';
-  readonly described: string;
-}
 
 /**
  * How a spinner press moves a number field (`spinnerStep.ts`).
@@ -158,7 +134,6 @@ interface NumberFieldSpec extends FieldSpec {
   readonly minimumReason?: string;
   readonly plausible?: FieldLimits;
   readonly floor?: ValueFloor;
-  readonly loadRepair?: LoadRepair;
   readonly spin?: FieldSpin;
   readonly allowedEmpty?: boolean;
 }
@@ -191,8 +166,6 @@ export class NumberField extends Field {
   readonly plausible: FieldLimits;
   /** Whether zero and negatives are admissible at all. `'none'` where nobody has stated one. */
   readonly floor: ValueFloor;
-  /** What a loaded value this field cannot hold is repaired to on opening; null where nothing is. */
-  readonly loadRepair: LoadRepair | null;
   /** How a spinner press moves the value. */
   readonly spin: FieldSpin;
   /** Whether this field is allowed to stay empty when cleared (e.g. filter fields). */
@@ -209,7 +182,6 @@ export class NumberField extends Field {
     this.minimumReason = spec.minimumReason;
     this.plausible = Object.freeze(spec.plausible ?? spec.limits);
     this.floor = spec.floor ?? 'none';
-    this.loadRepair = spec.loadRepair === undefined ? null : Object.freeze(spec.loadRepair);
     this.spin = spec.spin ?? PROPORTIONAL_SPIN;
     this.allowedEmpty = spec.allowedEmpty ?? false;
   }
@@ -442,7 +414,7 @@ export class NumberField extends Field {
     value: "box_Vb_l",
     label: "Volume",
     display: {kind: 'switchable', group: 'volume', base: 'L'},
-    // 10 m3 = 10,000 L: far beyond any speaker box, and it fits the phone Box tab's box in every unit (QO946.c187, lead).
+    // 10 m3 = 10,000 L: far beyond any speaker box, and it fits the phone Box tab's box in every unit.
     limits: {min: 0.0001, max: 10},
     precision: 2,
     description: "Net Enclosure Volume\nThe air volume inside the box. This air acts as a spring the cone pushes against.",
@@ -461,7 +433,6 @@ export class NumberField extends Field {
     display: {kind: 'switchable', group: 'freq', base: 'Hz'},
     limits: {min: 0, max: 1000},
     floor: "positive",
-    loadRepair: {breaks: 'floor', to: 'empty', described: 'the tuning worked out from the port'},
     precision: 2,
     description: "Box Tuning Frequency (Fb)\nHelmholtz resonance of the vented enclosure, set by port dimensions and box volume. Enter the tuning frequency to calculate port length, or enter port length to calculate the tuning frequency. An unbuildable port is flagged.",
   });
@@ -472,7 +443,6 @@ export class NumberField extends Field {
     display: {kind: 'switchable', group: 'freq', base: 'Hz'},
     limits: {min: 0, max: 1000},
     floor: "positive",
-    loadRepair: {breaks: 'floor', to: 'empty', described: 'the tuning worked out from the port'},
     precision: 2,
     description: "Front Chamber Tuning Frequency (Ffc)\nHelmholtz resonance of the front, vented chamber of a 4th-order bandpass, 6th-order bandpass or ABC box, set by port dimensions and chamber volume. Enter the tuning frequency to calculate port length, or enter port length to calculate the tuning frequency. An unbuildable port is flagged.",
   });
@@ -518,7 +488,6 @@ export class NumberField extends Field {
     display: {kind: 'switchable', group: 'length', base: 'cm'},
     limits: {min: 0.001, max: 10},
     floor: "positive",
-    loadRepair: {breaks: 'floor', to: 'empty', described: 'the length worked out from the tuning'},
     precision: 2,
     description: "Vent Length\nPhysical length of the port tube.\nLonger ports lower the tuning frequency for a fixed box volume.",
   });
@@ -575,7 +544,6 @@ export class NumberField extends Field {
     label: "Num. of PRs",
     display: {kind: 'fixed', symbol: ''},
     limits: {min: 1, max: 4},
-    loadRepair: {breaks: 'min', to: 1, described: '1, the fewest'},
     spin: INTEGER_SPIN,
     precision: 0,
     description: "Passive Radiator Count\nNumber of identical passive radiators in the enclosure.",
@@ -585,7 +553,6 @@ export class NumberField extends Field {
     label: "Added mass to cone",
     display: {kind: 'switchable', group: 'mass', base: 'g'},
     limits: {min: 0, max: 5000},
-    loadRepair: {breaks: 'min', to: 0, described: '0 g, no added mass'},
     precision: 3,
     description: "PR Added Mass\nBallast mass attached to the passive radiator cone to lower its tuning frequency.",
   });
@@ -695,7 +662,6 @@ export class NumberField extends Field {
     display: {kind: 'fixed', symbol: ''},
     limits: {min: 0.1, max: 1000},
     floor: "positive",
-    loadRepair: {breaks: 'floor', to: DEFAULT_NEW_PROJECT_VENTED_QL, described: `${DEFAULT_NEW_PROJECT_VENTED_QL}, WinISD's default`},
     precision: 2,
     description: "Enclosure Leakage Loss Q\nAcoustic energy lost through cabinet seams and gaskets.",
   });
@@ -705,7 +671,6 @@ export class NumberField extends Field {
     display: {kind: 'fixed', symbol: ''},
     limits: {min: 0.1, max: 1000},
     floor: "positive",
-    loadRepair: {breaks: 'floor', to: DEFAULT_NEW_PROJECT_QA, described: `${DEFAULT_NEW_PROJECT_QA}, WinISD's default`},
     precision: 2,
     description: "Enclosure Damping Loss Q\nAcoustic energy absorbed by internal damping fill.",
   });
@@ -715,7 +680,6 @@ export class NumberField extends Field {
     display: {kind: 'fixed', symbol: ''},
     limits: {min: 0.1, max: 1000},
     floor: "positive",
-    loadRepair: {breaks: 'floor', to: DEFAULT_NEW_PROJECT_QP, described: `${DEFAULT_NEW_PROJECT_QP}, WinISD's default`},
     precision: 2,
     description: "Port Friction Loss Q\nAir friction and viscous boundary losses inside the vent.",
   });
@@ -725,7 +689,6 @@ export class NumberField extends Field {
     display: {kind: 'fixed', symbol: ''},
     limits: {min: 0.1, max: 1000},
     floor: "positive",
-    loadRepair: {breaks: 'floor', to: DEFAULT_NEW_PROJECT_QICL, described: `${DEFAULT_NEW_PROJECT_QICL}, WinISD's default`},
     precision: 2,
     description: "Interchamber Loss Q\nAcoustic energy lost through the wall between the two chambers; one value for both.",
   });
@@ -1004,7 +967,8 @@ export class NumberField extends Field {
     value: "Vd_m3",
     label: "Vd",
     display: {kind: 'switchable', group: 'volume', base: 'cm3'},
-    limits: {min: 0, max: 100000},
+    // 10,000 cm3: far beyond any driver, and it fits the phone driver editor's box in every unit.
+    limits: {min: 0, max: 0.01},
     floor: "positive",
     precision: 0,
     description: "Peak Displacement Volume (Vd)\nAir displaced by the cone at full excursion (Vd = Sd × Xmax).",
@@ -1350,7 +1314,6 @@ export class NumberField extends Field {
     display: {kind: 'switchable', group: 'freq', base: 'Hz'},
     limits: {min: 0, max: 20000},
     floor: "positive",
-    loadRepair: {breaks: 'floor', to: 'empty', described: 'the tuning worked out from the port'},
     precision: 2,
     description: "Rear Chamber Tuning Frequency (Frc)\nHelmholtz tuning frequency of the vented rear chamber in a 6th-order bandpass or ABC box. Enter the tuning frequency to calculate port length, or enter port length to calculate the tuning frequency. An unbuildable port is flagged.",
   });
@@ -1546,7 +1509,7 @@ export class EnumField extends Field {
     value: "project_driverWiring",
     label: "Driver wiring",
     options: DRIVER_WIRING_OPTIONS,
-    description: "Driver wiring\nHow the drivers are connected to the amplifier. Parallel: each driver gets the full amplifier voltage; the load is one driver's impedance divided by the number of drivers (4 × 8 Ω → 2 Ω). Series: the voltage is split between the drivers; the load is the impedance times the number (4 × 8 Ω → 32 Ω). This changes the impedance chart, the SPL and excursion for a given amplifier voltage, and how Rg acts. Not the same as Coil wiring, which connects the voice coils inside one driver.",
+    description: "Driver wiring\nThe overall load seen by the amplifier depends on the connection between drivers. With parallel wiring, each driver is across the amplifier output and the load is the impedance of one driver divided by the driver count (4 × 6.8 Ω → 1.7 Ω). In series, the output voltage is shared among the drivers and the impedances add (4 × 6.8 Ω → 27 Ω). Driver wiring changes the impedance, SPL and excursion plots and the effect of Rg. Coil wiring governs connections within an individual driver.",
   });
 
   // ── Filters ───────────────────────────────────────────────────────────────────────────────
@@ -1726,6 +1689,12 @@ export class ToggleField extends Field {
     label: "Simplified ABC intra-port velocity",
     description: "Simplified ABC intra-port velocity: WinISD works out the air speed in an ABC box's inner port without a small leak term, Zf·jωMai/Ricl, but that term is part of the real current through the port mass. So its chart is slightly off: by up to 1.35 dB and 4.6° near 110 Hz, and under 0.1 dB elsewhere (W5-1138SMF). OpenISD drops the same term by default, so it matches WinISD. Untick this to use the exact port-mass current. It changes the ABC box's Intra port velocity chart only.",
   }, null, 'intra-port');
+  // Unticked in a new project: charts read the Mms, Cms and Rms boxes.
+  static readonly ADV_WINISDCHARTFROMFSVASQMS = new ToggleField({
+    value: "adv_WinisdChartFromFsVasQms",
+    label: "Chart with Fs, Vas, Qms (WinISD)",
+    description: "WinISD calculates Cms, Mms and Rms for its charts using Fs, Vas and Qms. It displays manually entered values for Cms, Mms and Rms but uses its calculated values in the charts. Datasheets often give conflicting sets of values. With the E150HE-44, the curves from the two sets differ by up to 6.8 dB. OpenISD charts the displayed Sd, Mms, Cms, Rms, BL, Re and Le and flags disagreements. Tick this to use the WinISD calculation.",
+  }, null, 'Qms');
   static readonly PROJECT_WINISDISOBARIK = new ToggleField({
     value: "project_winisdIsobarik",
     label: "WinISD's Iso-Barik numbers",

@@ -36,7 +36,7 @@ import type {BoxType, DriverError, EnclosureParams, MaxCurvesResult, SweepParams
 import type {DriverValues, SweepDriver} from '../solverTypes.js';
 import type {BoxParamsIssue, BoxParamsQuantityName, BoxParamsSolveResult, SweepSettingIssue, SweepSettingsSolveResult} from '../params.js';
 import {requiredParamsFor, sweepSettingRules} from '../params.js';
-import type {SolveRoute} from '../consistency.js';
+import type {CalculationIssue, SolveRoute} from '../consistency.js';
 import type {SignalIssue} from '../signal/SignalEngine.js';
 import {DEFAULT_SWEEP_POINTS} from '../../fields/defaults.js';
 import {NumberField} from '../../fields/field.js';
@@ -55,8 +55,12 @@ import {nonFiniteResult, type NonFiniteResultIssue} from '../../calculatedResult
  *  instead), or a calculated output refused at publication. */
 export type SweepIssue =
   | DriverIssue | DriverCircuitIssue | AirIssue | BoxParamsIssue | SweepSettingIssue
-  | VentIssue | PrIssue | SignalIssue
+  | VentIssue | PrIssue | SignalIssue | ApproximateLossIssue
   | NonFiniteResultIssue<keyof SweepResult | `maxCurves:${keyof MaxCurvesResult}`>;
+
+/** A stated box loss (leakage, absorption, port or interchamber), port tuning, intra-port length, radiator count or
+ *  added mass that no design can use: the sweep ran with a working value for it instead, and `text` says which. */
+export type ApproximateLossIssue = Extract<CalculationIssue<'prMmd_kg' | 'prNum' | 'prMadd' | 'Fb' | 'Ff' | 'Fr' | 'LeffIntra' | 'Ql' | 'Qa' | 'Qp' | 'Qicl' | 'Qlr' | 'Qar' | 'Qpr' | 'Qlf' | 'Qaf' | 'Qpf' | 'Qiclfr'>, {kind: 'approximate-charts'}>;
 
 /** The unified sweep result: the curves (or null if nothing could be derived), and why. */
 export interface SweepSolveResult {
@@ -233,10 +237,14 @@ function oneDriverOfArray(P: SweepParams, box: BoxType, n: number, drive: Driver
 /** `q` is the driver the circuit runs on (the pair under Iso-Barik loading); `one` is one driver of
  *  it, whose BL is the motor's push when no BL is typed. */
 function circuitQuantities(q: ReturnType<typeof withAddedMass> & ReadyCircuitReadings, one: ReturnType<typeof withAddedMass>, Le_H: number | undefined, BL_typed_Tm: number | null, pushScale: number): CircuitQuantities {
+  const BL_Qes_Tm = blFromQes(q.Re_terminal_ohm, q.Cms_m_per_N, q.Fs_hz, q.Qes);
+  // "Two-BL driver" (WinISD's bug, BL_typed_Tm given): the damping runs on the BL Qes implies, the push on the typed BL.
+  // Otherwise there is one BL, the Bl box's (QO534).
+  const twoBL = BL_typed_Tm !== null && BL_typed_Tm > 0 && BL_Qes_Tm !== undefined;
   return {
-    Sd_m2: q.Sd_m2, Re_terminal_ohm: q.Re_terminal_ohm, BL_terminal_Tm: q.BL_terminal_Tm,
+    Sd_m2: q.Sd_m2, Re_terminal_ohm: q.Re_terminal_ohm, BL_terminal_Tm: twoBL ? BL_Qes_Tm : q.BL_terminal_Tm,
     Cms_m_per_N: q.Cms_m_per_N, Mms_kg: q.Mms_kg, Rms_kg_per_s: q.Rms_kg_per_s, Le_H,
-    BL_Qes_Tm: blFromQes(q.Re_terminal_ohm, q.Cms_m_per_N, q.Fs_hz, q.Qes),
+    BL_Qes_Tm,
     BL_entered_Tm: enteredTerminalBL_Tm(one, BL_typed_Tm) * pushScale,
   };
 }
@@ -523,8 +531,9 @@ export class SimulationEngineImpl implements SimulationEngine {
     }
     // Driver-side added mass (docs/research/WINISD_PARITY.md) shifts Mms/Fs/Q's before the circuit sees it.
     // 0/absent → withAddedMass returns the driver unchanged, so goldens are byte-identical.
-    // The circuit runs on Fs, Vas, Qes, Qms, Re, Sd, BL and Le as WinISD's does; the stated Cms, Mms and Rms are not read.
-    const resolved = this.driver.circuitValues(drv.values, P.air);
+    // The circuit runs on the boxes as they show (QO534); "Chart from Fs, Vas, Qms (WinISD's way)" ticked, on Fs, Vas, Qes, Qms,
+    // Re, Sd, BL and Le as WinISD's does, the stated Cms, Mms and Rms not read (QO539).
+    const resolved = this.driver.chartValues(drv.values, P.air, P.winisdChartFromFsVasQms === true);
     const single = withAddedMass(driverValues(resolved), P.driverAddedMass ?? 0);
     const wiring = physicalPairWiring(P);
     const d = wiring !== null ? wiredIsobarikPair(single, wiring) : P.loading === 'isobaric' ? isobarikPair(single) : single;

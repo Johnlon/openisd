@@ -9,8 +9,8 @@ export type { Readable, Entered, Calculated, Precise, Writable, Clearable, Calcu
 // The two ambient system facts a fresh project needs (a new identity, the current time) —
 // injected the same way `Engine` already is, so a test substitutes ONE fake instead of
 // monkey-patching `crypto.randomUUID`/`Date`. `realAppContext` is the production default every
-// `AppContext`-accepting method already falls back to; most callers never need to name it.
-export type { AppContext } from './appContext.js';
+// `AppServices`-accepting method already falls back to; most callers never need to name it.
+export type { AppServices } from './appContext.js';
 export type { FieldPath } from './schemaRepair.js';
 export { realAppContext } from './appContext.js';
 export { newUuid } from './newUuid.js';
@@ -24,6 +24,7 @@ export type {
   CoupledSealedLosses,
   CoupledVentedLosses,
 } from './losses.js';
+export { boxLossInput } from './box/boxLossInput.js';
 export type { Box, BoxLossGroup, LossChamber, TuningField, VentPort } from './box/box.js';
 export type { SealedBox } from './box/sealedBox.js';
 export type { VentedBox } from './box/ventedBox.js';
@@ -82,7 +83,6 @@ export type { DqReason } from './driver/openISDDriver.js';
 // `projectJson` is NOT exported: it takes and returns package-private record types.
 export { OpenISDProject } from './project/openISDProject.js';
 export type { OpenedProject } from './project/openISDProject.js';
-export type { LoadRepairNote } from './project/loadRepair.js';
 export { withoutDerivedMarks } from './derivedMarks.js';
 export { compactedStoredText } from './project/projectSerialization.js';
 export { ProjectBuilder } from './openisdTransforms.js';

@@ -8,10 +8,7 @@ import {fixedAppContext, ignoredIssue, wooferOf} from '../fixtures/domainBuilder
 
 describe('OpenISDProject new-project defaults', () => {
   describe('a new project, every section present and nothing stated', () => {
-    // QO125: "The data structure in emptyProject(eng) calls emptyDriver(eng)
-    // and empty pr(eng) and then UI proceeds to fill it out in the wizard screens including
-    // picking a real driver to repopulate the embedded driver section from and if it's a pr box
-    // then the pr gets repopulated from a picked pr."
+    // emptyProject starts with blank driver and radiator sections. The wizard fills them when selections are made.
     //
     // So a new project invents no physics. Every section EXISTS — the wizard writes into a live
     // project rather than assembling a spec and building at the end — and every stated value is
@@ -49,7 +46,7 @@ describe('OpenISDProject new-project defaults', () => {
       expect(two.driver.model.value).toBe('');
     });
 
-    it('stamps created/modified from the injected AppContext, and creator from the platform user, including the embedded driver', () => {
+    it('stamps created/modified from the injected AppServices, and creator from the platform user, including the embedded driver', () => {
       const appContext = fixedAppContext('id', '2026-03-04T00:00:00.000Z', 'johnl');
       const p = ProjectBuilder.empty(createEngine(), appContext);
 

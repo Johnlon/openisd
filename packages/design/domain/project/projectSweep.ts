@@ -6,9 +6,13 @@ import { FixedAir } from '../../engine/index.js';
 import type { Filter, EnclosureParams } from '../../engine/index.js';
 import { CalculatedFieldImpl, absentCell, calculatedCell } from '../cell.js';
 import type { Calculated, Readable, SimpleField } from '../cell.js';
-import type { Box } from '../box/box.js';
+import type { Box, TuningField } from '../box/box.js';
+import type { Vent } from '../vent.js';
+import {STARTING_ABC_INTRA_VENT_LENGTH_M, startingChambersOf} from '../box/startingChambers.js';
 import type { Bandpass6Box } from '../box/bandpass6Box.js';
 import type { FrequencyGrid } from '../box/frequencyGrid.js';
+import {NumberField} from '../../fields/field.js';
+import {boxLossInput} from '../box/boxLossInput.js';
 import { engineCircuitModel } from '../driver/engineCircuitModel.js';
 import type { OpenISDDriverEmbedded } from '../driver/openISDDriverEmbedded.js';
 
@@ -35,6 +39,7 @@ export interface ProjectSweepSource {
     readonly winisdVaModel: SimpleField<boolean>;
     readonly winisdWrapPhase: SimpleField<boolean>;
     readonly winisdFlatModel: SimpleField<boolean>;
+    readonly winisdChartFromFsVasQms: SimpleField<boolean>;
     readonly winisdAbcIntraPortVelocity: SimpleField<boolean>;
     readonly winisdPrNprResonance: SimpleField<boolean>;
     readonly winisdBesselHighpass: SimpleField<boolean>;
@@ -111,6 +116,7 @@ function sweepParamsOf(source: ProjectSweepSource, P: FrequencyGrid, eg: number,
         winisdVaModel: source.winisdVaModel.value,
         winisdWrapPhase: source.winisdWrapPhase.value,
         winisdFlatModel: source.winisdFlatModel.value,
+        winisdChartFromFsVasQms: source.winisdChartFromFsVasQms.value,
         winisdAbcIntraPortVelocity: source.winisdAbcIntraPortVelocity.value,
         winisdPrNprResonance: source.winisdPrNprResonance.value,
         winisdBesselHighpass: source.winisdBesselHighpass.value,
@@ -178,18 +184,19 @@ function boxSpecificParamsOf(source: ProjectSweepSource, boxType: SimulatableBox
             };
         }
         case 'box-passive-radiator': {
-            const r = box.passiveRadiator.radiator.spec;
             // Fr for circuit.ts's winisd-lossy Ral/Raa (fixed at the box's own tuning, never
             // per-frequency). Null only when the volume/radiator/tuning-pair is itself unsolved,
             // which prSweepIssuesOf already refuses the sweep over before this is read.
             const Fr = box.passiveRadiator.systemTuning_hz.value;
+            // The radiator's Mms, Cms and Rms as the charts take them (QO534; QO539 ticked: as WinISD works them out).
+            const mech = box.passiveRadiator.chartMechanics();
             return {
-                prSd: undefinedIfNull(r.Sd_m2.value),
-                prNum: box.passiveRadiator.count.value,
-                prMmd: undefinedIfNull(r.Mms_kg.value),
+                prSd: undefinedIfNull(mech.Sd_m2),
+                prNum: box.passiveRadiator.workingCount(),
+                prMmd: undefinedIfNull(mech.Mms_kg),
                 prMadd: undefinedIfNull(box.passiveRadiator.addedMass_kg.value),
-                prCms: undefinedIfNull(r.Cms_m_per_N.value),
-                prRms: undefinedIfNull(r.Rms_kg_per_s.value),
+                prCms: undefinedIfNull(mech.Cms_m_per_N),
+                prRms: undefinedIfNull(mech.Rms_kg_per_s),
                 Fr: undefinedIfNull(Fr),
             };
         }
@@ -273,10 +280,40 @@ function portTuningIssuesOf(
  *  is active, so this is a thin read, not a second solve) plus `portTuningIssuesOf`'s own guard —
  *  `vented`'s single port, `bandpass4`'s front, or BOTH of `bandpass6`/`abc`'s (their rear port is
  *  vented too, unlike `bandpass4`'s sealed rear chamber). */
+function unusableTuningPorts(b: Box, box: 'vented' | 'bandpass4' | 'bandpass6' | 'abc'): number {
+    const tunings: readonly TuningField[] = box === 'vented' ? [b.vented.tuning_goal_hz]
+        : box === 'bandpass4' ? [b.bandpass4.chambers.front.tuning_goal_hz]
+            : box === 'bandpass6' ? [b.bandpass6.chambers.rear.tuning_goal_hz, b.bandpass6.chambers.front.tuning_goal_hz]
+                : [b.abc.chambers.rear.tuning_goal_hz, b.abc.chambers.front.tuning_goal_hz];
+    return tunings.filter(isUnusableTuning).length;
+}
+
+/** The resolve's sentence about a port tuning stated at or below zero, reported with the sweep, which runs at a working
+ *  tuning: an approximate-charts issue, so the chart is drawn and the sentence shown beside it. */
+function statedTuningIssues(source: ProjectSweepSource, box: SimulatableBoxType): readonly SweepIssue[] {
+    if (box !== 'vented' && box !== 'bandpass4' && box !== 'bandpass6' && box !== 'abc') return [];
+    if (unusableTuningPorts(source.box, box) === 0) return [];
+    return [...source.rearVentIssues, ...source.ventIssues]
+        .filter(issue => issue.kind === 'inconsistent-inputs' && issue.target === 'tuning_goal_hz')
+        .map(issue => source.engine.issues.approximateCharts('tuning_goal_hz', ['tuning_goal_hz'], issue.text));
+}
+
 function ventSweepIssuesOf(source: ProjectSweepSource, box: 'vented' | 'bandpass4' | 'bandpass6' | 'abc'): readonly VentIssue[] {
-    const solved = box === 'bandpass6' || box === 'abc' ? [...source.rearVentIssues, ...source.ventIssues] : source.ventIssues;
-    if (solved.length) return solved;
     const b = source.box;
+    // A port tuning stated at or below zero is charted with a working tuning (`workingTuning`), so what the
+    // resolve reports about that port's tuning and the length it could not give does not stop the sweep. Another
+    // port's issues are kept.
+    const tuningOf = (port: 'rear' | 'front'): TuningField => box === 'vented' ? b.vented.tuning_goal_hz
+        : box === 'bandpass4' ? b.bandpass4.chambers.front.tuning_goal_hz
+            : (box === 'bandpass6' ? b.bandpass6 : b.abc).chambers[port].tuning_goal_hz;
+    const stopping = (issues: readonly VentIssue[], port: 'rear' | 'front'): readonly VentIssue[] => !isUnusableTuning(tuningOf(port))
+        ? issues
+        : issues.filter(issue => !((issue.kind === 'inconsistent-inputs' && issue.target === 'tuning_goal_hz')
+            || (issue.kind === 'missing-dependencies' && issue.target === 'length_m')));
+    const solved = box === 'bandpass6' || box === 'abc'
+        ? [...stopping(source.rearVentIssues, 'rear'), ...stopping(source.ventIssues, 'front')]
+        : stopping(source.ventIssues, 'front');
+    if (solved.length) return solved;
     switch (box) {
         case 'vented':
             return portTuningIssuesOf(source.engine, b.vented.tuning_goal_hz, b.vented.vent, b.vented.volume_m3.value);
@@ -302,7 +339,8 @@ function ventSweepIssuesOf(source: ProjectSweepSource, box: 'vented' | 'bandpass
  *  simulates"), and `solvePr`'s own issues already stay empty on that terms, so there is
  *  deliberately no extra gate here, unlike `ventSweepIssuesOf`. */
 function prSweepIssuesOf(source: ProjectSweepSource): readonly PrIssue[] {
-    return source.prIssues.filter(issue => !('cause' in issue) || issue.target !== 'resonanceWithAddedMass_hz');
+    return source.prIssues.filter(issue => issue.kind !== 'approximate-charts'
+        && (!('cause' in issue) || issue.target !== 'resonanceWithAddedMass_hz'));
 }
 
 /** The active box's own sweep-level blockers, beyond what `solveBoxParams()` already reports: a
@@ -314,6 +352,118 @@ function boxSweepIssuesOf(source: ProjectSweepSource, box: SimulatableBoxType): 
     }
     if (box === 'box-passive-radiator') return prSweepIssuesOf(source);
     return [];
+}
+
+/** A port tuning the sweep cannot use: stated, and not a finite number above zero. */
+function isUnusableTuning(tuning: TuningField): boolean {
+    const stated = tuning.value;
+    return tuning.entered && stated !== null && !(Number.isFinite(stated) && stated > 0);
+}
+
+/** A port tuning stated at or below zero is kept on the box as stated. The sweep takes the tuning the
+ *  port length gives when that length is stated and above zero, else `fallback_hz`, and reports it as an
+ *  approximate-charts issue. */
+function workingTuning(
+    checks: Engine['issues'], key: 'Fb' | 'Ff' | 'Fr', label: string,
+    tuning: TuningField, vent: Vent, Vb: number | null, fallback_hz: number,
+): {readonly tuning_hz: number; readonly Leff_m: number | undefined; readonly issue: SweepIssue} | null {
+    if (!isUnusableTuning(tuning)) return null;
+    const length = vent.length_m.value;
+    const lengthUsable = length !== null && Number.isFinite(length) && length > 0;
+    const fromLength = lengthUsable ? vent.tuningIn_hz(Vb) : null;
+    const tuning_hz = fromLength !== null && Number.isFinite(fromLength) && fromLength > 0 ? fromLength : fallback_hz;
+    const end = vent.endCorrectionLength_m();
+    const length_m = fromLength === tuning_hz && length !== null ? length : vent.lengthForTuning_m(Vb, tuning_hz);
+    const Leff_m = end === null || length_m === null ? undefined : Math.max(0, length_m) + end;
+    const basis = fromLength === tuning_hz ? `the port length (${tuning_hz.toFixed(1)} Hz)` : `${tuning_hz} Hz`;
+    return {tuning_hz, Leff_m, issue: checks.approximateCharts(key, [key],
+        `${label} must be greater than zero. Charts are calculated using ${basis}.`)};
+}
+
+/** Replace the working values a stated port tuning, passive-radiator count or added mass, or intra-port length, that no design can
+ *  use, and say so as an approximate-charts issue; the stated value itself stays on the box. */
+function workingBoxInputs(checks: Engine['issues'], source: ProjectSweepSource, boxType: SimulatableBoxType, sweep: SweepJobParams): readonly SweepIssue[] {
+    const box = source.box;
+    const issues: SweepIssue[] = [];
+    const apply = (found: ReturnType<typeof workingTuning>, key: 'Fb' | 'Ff' | 'Fr', leff: boolean): void => {
+        if (found === null) return;
+        sweep[key] = found.tuning_hz;
+        if (leff) sweep.Leff = found.Leff_m;
+        issues.push(found.issue);
+    };
+    switch (boxType) {
+        case 'vented':
+            apply(workingTuning(checks, 'Fb', NumberField.BOX_FB_HZ.label, box.vented.tuning_goal_hz, box.vented.vent,
+                box.vented.volume_m3.value, startingChambersOf('bandpass4').frontTuning_hz), 'Fb', true);
+            break;
+        case 'bandpass4': {
+            const front = box.bandpass4.chambers.front;
+            apply(workingTuning(checks, 'Ff', NumberField.BOX_FFC_HZ.label, front.tuning_goal_hz, box.bandpass4.vents.front,
+                front.volume_m3.value, startingChambersOf('bandpass4').frontTuning_hz), 'Ff', true);
+            break;
+        }
+        case 'bandpass6':
+        case 'abc': {
+            const two = boxType === 'abc' ? box.abc : box.bandpass6;
+            const starting = startingChambersOf(boxType);
+            apply(workingTuning(checks, 'Fr', NumberField.BOX_FRC_HZ.label, two.chambers.rear.tuning_goal_hz, two.vents.rear,
+                two.chambers.rear.volume_m3.value, starting.rearTuning_hz ?? starting.frontTuning_hz), 'Fr', false);
+            apply(workingTuning(checks, 'Ff', NumberField.BOX_FFC_HZ.label, two.chambers.front.tuning_goal_hz, two.vents.front,
+                two.chambers.front.volume_m3.value, starting.frontTuning_hz), 'Ff', false);
+            if (boxType === 'abc') {
+                const intra = box.abc.vents.intra;
+                const length = intra.length_m.value;
+                const end = intra.endCorrectionLength_m();
+                if (intra.length_m.entered && length !== null && !(Number.isFinite(length) && length > 0) && end !== null) {
+                    sweep.LeffIntra = STARTING_ABC_INTRA_VENT_LENGTH_M + end;
+                    issues.push(checks.approximateCharts('LeffIntra', ['LeffIntra'],
+                        `${NumberField.VENT_L_CM.label} (connecting port) must be greater than zero. Charts are calculated using ${STARTING_ABC_INTRA_VENT_LENGTH_M * 100} cm.`));
+                }
+            }
+            break;
+        }
+        case 'box-passive-radiator': {
+            const pr = box.passiveRadiator;
+            const count = pr.count.value;
+            if (!(count >= 1)) {
+                sweep.prNum = pr.workingCount();
+                issues.push(checks.approximateCharts('prNum', ['prNum'], `${NumberField.PR_NUM.label} must be at least 1. Charts are calculated using 1.`));
+            }
+            const mass = pr.addedMass_kg.value;
+            if (pr.addedMass_kg.entered && mass !== null && !(mass >= 0)) {
+                sweep.prMadd = 0;
+                issues.push(checks.approximateCharts('prMadd', ['prMadd'], `${NumberField.PR_MADD_G.label} must not be negative. Charts are calculated using 0 g.`));
+            }
+            break;
+        }
+        case 'sealed': break;
+    }
+    return issues;
+}
+
+const SWEEP_LOSSES = Object.freeze({
+    Ql: 'Ql', Qa: 'Qa', Qp: 'Qp',
+    Qlr: 'Ql', Qar: 'Qa', Qpr: 'Qp',
+    Qlf: 'Ql', Qaf: 'Qa', Qpf: 'Qp', Qiclfr: 'Qicl',
+} satisfies Partial<Record<keyof SweepParams, Parameters<typeof boxLossInput>[1]>>);
+
+/** Replace each stated loss that is not greater than zero with WinISD's default in the sweep, and
+ *  say so as an approximate-charts issue; the stated value itself stays on the box. */
+function workingLosses(checks: Engine['issues'], sweep: SweepJobParams): readonly SweepIssue[] {
+    const issues: SweepIssue[] = [];
+    for (const [key, loss] of Object.entries(SWEEP_LOSSES)) {
+        if (!isSweepLoss(key)) continue;
+        const stated = sweep[key];
+        if (stated === undefined) continue;
+        const {value, dq} = boxLossInput(checks, loss, stated);
+        sweep[key] = value;
+        for (const issue of dq) issues.push(checks.approximateCharts(key, [key], issue.text));
+    }
+    return issues;
+}
+
+function isSweepLoss(key: string): key is keyof typeof SWEEP_LOSSES {
+    return Object.hasOwn(SWEEP_LOSSES, key);
 }
 
 /** A sweep's settings without its air: the job carries the air once, as plain numbers. */
@@ -331,18 +481,21 @@ export interface SweepJob {
     readonly sweep: SweepJobParams;
     /** At the 2.83 V reference: the engine runs max curves there whatever `eg` it is handed. */
     readonly maxCurves: SweepJobParams;
+    readonly issues: readonly SweepIssue[];
 }
 
 /** The job's frequency response, impedance and excursion. */
 export function runSweepJob(simulation: SimulationEngine, job: SweepJob): SweepSolveResult {
     const result = simulation.sweep(job.driver, job.Le_H, job.box, {...job.sweep, air: new FixedAir(job.air)});
-    return simulation.publishSweep(result);
+    const published = simulation.publishSweep(result);
+    return {...published, issues: [...job.issues, ...published.issues]};
 }
 
 /** The job's excursion- and power-limited maximum SPL curves. */
 export function runMaxCurvesJob(simulation: SimulationEngine, job: SweepJob): MaxCurvesSolveResult {
     const result = simulation.maxCurves(job.driver, job.Le_H, job.box, {...job.maxCurves, air: new FixedAir(job.air)});
-    return simulation.publishMaxCurves(result);
+    const published = simulation.publishMaxCurves(result);
+    return {...published, issues: [...job.issues, ...published.issues]};
 }
 
 /** The job this project's sweep runs, or the issues that stop it. */
@@ -351,7 +504,7 @@ export type SweepPlan =
     | { readonly kind: 'blocked'; readonly issues: readonly SweepIssue[] };
 
 /** The driver as the sweep reads it. "Two-BL driver" ticked is WinISD's bug: the typed BL sets the motor's
- *  push while Qes sets the damping. Unticked there is one BL, the one Re, Fs, Qes and Vas imply, and a typed BL is not read. */
+ *  push while Qes sets the damping. Unticked there is one BL, the Bl box's (QO534). */
 function sweepDriverOf(source: ProjectSweepSource, air: Air): SweepDriver {
     const entered = source.driver.specs.sweepDriverIn(air);
     return source.winisdDriverModel.value ? entered : {...entered, winisdBL_Tm: null};
@@ -369,7 +522,15 @@ export function sweepPlanOf(source: ProjectSweepSource, P: FrequencyGrid): Sweep
     const Vb = boxVolume_m3Of(source, box);
     if (paramIssues.length || Vb === null) return {kind: 'blocked', issues: paramIssues};
     const sweep = sweepParamsOf(source, P, source.driveVoltage_V, box, Vb);
+    const maxCurves = sweepParamsOf(source, P, 2.83, box, Vb);
+    const checks = source.engine.issues;
+    const issues = [...workingLosses(checks, sweep), ...statedTuningIssues(source, box), ...workingBoxInputs(checks, source, box, sweep)];
+    workingLosses(checks, maxCurves);
+    workingBoxInputs(checks, source, box, maxCurves);
     // The air, counts, series resistance, grid, losses and tunings: the engine's own rules.
+    const radiatorWarning = box === 'box-passive-radiator' ? source.box.passiveRadiator.chartMechanics().warning : null;
+    if (radiatorWarning !== null) issues.push(checks.approximateCharts('prMmd_kg', ['prMmd_kg'], radiatorWarning));
+    if (box === 'box-passive-radiator') issues.push(...source.prIssues.filter(issue => issue.kind === 'approximate-charts'));
     const settings = source.engine.simulation.solveSweepSettings(box, {...sweep, air});
     if (settings.issues.length) return {kind: 'blocked', issues: settings.issues};
     return {kind: 'ready', job: {
@@ -378,7 +539,8 @@ export function sweepPlanOf(source: ProjectSweepSource, P: FrequencyGrid): Sweep
         box,
         air: {c: air.c(), rho: air.rho()},
         sweep,
-        maxCurves: sweepParamsOf(source, P, 2.83, box, Vb),
+        maxCurves,
+        issues,
     }};
 }
 

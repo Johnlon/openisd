@@ -12,7 +12,7 @@ import type {DriverWorkingSet} from '../solvers/driverQuantities.js';
 import type {PrParams} from '../types.js';
 import {combinedOfN} from '../array/driverWiring.js';
 import type {PrSolverParams, SolverField} from '../solverTypes.js';
-import {isPositiveGeometry, missingDependencies, targetUnreachable, tuningGoalIssue} from '../consistency.js';
+import {approximateCharts, isPositiveGeometry, missingDependencies, targetUnreachable, tuningGoalIssue} from '../consistency.js';
 import type {CalculationIssue, TargetUnreachableIssue} from '../consistency.js';
 import {nonFiniteResult} from '../../calculatedResult.js';
 
@@ -38,9 +38,7 @@ export type PrSpecPrecision = Readonly<Record<keyof PrSpecValues, number>>;
 /** A stated radiator figure that contradicts the relation tying it to the others. */
 export type PrSpecIssue = CalculationIssue<RouteQuantity>;
 
-/** `air` where taken is the PROJECT's own resolved `{ rho, c }` — see `vent/VentEngine.ts`.
- *  `vas`/`cmsFromVas` take none: no environment reaches their call sites, so ρ/c are the
- *  reference environment's, computed live — never a stored constant. */
+/** `air` where taken is the PROJECT's own resolved `{ rho, c }` — see `vent/VentEngine.ts`. */
 export interface PrEngine {
   /** System resonance with `prNum` radiators in parallel: PR compliance `Cap = prCms·prSd²`,
    *  `Cpar = Cab·N·Cap/(Cab+N·Cap)`, `fp = 1/(2π·√((Map/N)·Cpar))` — the Fb WinISD displays.
@@ -51,16 +49,9 @@ export interface PrEngine {
   massForFp(p: PrParams, fp: number, air: Air): number;
   /** Whether a geometry figure (Vb, Mmd, Sd, Cms) is a number above 0, the only kind the solves can use. */
   readonly isPositiveGeometry: (value: number | null) => value is number;
-  /** Compliance-equivalent volume, cubic metres: `Vas = Cms·Sd²·ρ·c²`. */
-  vas(prCms: number, prSd: number, air: Air): number;
-  /** Compliance from Vas (cubic metres) and Sd — the inverse of `vas`. 0 when Sd ≤ 0. */
-  cmsFromVas(prVas_m3: number, prSd: number, air: Air): number;
   /** Free-air resonance loaded with added cone mass: `1/(2π·√((Mmd+Madd)·Cms))` — the
    *  radiator alone, no box. 0 when the total mass or compliance is non-positive. */
   fsWithMass(prMmd: number, prMadd: number, prCms: number): number;
-  /** Moving mass from free-air Fs and compliance — the inverse of `fsWithMass` with no added
-   *  mass. 0 when Fs or Cms is non-positive. */
-  mmdFromFs(prFsHz: number, prCms: number): number;
   /** Displacement, cubic metres: `Vd = Sd·Xmax`. Null without a positive Sd and Xmax. */
   displacement(prSd_m2: number | null, prXmax_m: number | null): number | null;
   /** The "2×" rule of thumb as a count of this radiator: the smallest whole N with `N·prVd ≥ 2·nDrivers·driverVd`. Null
@@ -76,8 +67,6 @@ export interface PrEngine {
     prCount: number): number | null;
   /** Mechanical Q: `√(Mmd/Cms)/Rms`. 0 when Rms ≤ 0. */
   qms(prMmd: number, prCms: number, prRms: number): number;
-  /** Mechanical resistance from Qms — the inverse of `qms`. 0 when Qms ≤ 0. */
-  rmsFromQms(prQmsValue: number, prMmd: number, prCms: number): number;
   /** The radiator's seven stated figures run through the driver's consistency relations, in
    *  the project's `air`: every figure derivable from the stated ones comes back with them, a
    *  stated one unchanged, an underivable one null. Pass only what was entered. */
@@ -94,7 +83,7 @@ export interface PrEngine {
    *  entered value is never overwritten; an underivable member becomes `not-available`. With `air`
    *  not available, a value that needs it stays `not-available` and its issue names `c_m_per_s`
    *  and `roo_kg_per_m3`. */
-  solve(params: PrSolverParams, air: Air): PrIssue[];
+  solve(params: PrSolverParams & {readonly approximateMechanics?: boolean}, air: Air): PrIssue[];
   /** The formulas `solveSpec` works a radiator's figures out by: one per route among its own figures, with its text and
    *  inputs, in the order it tries them. The radiator editor's formula panel shows these (T902). */
   routeFormulas(): RouteFormulas;
@@ -160,30 +149,13 @@ export class PrEngineImpl implements PrEngine {
     return Map * p.prSd * p.prSd;
   }
 
-  vas(prCms: number, prSd: number, air: Air): number {
-    return prCms * prSd * prSd * air.rho() * air.c() * air.c();
-  }
-
-  cmsFromVas(prVas_m3: number, prSd: number, air: Air): number {
-    if (!(prSd > 0)) return 0;
-    return prVas_m3 / (prSd * prSd * air.rho() * air.c() * air.c());
-  }
-
   fsWithMass(prMmd: number, prMadd: number, prCms: number): number {
     const m = prMmd + prMadd;
     return m > 0 && prCms > 0 ? 1 / (2 * Math.PI * Math.sqrt(m * prCms)) : 0;
   }
 
-  mmdFromFs(prFsHz: number, prCms: number): number {
-    return prFsHz > 0 && prCms > 0 ? 1 / ((2 * Math.PI * prFsHz) ** 2 * prCms) : 0;
-  }
-
   qms(prMmd: number, prCms: number, prRms: number): number {
     return prRms > 0 ? Math.sqrt(prMmd / prCms) / prRms : 0;
-  }
-
-  rmsFromQms(prQmsValue: number, prMmd: number, prCms: number): number {
-    return prQmsValue > 0 ? Math.sqrt(prMmd / prCms) / prQmsValue : 0;
   }
 
   solveSpec(stated: PrSpecValues, air: Air): PrSpecValues {
@@ -237,14 +209,17 @@ export class PrEngineImpl implements PrEngine {
     };
   }
 
-  solve(params: PrSolverParams, air: Air): PrIssue[] {
-    const addedMass = params.addedMass_kg.value;
+  solve(params: PrSolverParams & {readonly approximateMechanics?: boolean}, air: Air): PrIssue[] {
+    // A stated added mass below 0 is kept as stated; the calculation uses 0 g.
+    const usable = (mass: number | null): number | null => mass !== null && !(mass >= 0) ? 0 : mass;
+    const addedMass = usable(params.addedMass_kg.value);
     const tuning = params.tuning_goal_hz.value;
     const Vb = params.Vb_m3.value;
     const prMmd = params.prMmd_kg.value;
     const prSd = params.prSd_m2.value;
     const prCms = params.prCms_m_per_N.value;
-    const prNum = params.prNum.value || 1;
+    const statedNum = params.prNum.value;
+    const prNum = statedNum !== null && statedNum >= 1 ? statedNum : 1;
 
     const issues: PrIssue[] = [];
     const write = (target: keyof PrSolverParams, label: string, field: SolverField, value: number): void => {
@@ -282,7 +257,11 @@ export class PrEngineImpl implements PrEngine {
       if (geometryComplete && tuning > 0) {
         const totalMass = this.massForFp({ Vb, prMmd, prMadd: 0, prSd, prCms, prNum }, tuning, air);
         const addedMassResult = totalMass - prMmd;
-        if (addedMassResult < 0) {
+        if (addedMassResult < 0 && params.approximateMechanics) {
+          write('addedMass_kg', 'Passive radiator added mass', params.addedMass_kg, 0);
+          issues.push(approximateCharts('addedMass_kg', ['addedMass_kg', 'tuning_goal_hz'],
+            'The stated tuning would require removing mass with these radiator figures. Charts are calculated with 0 g of added mass.'));
+        } else if (addedMassResult < 0) {
           params.addedMass_kg.setNotAvailable();
           const ceiling = this.tuning({ Vb, prMmd, prMadd: 0, prSd, prCms, prNum }, air);
           issues.push(nonFiniteResult('addedMass_kg', 'Passive radiator added mass', ceiling)
@@ -298,7 +277,7 @@ export class PrEngineImpl implements PrEngine {
       }
     }
 
-    const resolvedMass = params.addedMass_kg.value;
+    const resolvedMass = usable(params.addedMass_kg.value);
     if (resolvedMass != null && isPositiveGeometry(prMmd) && isPositiveGeometry(prCms)) {
       write('resonanceWithAddedMass_hz', 'Passive radiator resonance with added mass',
         params.resonanceWithAddedMass_hz, this.fsWithMass(prMmd, resolvedMass, prCms));

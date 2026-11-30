@@ -1,4 +1,5 @@
 import type { Engine } from '../../engine/index.js';
+import {boxLossInput} from '../box/boxLossInput.js';
 import type { DqIssue, PrIssue, PrSpecIssue, SealedAlignmentIssue, VentIssue } from '../../engine/index.js';
 import { focus, inputOf } from '../cell.js';
 import type { DefaultingFieldImpl, DualWriteFieldImpl, SimpleField } from '../cell.js';
@@ -8,6 +9,7 @@ import type { Vent } from '../vent.js';
 import { isPortCount } from '../box/isPortCount.js';
 import type { OpenISDBox } from '../box/openISDBox.js';
 import { driveLoadOf } from './driveLoad.js';
+import { ProjectAdvanced } from './projectAdvanced.js';
 import type { OpenISDDriverEmbedded } from '../driver/openISDDriverEmbedded.js';
 import { resolveAir } from './projectAir.js';
 import type { AirFields } from './projectAir.js';
@@ -148,33 +150,35 @@ export function resolveProject(ctx: ProjectResolveContext): ProjectIssues {
         const p = box.passiveRadiator;
         const r = p.radiator;
         const radiator = r.spec.resolve(engine.pr, air);
+        const mechanics = p.chartMechanics();
         const pr = engine.pr.solve({
+            approximateMechanics: mechanics.warning !== null,
             addedMass_kg: p.addedMass_kg,
             tuning_goal_hz: p.tuning_goal_hz,
             resonanceWithAddedMass_hz: p.resonanceWithAddedMass_hz,
             systemTuning_hz: p.systemTuning_hz,
             Vb_m3: inputOf(() => p.volume_m3.value || box.vented.volume_m3.value),
-            prMmd_kg: inputOf(() => r.spec.Mms_kg.value),
-            prSd_m2: inputOf(() => r.spec.Sd_m2.value),
-            prCms_m_per_N: inputOf(() => r.spec.Cms_m_per_N.value),
+            // The figures the charts use (QO534; QO539 ticked: as WinISD works them out), so no readout contradicts its chart.
+            prMmd_kg: inputOf(() => p.chartMechanics().Mms_kg),
+            prSd_m2: inputOf(() => p.chartMechanics().Sd_m2),
+            prCms_m_per_N: inputOf(() => p.chartMechanics().Cms_m_per_N),
             prNum: inputOf(() => p.count.value),
         }, air);
         return {...NONE, pr, radiator};
     }
     case 'sealed': {
-        const ts = driver.specs;
-        // The Rg-loaded, coil-heated Qts of the direct-root driver: the same feed the Box tab's readout uses.
-        const rgLoadedQts = (): number | null => driver.heatedSourceLoadedQts(driveLoadOf(directRoot, driver));
+        // The feed the Box tab's readout uses: the driver as the chart runs it (the chart's Mms, Cms, Rms and BL, "Chart from Fs, Vas,
+        // Qms (WinISD's way)" followed), Rg-loaded and coil-heated, all the project's drivers in the one box.
+        const winisdWay = ProjectAdvanced.wrap(focus(directRoot, 'advanced'), focus(directRoot, 'filters')).winisdChartFromFsVasQms.value;
+        const lossQl = boxLossInput(engine.issues, 'Ql', box.sealed.losses.Ql.value).value;
+        const lossQa = boxLossInput(engine.issues, 'Qa', box.sealed.losses.Qa.value).value;
+        const feed = driver.chartSealedFeed(driveLoadOf(directRoot, driver), {Ql: lossQl, Qa: lossQa}, air, winisdWay);
         const sealed = engine.sealed.solve({
-            Qts: inputOf(rgLoadedQts),
-            Vas_m3: inputOf(() => {
-                const Vas = ts.Vas_m3.value;
-                const load = driveLoadOf(directRoot, driver);
-                return Vas === null ? null : engine.sealed.arrayVas(Vas, load.nDrivers, load.loading);
-            }),
-            Fs_hz: inputOf(() => ts.Fs_hz.value),
-            Ql: inputOf(() => box.sealed.losses.Ql.value),
-            Qa: inputOf(() => box.sealed.losses.Qa.value),
+            Qts: inputOf(() => feed?.Qts ?? null),
+            Vas_m3: inputOf(() => feed?.Vas ?? null),
+            Fs_hz: inputOf(() => feed?.Fs ?? null),
+            Ql: inputOf(() => lossQl),
+            Qa: inputOf(() => lossQa),
             Qtc: box.sealed.q_tc,
             Vb_m3: sealedVolumeAsSolverField(box.sealed.volume_m3),
         });

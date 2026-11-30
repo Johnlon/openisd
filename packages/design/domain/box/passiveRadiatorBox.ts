@@ -1,3 +1,4 @@
+import type {RadiatorMechanics} from '../../engine/index.js';
 import type { Calculatable, Calculated, Clearable, Entered, Precise, Readable, SimpleField, Unsolvable, Writable } from '../cell.js';
 import type { TuningField } from './box.js';
 import type { SealedLosses } from '../losses.js';
@@ -11,6 +12,10 @@ export interface PassiveRadiatorBox {
     readonly volume_m3: Readable<number | null> & Entered & Precise & Writable<number> & Clearable;
     readonly tuning_goal_hz: TuningField;     // WinISD: Fp
     readonly count: SimpleField<number> & Clearable;   // no solve relation, dimensionless; a clear is 1
+    /** The warning for a saved count below 1, which stays as saved. */
+    readonly countDq: readonly string[];
+    /** The count the charts use: the saved count, or 1 when it is below 1. */
+    workingCount(): number;
     readonly addedMass_kg: Readable<number | null> & Entered & Calculated & Precise & Writable<number> & Clearable & Calculatable<number> & Unsolvable;
     readonly losses: SealedLosses;
 
@@ -29,6 +34,10 @@ export interface PassiveRadiatorBox {
     holdEditedPR(radiator: OpenISDPassiveRadiatorStandalone): void;
 
     readonly radiator: OpenISDPassiveRadiatorEmbedded;
+
+    /** The radiator's Mms, Cms and Rms as the charts and the tuning readouts take them: the boxes as they show (QO534), or, with
+     *  "Chart from Fs, Vas, Qms (WinISD's way)" ticked, worked out from its Fs, Vas, Sd and Qms as WinISD does (QO539). */
+    chartMechanics(): RadiatorMechanics & {readonly Sd_m2: number | null; readonly warning: string | null};
 
     /** WinISD's "Fp" — the tuning this box and this radiator ACTUALLY produce together, which is
      *  a different thing from the `tuning_goal_hz` field above: that is the target the user asked for,
