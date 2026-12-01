@@ -14,6 +14,7 @@ import {LaunchReporter, platformOf, referrerHost, type LaunchEnvironment} from '
 import {chooseEndpoint, TELEMETRY_ENDPOINT} from '../../src/logic/telemetry/endpoint.js';
 import {CrashReports} from '../../src/logic/telemetry/crashReports.js';
 import {ErrorContext, RecentActions} from '../../src/logic/telemetry/errorContext.js';
+import {uncaughtOf} from '../../src/logic/telemetry/browserListeners.js';
 
 /** A context with nothing known but the box type. */
 function emptyErrorContext(box = 'none'): AnonymousErrorContext {
@@ -155,6 +156,18 @@ describe('error events', () => {
       actions: '',
       device: 'other',
     });
+  });
+
+  it('keeps the browser location when it masks a cross-origin error', () => {
+    const thrown = uncaughtOf({
+      message: 'Script error.',
+      filename: 'https://cdn.example.invalid/app.js',
+      lineno: 12,
+      colno: 7,
+    });
+    const event = errorEventOf(thrown, emptyErrorContext(''));
+    expect(event.message).toBe('Script error.');
+    expect(event.frames).toContain('https://cdn.example.invalid/app.js:12:7');
   });
 });
 

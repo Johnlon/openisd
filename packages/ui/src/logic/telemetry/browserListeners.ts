@@ -19,16 +19,25 @@ export interface MaskableErrorEvent {
   readonly colno?: number;
 }
 
-/** The thrown value when the event has one; otherwise the message with the place the browser kept. */
+/** The thrown value when the event has one; otherwise an Error retaining the location the browser kept. */
 export function uncaughtOf(e: MaskableErrorEvent): unknown {
   if (e.error !== undefined && e.error !== null) return e.error;
-  return placeOf(e.message, e.filename, e.lineno, e.colno);
+  const error = new Error(e.message);
+  const location = locationOf(e.filename, e.lineno, e.colno);
+  if (location !== '') error.stack = `${error.name}: ${error.message}\n    at ${location}`;
+  return error;
+}
+
+/** A browser location without a message prefix. */
+export function locationOf(filename: string | undefined, lineno: number | undefined, colno: number | undefined): string {
+  if (filename === undefined || filename === '') return '';
+  return `${filename}:${lineno ?? 0}:${colno ?? 0}`;
 }
 
 /** "message at file:line:col", or the message alone when the browser kept no file. */
 export function placeOf(message: string, filename: string | undefined, lineno: number | undefined, colno: number | undefined): string {
-  if (filename === undefined || filename === '') return message;
-  return `${message} at ${filename}:${lineno ?? 0}:${colno ?? 0}`;
+  const location = locationOf(filename, lineno, colno);
+  return location === '' ? message : `${message} at ${location}`;
 }
 
 export interface ListenerDeps {
