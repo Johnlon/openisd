@@ -50,7 +50,7 @@ describe('OpenISDProject signal', () => {
       const engine = createEngine();
       const p = projectOf(engine, noRe(engine));
       p.driveVoltage_V.set(3);
-      expect(() => p.powerDrive_W.set(2)).toThrow(/Re_ohm/);
+      expect(() => p.powerDrive_W.set(2)).not.toThrow();
       expect(p.driveVoltage_V.value).toBe(3);
       expect(p.driveVoltage_V.entered).toBe(true);
       expect(p.powerDrive_W.value).toBe(null);

@@ -67,9 +67,8 @@ export class ProjectSignal {
             },
             {
                 entered: (v: number) => {
-                    if (this.#usableRe() === null) {
-                        throw new Error('powerDrive_W cannot be entered: the driver has no usable Re_ohm yet.');
-                    }
+                    // Refused, the previous value kept: the refusal names why (no usable Re, or below the box's bounds).
+                    if (this.powerDriveRefusal(v) !== '') return;
                     signal.set({...signal.value, power_W: enteredEntry(v), voltage_V: undefined});
                 },
                 // With Re known, the voltage stays as it reads and becomes the entered one.
