@@ -62,8 +62,8 @@ export class SheetField {
   /** The driver's results, What-if's main driver group: typing one leaves the other results unchanged and recomputes the parts (QO535). */
   static readonly DRIVER_RESULTS: readonly SheetField[] = Object.freeze([SheetField.DRIVER_FS, SheetField.DRIVER_VAS, SheetField.DRIVER_QES,
     SheetField.DRIVER_QMS, SheetField.DRIVER_QTS, SheetField.DRIVER_SPL]);
-  /** The parts the charts use that the phone What-if offers (QO535: Cms and Rms; Bl and Mms are desktop only): typing one keeps
-   *  the other parts and moves the results that follow it. */
+  /** Phone What-if shows Cms and Rms. Desktop also shows Bl and Mms. Editing one part keeps the other
+   *  parts fixed and recalculates dependent results. */
   static readonly DRIVER_PARTS: readonly SheetField[] = Object.freeze([SheetField.DRIVER_CMS, SheetField.DRIVER_RMS]);
   /** The driver's own spec rows: What-if offers them, Tune does not. */
   static readonly DRIVER_SPEC: readonly SheetField[] = Object.freeze([...SheetField.DRIVER_RESULTS, ...SheetField.DRIVER_PARTS]);

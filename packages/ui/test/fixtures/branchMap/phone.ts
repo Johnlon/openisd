@@ -139,7 +139,8 @@ export const PHONE_BRANCH_MAP:BranchMap={
   'conditional-branch-3e9f71ccd76d9070':{kind:'notAView',reason:'spacer under the pages'}, // MobileShell.vue:107
   'conditional-branch-0ea91e151e8dab76':{kind:'view',view:'menu-project-details'}, // MobileShell.vue:109
   'conditional-branch-fcdbb4050a6cf94c':{kind:'view',view:'menu-advanced'}, // MobileShell.vue:112
-  'conditional-branch-f40a2f5de1691674':{kind:'view',view:'phone/flash-strip'}, // MobileShell.vue:115
+  'conditional-branch-f40a2f5de1691674':{kind:'view',view:'phone/flash-strip'}, // MobileShell.vue:119
+  'native-ui-ee5bfbe939170ac1':{kind:'notAView',reason:'dismiss button of the flash strip'}, // MobileShell.vue:122
   'conditional-branch-3cdff08e355e12f3':{kind:'view',view:'phone/update-strip'}, // MobileShell.vue:118
   'conditional-branch-87288b8933138f90':{kind:'view',view:'phone/cloud-reconnect-strip'}, // MobileShell.vue:123
   'conditional-branch-6fe61d2be8cac907':{kind:'view',view:'phone/cloud-conflict-notice'}, // MobileShell.vue:128

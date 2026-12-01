@@ -1,5 +1,14 @@
 const ANNOUNCEMENTS = [
   {
+    id: 'openisd-7.0.962',
+    version: '7.0.962',
+    published: '2026-11-30',
+    title: 'More room for your project',
+    summary: 'Project messages take up less space and have a close button.',
+    body: ['Scroll within a message to read longer notes.'],
+    href: 'https://openisd.app/',
+  },
+  {
     id: 'openisd-7.0.961',
     version: '7.0.961',
     published: '2026-11-19',

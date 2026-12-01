@@ -1,7 +1,6 @@
 /**
- * Picking a radiator into a project (BUG_20261031_phone-pr-p173-cms-display; QO534: an entered
- * value is not replaced by a computed one): each of Mms, Cms and Rms the record states is copied as entered, never flipped
- * to calculated; one it does not state is filled by the project's resolve. The "can't calculate" warning marks only the empty box.
+ * Selecting a radiator copies its stated Mms, Cms and Rms as entered. The project solver fills missing values.
+ * When a missing value cannot be calculated, the editor flags that field.
  */
 import {describe, expect, it} from 'vitest';
 import {type Engine, FixedAir, createEngine} from '@openisd/design/engine';

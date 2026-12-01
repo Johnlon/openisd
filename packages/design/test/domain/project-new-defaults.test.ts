@@ -8,7 +8,7 @@ import {fixedAppContext, ignoredIssue, wooferOf} from '../fixtures/domainBuilder
 
 describe('OpenISDProject new-project defaults', () => {
   describe('a new project, every section present and nothing stated', () => {
-    // QO125: emptyProject builds empty driver and radiator sections; the wizard screens fill them in afterwards.
+    // emptyProject starts with blank driver and radiator sections. The wizard fills them when selections are made.
     //
     // So a new project invents no physics. Every section EXISTS — the wizard writes into a live
     // project rather than assembling a spec and building at the end — and every stated value is

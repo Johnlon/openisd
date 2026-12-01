@@ -1,6 +1,5 @@
 /**
- * QO960: a WinISD file is converted to the OpenISD model on opening and the app keeps no memory of where it came
- * from; legacy behaviour comes from the switches. So a project opened from a WinISD file has
+ * Opening a WinISD file creates an OpenISD project. The calculation switches control legacy behaviour, so an imported project has
  * "Chart from Fs, Vas, Qms (WinISD's way)" OFF, like any new project; the WinISD-number tests tick it themselves.
  */
 import {readFileSync} from 'node:fs';

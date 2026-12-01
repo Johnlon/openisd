@@ -1,6 +1,6 @@
 /**
- * T744, QO535: a driver figure typed in the What-if panel moves the figures that follow it (the engine's What-if rule), the boxes
- * carry no disagreement mark, the charts use the moved boxes, and closing the What-if leaves the project as it was.
+ * What-if edits update dependent fields and recompute charts from the edited values.
+ * Closing What-if restores the project's values.
  */
 import {describe, expect, it} from 'vitest';
 import {createEngine} from '@openisd/design/engine';

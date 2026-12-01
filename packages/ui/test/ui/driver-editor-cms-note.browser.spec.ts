@@ -1,5 +1,5 @@
 /**
- * T744, QO534: a stated Cms that disagrees with the stated Vas (Tang Band W5-1138SMF) is
+ * An inconsistent Cms and Vas pair from the Tang Band W5-1138SMF is
  * explained, in the driver editor opened inside a project, by one plain sentence naming the boxes that disagree and what the maths
  * gives. The raw names of its inputs (roo_kg_per_m3, c_m_per_s) do not appear. A typed value is kept, and every box in the set is marked.
  * A blue dot beside each label shows which values the charts use.

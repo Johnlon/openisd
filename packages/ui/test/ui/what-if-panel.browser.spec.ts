@@ -399,7 +399,7 @@ test.describe('What-if panel', () => {
 
     test('a blank Q autocalculates from the other two, with the editor E/C/N marks and red border', async ({ page }) => {
       const whatIf = await openWhatIf(page, COMPLETE_DRIVER_PROJECT_OWPR);
-      // QO535: the panel has a Qts box beside Qes and Qms.
+      // The panel presents Qts alongside Qes and Qms.
       const qts = whatIfField(page, 'Qts').locator('input');
       const qes = whatIfField(page, 'Qes').locator('input');
       const qms = whatIfField(page, 'Qms').locator('input');

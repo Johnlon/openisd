@@ -1,29 +1,10 @@
-# Plan: Save, sync and undo (18 Nov 2026)
+# Saving, syncing and reverting projects
 
-Status: draft. Nothing here is built except step 1.
+Edits are kept locally as they are made. Cloud sync sends the whole project after editing pauses, including edits since the last Save.
 
-## Decided (questions.yml, card topic-1118-032402)
-- QO946.c248, "a": Cloud sync sends the whole project, unsaved edits included, a few seconds after editing stops. The save bar and
-  the "not on your other devices yet" list (T886) go.
-- QO946.c249: a save plan with one level of cross-machine undo. Save stays one
-  checkpoint; every machine shares it; Revert goes back to it on any device.
-- Earlier, same card: "save might have a benefit if we had and undo q" (c242); "maybe the save button can mutste into a snapshot
-  button" (c245); "so undo to checkpoint".
+Save creates a shared checkpoint. Revert restores that checkpoint on any device that has synced the project.
 
-## Facts (from the code and the stats, 18 Nov)
-- Edits are kept on the device as they are made; nothing is lost without Save.
-- Only 78 of 664 people have ever pressed Save (stats page, people counted by browser).
-- Today the only undo is each number box's own one-step undo (packages/ui/src/hooks/NumInput-hooks.ts).
+## Future undo and snapshot support
 
-## Steps
-1. Sync the whole project (T892, building). Save = one shared checkpoint; Revert = one-level undo on any machine.
-2. Undo history for the open project (Ctrl+Z / Ctrl+Y on desktop, an undo button on the phone): every committed edit is a step;
-   kept for the session; a page reload keeps it. Logic in packages/ui/src/logic (UI display only). About 1.5 days.
-3. Snapshots: Save becomes "Snapshot" and keeps the last N checkpoints (N = 10?), each with its time and device, synced;
-   "Back to..." lists them and returns to one (the current state becomes a snapshot first, so nothing is lost). Needs a change
-   to the stored project (no data-model change without agreement). About 2 days.
-
-## Open questions (with step 2 and 3)
-- Step 2 first, step 3 first, or both?
-- Snapshots: how many kept (10, 20, all for 30 days)?
-- Does the button keep the word Save (WinISD has Save) or become Snapshot? WinISD parity says keep Save by default.
+- Each number field supports undo for its own edit. Project-level undo could track committed edits for the open project and retain them through a page reload.
+- A project snapshot could retain the saved values, save time and device. A history view could restore a snapshot after saving the current state.

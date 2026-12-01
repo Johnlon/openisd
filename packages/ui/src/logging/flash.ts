@@ -18,7 +18,7 @@ export function visibleMsOf(msg: string): number {
 export interface Logging {
   /** The message on screen right now, or '' when there is none. */
   readonly message: Ref<string>;
-  /** Show a message for `visibleMsOf(msg)`, replacing whatever is showing. */
+  /** Show a message for `visibleMsOf(msg)`. An empty string clears it immediately. */
   flash(msg: string): void;
 }
 
@@ -34,9 +34,12 @@ export function createLogging(): Logging {
   return {
     message,
     flash(msg: string): void {
-      message.value = msg;
       if (timer !== undefined) clearTimeout(timer);
-      timer = setTimeout(() => { message.value = ''; }, visibleMsOf(msg));
+      timer = msg === '' ? undefined : setTimeout(() => {
+        timer = undefined;
+        message.value = '';
+      }, visibleMsOf(msg));
+      message.value = msg;
     },
   };
 }

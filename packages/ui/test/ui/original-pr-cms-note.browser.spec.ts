@@ -1,8 +1,6 @@
 /**
- * T744, QO534 (a value the user entered is not replaced by a computed one): a passive radiator picked from the library (P173)
- * keeps its stated Cms and Mms on the project's Passive Radiator tab; they agree with its Vas and Fs within the datasheet's rounding,
- * so no box is marked. A typed Vas that disagrees marks Vas and Cms, with one plain sentence naming them and what the maths gives.
- * The radiator's Sd, Mms, Cms and Rms boxes, which the charts read, carry the blue dot right of their label (QO532); the boxes keep their size and type.
+ * The P173 uses its catalogue Cms and Mms. The consistency check accounts for the precision of Vas and Fs.
+ * An inconsistent Vas edit places a warning on Vas and Cms. Chart inputs retain their size and show a blue dot.
  */
 import {expect, openTab, test} from '../fixtures.js';
 import {boxLooks, boxesChangedByAccent, drawnDots} from '../fixtures/engineDot.js';

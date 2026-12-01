@@ -1,5 +1,5 @@
 /**
- * T744: a driver copy leaving a project (the driver editor's working copy) keeps the project's context, its air, so the copy's
+ * The driver editor copies the project air with the driver, so its
  * calculated Cms, Vas and c equal the project's. A driver that never was in a project (My Drivers, the catalogue) uses the app's air.
  * The two contexts are distinct types: passing the wrong one is a compile error.
  */

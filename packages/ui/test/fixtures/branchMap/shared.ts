@@ -272,7 +272,8 @@ export const SHARED_BRANCH_MAP:BranchMap={
   'conditional-branch-d57587fb9e07fb3d':{kind:'partOf',view:'shared/field-catalogue'}, // components/FieldCatalogue.vue:69
   'conditional-branch-d8f066abfb54703b':{kind:'partOf',view:'field-dq'}, // components/FieldCatalogue.vue:70
   'conditional-branch-0397b36d5de1101c':{kind:'partOf',view:'phone/difference-cue'}, // components/FieldCatalogue.vue:71
-  'conditional-branch-71dab58a8cb11048':{kind:'view',view:'shared/flash-message'}, // components/Flash.vue:7
+  'conditional-branch-ebd5f0cb464b6fd2':{kind:'view',view:'shared/flash-message'}, // components/Flash.vue:9
+  'native-ui-c8a5bd64cbec36f5':{kind:'notAView',reason:'dismiss button of the flash message'}, // components/Flash.vue:11
   'surface-root-93eff157fe47b7cf':{kind:'partOf',view:'tab-graph'}, // components/GraphPanel.vue:346
   'surface-root-c3f5a7b7ffcfbf04':{kind:'partOf',view:'tab-graph'}, // components/GraphPanel.vue:355
   'conditional-branch-25e889c8e13af122':{kind:'partOf',view:'tab-graph'}, // components/GraphPanel.vue:363

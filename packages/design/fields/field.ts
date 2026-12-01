@@ -1509,7 +1509,7 @@ export class EnumField extends Field {
     value: "project_driverWiring",
     label: "Driver wiring",
     options: DRIVER_WIRING_OPTIONS,
-    description: "Driver wiring\nHow the drivers are connected to the amplifier. Parallel: each driver gets the full amplifier voltage; the load is one driver's impedance divided by the number of drivers (4 × 6.8 Ω → 1.7 Ω). Series: the voltage is split between the drivers; the load is the impedance times the number (4 × 6.8 Ω → 27 Ω). This changes the impedance chart, the SPL and excursion for a given amplifier voltage, and how Rg acts. Not the same as Coil wiring, which connects the voice coils inside one driver.",
+    description: "Driver wiring\nThe overall load seen by the amplifier depends on how you wire the drivers. With parallel wiring, each driver is across the amplifier output and the load is the impedance of one driver divided by the driver count (4 × 6.8 Ω → 1.7 Ω). In series, the output voltage is shared among the drivers and the impedances add (4 × 6.8 Ω → 27 Ω). Driver wiring changes the impedance, SPL and excursion plots and the effect of Rg. Coil wiring applies to the voice coils within an individual driver.",
   });
 
   // ── Filters ───────────────────────────────────────────────────────────────────────────────

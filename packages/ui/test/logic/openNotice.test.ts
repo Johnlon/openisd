@@ -33,6 +33,19 @@ describe('the toast for values repaired on opening', () => {
     expect(logging.message.value).toBe('');
   });
 
+  it('dismissing a toast clears its timer and leaves the next toast independent', () => {
+    const logging = createLogging();
+    logging.flash(`Project opened: first\n${LINE}`);
+    vi.advanceTimersByTime(5500);
+    logging.flash('');
+    expect(logging.message.value).toBe('');
+    expect(vi.getTimerCount()).toBe(0);
+
+    logging.flash('Project opened: second');
+    vi.advanceTimersByTime(501);
+    expect(logging.message.value).toBe('Project opened: second');
+  });
+
   it('projects restored together give one toast naming each project and its repairs', () => {
     const shown: string[] = [];
     const turnEnds: (() => void)[] = [];

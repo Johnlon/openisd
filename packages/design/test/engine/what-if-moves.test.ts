@@ -1,6 +1,6 @@
 /**
- * T744, QO535: the What-if panel's rule. A typed result leaves the other results unchanged and recomputes the parts;
- * a typed part keeps the other parts and moves the results that depend on it. Rows 0-8 use the E150HE-44 figures.
+ * Editing a result preserves other results and recomputes the parts. Editing a part recomputes dependent results.
+ * Rows 0–8 use E150HE-44 figures.
  */
 import {describe, expect, it} from 'vitest';
 import {whatIfMoves} from '../../engine/driver/whatIfMoves.js';

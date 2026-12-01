@@ -1,6 +1,5 @@
 /**
- * QO532: the room a label column keeps for the blue dot after an accented
- * label, so the dot never runs into the warning mark or the box.
+ * A label column leaves space for the chart-input dot beside the label and its warning mark.
  */
 import {describe, expect, it} from 'vitest';
 import {ChartInputs, DesktopSizes, PhoneRowColumns} from '../../fields/index.js';

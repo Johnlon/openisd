@@ -199,9 +199,8 @@ test.describe('Original Passive Radiator tab', () => {
       await expect(field.locator('.ui-field-note')).toHaveText(/cannot be calculated yet.*needs equivalent volume \(Vas\)/);
     });
 
-    // A Vas typed on the page must never do nothing visible. QO534: an entered value is never
-    // overwritten with a calculated value, and every box of a disagreeing set gets the mark. ND140-PR states Cms 0.79 mm/N: a typed Vas
-    // keeps it, and Vas and Cms both carry the warning. Clearing Cms lets the Vas drive it, and Fpr with mass, Fh and the SPL curve move.
+    // ND140-PR has a catalogue Cms of 0.79 mm/N. Editing Vas flags both values while keeping Cms fixed.
+    // Clearing Cms lets the solver derive it from Vas and update Fpr, Fh and the SPL curve.
     test('a Vas typed on the PR page of a wizard-made ND140-PR project marks Vas and Cms; clearing Cms lets the Vas move Fpr with mass, Fh and the SPL curve', async ({ appPage: page }) => {
       await page.locator('.tb-btn[title*="New project"]').click();
       const wizard = page.locator('.overlay.open');

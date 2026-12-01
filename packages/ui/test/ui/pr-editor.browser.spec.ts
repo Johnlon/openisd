@@ -107,8 +107,7 @@ function suite(skin: 'desktop' | 'phone') {
     await expectProjectName(page, new RegExp(LOADED));
   });
 
-  // Clipping is a bug: with the blue dot's wider label column (QO532) the right-hand column's steppers
-  // (Sd, Xmax) ran past the desktop dialog's edge at the visual picture's 1880 x 1000. The phone editor is one full-width column.
+  // Desktop controls fit within the dialog at 1880 × 1000. The phone editor uses a single column.
   if (skin === 'desktop') test('every figure\'s box, unit and steppers lie inside the editor at 1880 x 1000', async ({appPage: page}) => {
     await page.setViewportSize({width: 1880, height: 1000});
     const editor = await openEditor(page);
@@ -206,8 +205,7 @@ function suite(skin: 'desktop' | 'phone') {
     await editor.getByRole('button', {name: 'Cancel', exact: true}).click();
   });
 
-  // QO534: a value the user entered is not replaced by a computed one. Auto calculate fills an unknown, so
-  // the stated Cms is cleared first to make it one.
+  // Clear the stated Cms so the solver can fill that field during the edit.
   test('Auto calculate unknowns: ticked, a typed figure recalculates the others; unticked, it does not', async ({appPage: page}) => {
     const editor = await openEditor(page);
     const mms = editor.locator('#pr-editor-mms');

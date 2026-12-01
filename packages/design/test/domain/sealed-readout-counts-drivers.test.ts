@@ -90,8 +90,7 @@ describe('the sealed readout agrees with the chart model for 1, 2 and 4 drivers'
     });
   }
 
-  // QO960: the readout follows the chart's boxes whichever way the chart is told to run, so with
-  // "Chart from Fs, Vas, Qms" ticked it sits at the ticked chart's peak too.
+  // The readout tracks the chart peak with "Chart from Fs, Vas, Qms" selected.
   for (const n of [1, 2, 4]) {
     it(`${n} driver(s), "Chart from Fs, Vas, Qms" ticked: readout Fsc is the chart's impedance peak, to the chart's grid`, () => {
       const p = winisdSealedW5(n, 0.00448 * n, 1e9, 1e9);

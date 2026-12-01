@@ -84,6 +84,7 @@ export interface MobileShellApi {
   updateBannerVisible: import('vue').ComputedRef<boolean>;
   /** The app's one-line message (flash); the phone shows it in a strip above the tab bar, never over a control. */
   flashMessage: import('vue').Ref<string>;
+  dismissFlash: () => void;
   /** Reload onto the newer build (asks first when edits are unsaved). */
   reloadForUpdate: () => Promise<void>;
   /** Not now: hide the notice until a newer build waits or the next launch. */
@@ -635,7 +636,8 @@ export function useMobileShell(): MobileShellApi {
     projectOpen, projectTitle, destination, fileInput, openImportedFile, openNewProject, switchToDesktop, useAutomaticSkin, skinIsAutomatic,
     menuOpen, toggleMenu, closeMenu, exportProjectsArchive: () => designIO.exportProjectsArchive(), openFromDisk, isModified,
     saveProject, saveAllProjects, anyUnsaved, updateBannerVisible, reloadForUpdate, dismissUpdateBanner, revertProject, browseDrivers, optionsOpen, openOptions, about, aboutLabel, goToProject,
-    contentEl, canScrollUp, canScrollDown, updateScrollEdges, username, appVersion: appVersion.label, flashMessage: logging.message,
+    contentEl, canScrollUp, canScrollDown, updateScrollEdges, username, appVersion: appVersion.label,
+    flashMessage: logging.message, dismissFlash: () => logging.flash(''),
     goToAdvanced, pane, closePane, viewportHeightPx, viewportTopPx, sheetTyping, graphSheetOpen, bannersHeld, pinSpacePx, onContentScroll,
     projectsPaneOpen, openProjectsPane, closeProjectsPane,
     projectRows, shownProjects, projectsFooter, searchOffered, projectQuery, projectOrder, projectScope, projectOrders, storeLabel: projectRepo.storeLabel, chooseProject,

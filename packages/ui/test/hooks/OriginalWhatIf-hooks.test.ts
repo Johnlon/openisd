@@ -223,7 +223,7 @@ describe('OriginalWhatIf-hooks', () => {
     expect(blCell.value).toBeCloseTo(9.5, 6);
   });
 
-  it('a blank Q auto-solves from the other two; a typed Qes then keeps Qms and moves Qts (QO535: the other results stay)', async () => {
+  it('solves a blank Q and keeps Qms when an edit to Qes changes Qts', async () => {
     const project = createProject();
     project.driver.specs.Qms.set(4.0);
     const api = await renderHook(project);

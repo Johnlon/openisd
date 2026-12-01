@@ -1,7 +1,6 @@
 /**
  * A radiator's Mms, Cms and Rms, when not stated, are calculated: the project's resolve fills them from the radiator's Fs, Qms,
- * Vas and Sd through the consistency relations. A stated or typed one is kept and charted as the box shows (QO534: an entered value is never
- * overwritten with a calculated value); a set that disagrees is marked, every box of it.
+ * Vas and Sd through the consistency relations. The chart uses the stored values, and the editor marks each field in an inconsistent group.
  */
 import {describe, expect, it} from 'vitest';
 import {type Engine, createEngine} from '@openisd/design/engine';
@@ -51,8 +50,8 @@ describe('radiator Mms, Cms and Rms are calculated', () => {
     for (const f of [spec.Fs_hz, spec.Vas_m3, spec.Qms]) expect(f.dq.length).toBeGreaterThan(0);
   });
 
-  // An edit is never silent: a typed Vas must visibly reach the radiator's other figures. A catalogue radiator (ND140-PR)
-  // states Mms and Cms; QO534 keeps them. A typed Vas marks Vas and Cms; clearing Cms lets the Vas drive it and the charts.
+  // A change to Vas flags the inconsistency with the catalogue Cms. When Cms is cleared,
+  // the solver derives it from Vas and the charts use that value.
   it('a project built with a radiator stating Mms and Cms: a typed Vas marks Vas and Cms, and clearing Cms lets Vas drive', () => {
     const engine = createEngine();
     const driver = driverFromSpec(engine, {

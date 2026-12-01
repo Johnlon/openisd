@@ -1,7 +1,6 @@
 /**
- * T744, QO534: on the driver editor and the radiator settings, an entered value is never overwritten
- * with a calculated value; the charts use the values on screen; and when the boxes disagree,
- * every box of the group gets the mark. Rows 1-4 are the acceptance examples: E150HE-44, every figure entered from the datasheet.
+ * Driver and passive radiator fixtures exercise how the editor retains values and reports inconsistent inputs.
+ * The E150HE-44 fixture supplies the entered figures used by the calculation and display checks.
  */
 import {describe, expect, it} from 'vitest';
 import {createEngine} from '@openisd/design/engine';

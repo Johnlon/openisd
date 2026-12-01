@@ -418,10 +418,7 @@ describe('OpenISDDriver record', () => {
   });
 
   describe('a spec field the record does not state resolves on write', () => {
-    // T11 (2026-09-16) supersedes the earlier QO127 stated-only design: a driver's own writes
-    // now trigger a resolve that writes every derivable field back into the record as `'C'` —
-    // the record itself is a cache the solver keeps current, not a value computed fresh at read
-    // time and never stored.
+    // A driver edit resolves dependent fields and stores their calculated values in the record.
 
     /** A driver stating Vas and Sd and nothing else derivable — the solver's geometry route to
      *  Cms (`solver.ts` block 4) needs exactly those two plus the air constants, which a driver

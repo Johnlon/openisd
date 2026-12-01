@@ -1,6 +1,5 @@
 /**
- * T744: the driver editor edits a detached copy of the project's driver. The copy must use the
- * PROJECT's air (Advanced temperature), not the app's, so its Cms/Vas figures equal the project's.
+ * The editor uses project air for a detached driver so its Cms and Vas agree with the project's values.
  */
 import {describe, expect, it} from 'vitest';
 import {loadBase, loadLoadCapture} from '../fixtures/winisdEditCapture.js';

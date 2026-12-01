@@ -1,8 +1,6 @@
 /**
- * QO414: data-quality marks are derived, never stored, and warnings carried by a saved driver are dropped
- * silently on load. Data-quality marks
- * (`dq_calculated`, `dq_scraper`) are worked out live and shown on screen only: My Drivers and
- * exported driver files never hold them, and a saved record that carries them still loads.
+ * The app derives data-quality marks on load. Older driver files that contain dq_calculated or dq_scraper still load.
+ * My Drivers and exported driver records store the source data and values needed to recompute those marks.
  */
 import {readFileSync} from 'node:fs';
 import {describe, it} from 'vitest';

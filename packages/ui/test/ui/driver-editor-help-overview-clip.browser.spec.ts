@@ -1,9 +1,6 @@
 /**
- * T744: help overview clipping. The driver editor's help overview ("Blue dot" is its next-to-last
- * paragraph) was cut off at the bottom of the dialog, mid-sentence, with no scrollbar. The dialog keeps its size,
- * and the help sheet keeps 680 px and scrolls rather than lose explanations. So every help sheet
- * lies inside the window (it may reach past the editor, which keeps its size), the overview fits whole in 1880 x 1000 and 1280 x 720, and
- * a sheet that must scroll says "More below" at its foot until its end is reached.
+ * The help sheet fits within the viewport at 1880 × 1000 and 1280 × 720 while the editor keeps its size.
+ * Sheets that need scrolling show “More below” until the reader reaches the end.
  */
 import {expect, openAProject, test} from '../fixtures.js';
 import {DESKTOP_SURFACES, DesktopRoute, type DesktopSurface} from '../fixtures/desktopSurfaceManifest.js';

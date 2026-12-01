@@ -65,7 +65,54 @@ canvas { display:block; width:100%; height:100% }
 .drv-issues.is-error .drv-warn-x { border-color:var(--bad); color:var(--bad) }
 .drv-warn-x:hover { background:var(--acc2); color:var(--bg) }
 .drv-issues.is-error .drv-warn-x:hover { background:var(--bad); color:var(--bg) }
-.flash { position:fixed; top:50%; left:50%; transform:translate(-50%,-50%); background:#fff; color:var(--fg); border:2px solid var(--acc); font-weight:600; padding:14px 28px; border-radius:8px; font-size:15px; box-shadow:0 4px 20px rgba(0,0,0,.25); z-index:80; transition:opacity .4s; pointer-events:none ; white-space:pre-line; box-sizing:border-box; max-width:calc(100vw - 32px); overflow-wrap:anywhere }
+.flash {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(36rem, calc(100vw - 32px));
+  padding: 4px 8px 4px 14px;
+  background: var(--panel);
+  color: var(--fg);
+  border: 2px solid var(--acc);
+  border-radius: 8px;
+  font-size: 15px;
+  font-weight: 600;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, .25);
+  z-index: 80;
+  pointer-events: none;
+}
+.flash-message {
+  display: block;
+  flex: 1;
+  min-width: 0;
+  max-height: 3.9em;
+  line-height: 1.3;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  pointer-events: auto;
+}
+.flash-dismiss {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid currentColor;
+  border-radius: 5px;
+  background: transparent;
+  color: inherit;
+  font-size: 22px;
+  line-height: 1;
+  pointer-events: auto;
+}
+.flash-dismiss::before { content: '×'; }
 fieldset { border:1px solid var(--line); border-radius:6px; margin:0 0 10px; padding:8px 10px }
 legend { color:var(--acc); font-weight:600; font-size:11px; text-transform:uppercase; letter-spacing:.5px; padding:0 4px }
 /* A box type OpenISD has not finished (`IMPLEMENTED_BOX_TYPES`): dim grey, still selectable. */
