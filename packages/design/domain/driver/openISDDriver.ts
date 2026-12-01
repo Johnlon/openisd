@@ -277,6 +277,19 @@ export abstract class OpenISDDriver extends OpenISDDevice {
      *  scale Vas. The stated Fs, Vas and Qts (`#sealedFeed`) while the chart's figures cannot be formed; null while those are not
      *  stated either. `air` is the project's. */
     chartSealedFeed(load: DriveLoad, losses: SealedBoxLosses, air: Air, winisdWay: boolean): Omit<SealedParams, 'Vb'> | null {
+        const {Fs_hz, Vas_m3, Qes, Qms} = this.specs;
+        const Re = this.specs.solverParams().Re_terminal_ohm;
+        const Fs = Fs_hz.value, Vas = Vas_m3.value, qes = Qes.value, qms = Qms.value, re = Re.value;
+        if (Fs !== null && Vas !== null && qes !== null && qms !== null && re !== null) {
+            const loadedQts = this.engine.driver.heatedSourceLoadedQts(
+                qms, qes, re, load.Rs_ohm, load.alfaVC_per_K, load.vcTempRise_K, this.specs.Qts.value ?? NaN);
+            if (loadedQts !== null) {
+                return {
+                    Fs, Vas: this.engine.sealed.arrayVas(Vas, load.nDrivers, load.loading), Qts: loadedQts,
+                    Ql: losses.Ql, Qa: losses.Qa,
+                };
+            }
+        }
         const figures = this.chartResonanceFigures(winisdWay, air);
         if (figures === null) return this.#sealedFeed(load, losses);
         const Qts = this.engine.driver.heatedSourceLoadedQts(
