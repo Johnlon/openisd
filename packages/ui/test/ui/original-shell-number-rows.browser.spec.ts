@@ -1,4 +1,4 @@
-import {clearWithKeyboard} from '../fixtures/numField.js';
+import {clearWithKeyboard, fillAndBlur} from '../fixtures/numField.js';
 import type {Locator, Page} from '@playwright/test';
 import {expect, openAProject, setFocusedBoxType, test} from '../fixtures.js';
 
@@ -46,6 +46,22 @@ test.describe('Signal Generator Hz', () => {
     await box.focus();
     await box.press('Escape');
     await expect(box).toHaveValue(before);
+  });
+
+  test('a generator frequency below the playback floor stays saved and reports the working frequency', async ({appPage: page}) => {
+    const box = row(page).locator('input');
+    const before = await box.inputValue();
+    await fillAndBlur(box, '5');
+    await expect(box).toHaveClass(/inp-bad/);
+    await expect(page.locator('.gwarn').first()).toHaveAttribute('title', /generator is set to 5 Hz and plays at 20 Hz/);
+    await page.reload();
+    expect(Number(await box.inputValue())).toBe(5);
+    await expect(box).toHaveClass(/inp-bad/);
+    await page.locator('button.problems-button:visible').click();
+    const problem = page.getByRole('dialog', {name: 'Project problems'}).locator('li', {hasText: /generator is set to 5 Hz/});
+    await problem.getByRole('button', {name: 'Go to'}).click();
+    await expect(box).toBeFocused();
+    await fillAndBlur(box, before);
   });
 
   for (const [width, height] of [[1880, 1000], [1280, 800]] as const) {

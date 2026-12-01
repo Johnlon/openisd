@@ -222,7 +222,7 @@ describe('the driver count, series resistance, box tunings, port lengths, losses
     expectCharts(project);
   });
 
-  it('a vented port length entered as -0.05 m opens with the length worked out from the tuning', () => {
+  it('a vented port length entered as -0.05 m stays entered and the charts use the saved tuning', () => {
     const before = loadProject('vented');
     const Fb = before.box.vented.tuning_goal_hz.value;
     expect(Fb).not.toBeNull();
@@ -230,9 +230,17 @@ describe('the driver count, series resistance, box tunings, port lengths, losses
       chamber: {...r.box.vented.chamber, tuning_goal_hz: {state: 'E', value: Fb ?? 0}},
       vent: {...r.box.vented.vent, length_m: {state: 'E', value: -0.05}},
     }}})));
-    // The project file reader's own repair (`repaired`) already drops a negative entry; the load
-    // repair pass is the same rule for a record that reaches it another way (a stored session).
-    expect(project.box.vented.vent.length_m.value).toBe(before.box.vented.vent.length_m.value);
+    const {vent, tuning_goal_hz: tuning} = project.box.vented;
+    expect(vent.length_m.value).toBe(-0.05);
+    expect(vent.length_m.entered).toBe(true);
+    expect(vent.length_m.dq).toContainEqual(expect.objectContaining({kind: 'result-refused', target: 'length_m'}));
+    expect(tuning.value).toBe(Fb);
+    expect(tuning.entered).toBe(true);
+    const plan = project.sweepPlan(DEFAULT_GRID);
+    if (plan.kind !== 'ready') throw new Error('The sweep should use the saved tuning');
+    expect(plan.job.sweep.Fb).toBe(Fb);
+    expect(plan.job.sweep.Leff).toBeCloseTo(before.box.vented.vent.effectiveLength_m() ?? NaN, 9);
+    expect(plan.job.issues).toContainEqual(expect.objectContaining({kind: 'approximate-charts', target: 'Fb'}));
     expectCharts(project);
   });
 

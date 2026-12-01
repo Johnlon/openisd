@@ -1,6 +1,7 @@
+import {pasteNumber} from '../fixtures/numField.js';
 import {expect, focusedIsModified, openAMobileProject, test} from '../fixtures.js';
 import {forceMobileSkin} from '../fixtures/mobileSkin.js';
-import type {Page} from '@playwright/test';
+import type {Page, TestInfo} from '@playwright/test';
 
 /**
  * The mobile sheet's Port area rows in the Tune and What-if sheets:
@@ -11,15 +12,22 @@ import type {Page} from '@playwright/test';
  */
 test.use({hasTouch: true, viewport: {width: 390, height: 844}});
 
-async function openSheet(page: Page, type: string, mode: 'tune' | 'whatIf' = 'tune'): Promise<void> {
+async function openSheet(page: Page, type: string, mode: 'tune' | 'whatIf' = 'tune'): Promise<number> {
   await forceMobileSkin(page);
   await page.goto('/');
   await openAMobileProject(page);
   await page.locator('.mob-tab', {hasText: 'Box'}).click();
   await page.locator('#mob-box-type').selectOption(type);
   await page.locator('.mob-tab', {hasText: 'Graph'}).click();
+  const baseline = await problemCount(page);
   await page.getByRole('button', {name: mode === 'tune' ? 'Open Tune' : 'Open What-if'}).click();
   await expect(page.locator('.mob-sheet')).toBeVisible();
+  return baseline;
+}
+
+async function problemCount(page: Page): Promise<number> {
+  const footer = page.locator('button.problems-button:visible');
+  return Number(await footer.getAttribute('data-count'));
 }
 
 const cell = (page: Page, title: string) =>
@@ -76,6 +84,52 @@ test('vented What-if: a tap opens port fields, an edit moves the area, Close ret
 
   await expect(port).toHaveCount(0);
   await expect.poll(async () => Number(await area.inputValue())).toBeGreaterThan(before);
+});
+
+async function enterNegativePortLength(page: Page, mode: 'tune' | 'whatIf', testInfo: TestInfo) {
+  const baseline = await openSheet(page, 'vented', mode);
+  const footer = page.locator('button.problems-button:visible');
+  expect(baseline).toBe(5);
+  await expect(footer).toHaveAttribute('data-count', String(baseline));
+  const before = Number(await footer.getAttribute('data-count'));
+  await cell(page, 'Port area').locator('input').tap();
+  const port = page.getByRole('dialog', {name: 'Port'});
+  const length = port.locator('.ui-field', {hasText: 'Vent length'}).locator('input');
+  expect(Number(await length.inputValue())).toBeGreaterThan(0);
+  await pasteNumber(length, '-1');
+  await length.press('Enter');
+  await expect(length).toHaveValue(/^-1(?:\.0+)?$/);
+  await expect(length).toHaveClass(/dq-root/);
+  await expect(page.locator('.gmsg').first()).toContainText(/negative port length/i);
+  await expect(footer).toHaveAttribute('data-count', String(before + 1));
+  const screenshot = testInfo.outputPath('negtyped.png');
+  await page.screenshot({path: screenshot, fullPage: true});
+  await testInfo.attach('negtyped.png', {path: screenshot, contentType: 'image/png'});
+  await port.getByRole('button', {name: 'Close'}).tap();
+  await footer.click();
+  const list = page.getByRole('dialog', {name: 'Project problems'});
+  const problem = list.locator('li', {hasText: /negative port length/i});
+  await expect(problem).toHaveCount(1);
+  await problem.getByRole('button', {name: 'Go to'}).click();
+  return {baseline, footer, length, port};
+}
+
+test('Tune: the negative port length problem goes to the Box field', async ({page}, testInfo) => {
+  await enterNegativePortLength(page, 'tune', testInfo);
+  const boxLength = page.locator('#mob-vent-vent-length_m');
+  await expect(boxLength).toBeFocused();
+  await expect(boxLength).toHaveValue(/^-1(?:\.0+)?$/);
+});
+
+test('What-if: the negative port length problem reopens the port editor and keeps the edit', async ({page}, testInfo) => {
+  const {baseline, footer, length, port} = await enterNegativePortLength(page, 'whatIf', testInfo);
+  await expect(length).toBeFocused();
+  await expect(length).toHaveValue(/^-1(?:\.0+)?$/);
+  await port.getByRole('button', {name: 'Close'}).tap();
+  await page.getByRole('button', {name: 'Close', exact: true}).tap();
+  await expect(page.locator('.gmsg')).toHaveCount(0);
+  await expect(footer).toHaveAttribute('data-count', String(baseline));
+  expect(await focusedIsModified(page)).toBe(false);
 });
 
 test('port editor: round-to-slot keeps equivalent area and slot edits recalculate length', async ({page}) => {

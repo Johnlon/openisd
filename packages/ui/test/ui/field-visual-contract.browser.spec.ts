@@ -157,7 +157,7 @@ test('PR labels reserve warning space before and after DQ appears', async ({page
     if (!label) throw new Error('Vas label missing');
     return input.getBoundingClientRect().left-label.getBoundingClientRect().left;
   });
-  // The radiator's Sd, Mms, Cms and Rms carry the blue dot of a box the charts read; the label column keeps room for it so it never runs into the warning mark.
+  // The radiator's Sd, Mms, Cms and Rms carry the red dot of a box the charts read; the label column keeps room for it so it never runs into the warning mark.
   expect(shortLabelSpan, 'short PR symbols need only their compact label column, the dot room and one warning slot').toBeLessThanOrEqual(62 + ChartInputs.DESKTOP_DOT_ROOM_PX);
   const wraps = await root.locator('.ui-field > label').evaluateAll(labels => labels.filter(label => {
     const range=document.createRange();range.selectNodeContents(label);

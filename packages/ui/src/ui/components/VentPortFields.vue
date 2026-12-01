@@ -41,7 +41,7 @@ const VENT_COUNT_OPTIONS = NumberField.VENT_COUNT.countOptions();
     <UIField class="mob-ui-field" :title="VENT_GEOMETRY_TIP" :field="NumberField.VENT_H_CM" :cell="port.height" stepper />
   </template>
   <UIField v-else class="mob-ui-field" :title="VENT_GEOMETRY_TIP" :field="NumberField.VENT_D_CM" :cell="port.diameter" stepper />
-  <UIField class="mob-ui-field" :field="NumberField.VENT_L_CM" :cell="port.length" stepper />
+  <UIField class="mob-ui-field" input-id="mob-sheet-vent-length" :field="NumberField.VENT_L_CM" :cell="port.length" stepper />
 </template>
 
 <style scoped>

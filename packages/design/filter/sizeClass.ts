@@ -1,9 +1,10 @@
 /**
  * THE SIZE SEARCH VOCABULARY: the nominal driver sizes the library can be filtered by, and the
- * class a driver falls in when its maker prints no nominal size.
+ * class a driver falls in: the one nearest the nominal size its maker prints, or, only where none
+ * is printed, one worked out from Sd.
  *
  * A size class worked out from Sd is a SEARCH KEY and nothing else (search only). It is calculated, never stored in a driver record and never shown as a datasheet
- * value or as the maker's nominal size: every place that shows one says `derivedLabel`.
+ * value or as the maker's nominal size: every place that shows one says "from Sd" (`DriverSize.label`).
  *
  * Members are singletons: compare with `===`. `value` is the serialised form that crosses into the
  * reactive store and the index row; a member itself is never stored.
@@ -15,6 +16,38 @@
  *  every miss is one class off, among sizes of 5 inch and below where makers use many half-sizes. */
 const DD_OVER_NOMINAL = 0.8333;
 const CM_PER_INCH = 2.54;
+const MM_PER_INCH = 25.4;
+
+/** A unit the size filter and the driver list read in. Size classes are inch sizes; millimetres are their exact
+ *  conversion. */
+export class SizeUnit {
+  private constructor(
+    /** The serialised form. */
+    readonly value: string,
+    /** The heading over the size chips. */
+    readonly heading: string,
+    /** The unit's symbol after a figure. */
+    readonly symbol: string,
+    private readonly perInch: number,
+  ) {}
+
+  static readonly Inches      = new SizeUnit('in', 'Size (inches)', 'in', 1);
+  static readonly Millimetres = new SizeUnit('mm', 'Size (mm)', 'mm', MM_PER_INCH);
+
+  /** The unit a switch goes to. */
+  get other(): SizeUnit { return this === SizeUnit.Inches ? SizeUnit.Millimetres : SizeUnit.Inches; }
+
+  /** The only string to member boundary; null for a value no unit has. */
+  static parse(raw: string): SizeUnit | null {
+    return [SizeUnit.Inches, SizeUnit.Millimetres].find(u => u.value === raw) ?? null;
+  }
+
+  /** A length given in inches, written in this unit without the symbol, to at most two decimals. */
+  figure(inches: number): string { return String(Number((inches * this.perInch).toFixed(2))); }
+
+  toString(): string { return this.value; }
+  toJSON(): string { return this.value; }
+}
 
 export class SizeClass {
   private constructor(readonly inches: number) {}
@@ -54,7 +87,17 @@ export class SizeClass {
   static ofSd(Sd_m2: number | null): SizeClass | null {
     if (Sd_m2 === null || !(Sd_m2 > 0) || !Number.isFinite(Sd_m2)) return null;
     const Dd_cm = 2 * Math.sqrt(Sd_m2 / Math.PI) * 100;
-    const nominalIn = Dd_cm / DD_OVER_NOMINAL / CM_PER_INCH;
+    return SizeClass.nearest(Dd_cm / DD_OVER_NOMINAL / CM_PER_INCH);
+  }
+
+  /** The class nearest a printed nominal size (cm), or null when it is not a usable size. */
+  static ofNominal(size_cm: number | null): SizeClass | null {
+    if (size_cm === null || !(size_cm > 0) || !Number.isFinite(size_cm)) return null;
+    return SizeClass.nearest(size_cm / CM_PER_INCH);
+  }
+
+  /** The class nearest `nominalIn` inches by ratio. */
+  private static nearest(nominalIn: number): SizeClass {
     let best = SizeClass.ALL[0];
     for (const c of SizeClass.ALL) {
       if (Math.abs(Math.log(c.inches / nominalIn)) < Math.abs(Math.log(best.inches / nominalIn))) best = c;
@@ -62,22 +105,51 @@ export class SizeClass {
     return best;
   }
 
-  /** How a derived class reads wherever it is shown. Null when the driver has none. */
-  static derivedLabel(inches: number | null): string | null {
-    return inches === null ? null : `≈ ${inches} in (from Sd)`;
-  }
-
-  /** Whether a driver with this derived class passes the chips: every driver when none is on. */
+  /** Whether a driver with this class passes the chips: every driver when none is on. */
   static admits(selected: readonly string[], inches: number | null): boolean {
     return selected.length === 0 || (inches !== null && selected.includes(String(inches)));
   }
 
   /** The "Filters on" words for the chosen classes, smallest first, or null when none is chosen. */
-  static filterLabel(selected: readonly string[]): string | null {
+  static filterLabel(selected: readonly string[], unit: SizeUnit): string | null {
     const chosen = SizeClass.ALL.filter(c => selected.includes(c.value));
-    return chosen.length === 0 ? null : `Size ≈ ${chosen.map(c => c.value).join(' or ')} in (from Sd)`;
+    return chosen.length === 0 ? null : `Size ${chosen.map(c => unit.figure(c.inches)).join(' or ')} ${unit.symbol}`;
   }
 
   toString(): string { return this.value; }
   toJSON(): string { return this.value; }
+}
+
+/** One driver's size as the library searches and shows it: the maker's printed nominal size where there is one, and
+ *  the class worked out from Sd. */
+export class DriverSize {
+  private constructor(
+    /** The chip the driver answers to: from the printed size, else from Sd. */
+    readonly sizeClass: SizeClass,
+    private readonly printed_cm: number | null,
+    private readonly fromSd: SizeClass | null,
+  ) {}
+
+  /** From the printed nominal size (cm) and the class worked out from Sd (inches); null when neither gives a size. */
+  static of(printed_cm: number | null, fromSd_in: number | null): DriverSize | null {
+    const printed = SizeClass.ofNominal(printed_cm);
+    const fromSd = SizeClass.ALL.find(c => c.inches === fromSd_in) ?? null;
+    const sizeClass = printed ?? fromSd;
+    return sizeClass === null ? null : new DriverSize(sizeClass, printed === null ? null : printed_cm, fromSd);
+  }
+
+  /** How the size reads in the list: the printed size, then the class from Sd, each saying which it is. */
+  label(unit: SizeUnit): string {
+    const parts: string[] = [];
+    if (this.printed_cm !== null) parts.push(`${unit.figure(this.printed_cm / CM_PER_INCH)} ${unit.symbol} (maker's size)`);
+    if (this.fromSd !== null) parts.push(`≈ ${unit.figure(this.fromSd.inches)} ${unit.symbol} (from Sd)`);
+    return parts.join(' · ');
+  }
+
+  /** What the list says the label is. */
+  get title(): string {
+    if (this.printed_cm === null) return 'The maker prints no nominal size. This class is worked out from Sd, for searching.';
+    if (this.fromSd === null) return "The maker's printed nominal size.";
+    return "The maker's printed nominal size, then the size class worked out from Sd. Searching uses the maker's size.";
+  }
 }

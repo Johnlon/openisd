@@ -56,6 +56,7 @@ import {nonFiniteResult, type NonFiniteResultIssue} from '../../calculatedResult
 export type SweepIssue =
   | DriverIssue | DriverCircuitIssue | AirIssue | BoxParamsIssue | SweepSettingIssue
   | VentIssue | PrIssue | SignalIssue | ApproximateLossIssue
+  | Extract<CalculationIssue<'filters' | 'numeric-entry'>, {kind: 'approximate-charts'}>
   | NonFiniteResultIssue<keyof SweepResult | `maxCurves:${keyof MaxCurvesResult}`>;
 
 /** A stated box loss (leakage, absorption, port or interchamber), port tuning, intra-port length, radiator count or

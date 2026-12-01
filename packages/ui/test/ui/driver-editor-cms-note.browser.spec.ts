@@ -2,14 +2,14 @@
  * An inconsistent Cms and Vas pair from the Tang Band W5-1138SMF is
  * explained, in the driver editor opened inside a project, by one plain sentence naming the boxes that disagree and what the maths
  * gives. The raw names of its inputs (roo_kg_per_m3, c_m_per_s) do not appear. A typed value is kept, and every box in the set is marked.
- * A blue dot beside each label shows which values the charts use.
+ * A red dot beside each label shows which values the charts use.
  */
 import {COMPLETE_DRIVER_PROJECT_OWPR, editorTab, expect, openAMobileProject, openAProject, test} from '../fixtures.js';
 import {forceMobileSkin} from '../fixtures/mobileSkin.js';
 import {ensureSampleProject} from '../fixtures/sampleProject.js';
 import {boxLooks, boxesChangedByAccent, drawnDots} from '../fixtures/engineDot.js';
 import type {DrawnDot} from '../fixtures/engineDot.js';
-import {ChartInputs} from '@openisd/design/fields';
+import {ChartInputs, ToggleField} from '@openisd/design/fields';
 
 ensureSampleProject();
 
@@ -77,7 +77,7 @@ function expectDotsDrawn(dots: readonly DrawnDot[], labels: readonly string[]): 
   }
 }
 
-test('the boxes the charts read carry the blue dot by their label, the others do not, and no box changes size or type', async ({page}) => {
+test('the boxes the charts read carry the red dot by their label, the others do not, and no box changes size or type', async ({page}) => {
   await openW5Parameters(page);
   expectDotsDrawn(await drawnDots(page, '.de-modal'), SEVEN);
   const looks = await boxLooks(page.locator('.de-modal .de-fld input'));
@@ -87,7 +87,7 @@ test('the boxes the charts read carry the blue dot by their label, the others do
   expect(plainLabels).toEqual(['none']);
 });
 
-test('on the phone the seven editor boxes and the Driver tab\'s Re carry the blue dot, and no box changes size or type', async ({page}) => {
+test('on the phone the seven editor boxes and the Driver tab\'s Re carry the red dot, and no box changes size or type', async ({page}) => {
   await page.setViewportSize({width: 374, height: 705});
   await forceMobileSkin(page);
   await page.goto('/');
@@ -103,4 +103,17 @@ test('on the phone the seven editor boxes and the Driver tab\'s Re carry the blu
   expect(boxesChangedByAccent(looks)).toEqual([]);
   const spacing = await page.locator('.de-modal input, .de-modal label').evaluateAll(els => [...new Set(els.map(el => getComputedStyle(el).letterSpacing))]);
   expect(spacing).toEqual(['normal']);
+});
+
+test('with the WinISD chart switch ticked the dots move to the boxes the charts then read', async ({page}) => {
+  await page.goto('/');
+  await openAProject(page, COMPLETE_DRIVER_PROJECT_OWPR);
+  await page.locator('.project-nav li', {hasText: 'Advanced'}).click();
+  await page.getByLabel(ToggleField.ADV_WINISDCHARTFROMFSVASQMS.label).check();
+  await page.locator('.project-nav li', {hasText: 'Driver'}).click();
+  await page.locator('.edit-btn', {hasText: 'Edit'}).click();
+  await page.getByRole('button', {name: 'Parameters', exact: true}).click();
+  const dots = await drawnDots(page, '.de-modal');
+  expect(dots.map(d => d.label).sort()).toEqual(['Fs', 'Le', 'Qes', 'Qms', 'Re', 'Sd', 'Vas']);
+  expectDotsDrawn(dots, ['Fs', 'Le', 'Qes', 'Qms', 'Re', 'Sd', 'Vas']);
 });

@@ -194,23 +194,24 @@ describe('OriginalWhatIf-hooks', () => {
     expect(cleared.value).not.toBeNull();
   });
 
-  it('refuses negative and zero Mms and negative resistance, keeping the previous What-if values', async () => {
+  it('keeps negative and zero Mms and negative resistance as entered in What-if', async () => {
     const project = createProject();
     project.driver.specs.Re_ohm.set(5);
     project.save();
     const api = await renderHook(project);
-    api.enterField('Mms_kg', 0.04);
     const fs = api.cellVal('Fs_hz');
-    const rms = api.cellVal('Rms_kg_per_s');
+    api.enterField('Mms_kg', 0.04);
+    expect(api.cellVal('Fs_hz')).not.toBe(fs);
 
     api.enterField('Mms_kg', -0.005);
-    expect(api.cellVal('Mms_kg')).toBe(0.04);
+    expect(api.cellVal('Mms_kg')).toBe(-0.005);
     api.specCell('Mms_kg').set(0);
-    expect(api.cellVal('Mms_kg')).toBe(0.04);
+    expect(api.cellVal('Mms_kg')).toBe(0);
     api.specCell('Re_ohm').set(-1);
-    expect(api.cellVal('Re_ohm')).toBe(5);
+    expect(api.cellVal('Re_ohm')).toBe(-1);
     api.specCell('Rms_kg_per_s').set(-1);
-    expect(api.cellVal('Rms_kg_per_s')).toBe(rms);
+    expect(api.cellVal('Rms_kg_per_s')).toBe(-1);
+    expect(api.specField('Mms_kg').dq.length).toBeGreaterThan(0);
     expect(api.cellVal('Fs_hz')).toBe(fs);
     expect(project.isModified()).toBe(false);
   });
@@ -235,6 +236,9 @@ describe('OriginalWhatIf-hooks', () => {
     const solved = api.specField('Qms').value;
     expect(solved).not.toBeNull();
 
+    api.enterField('Qes', 0);
+    expect(api.specField('Qes').value).toBe(0);
+    expect(api.specField('Qes').dq).not.toHaveLength(0);
     api.enterField('Qes', 0.55);
     expect(api.specField('Qms').value).toBeCloseTo(solved!, 6);
     expect(api.specField('Qts').value).toBeCloseTo(0.55 * solved! / (0.55 + solved!), 6);

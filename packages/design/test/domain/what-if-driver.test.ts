@@ -1,6 +1,6 @@
 /**
- * What-if edits update dependent fields and recompute charts from the edited values.
- * Closing What-if restores the project's values.
+ * What-if edits update dependent fields and recompute charts from the edited values. Disagreement marks remain
+ * when the figures disagree, and closing What-if restores the project's values.
  */
 import {describe, expect, it} from 'vitest';
 import {createEngine} from '@openisd/design/engine';
@@ -25,14 +25,15 @@ const anyMark = (p: ReturnType<typeof whatIf>): boolean =>
   p.driver.issues().some(issue => issue.kind === 'inconsistent-inputs');
 
 describe('QO535 What-if, driver figures', () => {
-  it('opening the What-if on a driver whose stated figures disagree shows no mark, before anything is typed', () => {
+  it('opening the What-if on a driver whose stated figures disagree keeps its marks, before anything is typed', () => {
     const engine = createEngine();
     const project = new ProjectBuilder(driverFromSpec(engine, {...E150HE_44, Mms_kg: 0.035}), engine).sealed().volume_m3(0.012).build();
     expect(anyMark(project)).toBe(true);
     project.beginWhatIf();
-    expect(anyMark(project)).toBe(false);
-    expect(project.driver.specs.Fs_hz.dq.length).toBe(0);
-    expect(project.driver.specs.Mms_kg.dq.length).toBe(0);
+    expect(anyMark(project)).toBe(true);
+    for (const cell of [project.driver.specs.Fs_hz, project.driver.specs.Mms_kg]) {
+      expect(cell.dq).toEqual(expect.arrayContaining([expect.objectContaining({kind: 'inconsistent-inputs'})]));
+    }
     project.cancelWhatIf();
     expect(anyMark(project)).toBe(true);
   });

@@ -44,7 +44,7 @@ describe('OriginalShell-hooks', () => {
     app.provide(APP_LOGIC, logic);
     app.provide(FOCUSED_PROJECT, computed(() => project));
     app.provide(SplashModalKey, {
-      open: computed(() => false), driverCount: ref(null), passiveRadiatorCount: ref(null), versions: ref(null), aboutLabel: computed(() => 'About OpenISD'),
+      open: computed(() => false), driverCount: ref(null), passiveRadiatorCount: ref(null), versions: ref(null), bannerVersion: computed(() => ''), aboutLabel: computed(() => 'About OpenISD'),
       dismiss: () => undefined, show: () => undefined,
     });
     provideCloudSync(app, null, createCloudUiStore(createMemoryStorage()));
@@ -82,7 +82,7 @@ describe('OriginalShell-hooks', () => {
     app.provide(APP_LOGIC, logic);
     app.provide(FOCUSED_PROJECT, computed(() => project));
     app.provide(SplashModalKey, {
-      open: computed(() => false), driverCount: ref(null), passiveRadiatorCount: ref(null), versions: ref(null), aboutLabel: computed(() => 'About OpenISD'),
+      open: computed(() => false), driverCount: ref(null), passiveRadiatorCount: ref(null), versions: ref(null), bannerVersion: computed(() => ''), aboutLabel: computed(() => 'About OpenISD'),
       dismiss: () => undefined, show: () => undefined,
     });
     provideCloudSync(app, null, createCloudUiStore(createMemoryStorage()));
@@ -330,7 +330,7 @@ describe('OriginalShell-hooks', () => {
     const noProjectFocused = (): OpenISDProject => { throw new Error('no project is focused'); };
     app.provide(FOCUSED_PROJECT, computed(() => noProjectFocused()));
     app.provide(SplashModalKey, {
-      open: computed(() => false), driverCount: ref(null), passiveRadiatorCount: ref(null), versions: ref(null), aboutLabel: computed(() => 'About OpenISD'),
+      open: computed(() => false), driverCount: ref(null), passiveRadiatorCount: ref(null), versions: ref(null), bannerVersion: computed(() => ''), aboutLabel: computed(() => 'About OpenISD'),
       dismiss: () => undefined, show: () => undefined,
     });
     provideCloudSync(app, null, createCloudUiStore(createMemoryStorage()));
@@ -343,7 +343,7 @@ describe('OriginalShell-hooks', () => {
       app.provide(APP_LOGIC, testAppLogic());
       app.provide(FOCUSED_PROJECT, computed(() => project));
       app.provide(SplashModalKey, {
-        open: computed(() => false), driverCount: ref(null), passiveRadiatorCount: ref(null), versions: ref(null), aboutLabel: computed(() => 'About OpenISD'),
+        open: computed(() => false), driverCount: ref(null), passiveRadiatorCount: ref(null), versions: ref(null), bannerVersion: computed(() => ''), aboutLabel: computed(() => 'About OpenISD'),
         dismiss: () => undefined, show: () => undefined,
       });
       provideCloudSync(app, null, createCloudUiStore(createMemoryStorage()));

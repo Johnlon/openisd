@@ -27,9 +27,11 @@ describe('Peaking 2nd order highpass Peak mag limit', () => {
     expect(NumberField.FILTER_GAIN_DB.minimumReason).toBeUndefined();
   });
 
-  it('a typed Gpk below 0 dB is stored as 0 dB', () => {
+  it('stores and explains a typed Gpk below 0 dB', () => {
     const base: PeakHighpassFilter = {type: 'peakHighpass', enabled: true, fpk: 50, gainPk: 6};
-    expect(engine.filters.editPeakHighpass(base, {gainPk: -6}).gainPk).toBe(0);
+    const entered = engine.filters.editPeakHighpass(base, {gainPk: -6});
+    expect(entered.gainPk).toBe(-6);
+    expect(engine.filters.issue(entered)?.text).toContain('-6 dB');
   });
 
   it('a negative Gpk loaded from a file is kept when another value is edited', () => {

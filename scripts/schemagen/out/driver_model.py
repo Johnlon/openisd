@@ -57,6 +57,9 @@ DriverRolesFieldValue2 = Annotated[DriverRolesFieldValue, BeforeValidator(_union
 class DriverRolesField(Strict):
     value: DriverRolesFieldValue2
 
+class RootNominalSizeCm(Strict):
+    value: Number
+
 class RootDataSourcesValue(Strict):
     manufacturer_datasheet: str = None
     manufacturer_product_page: str = None
@@ -338,6 +341,7 @@ class Root(Strict):
     sku: RootUuid
     driver_type: DriverRolesField
     series: RootUuid = None
+    nominal_size_cm: RootNominalSizeCm = None
     data_sources: RootDataSources
     product_image: RootUuid = None
     description: RootUuid = None

@@ -16,7 +16,7 @@ const STATED: ReadonlyArray<readonly [string, RegExp]> = [
   ['Rms', /^0\.80?/],
   ['Hc', /^19(\.0+)?$/],
   ['Hg', /^6(\.0+)?$/],
-  ['Voice Coil Dia (Vcd)', /^45\.5/],
+  ['Voice Coil Diameter', /^45\.5/],
   ['Driver Weight', /^2\.74/],
 ];
 

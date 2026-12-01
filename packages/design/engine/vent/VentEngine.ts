@@ -7,7 +7,7 @@
 import type {Air, AirWorkingName} from '../air.js';
 import {END_CORRECTION, airCompliance} from '../air.js';
 import type {VentSolverParams} from '../solverTypes.js';
-import {isPositiveGeometry, missingDependencies, targetUnreachable, tuningGoalIssue} from '../consistency.js';
+import {isPositiveGeometry, missingDependencies, resultRefused, targetUnreachable, tuningGoalIssue} from '../consistency.js';
 import type {CalculationIssue, TargetUnreachableIssue} from '../consistency.js';
 
 export type VentQuantityName = keyof VentSolverParams | AirWorkingName;
@@ -101,12 +101,16 @@ export class VentEngineImpl implements VentEngine {
 
     const geometryComplete = isPositiveGeometry(Vb) && isPositiveGeometry(area);
     const missingGeometry = VENT_GEOMETRY.filter(f => !isPositiveGeometry(params[f].value));
+    const tuningEntered = params.tuning_goal_hz.entered;
+    const negativeLength = length !== null && Number.isFinite(length) && length < 0;
 
     if (tuning != null && !params.length_m.entered) {
       if (geometryComplete && tuning > 0) {
         const L = this.lengthForTuning(Vb, tuning, area, count, air, endCorrection);
         if (L >= 0) {
           params.length_m.setCalculated(L);
+          if (L === 0) issues.push(resultRefused('length_m',
+            'Zero port length: a tuned port must be longer than 0 m. Lower the tuning or change the box or port dimensions.'));
         } else {
           params.length_m.setNotAvailable();
           issues.push(targetUnreachable('length_m',
@@ -122,7 +126,17 @@ export class VentEngineImpl implements VentEngine {
           [{ formula: 'length_m from tuning_goal_hz + Vb_m3 + area_m2 (Helmholtz)',
             required: ['tuning_goal_hz', ...VENT_GEOMETRY], missing: missingGeometry }]));
       }
-    } else if (length != null && !params.tuning_goal_hz.entered) {
+    } else if (length != null && (!tuningEntered || (params.length_m.entered && negativeLength))) {
+      if (negativeLength) {
+        // Keep an entered tuning or a usable saved calculated tuning for the working port.
+        if (!tuningEntered && !(tuning !== null && Number.isFinite(tuning) && tuning > 0)) {
+          params.tuning_goal_hz.setNotAvailable();
+        }
+        issues.push({kind: 'result-refused', target: 'length_m',
+          fields: tuningEntered ? ['length_m'] : ['length_m', 'tuning_goal_hz'],
+          text: `Negative port length: ${length} m. Enter a port length greater than zero.`});
+        return issues;
+      }
       const tuningFromLength = geometryComplete ? this.tuningFromLength(Vb, length, area, count, air, endCorrection) : null;
       if (tuningFromLength !== null && !(length >= 0 && Number.isFinite(tuningFromLength))) {
         // A negative length: the effective length can go below zero and the tuning's square root is NaN.

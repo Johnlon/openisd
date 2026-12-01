@@ -1,6 +1,6 @@
 # Releases
 
-Newest first. `scripts/release.sh` adds a row when it promotes a snapshot. Dates are UTC.
+Newest first. Each promoted snapshot adds a row. Dates are UTC.
 
 | Version | Stamp | Date | Commit | Hosted | GitHub | Notes |
 |---|---|---|---|---|---|---|

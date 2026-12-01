@@ -50,7 +50,7 @@ function allowedRange(b: EntryBounds): string {
   return max === undefined ? `a value of at least ${b.show(lo.value)}${u}` : `a value between ${b.show(lo.value)} and ${b.show(max)}${u}`;
 }
 
-/** '' when `entry` may be stored; otherwise what is wrong and what to enter instead. */
+/** '' when the number is in range; otherwise an explanation of the entry problem. */
 export function entryRefusal(b: EntryBounds, entry: Entry): string {
   const problem = entry.kind === 'number' ? numberEntryProblem(b.floor, b, entry.si) : 'not-a-number';
   if (problem === null) return '';

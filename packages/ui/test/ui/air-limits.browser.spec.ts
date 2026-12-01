@@ -87,8 +87,8 @@ async function expectInside(page: Page, el: Locator): Promise<void> {
   expect(await el.evaluate(e => e.scrollWidth <= e.clientWidth + 1 && e.scrollHeight <= e.clientHeight + 1)).toBe(true);
 }
 
-/** Types `text`; the box stays red with the ⚠ note `note`, shown whole, and nothing is stored. */
-async function expectRefused(page: Page, field: Locator, text: string, note: RegExp, picture: string): Promise<void> {
+/** Types `text`; it is stored as typed, and the box stays red with the ⚠ note `note`, shown whole, also after leaving it again. */
+async function expectKeptAndFlagged(page: Page, field: Locator, text: string, note: RegExp, picture: string): Promise<void> {
   const input = field.locator('input').first();
   await fillAndBlur(input, text);
   await expect(input).toHaveValue(text);
@@ -103,8 +103,9 @@ async function expectRefused(page: Page, field: Locator, text: string, note: Reg
   await mark.click();
   await expect(shown).toHaveCount(0);
   await input.focus();
-  await input.press('Escape');
-  await expect(input).not.toHaveClass(/inp-bad/);
+  await input.blur();
+  await expect(input).toHaveValue(new RegExp(`^${text}(\\.0+)?$`));
+  await expect(input).toHaveClass(/inp-bad/);
 }
 
 /** Types `text`; it is stored and the box carries the ⚠ warning `warning`, shown whole in an amber
@@ -130,18 +131,16 @@ async function expectWarned(page: Page, field: Locator, text: string, warning: s
 }
 
 for (const shell of ['desktop', 'phone'] as const) {
-  test(`${shell}: humidity above 100 % or below 0 %, and a temperature of 0 K or below, are refused with a note`, async ({page}, testInfo) => {
+  test(`${shell}: humidity above 100 % or below 0 %, and a temperature of 0 K or below, are kept as typed and flagged with a note`, async ({page}, testInfo) => {
     await open(page, shell, SAMPLE_PROJECT_OWPR);
     await expect(openingMessage(page, shell)).toBeHidden();
     await openAdvanced(page, shell);
     const humidity = row(page, shell, 'Relative humidity');
     await expect(humidity).toBeVisible();
-    const before = await humidity.locator('input').first().inputValue();
-    await expectRefused(page, humidity, '101', HUMIDITY_NOTE_ABOVE, testInfo.outputPath(`${shell}-humidity-101-refused.png`));
-    await expectRefused(page, humidity, '-5', HUMIDITY_NOTE_BELOW, testInfo.outputPath(`${shell}-humidity-minus5-refused.png`));
-    await expect(humidity.locator('input').first(), 'nothing was stored').toHaveValue(before);
+    await expectKeptAndFlagged(page, humidity, '101', HUMIDITY_NOTE_ABOVE, testInfo.outputPath(`${shell}-humidity-101-kept.png`));
+    await expectKeptAndFlagged(page, humidity, '-5', HUMIDITY_NOTE_BELOW, testInfo.outputPath(`${shell}-humidity-minus5-kept.png`));
     const temperature = row(page, shell, 'Temperature');
-    await expectRefused(page, temperature, '0', TEMPERATURE_NOTE, testInfo.outputPath(`${shell}-temperature-0K-refused.png`));
+    await expectKeptAndFlagged(page, temperature, '0', TEMPERATURE_NOTE, testInfo.outputPath(`${shell}-temperature-0K-kept.png`));
   });
 
   test(`${shell}: an air pressure of 5000 Pa and a temperature of 400 K are kept with a warning naming the normal band`, async ({page}, testInfo) => {

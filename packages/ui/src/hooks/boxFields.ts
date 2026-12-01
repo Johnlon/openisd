@@ -10,7 +10,7 @@ import {computed, ref, watch} from 'vue';
 import type {BoxLossGroup, LossChamber, OpenISDProject} from '@openisd/design';
 import type {BoxType} from '@openisd/design/engine';
 import {BOX_TYPE_OPTIONS} from '@openisd/design/fields';
-import {dqOfCell, type DqReadout} from '../logic/cellDataQuality.js';
+import {dqOfCell, marksOfCell, type DqReadout, type FieldMarks} from '../logic/cellDataQuality.js';
 
 // ---- Sealed / PR readouts (unit-testable, real domain) ------------------------
 // The fix this slice exists for: reading `project.value` ALONE does not invalidate these
@@ -49,7 +49,7 @@ export function createSealedReadouts({ project, selectedBox, projectChanged: cha
   const prAddedMassDq = computed(() => { void changed.value; const f = project.value.box.passiveRadiator?.addedMass_kg; return f ? dqOfCell(f) : EMPTY_DQ; });
   const prTuningDq = computed(() => { void changed.value; const f = project.value.box.passiveRadiator?.tuning_goal_hz; return f ? dqOfCell(f) : EMPTY_DQ; });
   const prSystemTuningDq = computed(() => { void changed.value; const f = project.value.box.passiveRadiator?.systemTuning_hz; return f ? dqOfCell(f) : EMPTY_DQ; });
-  const prResonanceMassDq = computed(() => { void changed.value; const f = project.value.box.passiveRadiator?.resonanceWithAddedMass_hz; return f ? dqOfCell(f) : EMPTY_DQ; });
+  const prResonanceMassDq = computed<FieldMarks>(() => { void changed.value; const f = project.value.box.passiveRadiator?.resonanceWithAddedMass_hz; return f ? marksOfCell(f) : {...EMPTY_DQ, warnings: []}; });
   // box.sealed.resonance_hz / q_tc are the domain's own readouts under the selected loss mode:
   // engine.sealedResonance returns {Fsc, Qtc} together, fed the driver's SOLVED Vas and Qts as
   // sourceLoadedQts(Rs) loads it (winisd-parity-goldens.test.ts "Box.Fr" pins that feed) —

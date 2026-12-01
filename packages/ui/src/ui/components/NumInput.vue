@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import {inject, useAttrs} from 'vue';
+import {inject, useAttrs, watch} from 'vue';
 import {useApp} from '../../logic/app.js';
 import {STEPPER_PIN} from '../../logic/stepperPin.js';
 import {DRAG_CLOCK, REAL_DRAG_CLOCK} from '../../logic/dragClock.js';
@@ -7,7 +7,6 @@ import {FIELD_EDIT_MODE} from '../../logic/fieldEditMode.js';
 import {ENTER_CLOSES_KEYBOARD} from '../../logic/enterClosesKeyboard.js';
 import {useRefusalSeen} from '../../hooks/refusalSeen.js';
 import {useNumInput, type NumInputProps} from '../../hooks/NumInput-hooks.js';
-import {RESTORE_REFUSED_ENTRY} from './cellScope.js';
 
 defineOptions({inheritAttrs: false});
 const props = withDefaults(defineProps<NumInputProps>(), {
@@ -25,16 +24,17 @@ const emit = defineEmits<{
   'blur-notify': [value: number | null];
   /** What is wrong with the text in the box and what to enter instead; '' when it is acceptable. */
   refusal: [text: string];
+  problem: [text: string, open: boolean];
 }>();
-const {inputEl, unitEl, increaseEl, decreaseEl, isReadonly, keyboard, display, classes, refusal, helpText, underlineIndex, showStepper, onFocus, onBoxPointer, onBoxPointerUp, onBoxDoubleClick, onKeydown, onGroupKeydown, onKeyup, onBeforeInput, onPaste, onWheel, onInput, onBlur, onStepperPointerDown, onStepperPointerUp, stopRepeat, onStepperLeave, onStepperFocus, onStepperBlur} = useNumInput(props, emit, {
+const {inputEl, unitEl, increaseEl, decreaseEl, isReadonly, keyboard, display, classes, refusal, problem, showingProblemImmediately, helpText, underlineIndex, showStepper, onFocus, onBoxPointer, onBoxPointerUp, onBoxDoubleClick, onKeydown, onGroupKeydown, onKeyup, onBeforeInput, onPaste, onWheel, onInput, onBlur, onStepperPointerDown, onStepperPointerUp, stopRepeat, onStepperLeave, onStepperFocus, onStepperBlur} = useNumInput(props, emit, {
   presentationState: useApp().presentation,
   stepperPin: inject(STEPPER_PIN, null),
   fieldEditMode: inject(FIELD_EDIT_MODE, null),
   dragClock: inject(DRAG_CLOCK, REAL_DRAG_CLOCK),
   attrs: useAttrs(),
   refusalSeen: useRefusalSeen(),
-  restoreRefusedEntry: inject(RESTORE_REFUSED_ENTRY, false),
 });
+watch(problem, text => emit('problem', text, showingProblemImmediately.value), {immediate: true});
 /** In a phone Graph sheet the keyboard's Done key closes the keyboard (logic/enterClosesKeyboard.ts). */
 const enterCloses = inject(ENTER_CLOSES_KEYBOARD, false);
 function closeKeyboardOnEnter(e: KeyboardEvent): void {
@@ -46,7 +46,7 @@ function closeKeyboardOnEnter(e: KeyboardEvent): void {
 <template>
   <span class="num-input-wrap">
     <input ref="inputEl" v-bind="$attrs" :readonly="isReadonly" data-numinput type="text" :inputmode="keyboard" :enterkeyhint="enterCloses ? 'done' : undefined" autocomplete="off" :value="display"
-      :class="classes" :title="refusal !== '' ? refusal : helpText"
+      :class="classes" :title="refusal || problem || helpText"
       @focus="onFocus" @pointerdown="onBoxPointer" @pointerup="onBoxPointerUp" @dblclick="onBoxDoubleClick" @keydown="onKeydown($event); closeKeyboardOnEnter($event)" @keyup="onKeyup" @beforeinput="onBeforeInput" @paste="onPaste" @wheel="onWheel" @input="onInput" @blur="onBlur">
     <span v-if="underlineIndex !== null" class="num-mark-overlay" aria-hidden="true"><span class="num-mark-pre">{{ display.slice(0, underlineIndex) }}</span><span class="num-mark-underline">{{ display.slice(underlineIndex, underlineIndex + 1) }}</span><span class="num-mark-post">{{ display.slice(underlineIndex + 1) }}</span></span>
   </span>
@@ -86,6 +86,13 @@ input.dq-symptom {
 /* A kept value outside its normal band: a warning, not a conflict. Amber like the ⚠ and the
    app's other kept-with-warning notes, never red: red means refused or in conflict (QO953.c14). */
 input.dq-warn { border-color: var(--acc2); }
+input.dq-flag:is([data-dq-severity="note"], [data-dq-severity="caution"]):not(.inp-bad) {
+  border-color: var(--dq-mark);
+  box-shadow: none;
+  background: none;
+}
+input[data-dq-severity="note"] { --dq-mark: #888; }
+input[data-dq-severity="caution"] { --dq-mark: var(--acc2); }
 
 /* Side-by-side (▲ then ▼), not stacked: the dense mobile row has spare width — the empty space
    to the right of a short number — which is exactly what a horizontal pair uses: wide beside, not above, 64px wide, not square. */

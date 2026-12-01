@@ -97,7 +97,6 @@ interface SetupOptions {
   fieldEditMode?: FieldEditMode;
   stepperPin?: StepperPin;
   unitTokens?: PresentationState['ui']['unitTokens'];
-  restoreRefusedEntry?: boolean;
 }
 
 /** An event carrying the given own properties, including read-only ones such as target. */
@@ -177,7 +176,7 @@ function setup(initial: Partial<NumInputProps> = {}, attrs: Record<string, unkno
   });
   const app = renderer.createApp(defineComponent({
     setup() {
-      api = useNumInput(props, emit, {presentationState, stepperPin: options.stepperPin ?? null, fieldEditMode: options.fieldEditMode ?? null, dragClock, attrs, refusalSeen: () => undefined, restoreRefusedEntry: options.restoreRefusedEntry === true});
+      api = useNumInput(props, emit, {presentationState, stepperPin: options.stepperPin ?? null, fieldEditMode: options.fieldEditMode ?? null, dragClock, attrs, refusalSeen: () => undefined});
       return () => null;
     },
   }));
@@ -200,6 +199,39 @@ function setup(initial: Partial<NumInputProps> = {}, attrs: Record<string, unkno
 afterEach(() => vi.unstubAllGlobals());
 
 describe('useNumInput', () => {
+  it('publishes impossible finite values with their precision and flags a loaded value', async () => {
+    const {api, app, input, props, emissions} = setup({modelValue: 50, field: NumberField.ADV_HUMIDITY_PCT});
+    api.onFocus(focusEvent('focus'));
+    input.value = '150.25';
+    api.onInput(eventTargeted('input', input));
+    expect(emissions.at(-1)).toEqual({event: 'update:modelValue', args: [150.25, 0.005]});
+    props.modelValue = 150.25;
+    props.halfWidth = 0.005;
+    api.onBlur(focusEvent('blur'));
+    props.modelValue = -5;
+    await nextTick();
+    expect(Number(api.display.value)).toBe(-5);
+    expect(api.problem.value).toContain('minimum');
+    app.unmount();
+  });
+
+  it('blocks a minus key for dimensions and allows it for signed levels', () => {
+    const positive = setup({modelValue: 0.1, field: NumberField.VENT_L_CM});
+    const minus = keyEvt('keydown', {key: '-', target: positive.input});
+    positive.api.onKeydown(minus);
+    expect(minus.defaultPrevented).toBe(true);
+    const softMinus = beforeInputEvt('beforeinput', {inputType: 'insertText', data: '-'});
+    positive.api.onBeforeInput(softMinus);
+    expect(softMinus.defaultPrevented).toBe(true);
+    expect(positive.api.problem.value).toMatch(/greater than zero/i);
+    positive.app.unmount();
+    const signed = setup({modelValue: 0, field: NumberField.FILTER_GAIN_DB});
+    const signedMinus = keyEvt('keydown', {key: '-', target: signed.input});
+    signed.api.onKeydown(signedMinus);
+    expect(signedMinus.defaultPrevented).toBe(false);
+    signed.app.unmount();
+  });
+
   it('formats and classifies values, empty values and keyboard mode', () => {
     const {api, app, props} = setup({mandatory: true});
     expect(api.display.value).toBe('12.30');
@@ -230,24 +262,40 @@ describe('useNumInput', () => {
     app.unmount();
   });
 
-  it.each(['Enter', 'blur'])('restores a refused What-if entry on %s and keeps its note', async commit => {
-    const {api, app, input, emissions} = setup({modelValue: 0.0266, field: NumberField.MMS_KG}, {}, {restoreRefusedEntry: true});
-    const before = input.value;
+  it.each(['Enter', 'blur'])('keeps a numeric What-if entry flagged on %s', async commit => {
+    const {api, app, input, props, emissions} = setup({modelValue: 0.0266, field: NumberField.MMS_KG});
     api.onFocus(focusEvent('focus'));
     input.value = '-5';
     api.onInput(eventTargeted('input', input));
+    expect(emissions).toContainEqual({event: 'update:modelValue', args: [-0.005, 0.0005]});
+    props.modelValue = -0.005;
     await nextTick();
 
     if (commit === 'Enter') api.onKeydown(keyEvent('keydown', 'Enter', input));
     else api.onBlur(focusEvent('blur'));
 
-    expect(input.value).toBe(before);
-    expect(api.refusal.value).toContain('Mms must be greater than 0');
-    expect(emissions.some(event => event.event === 'update:modelValue')).toBe(false);
+    expect(Number(input.value)).toBe(-5);
+    expect(api.problem.value).toContain('Mms must be greater than 0');
     app.unmount();
   });
 
-  it('preserves the value and precision from before a refused multi-digit entry', () => {
+  it.each(['Enter', 'blur'])('stores and flags negative vent length on %s', async commit => {
+    const {api, app, input, props, emissions} = setup({modelValue: 0.2, field: NumberField.VENT_L_CM});
+    api.onFocus(focusEvent('focus'));
+    input.value = '-1';
+    api.onInput(eventTargeted('input', input));
+    expect(emissions).toContainEqual({event: 'update:modelValue', args: [-0.01, 0.005]});
+    props.modelValue = -0.01;
+    await nextTick();
+    if (commit === 'Enter') api.onKeydown(keyEvent('keydown', 'Enter', input));
+    else api.onBlur(focusEvent('blur'));
+    expect(api.problem.value).toMatch(/length.*minimum/i);
+    expect(Number(api.display.value)).toBe(-1);
+    expect(emissions.filter(event => event.event === 'update:modelValue').every(event => event.args[0] === -0.01)).toBe(true);
+    app.unmount();
+  });
+
+  it('stores the complete out-of-range number and its entered precision after valid prefixes', () => {
     const initial = {modelValue: 0.165, halfWidth: 0.00005, field: NumberField.BASKET_M, min: 0.01, max: 1};
     const {api, app, input, props, emissions} = setup(initial);
     focusIn(api);
@@ -257,26 +305,13 @@ describe('useNumInput', () => {
       const write = emissions.filter(event => event.event === 'update:modelValue').at(-1);
       if (typeof write?.args[0] === 'number') props.modelValue = write.args[0];
     }
-    expect(api.refusal.value).toContain('Basket Diameter');
-    expect(props.modelValue).toBe(initial.modelValue);
+    expect(api.problem.value).toContain('Basket Diameter');
+    expect(props.modelValue).toBe(2.38);
     api.onBlur(focusEvent('blur'));
     const writes = emissions.filter(event => event.event === 'update:modelValue');
-    expect(writes.at(-1)?.args).toEqual([initial.modelValue, initial.halfWidth]);
+    expect(writes.at(-1)?.args).toEqual([2.38, 0.0005]);
     app.unmount();
   });
-
-  it.each([[55, '55000.00'], [0, '0.00'], [-0.01, '-10.00'], [Infinity, 'Infinity'], [-Infinity, '-Infinity']] as const)(
-    'shows a loaded basket of %s m without applying typing limits on focus and blur', (modelValue, text) => {
-      const {api, app, emissions} = setup({modelValue, field: NumberField.BASKET_M, min: 0.01, max: 1});
-      expect(api.display.value).toBe(text);
-      focusIn(api);
-      api.onBlur(focusEvent('blur'));
-      expect(api.display.value).toBe(text);
-      expect(api.refusal.value).toBe('');
-      expect(emissions.some(({event}) => event === 'update:modelValue')).toBe(false);
-      app.unmount();
-    },
-  );
 
   it('has its own one-step undo: Ctrl-Z after a committed edit restores and commits the old value, again swaps back', () => {
     const {api, app, props, input, emissions} = setup({modelValue: 12});
@@ -412,7 +447,7 @@ function editMode(enabled: boolean): FieldEditMode & {attempts: number} {
 }
 
 describe('useNumInput value, unit and focus flow', () => {
-  it('follows the model value and a cycled display unit, and rescales a refused draft', async () => {
+  it('follows the model value and a cycled display unit, including an out-of-range value', async () => {
     const {api, app, props, presentationState, input} = setup({modelValue: 0.0048, field: NumberField.BOX_VB_L, halfWidth: null});
     const before = api.display.value;
     props.modelValue = 0.0096;
@@ -425,11 +460,13 @@ describe('useNumInput value, unit and focus flow', () => {
     focusIn(api);
     input.value = '-5';
     api.onInput(eventTargeted('input', input));
-    expect(api.refusal.value).not.toBe('');
+    expect(api.problem.value).not.toBe('');
+    props.modelValue = NumberField.BOX_VB_L.toSI(-5, NumberField.BOX_VB_L.unitTokenFor(presentationState.ui.unitTokens ?? {}));
     const draft = api.display.value;
     presentationState.ui.unitTokens = {...NumberField.BOX_VB_L.withNextUnit(presentationState.ui.unitTokens ?? {})};
     await nextTick();
     expect(api.display.value).not.toBe(draft);
+    expect(Number(api.display.value)).toBeCloseTo(NumberField.BOX_VB_L.toDisplay(props.modelValue, NumberField.BOX_VB_L.unitTokenFor(presentationState.ui.unitTokens ?? {})), 1);
     app.unmount();
   });
 
@@ -466,7 +503,7 @@ describe('useNumInput value, unit and focus flow', () => {
     await nextTick();
     expect(api.display.value).toBe('3.00');
     focusIn(api);
-    input.value = '-4';
+    input.value = 'not numeric';
     api.onInput(eventTargeted('input', input));
     await nextTick();
     expect(api.refusal.value).not.toBe('');
@@ -474,19 +511,19 @@ describe('useNumInput value, unit and focus flow', () => {
     app.unmount();
   });
 
-  it('refuses an entry out of range, and allowOutOfRange accepts it and a max bounds it', () => {
+  it('writes out-of-range values while the field reports its band', () => {
     const bounded = setup({modelValue: 5, max: 10});
     focusIn(bounded.api);
     bounded.input.value = '11';
     bounded.api.onInput(eventTargeted('input', bounded.input));
-    expect(bounded.api.refusal.value).not.toBe('');
-    expect(bounded.emissions.some(event => event.event === 'update:modelValue')).toBe(false);
+    expect(bounded.api.problem.value).not.toBe('');
+    expect(bounded.emissions.at(-1)).toEqual({event: 'update:modelValue', args: [11, undefined]});
     bounded.app.unmount();
     const open = setup({modelValue: 5, allowOutOfRange: true});
     focusIn(open.api);
     open.input.value = '-7,5';
     open.api.onInput(eventTargeted('input', open.input));
-    expect(open.api.refusal.value).toBe('');
+    expect(open.api.problem.value).toBe('');
     expect(open.emissions.at(-1)?.args[0]).toBe(-7.5);
     open.app.unmount();
   });
@@ -631,13 +668,16 @@ describe('useNumInput value, unit and focus flow', () => {
     app.unmount();
   });
 
-  it('keeps a refused entry on leaving and restores a blank back to the stored value', () => {
-    const {api, app, input, button, emissions} = setup({modelValue: 12.3, field: NumberField.BOX_VB_L});
+  it('keeps a flagged number on leaving and restores a blank back to the stored value', () => {
+    const {api, app, input, button, props, emissions} = setup({modelValue: 12.3, field: NumberField.BOX_VB_L});
     focusIn(api);
     input.value = '-9';
     api.onInput(eventTargeted('input', input));
+    props.modelValue = -0.009;
     api.onBlur(focusEvent('blur', null));
-    expect(emissions.at(-1)?.event).toBe('blur');
+    expect(Number(api.display.value)).toBe(-9);
+    expect(api.problem.value).not.toBe('');
+    expect(emissions.at(-1)).toEqual({event: 'blur-notify', args: [-0.009]});
     app.unmount();
     const blank = setup({modelValue: 12.3});
     focusIn(blank.api);

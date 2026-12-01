@@ -1,8 +1,4 @@
-/**
- * The Driver Editor shows every refused entry, as every other number box does.
- *  - bugs/BUG_20261117_driver-editor-tab-switch-drops-refused-entry.md: a refused entry vanished, unmarked, when another tab was opened.
- * A person types, clicks tabs and presses OK; nothing else is used.
- */
+/** Entered numeric problems survive Driver Editor tab changes and saving. */
 import type {Page} from '@playwright/test';
 import {expect, openAMobileProject, openAProject, test} from '../fixtures.js';
 import {forceMobileSkin} from '../fixtures/mobileSkin.js';
@@ -41,31 +37,37 @@ async function typeInto(page: Page, key: string, text: string): Promise<void> {
 }
 
 for (const viewport of ['desktop', 'phone'] as const) {
-  test.describe(`${viewport} Driver Editor refusals`, () => {
+  test.describe(`${viewport} Driver Editor numeric problems`, () => {
     test.beforeEach(async ({page}) => { await openEditor(page, viewport); });
 
-    test('a refused entry keeps its text and red mark when another tab is opened and the Parameters tab is shown again', async ({page}) => {
+    test('a numeric problem keeps its text and red mark when another tab is opened and the Parameters tab is shown again', async ({page}) => {
       await typeInto(page, 'Qts', '0');
       await expect(box(page, 'Qts')).toHaveClass(/inp-bad/);
 
       await tabButton(page, 'Advanced').click();
       await expect(box(page, 'Qts'), 'the other tab is really hidden, not drawn over this one').toBeHidden();
       await expect(box(page, 'Gloss')).toBeVisible();
-      await expect(tabButton(page, 'Parameters'), 'the tab holding the refused entry says so while it is out of sight').toHaveClass(/de-tab-refused/);
+      await expect(tabButton(page, 'Parameters'), 'the tab holding the flagged entry says so while it is out of sight').toHaveClass(/de-tab-refused/);
       await expect(page.getByRole('button', {name: 'Parameters', exact: true}), 'the warning sign does not change the tab name').toBeVisible();
-      await expect(tabButton(page, 'Parameters')).toHaveAccessibleDescription('holds an entry that was not applied');
+      await expect(tabButton(page, 'Parameters')).toHaveAccessibleDescription('holds a value that needs checking');
       await tabButton(page, 'Parameters').click();
 
-      await expect(box(page, 'Qts')).toHaveValue('0');
+      await expect(box(page, 'Qts')).toHaveValue(/^0(?:\.0+)?$/);
       await expect(box(page, 'Qts')).toHaveClass(/inp-bad/);
       await expect(page.locator('.de-modal .ui-field[data-field-key="Qts"] .ui-field-dq-btn')).toHaveAttribute('title', /Qts must be greater than 0/);
     });
 
-    test('OK with a refused entry still standing says which entry was not applied', async ({page}) => {
+    test('OK applies zero Qts and shows the resulting project problem', async ({page}) => {
       await typeInto(page, 'Qts', '0');
       await tabButton(page, 'Advanced').click();
       await page.locator('.de-footer, .de-btns').getByRole('button', {name: 'OK', exact: true}).click();
-      await expect(page.locator('.flash, [data-testid="flash-strip"]').first()).toContainText(/Not applied: Qts must be greater than 0/);
+      await expect(page.locator('.de-modal')).toBeHidden();
+      const problems = page.locator('button.problems-button:visible');
+      await problems.click();
+      const row = page.getByRole('dialog', {name: 'Project problems'}).locator('li', {hasText: /Qts/}).first();
+      await row.getByRole('button', {name: 'Go to'}).click();
+      await expect(box(page, 'Qts')).toHaveValue(/^0(?:\.0+)?$/);
+      await expect(box(page, 'Qts')).toHaveClass(/inp-bad/);
     });
   });
 }

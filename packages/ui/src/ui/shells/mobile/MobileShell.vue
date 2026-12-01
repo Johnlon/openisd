@@ -5,6 +5,8 @@
 import MobileSaveButton from './MobileSaveButton.vue';
 import MobileTabBar from './MobileTabBar.vue';
 import MobileKeyStrip from './MobileKeyStrip.vue';
+import ProjectProblemsButton from '../../components/ProjectProblemsButton.vue';
+import ProjectProblemsPanel from '../../components/ProjectProblemsPanel.vue';
 import MobileBoxTab from './MobileBoxTab.vue';
 import MobileDriverTab from './MobileDriverTab.vue';
 import MobileSignalTab from './MobileSignalTab.vue';
@@ -38,9 +40,10 @@ const {
   projectOpen, destination, fileInput, openImportedFile, openNewProject, switchToDesktop, useAutomaticSkin, skinIsAutomatic,
   menuOpen, toggleMenu, closeMenu, exportProjectsArchive, openFromDisk, isModified, saveProject, saveAllProjects, anyUnsaved,
   flashMessage, dismissFlash, updateBannerVisible, reloadForUpdate, dismissUpdateBanner, dismissReconnect, revertProject, projectTitle,
-  browseDrivers, optionsOpen, openOptions, about, aboutLabel, goToProject, goToAdvanced, pane, closePane, viewportHeightPx, viewportTopPx, sheetTyping, graphSheetOpen, bannersHeld, pinSpacePx, onContentScroll,
+  browseDrivers, optionsOpen, openOptions, about, aboutLabel, goToProject, goToAdvanced, pane, closePane, viewportHeightPx, viewportTopPx, sheetTyping, problemsButtonShown, graphSheetOpen, bannersHeld, pinSpacePx, onContentScroll,
   contentEl, canScrollUp, canScrollDown,
-  username, appVersion, projectsPaneOpen, openProjectsPane, closeProjectsPane, projectRows, openProjectRows, selectOpenProject, closeOpenProject, shownProjects, projectsFooter, searchOffered, projectQuery, projectOrder, projectScope, projectOrders, storeLabel, chooseProject,
+  problemsOpen, projectProblems, chartView,
+  username, appVersion, bannerVersion, projectsPaneOpen, openProjectsPane, closeProjectsPane, projectRows, openProjectRows, selectOpenProject, closeOpenProject, shownProjects, projectsFooter, searchOffered, projectQuery, projectOrder, projectScope, projectOrders, storeLabel, chooseProject,
   setProjectTraceVisible, cycleProjectColour, closeProjectRow, duplicateProjectRow, exportProjectRow, renameProjectRow, resolveProjectRow,
   binRows, binTotal, binOpen, binLabel, moveToBin, restoreFromBin, deleteForever, emptyBin,
   cloudEnabled, cloudSyncDisplay, handleSyncTap, onSyncPointerDown, onSyncPointerUp, onSyncPointerCancel,
@@ -70,6 +73,7 @@ const diagnostics = injectDiagnosticsModal();
       <div class="mob-brand">
         <img src="/icon.svg" alt="" aria-hidden="true">
         <span>OpenISD</span>
+        <span v-if="bannerVersion" class="mob-banner-version" data-testid="banner-version">{{ bannerVersion }}</span>
       </div>
       <button v-if="projectTitle" type="button" class="mob-project-title" :title="projectTitle" @click="openProjectsPane"><span class="mob-project-title-text">{{ projectTitle }}</span></button>
       <CloudSyncBadge
@@ -102,7 +106,7 @@ const diagnostics = injectDiagnosticsModal();
 
     <template v-else>
       <main ref="contentEl" class="mob-content" :class="{ 'mob-content-fixed': destination === 'graph' }" @scroll="onContentScroll">
-        <MobileChartView v-if="destination === 'graph'" @menu="toggleMenu" @sheet-open="open => graphSheetOpen = open" />
+        <MobileChartView v-if="destination === 'graph'" ref="chartView" @menu="toggleMenu" :problems="projectProblems" @show-problems="problemsOpen = true" @sheet-open="open => graphSheetOpen = open" />
         <MobileBoxTab v-else-if="destination === 'box'" />
         <MobileDriverTab v-else-if="destination === 'driver'" />
         <MobileSignalTab v-else-if="destination === 'signal'" />
@@ -111,9 +115,15 @@ const diagnostics = injectDiagnosticsModal();
       </main>
       <MobilePaneDialog v-if="pane === 'project'" title="Project" @close="closePane">
         <MobileProjectTab />
+        <template #footer-leading>
+          <ProjectProblemsButton class="mob-pane-problems" :problems="projectProblems" :expanded="problemsOpen" @open="problemsOpen = !problemsOpen" />
+        </template>
       </MobilePaneDialog>
       <MobilePaneDialog v-else-if="pane === 'advanced'" title="Advanced" @close="closePane">
         <MobileAdvancedTab />
+        <template #footer-leading>
+          <ProjectProblemsButton class="mob-pane-problems" :problems="projectProblems" :expanded="problemsOpen" @open="problemsOpen = !problemsOpen" />
+        </template>
       </MobilePaneDialog>
       <!-- A Graph sheet is open: the banners wait until it closes (QO427). -->
       <template v-if="!bannersHeld">
@@ -141,6 +151,8 @@ const diagnostics = injectDiagnosticsModal();
         <button type="button" class="mob-update-later" :aria-label="cloudSyncDisplay.hint.no" :title="cloudSyncDisplay.hint.no" @click="dismissHint">&#10005;</button>
       </div>
       </template>
+      <ProjectProblemsButton v-show="problemsButtonShown" class="mob-problems-button" :problems="projectProblems" :expanded="problemsOpen" @open="problemsOpen = !problemsOpen" />
+      <ProjectProblemsPanel v-if="problemsOpen" :problems="projectProblems" @close="problemsOpen = false" />
       <MobileTabBar v-show="!sheetTyping" v-model="destination" :shadow-above="canScrollDown" />
 
     </template>
@@ -270,6 +282,24 @@ const diagnostics = injectDiagnosticsModal();
 </template>
 
 <style scoped>
+.mob-pane-problems { margin-right: auto; }
+.mob-problems-button { align-self: flex-end; margin: 3px 8px; }
+.mob-problems-button:not([data-severity]) {
+  align-self: stretch;
+  min-height: 28px;
+  margin: 0;
+  border: 0;
+  border-top: 1px solid #ddd;
+  border-radius: 0;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+}
+.mobile-root :deep(.problems-panel) { --problems-bottom: 119px; }
+@media (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
+  .mobile-root :deep(.problems-panel) { top: 52px; --problems-bottom: 8px; }
+}
+.mob-problems-button.is-collapsed :deep(.problems-button) { min-height: 44px; }
 /* Re-declares the shared tokens, exactly as `.original-root` does in style.css, so the two
    skins can diverge later without one silently inheriting the other's values. The provenance
    colours (--good/--acc/--bad/--acc2) stay byte-identical to :root — that's what keeps the
@@ -363,8 +393,9 @@ const diagnostics = injectDiagnosticsModal();
   border: none;
   cursor: pointer;
 }
-.mob-brand { display: flex; align-items: center; gap: 8px; margin-left: 4px; font-weight: 600; font-size: 17px; }
+.mob-brand { display: flex; align-items: center; gap: 6px; margin-left: 4px; min-width: 0; white-space: nowrap; font-weight: 600; font-size: 17px; }
 .mob-brand img { width: 24px; height: 24px; display: block; }
+.mob-banner-version { flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; font-size: 10px; line-height: 1; font-weight: 400; color: var(--mut); font-variant-numeric: tabular-nums; }
 /* The focused project's name: takes the rest of the bar and wraps to three lines (ellipsis only past three). */
 .mob-project-title {
   all: unset;

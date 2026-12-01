@@ -1,0 +1,251 @@
+import {workingVentCount} from '../box/isPortCount.js';
+import type {DqIssue, FilterEngine, IssueEngine} from '../../engine/index.js';
+import type {OpenISDProject} from './openISDProject.js';
+import {NumberField} from '../../fields/field.js';
+import {entryRefusal} from '../../fields/entryRefusal.js';
+import {relativeGap} from '../../fields/disagreementText.js';
+
+export type ProjectProblemArea = 'driver' | 'box' | 'enclosure' | 'signal' | 'advanced' | 'filters';
+export interface ProjectProblemDestination { readonly area: ProjectProblemArea; readonly field: string }
+export type ProblemSeverity = 'error' | 'caution' | 'note';
+type ProjectProblemKind = DqIssue['kind'] | 'numeric-entry' | 'driver-identity' | 'negative-port-length'
+  | 'radiator-count' | 'radiator-excursion' | 'filter';
+
+export interface ProjectProblem {
+  readonly kind: ProjectProblemKind;
+  readonly severity: ProblemSeverity;
+  readonly text: string;
+  readonly title?: string;
+  readonly destinations: ProjectProblemDestination[];
+}
+
+export const LARGE_MISMATCH_THRESHOLD = 0.25;
+
+export const PROBLEM_SEVERITY_ORDER = ['error', 'caution', 'note'] as const;
+
+export function dqProblemSeverity(issue: DqIssue): ProblemSeverity {
+  switch (issue.kind) {
+    case 'inconsistent-inputs':
+      return relativeGap(issue.expected, issue.actual) >= LARGE_MISMATCH_THRESHOLD ? 'caution' : 'note';
+    case 'out-of-range':
+      return 'field' in issue ? 'error' : 'caution';
+    case 'invalid-value':
+    case 'negative-value':
+    case 'non-physical':
+    case 'target-unreachable':
+    case 'required-value':
+      return 'error';
+    case 'outside-normal-band':
+    case 'approximate-charts':
+    case 'wiring-not-stated':
+    case 'multi-coil-without-numvc':
+      return 'caution';
+    case 'result-refused':
+      return 'cause' in issue ? 'error' : 'note';
+    case 'missing-dependencies':
+    case 'wiring-inferred':
+      return 'note';
+  }
+}
+
+export function compareProblemSeverity(a: {severity: ProblemSeverity}, b: {severity: ProblemSeverity}): number {
+  return PROBLEM_SEVERITY_ORDER.indexOf(a.severity) - PROBLEM_SEVERITY_ORDER.indexOf(b.severity);
+}
+
+function isIssue(value: unknown): value is DqIssue {
+  return typeof value === 'object' && value !== null && 'kind' in value && typeof value.kind === 'string'
+    && 'text' in value && typeof value.text === 'string';
+}
+
+type NumericCell = {readonly value: number | null; readonly entered?: boolean};
+
+function isNumericCell(cell: unknown): cell is NumericCell {
+  return typeof cell === 'object' && cell !== null && 'value' in cell
+    && (cell.value === null || typeof cell.value === 'number');
+}
+
+/** The editable values whose numeric bands also need checking at the project boundary. */
+export function numericProjectProblems(project: OpenISDProject): ProjectProblem[] {
+  const problems: ProjectProblem[] = [];
+  function check(area: ProjectProblemArea, key: string, field: NumberField, cell: NumericCell | null, calculation = ''): void {
+    if (cell === null || cell.value === null || cell.entered === false) return;
+    const {value} = cell;
+    const text = entryRefusal({
+      label: field.fullLabel, unit: field.unitLabel(), floor: field.floor, ...field.limits,
+      minimumReason: field.minimumReason, show: v => field.format(v),
+    }, {kind: 'number', si: value});
+    const order = field.spin.kind === 'integer' && !Number.isInteger(value)
+      ? `${field.fullLabel} must be a whole number.` : '';
+    const expected = field.plausible;
+    const outsideNormalBand = value < expected.min || value > expected.max
+      ? `The usual range is ${field.format(expected.min)} to ${field.format(expected.max)} ${field.unitLabel()}.` : '';
+    const reason = text || order || outsideNormalBand;
+    if (reason === '') return;
+    problems.push({
+      kind: 'numeric-entry',
+      severity: text || order ? 'error' : 'caution',
+      text: `${field.fullLabel} is ${field.toDisplay(value)} ${field.unitLabel()}. ${reason}${calculation}`,
+      destinations: [{area, field: key}],
+    });
+  }
+
+  const box = project.box;
+  const type = box.boxType.value;
+  check('box', 'volume', NumberField.BOX_VB_L, box.volumeOf(type));
+  check('box', 'frontVolume', NumberField.BOX_VF_L, box.frontVolumeOf(type));
+  if (type === 'sealed') {
+    check('box', 'resonance', NumberField.BOX_FSC_HZ, box.sealed.resonance_hz);
+    check('box', 'qtc', NumberField.BOX_QTC_VALUE, box.sealed.q_tc);
+  }
+  const ports = box.ventPortsOf(type);
+  for (const port of ports) {
+    const vent = port.vent;
+    const name = port.name;
+    const tuning = name === 'Rear' ? NumberField.BOX_FRC_HZ : name === 'Front' ? NumberField.BOX_FFC_HZ : NumberField.BOX_FB_HZ;
+    check('enclosure', `${name}.tuning`, tuning, port.tuning_goal_hz);
+    const working = workingVentCount(vent.count.value);
+    const countNote = working === vent.count.value ? '' : ` The charts use ${working} vent.`;
+    check('enclosure', `${name}.count`, NumberField.VENT_COUNT, vent.count, countNote);
+    check('enclosure', `${name}.length_m`, NumberField.VENT_L_CM, vent.length_m);
+    const area = vent.area_m2.value;
+    const areaField = NumberField.VENT_CROSSAREA_M2;
+    const areaNote = area !== null && area > 0 && Number.isFinite(area)
+      ? ` The charts use a vent area of ${areaField.toDisplay(area)} ${areaField.unitLabel()}.` : '';
+    if (vent.shape.value === 'round') {
+      check('enclosure', `${name}.diameter_m`, NumberField.VENT_D_CM, vent.diameter_m, areaNote);
+    } else {
+      check('enclosure', `${name}.width_m`, NumberField.VENT_W_CM, vent.width_m, areaNote);
+      check('enclosure', `${name}.height_m`, NumberField.VENT_H_CM, vent.height_m, areaNote);
+    }
+  }
+  if (ports.length > 0) check('enclosure', 'velocityLimit', NumberField.VENT_PORTVELOCITYLIMIT_M_PER_S, project.portVelocityLimit_m_per_s);
+  for (const group of box.lossGroupsOf(type)) {
+    check('box', `losses.${group.chamber}.Ql`, NumberField.LOSS_QL, group.Ql);
+    check('box', `losses.${group.chamber}.Qa`, NumberField.LOSS_QA, group.Qa);
+    check('box', `losses.${group.chamber}.Qp`, NumberField.LOSS_QP, group.Qp);
+    if (group.chamber !== 'front') check('box', `losses.${group.chamber}.Qicl`, NumberField.LOSS_QICL, group.Qicl);
+  }
+  if (type === 'box-passive-radiator') {
+    const pr = box.passiveRadiator;
+    check('enclosure', 'tuning', NumberField.PR_FP_HZ, pr.tuning_goal_hz);
+    check('enclosure', 'addedMass', NumberField.PR_MADD_G, pr.addedMass_kg);
+    check('enclosure', 'count', NumberField.PR_NUM, pr.count);
+    for (const [key, cell] of Object.entries(pr.radiator.spec)) {
+      const field = NumberField.named(key);
+      if (field !== undefined && isNumericCell(cell)) check('enclosure', `radiator.${key}`, field, cell);
+    }
+  }
+  for (const [key, cell] of Object.entries(project.driver.specs)) {
+    const field = NumberField.named(key);
+    if (field !== undefined && isNumericCell(cell)) check('driver', key, field, cell);
+  }
+  check('driver', 'project.nDrivers', NumberField.DRIVER_NDRIVERS, project.nDrivers);
+  const addedMass = NumberField.DRIVER_ADDEDMASS_G;
+  check('driver', 'project.addedMass', addedMass, project.driverAddedMass_kg,
+    project.driverAddedMass_kg.value < 0 ? ` The charts use 0 ${addedMass.unitLabel()} added mass.` : '');
+  check('driver', 'project.vcTempRise', NumberField.DRIVER_VCTEMPRISE_K, project.vcTempRise_K);
+  check('signal', 'resistance', NumberField.SIGNAL_RS_OHM, project.Rs_ohm);
+  check('advanced', 'temperature', NumberField.ADV_TEMP_K, project.envTempK);
+  check('advanced', 'humidity', NumberField.ADV_HUMIDITY_PCT, project.envHumidityPct);
+  check('advanced', 'pressure', NumberField.ADV_PRESSURE_KPA, project.envPressurePa);
+  check('advanced', 'soundSpeed', NumberField.ADV_SOUNDVELOCITY_M_PER_S, project.envC_m_per_s);
+  check('advanced', 'airDensity', NumberField.ADV_AIRDENSITY_KG_PER_M3, project.envRoo_kg_per_m3);
+  return problems;
+}
+
+/** Field data-quality marks from the active project, without chart-only diagnostics. */
+export function projectProblemsOf(project: OpenISDProject, issues: IssueEngine, filters: FilterEngine): ProjectProblem[] {
+  const problems: ProjectProblem[] = [];
+  const shared = new Map<DqIssue, ProjectProblem>();
+  const add = (issue: DqIssue, area: ProjectProblemArea, field: string): void => {
+    const destination = {area, field};
+    const existing = shared.get(issue);
+    if (existing) {
+      if (!existing.destinations.some(d => d.area === area && d.field === field)) {
+        if ('target' in issue && issue.target === field.split('.').at(-1)) existing.destinations.unshift(destination);
+        else existing.destinations.push(destination);
+      }
+    } else {
+      const key = field.split('.').at(-1) ?? field;
+      const label = NumberField.named(key)?.fullLabel;
+      const subject = area === 'driver' ? 'Driver' : field.startsWith('radiator.') ? 'Passive radiator' : null;
+      const text = [subject, label, issue.text].filter(Boolean).join(': ');
+      const title = issue.kind === 'inconsistent-inputs'
+        ? `${NumberField.named(issue.target)?.label ?? issue.target} differs by ${issue.gap}`
+        : undefined;
+      const problem = {kind: issue.kind, severity: dqProblemSeverity(issue), text, title, destinations: [destination]};
+      shared.set(issue, problem);
+      problems.push(problem);
+    }
+  };
+  const cell = (value: unknown, area: ProjectProblemArea, field: string): void => {
+    if (typeof value !== 'object' || value === null || !('dq' in value) || !Array.isArray(value.dq)) return;
+    for (const issue of value.dq) {
+      if (isIssue(issue) && issue.kind !== 'approximate-charts') add(issue, area, field);
+    }
+  };
+  if (!project.driver.brand.value.trim()) problems.push({kind: 'driver-identity', severity: 'note', text: 'Driver brand is not set.', destinations: [{area: 'driver', field: 'brand'}]});
+  if (!project.driver.model.value.trim()) problems.push({kind: 'driver-identity', severity: 'note', text: 'Driver model is not set.', destinations: [{area: 'driver', field: 'model'}]});
+  for (const [field, value] of Object.entries(project.driver.specs)) cell(value, 'driver', field);
+  const driverCount = issues.positiveValueIssue(project.nDrivers.value);
+  if (driverCount !== null) add(driverCount, 'driver', 'project.nDrivers');
+  const resistance = issues.nonNegativeValueIssue(project.Rs_ohm.value);
+  if (resistance !== null) add(resistance, 'signal', 'resistance');
+  const type = project.box.boxType.value;
+  cell(project.box.volumeOf(type), 'box', 'volume');
+  cell(project.box.frontVolumeOf(type), 'box', 'frontVolume');
+  cell(project.box.rearTuningOf(type), 'box', 'rearTuning');
+  for (const port of project.box.ventPortsOf(type)) {
+    cell(port.tuning_goal_hz, 'enclosure', `${port.name}.tuning`);
+    for (const [name, value] of Object.entries(port.vent)) {
+      if (port.vent.shape.value === 'round' && (name === 'width_m' || name === 'height_m')) continue;
+      if (port.vent.shape.value === 'slotted' && name === 'diameter_m') continue;
+      cell(value, 'enclosure', `${port.name}.${name}`);
+    }
+    const length = port.vent.length_m.value;
+    if (length !== null && Number.isFinite(length) && length < 0) {
+      const field = `${port.name}.length_m`;
+      const existingIndex = problems.findIndex(problem => problem.destinations.some(d => d.area === 'enclosure' && d.field === field));
+      const text = `Negative port length: ${length} m. Enter a port length greater than zero.`;
+      if (existingIndex >= 0) problems[existingIndex] = {...problems[existingIndex]!, kind: 'negative-port-length', severity: 'error', text, title: undefined};
+      else problems.push({kind: 'negative-port-length', severity: 'error', text, destinations: [{area: 'enclosure', field}]});
+    }
+  }
+  let interchamberAdded = false;
+  for (const group of project.box.lossGroupsOf(type)) {
+    for (const [name, issues] of Object.entries(group.dq)) {
+      if (name === 'Qicl' && interchamberAdded) continue;
+      for (const issue of issues) add(issue, 'box', `losses.${group.chamber}.${name}`);
+      if (name === 'Qicl' && issues.length > 0) interchamberAdded = true;
+    }
+  }
+  if (type === 'box-passive-radiator') {
+    const radiator = project.box.passiveRadiator;
+    cell(radiator.tuning_goal_hz, 'enclosure', 'tuning');
+    cell(radiator.addedMass_kg, 'enclosure', 'addedMass');
+    for (const [field, value] of Object.entries(radiator.radiator.spec)) cell(value, 'enclosure', `radiator.${field}`);
+    for (const text of radiator.countDq) problems.push({kind: 'radiator-count', severity: 'error', text, destinations: [{area: 'enclosure', field: 'count'}]});
+    const excursion = project.passiveRadiatorExcursionAdvice();
+    if (excursion?.warning) problems.push({kind: 'radiator-excursion', severity: 'caution', text: excursion.text, destinations: [{area: 'enclosure', field: 'count'}]});
+  }
+  cell(project.powerDrive_W, 'signal', 'power');
+  cell(project.driveVoltage_V, 'signal', 'voltage');
+  cell(project.envTempK, 'advanced', 'temperature');
+  cell(project.envHumidityPct, 'advanced', 'humidity');
+  cell(project.envPressurePa, 'advanced', 'pressure');
+  cell(project.envC_m_per_s, 'advanced', 'soundSpeed');
+  cell(project.envRoo_kg_per_m3, 'advanced', 'airDensity');
+  for (const filter of project.filters.value) {
+    const issue = filters.issue(filter);
+    if (issue !== null) problems.push({kind: 'filter', severity: 'error', text: issue.text, destinations: [{area: 'filters', field: filter.id ?? ''}]});
+  }
+  for (const problem of numericProjectProblems(project)) {
+    const destination = problem.destinations[0]!;
+    const covering = problems.findIndex(p => p.destinations.some(d => d.area === destination.area && d.field === destination.field));
+    if (covering < 0) problems.push(problem);
+    else if (compareProblemSeverity(problem, problems[covering]!) < 0) {
+      problems[covering] = {...problems[covering]!, severity: problem.severity};
+    }
+  }
+  return problems.sort(compareProblemSeverity);
+}

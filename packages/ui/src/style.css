@@ -410,3 +410,7 @@ a { color:var(--acc) }
 .modal-footer .footer-buttons button, .opt-footer button, .what-if-btns button {
   box-sizing: border-box; min-width: var(--ctl-btn-w); height: var(--ctl-btn-h);
 }
+
+/* The red dot's entry in a colour key. */
+.chart-key { display: inline-flex; align-items: center; gap: 4px; }
+.chart-key i.chart-key-dot { display: inline-block; width: 8px; height: 8px; margin: 0; border-radius: 50%; }

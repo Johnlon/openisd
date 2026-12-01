@@ -3,10 +3,10 @@ import {boxLossInput} from '../box/boxLossInput.js';
 import type { DqIssue, PrIssue, PrSpecIssue, SealedAlignmentIssue, VentIssue } from '../../engine/index.js';
 import { focus, inputOf } from '../cell.js';
 import type { DefaultingFieldImpl, DualWriteFieldImpl, SimpleField } from '../cell.js';
-import { calcVentCount, enteredEntry } from '../specEntry.js';
+import { enteredEntry } from '../specEntry.js';
 import type { OpenISDProjectJson } from '../openisdSchema.js';
 import type { Vent } from '../vent.js';
-import { isPortCount } from '../box/isPortCount.js';
+import { workingVentCount } from '../box/isPortCount.js';
 import type { OpenISDBox } from '../box/openISDBox.js';
 import { driveLoadOf } from './driveLoad.js';
 import { ProjectAdvanced } from './projectAdvanced.js';
@@ -77,7 +77,7 @@ export function resolveProject(ctx: ProjectResolveContext): ProjectIssues {
     // The drive power/voltage pair, against the driver's just-resolved Re. Its dq is read from
     // `#issues.signal` at read time, so no `projectGroupDq` here.
     const Re_ohm = usableRe(directRoot, driverOver, engine.signal);
-    settleSignal(focus(directRoot, 'signal'), Re_ohm);
+    settleSignal(focus(directRoot, 'signal'), Re_ohm, driver.specs.Re_ohm.value !== null);
     const signal = engine.signal.solve({
         power_W: powerDriveOver(directRoot),
         Re_ohm: inputOf(() => Re_ohm),
@@ -114,7 +114,7 @@ export function resolveProject(ctx: ProjectResolveContext): ProjectIssues {
             length_m: box.vented.vent.length_m,
             Vb_m3: inputOf(() => box.vented.volume_m3.value),
             area_m2: inputOf(() => box.vented.vent.area_m2.value),
-            count: inputOf(() => box.vented.vent.count.value),
+            count: inputOf(() => workingVentCount(box.vented.vent.count.value)),
             endCorrection_m: inputOf(() => box.vented.vent.endCorrection_m.value),
         }, air);
         // The designed tuning is WinISD's own answer and is not changed — it is marked. Read
@@ -130,7 +130,7 @@ export function resolveProject(ctx: ProjectResolveContext): ProjectIssues {
             length_m: box.bandpass4.vents.front.length_m,
             Vb_m3: inputOf(() => box.bandpass4.chambers.front.volume_m3.value),
             area_m2: inputOf(() => box.bandpass4.vents.front.area_m2.value),
-            count: inputOf(() => box.bandpass4.vents.front.count.value),
+            count: inputOf(() => workingVentCount(box.bandpass4.vents.front.count.value)),
             endCorrection_m: inputOf(() => box.bandpass4.vents.front.endCorrection_m.value),
         }, air)};
     case 'bandpass6':
@@ -141,7 +141,7 @@ export function resolveProject(ctx: ProjectResolveContext): ProjectIssues {
             length_m: port.length_m,
             Vb_m3: inputOf(() => chamber.volume_m3.value),
             area_m2: inputOf(() => port.area_m2.value),
-            count: inputOf(() => port.count.value),
+            count: inputOf(() => workingVentCount(port.count.value)),
             endCorrection_m: inputOf(() => port.endCorrection_m.value),
         }, air);
         return {...NONE, rearVent: solvePort(chambers.rear, vents.rear), vent: solvePort(chambers.front, vents.front)};
@@ -201,14 +201,18 @@ export function usableRe(root: SimpleField<OpenISDProjectJson>, driverOver: Proj
 }
 
 /**
- * The signal pair's entered-value rules the solve does not make. Re lost (a power is still
- * stored, which only a known Re allows): the voltage keeps its value as entered and the power
- * goes. Re known with nothing entered: the power is the 1 W reference, entered.
+ * The signal pair's entered-value rules the solve does not make. Re stated but unusable (0 or below): the entered end of the
+ * pair stays and the calculated end goes, so no figure worked out from an earlier Re is held. Re removed (a power is still
+ * stored, which only a known Re allows): the voltage keeps its value as entered and the power goes. Re known with nothing
+ * entered: the power is the 1 W reference, entered.
  */
-function settleSignal(signal: SimpleField<OpenISDProjectJson['signal']>, Re_ohm: number | null): void {
+function settleSignal(signal: SimpleField<OpenISDProjectJson['signal']>, Re_ohm: number | null, reStated: boolean): void {
     const {power_W, voltage_V} = signal.value;
     if (Re_ohm === null) {
-        if (power_W !== undefined) {
+        if (reStated) {
+            if (power_W?.state === 'C') signal.set({...signal.value, power_W: undefined});
+            else if (power_W?.state === 'E' && voltage_V !== undefined) signal.set({...signal.value, voltage_V: undefined});
+        } else if (power_W !== undefined) {
             signal.set({...signal.value, power_W: undefined, voltage_V: voltage_V && enteredEntry(voltage_V.value)});
         }
         return;
@@ -251,12 +255,7 @@ function resolveVentGeometry(vent: Vent): void {
     }
 }
 
-/** Stores the port count's default (one port) as a 'C' entry wherever the record states no count,
- *  or states one that is not a whole number of at least one — the repair is
- *  written into the record rather than applied at read time. No solve derives a port count, so this is the
- *  only write that ever makes one calculated. */
+/** Store the default count when there is no entered count. */
 function resolveVentCount(vent: Vent): void {
-    const v = vent.count.value;
-    if (!isPortCount(v)) vent.count.setCalculated(calcVentCount());
-    else if (!vent.count.entered) vent.count.setCalculated(v);
+    if (!vent.count.entered) vent.count.setCalculated(workingVentCount(vent.count.value));
 }

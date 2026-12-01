@@ -1,4 +1,4 @@
-import type {Clearable, Entered, Precise, ProvenanceLetter, Readable, SimpleField, Writable} from '@openisd/design';
+import type {Clearable, Entered, Precise, ProblemSeverity, ProvenanceLetter, Readable, SimpleField, Writable} from '@openisd/design';
 import type {FieldSpin, NumberField, ReadoutFormat, WinisdDeviation} from '@openisd/design/fields';
 
 /** A number a person can enter, clear and state the precision of: an emptied box clears it. */
@@ -44,6 +44,8 @@ export interface UIFieldCommon {
   deviation?: WinisdDeviation;
   /** Custom DQ flags to display for fixed fields or readouts. */
   dq?: readonly string[];
+  /** Severity of diagnostics supplied by the caller for a fixed or settling field. */
+  dqSeverity?: ProblemSeverity;
   /** Applies an amber information style to the expanded DQ note. */
   noteTone?: 'warning';
   /** Warnings to display for fixed fields: odd values that are kept, drawn amber, never as a conflict. */

@@ -18,6 +18,16 @@ function completeProject() {
 }
 
 describe('SealedAlignmentEditor', () => {
+  it('applies an impossible volume as entered and flags it in the project', () => {
+    const {engine, project} = completeProject();
+    const editor = new SealedAlignmentEditor(computed(() => project), ref(0), engine.sealed, engine.driver, recordingTelemetryUi().telemetryUi.featureUse);
+    editor.openEditor();
+    editor.volume_m3.value = 0;
+    editor.accept();
+    expect(project.box.sealed.volume_m3.value).toBe(0);
+    expect(project.problems().some(problem => problem.destinations.some(d => d.field === 'volume'))).toBe(true);
+  });
+
   it('keeps alignment edits in draft state until Accept', () => {
     const {engine, project} = completeProject();
     const projectRef = shallowRef(project);
@@ -78,6 +88,24 @@ describe('SealedAlignmentEditor', () => {
     expect(project.box.sealed.volume_m3.entered).toBe(true);
     expect(project.box.sealed.volume_m3.value).toBe(0.02);
     expect(project.box.sealed.q_tc.entered).toBe(false);
+  });
+
+  it('uses the chart circuit for the picked Qtc when stated driver values disagree with it', () => {
+    const {engine, project} = completeProject();
+    project.driver.specs.Re_ohm.set(3.4);
+    project.driver.specs.Sd_m2.set(0.0094);
+    project.driver.specs.Mms_kg.set(0.033);
+    project.driver.specs.Cms_m_per_N.set(0.0004);
+    project.driver.specs.BL_Tm.set(7.17);
+    expect(project.driver.chartResonanceFigures(false)?.Fs_hz).not.toBeCloseTo(40, 0);
+
+    const editor = new SealedAlignmentEditor(computed(() => project), ref(0), engine.sealed, engine.driver,
+      recordingTelemetryUi().telemetryUi.featureUse);
+    editor.openEditor();
+    editor.selectQtc(0.707);
+    expect(editor.qtc.value).toBeCloseTo(0.707, 4);
+    editor.accept();
+    expect(project.box.sealed.q_tc.value).toBeCloseTo(0.707, 4);
   });
 });
 

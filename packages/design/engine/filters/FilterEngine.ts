@@ -65,10 +65,7 @@ export interface FilterEngine {
    *  entry outright (unknown type, or a low/highpass subtype above 3); `warning` is set
    *  whenever the entry did not import as its own stated values. */
   fromWpr(typeNum: number, fields: readonly string[]): WprFilterImport;
-  // Typed edits, one per filter class — what a filter EDITOR may write: `order` rounded to an
-  // integer then clamped to WinISD's 1..10, every other field clamped to its own entry range
-  // (`fields/filterLimits.ts`). A field left out of `patch` passes through unchanged; the
-  // variant in is the variant out (bugs/archive/BUG_20260927_filter-editors-hold-domain-logic.md).
+  // Typed edits store the stated numbers. The response uses the working filter and reports adjustments.
   editPass(f: PassFilter, patch: PassPatch): PassFilter;
   /** How `f`'s Order box takes entry: Linkwitz-Riley even orders only, User SOS fixed. */
   passOrderEntry(f: PassFilter): PassOrderEntry;
@@ -123,7 +120,15 @@ export class FilterEngineImpl implements FilterEngine {
   }
 
   issue(f: Filter): FilterIssue | null {
-    return f.type === 'peakHighpass' ? new PeakHighpassFilterModel(f).issue() : null;
+    const peak = f.type === 'peakHighpass' ? new PeakHighpassFilterModel(f).issue() : null;
+    const working = workingFilter(f);
+    const adjustments = Object.entries(working).flatMap(([key, value]) => {
+      const entered: unknown = Reflect.get(f, key);
+      return typeof value === 'number' && value !== entered
+        ? [`${key} is ${String(entered)}. The filter calculation uses ${value}.`] : [];
+    });
+    const text = [peak?.text, ...adjustments].filter(Boolean).join(' ');
+    return text === '' ? null : {text};
   }
 
   caption(f: Filter): string {
@@ -163,13 +168,10 @@ export class FilterEngineImpl implements FilterEngine {
 
   editPass(f: PassFilter, patch: PassPatch): PassFilter {
     const next = {...f, ...patch};
-    const order = roundClamp(next.order, FILTER_ORDER_LIMITS);
-    return {
-      ...next,
-      order: next.family === 'linkwitzRiley' ? LinkwitzRileyFamily.evenOrder(order) : order,
-      fc: clamp(next.fc, FILTER_FC_LIMITS),
-      Q: clamp(next.Q, FILTER_Q_LIMITS),
-    };
+    if (patch.order === undefined && patch.family === 'linkwitzRiley' && f.family !== next.family) {
+      return {...next, order: workingPassOrder(next)};
+    }
+    return next;
   }
 
   passOrderEntry(f: PassFilter): PassOrderEntry {
@@ -181,69 +183,36 @@ export class FilterEngineImpl implements FilterEngine {
     }
   }
 
-  editAllpass(f: AllpassFilter, patch: AllpassPatch): AllpassFilter {
-    const next = {...f, ...patch};
-    return {
-      ...next,
-      order: roundClamp(next.order, FILTER_ORDER_LIMITS),
-      t: clamp(next.t, FILTER_T_LIMITS),
-      Q: clamp(next.Q, FILTER_Q_LIMITS),
-    };
-  }
+  editAllpass(f: AllpassFilter, patch: AllpassPatch): AllpassFilter { return {...f, ...patch}; }
+  editLinkwitz(f: LinkwitzFilter, patch: LinkwitzPatch): LinkwitzFilter { return {...f, ...patch}; }
+  editParametricEq(f: ParametricEqFilter, patch: ParametricEqPatch): ParametricEqFilter { return {...f, ...patch}; }
+  editPeakHighpass(f: PeakHighpassFilter, patch: PeakHighpassPatch): PeakHighpassFilter { return {...f, ...patch}; }
+  editStaticGain(f: StaticGainFilter, patch: StaticGainPatch): StaticGainFilter { return {...f, ...patch}; }
+  editRaisedCosine(f: RaisedCosineFilter, patch: RaisedCosinePatch): RaisedCosineFilter { return {...f, ...patch}; }
+  editShelf(f: ShelfFilter, patch: ShelfPatch): ShelfFilter { return {...f, ...patch}; }
+}
 
-  editLinkwitz(f: LinkwitzFilter, patch: LinkwitzPatch): LinkwitzFilter {
-    const next = {...f, ...patch};
-    return {
-      ...next,
-      f0: clamp(next.f0, FILTER_FC_LIMITS),
-      Q0: clamp(next.Q0, FILTER_Q_LIMITS),
-      fp: clamp(next.fp, FILTER_FC_LIMITS),
-      Qp: clamp(next.Qp, FILTER_Q_LIMITS),
-    };
-  }
+function workingPassOrder(f: PassFilter): number {
+  const order = roundClamp(f.order, FILTER_ORDER_LIMITS);
+  return f.family === 'linkwitzRiley' ? LinkwitzRileyFamily.evenOrder(order) : order;
+}
 
-  editParametricEq(f: ParametricEqFilter, patch: ParametricEqPatch): ParametricEqFilter {
-    const next = {...f, ...patch};
-    return {
-      ...next,
-      fc: clamp(next.fc, FILTER_FC_LIMITS),
-      Q: clamp(next.Q, FILTER_Q_LIMITS),
-      gain: clamp(next.gain, FILTER_GAIN_LIMITS),
-    };
-  }
-
-  editPeakHighpass(f: PeakHighpassFilter, patch: PeakHighpassPatch): PeakHighpassFilter {
-    const next = {...f, ...patch};
-    return {
-      ...next,
-      fpk: clamp(next.fpk, FILTER_FC_LIMITS),
-      // A typed Gpk stops at 0 dB; a negative one already held (from a file) is kept (QO951.c9).
-      gainPk: clamp(next.gainPk, patch.gainPk === undefined ? FILTER_GAIN_LIMITS : PEAK_HIGHPASS_GAIN_LIMITS),
-    };
-  }
-
-  editStaticGain(f: StaticGainFilter, patch: StaticGainPatch): StaticGainFilter {
-    const next = {...f, ...patch};
-    return {...next, gain: clamp(next.gain, FILTER_GAIN_LIMITS)};
-  }
-
-  editRaisedCosine(f: RaisedCosineFilter, patch: RaisedCosinePatch): RaisedCosineFilter {
-    const next = {...f, ...patch};
-    return {
-      ...next,
-      fc: clamp(next.fc, FILTER_FC_LIMITS),
-      bwOct: clamp(next.bwOct, FILTER_BW_LIMITS),
-      gain: clamp(next.gain, FILTER_GAIN_LIMITS),
-    };
-  }
-
-  editShelf(f: ShelfFilter, patch: ShelfPatch): ShelfFilter {
-    const next = {...f, ...patch};
-    return {
-      ...next,
-      fc: clamp(next.fc, FILTER_FC_LIMITS),
-      Q: clamp(next.Q, FILTER_Q_LIMITS),
-      gain: clamp(next.gain, FILTER_GAIN_LIMITS),
-    };
+/** The bounded values used by the filter maths. A negative high-pass peak retains its existing
+ *  no-response behavior. The same working numbers are named in the diagnostics. */
+export function workingFilter(f: Filter): Filter {
+  const hz = (v: number) => clamp(v, FILTER_FC_LIMITS);
+  const q = (v: number) => clamp(v, FILTER_Q_LIMITS);
+  const gain = (v: number) => clamp(v, FILTER_GAIN_LIMITS);
+  switch (f.type) {
+    case 'lowpass':
+    case 'highpass': return {...f, order: workingPassOrder(f), fc: hz(f.fc), Q: q(f.Q)};
+    case 'allpass': return {...f, order: roundClamp(f.order, FILTER_ORDER_LIMITS), t: clamp(f.t, FILTER_T_LIMITS), Q: q(f.Q)};
+    case 'linkwitz': return {...f, f0: hz(f.f0), Q0: q(f.Q0), fp: hz(f.fp), Qp: q(f.Qp)};
+    case 'peaking':
+    case 'lowshelf':
+    case 'highshelf': return {...f, fc: hz(f.fc), Q: q(f.Q), gain: gain(f.gain)};
+    case 'peakHighpass': return {...f, fpk: hz(f.fpk), gainPk: Math.min(f.gainPk, PEAK_HIGHPASS_GAIN_LIMITS.max)};
+    case 'staticGain': return f.gain === -Infinity ? f : {...f, gain: gain(f.gain)};
+    case 'raisedCosine': return {...f, fc: hz(f.fc), bwOct: clamp(f.bwOct, FILTER_BW_LIMITS), gain: gain(f.gain)};
   }
 }

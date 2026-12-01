@@ -79,7 +79,7 @@ describe('useOptionsModal — vented design limits', () => {
     }]);
   });
 
-  it('refuses a band whose minimum is not below its maximum, and says why', () => {
+  it('applies an inverted volume band and says why it is flagged', () => {
     const settings = fakeSettings();
     const dialog = useOptionsModal(settings);
 
@@ -87,23 +87,24 @@ describe('useOptionsModal — vented design limits', () => {
     dialog.maxVolume_m3.value = 0.005;
 
     expect(dialog.error.value).toMatch(/volume/i);
-    assert.equal(dialog.canApply.value, false);
+    assert.equal(dialog.canApply.value, true);
     dialog.apply();
-    assert.deepEqual(settings.bandWrites, [], 'a refused band must not reach the repo');
+    expect(settings.bandWrites[0]).toMatchObject({minVb_m3: 0.8, maxVb_m3: 0.005});
   });
 
-  it('refuses a non-positive limit — a box of zero litres is not a band edge', () => {
+  it('applies a zero volume limit and says why it is flagged', () => {
     const settings = fakeSettings();
     const dialog = useOptionsModal(settings);
 
     dialog.minVolume_m3.value = 0.0;
 
-    assert.equal(dialog.canApply.value, false);
+    assert.equal(dialog.canApply.value, true);
     dialog.apply();
-    assert.deepEqual(settings.bandWrites, []);
+    expect(dialog.error.value).toMatch(/greater than zero/i);
+    expect(settings.bandWrites[0]).toMatchObject({minVb_m3: 0});
   });
 
-  it('refuses an inverted tuning band too', () => {
+  it('applies an inverted tuning band and says why it is flagged', () => {
     const settings = fakeSettings();
     const dialog = useOptionsModal(settings);
 
@@ -111,7 +112,9 @@ describe('useOptionsModal — vented design limits', () => {
     dialog.maxTuning_hz.value = 20;
 
     expect(dialog.error.value).toMatch(/tuning/i);
-    assert.equal(dialog.canApply.value, false);
+    assert.equal(dialog.canApply.value, true);
+    dialog.apply();
+    expect(settings.bandWrites[0]).toMatchObject({minFb_hz: 300, maxFb_hz: 20});
   });
 
   it('accepts a valid band with no error', () => {
@@ -213,7 +216,7 @@ describe('useOptionsModal — environment defaults', () => {
     expect(dialog.defaultAir.value.c).toBeCloseTo(348.5, 0);
   });
 
-  it('apply() with a refused band writes neither setting — OK is one write or none', () => {
+  it('apply() stores the flagged band together with other edited settings', () => {
     const settings = fakeSettings();
     const dialog = useOptionsModal(settings);
     dialog.tempK.value = 250;
@@ -221,8 +224,8 @@ describe('useOptionsModal — environment defaults', () => {
 
     dialog.apply();
 
-    assert.deepEqual(settings.envWrites, []);
-    assert.deepEqual(settings.bandWrites, []);
+    expect(settings.envWrites[0]).toMatchObject({tempK: 250});
+    expect(settings.bandWrites[0]).toMatchObject({minVb_m3: 0});
   });
 });
 

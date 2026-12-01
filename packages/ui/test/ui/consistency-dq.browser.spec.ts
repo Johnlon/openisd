@@ -97,10 +97,10 @@ test('What-if: a typed Mms moves Fs, so no mark appears and the group stays cons
   await expect(page.locator('.what-if-panel .ui-field-dq-btn')).toHaveCount(0);
 });
 
-// A typed Fs below the field's limits is refused by the rule (whatIfMoves.ts returns no moves), and the box still carries the alert icon with the range as its reason.
-const REFUSED_FS = '0.0001';
+// What-if retains Fs below the field's limits and shows the range problem.
+const LOW_FS = '0.0001';
 
-test('What-if: a refused Fs keeps its alert icon, which opens the range reason and closes again', async ({ page }) => {
+test('What-if: an entered low Fs keeps its alert icon, which opens the range reason and closes again', async ({ page }) => {
   await openWhatIf(page);
 
   await expect(page.locator('.what-if-panel .ui-field-dq-btn')).toHaveCount(0);
@@ -108,8 +108,9 @@ test('What-if: a refused Fs keeps its alert icon, which opens the range reason a
   const fs = whatIfField(page, 'Fs').locator('input');
   await fs.click();
   await fs.press('Control+a');
-  await fs.pressSequentially(REFUSED_FS);
+  await fs.pressSequentially(LOW_FS);
   await fs.blur();
+  expect(Number(await fs.inputValue())).toBe(Number(LOW_FS));
 
   const mark = whatIfField(page, 'Fs').locator('.ui-field-dq-btn');
   await expect(mark).toHaveCount(1);

@@ -59,6 +59,7 @@ export interface MobileSheetAPI {
   /** A press on a port-area value opens that port's fields; the box is never focused, so the keyboard stays down. */
   portValuePress(e: PressEvent, row: SheetRow): void;
   closePortEditor(): void;
+  focusPortLength(port: string): boolean;
   /** The sizes the sheet's controls and rows take, as CSS variables (from design). */
   readonly sizeStyle: string;
   /** What the ? on the sheet's band opens: the sheet, then one line per row it shows for this box. */
@@ -121,6 +122,16 @@ export function useMobileSheet({ open, setOpen, mode }: MobileSheetDeps): Mobile
   });
 
   function closePortEditor(): void { portEditor.value = null; }
+
+  function focusPortLength(port: string): boolean {
+    const singlePort = project.value.box.boxType.value === 'bandpass4' ? 'Front' : 'Vent';
+    const slots: Readonly<Record<string, string>> = {ventArea: singlePort, rearVentArea: 'Rear', frontVentArea: 'Front', intraVentArea: 'Intra'};
+    const row = session.rows.value.find(row => row.vent !== null && slots[row.field.slot] === port);
+    if (!row) return false;
+    portEditor.value = row;
+    void nextTick(() => sheetEl.value?.querySelector<HTMLInputElement>('#mob-sheet-vent-length')?.focus());
+    return true;
+  }
 
   function portValuePress(e: PressEvent, row: SheetRow): void {
     if (row.vent === null) return;
@@ -199,7 +210,7 @@ export function useMobileSheet({ open, setOpen, mode }: MobileSheetDeps): Mobile
   return {
     isOpen, lines: session.lines, rows: session.rows, rowSlots: session.rowSlots, mode,
     sizeStyle: [...PhoneRowSizes.CLASSIC.cssVars(), ...PhoneRowColumns.STANDARD.cssVarsWithoutLabelColumn()].map(([name, value]) => `${name}: ${value}`).join('; '), help,
-    portEditor, portView, portValuePress, closePortEditor, sheetEl, rowsEl, sheetStyle, setValue, openSheet, close, reset,
+    portEditor, portView, portValuePress, closePortEditor, focusPortLength, sheetEl, rowsEl, sheetStyle, setValue, openSheet, close, reset,
     onTabDown, onTabUp, onHandleDown, onHandleMove, onHandleUp,
   };
 }

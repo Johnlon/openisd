@@ -15,11 +15,6 @@ export function pct(relative: number): string {
   return `${p.toFixed(1)}%`;
 }
 
-/** The real relative gap between a stated and an implied value, as the fraction of the larger. */
-export function relativeGap(expected: number, actual: number): number {
-  return Math.abs(expected - actual) / Math.max(Math.abs(expected), Math.abs(actual));
-}
-
 /** Readable at a glance: one decimal for anything a person would read as a number, two
  *  significant figures for the very small values an extrapolated alignment produces. */
 export function decimal(v: number): string {

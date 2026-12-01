@@ -1,5 +1,7 @@
 import {type Engine, FixedAir} from '../../engine/index.js';
-import type {Air} from '../../engine/index.js';
+import type {Air, WhatIfFigure, WhatIfFigures} from '../../engine/index.js';
+
+export type WhatIfReference = (edit: {readonly field: WhatIfFigure; readonly shown: WhatIfFigures} | null) => WhatIfFigures | undefined;
 
 /** What a driver is read with: the air its calculations use, and whether the project's What-if panel is editing it.
  *  Only the two subclasses below exist, and they are not assignable to each other (each has its own `kind`),
@@ -10,19 +12,20 @@ export abstract class DriverContext {
 
     /** True while the What-if panel is open: a typed figure moves the figures that follow it (QO535) and no box is marked. */
     abstract readonly inWhatIf: () => boolean;
+    readonly whatIfReference?: WhatIfReference;
 }
 
 /** The context of a driver in a project, and of every copy of it (the editor's working copy, a copy saved from it). Built only by the project. */
 export class ProjectContext extends DriverContext {
     readonly kind = 'project' as const;
 
-    private constructor(readonly air: () => Air, readonly inWhatIf: () => boolean) {
+    private constructor(readonly air: () => Air, readonly inWhatIf: () => boolean, override readonly whatIfReference: WhatIfReference) {
         super();
     }
 
     /** A driver in a project, and every copy of it: the project's live air and its What-if state. */
-    static of(air: () => Air, inWhatIf: () => boolean): ProjectContext {
-        return new ProjectContext(air, inWhatIf);
+    static of(air: () => Air, inWhatIf: () => boolean, reference: WhatIfReference): ProjectContext {
+        return new ProjectContext(air, inWhatIf, reference);
     }
 }
 

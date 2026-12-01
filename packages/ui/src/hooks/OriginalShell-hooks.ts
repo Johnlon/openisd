@@ -14,11 +14,16 @@
  * `../logic/tabId.ts`. This file JIT-composes them here with the shell's own `project` /
  * `selectedBox` / `projectChanged`.
  */
+import {settingsProblems} from '../logic/plotWindow.js';
 import { useDismissOnOutside } from './dismissOnOutside.js';
+import {createPrExcursionAdvice} from './prExcursionAdvice.js';
+import {desktopProblemField} from '../logic/problemDestination.js';
+import type {ProjectProblemAction} from '../logic/projectProblemSummary.js';
+import {compareProblemSeverity, type ProjectProblem} from '@openisd/design';
 import {compatSwitchSetter} from './compatSwitch.js';
 import type {ComputedRef, Ref} from 'vue';
 import {reportDisagreementsSeen} from '../logic/telemetry/valuesProblem.js';
-import {computed, onMounted, onUnmounted, ref, shallowRef, watch} from 'vue';
+import {computed, nextTick, onMounted, onUnmounted, ref, shallowRef, watch} from 'vue';
 import {openStoredProject as openStoredProjectFromStore} from '../logic/storedProjectOpen.js';
 import {createProjectBinView, type ProjectListRow} from './projectBinView.js';
 import {copyChartDefinition, cycleTraceColor, traceColor} from '../logic/presentationState.js';
@@ -30,7 +35,7 @@ import {buildPlotData, FrequencyAxis, interpolatedY, TAB_META} from '@openisd/de
 import {ChartSelection, type ChartItem} from './chartSelection.js';
 import {chartColumnsFit, CHARTS_HIGH_OPTIONS, ORIGINAL_CHARTS_HIGH} from './chartGrid.js';
 import {offeredChartsHigh, useChartStack} from './chartStack.js';
-import {createToneGenerator, type ToneGenerator} from '../logic/toneGenerator.js';
+import {createToneGenerator, DEFAULT_TONE_FREQUENCY, type ToneGenerator} from '../logic/toneGenerator.js';
 import {useApp} from '../logic/app.js';
 import {appPassiveRadiatorFiles} from './passiveRadiatorEditor.js';
 import {useFeatureUse, useRadiatorPicks, useRecentActions} from './telemetryContext.js';
@@ -161,11 +166,12 @@ export function useOriginalShell(options?: { sealedReadouts?: typeof createSeale
   // mutation (ledger QO54). `project` also re-derives on every focus change (switching tabs),
   // sourced from `appState.ts`'s own focus-aware `live` bridge.
   const project = useFocusedProject();
+  const {prExcursion, prCountDq} = createPrExcursionAdvice(project, projectChanged);
 
   const { engine, designIO, selection, driverBrowsing, myPassiveRadiators, bundledPassiveRadiators, confirmPort, appUpdate } = useApp();
   const { saveProject, saveProjectRecord, saveAllProjects, saveProjectAs, importFile } = designIO;
   // The Info menu's "About OpenISD" opens the splash — the one place that text lives.
-  const { show: about, aboutLabel } = injectSplashModal();
+  const { show: about, aboutLabel, bannerVersion } = injectSplashModal();
   // The Info menu's manual, persisted skin switch — the auto-by-viewport half lives in
   // `App.vue`'s `activeSkin` (`presentationState.narrowViewport`), which this override beats.
   function switchToMobile(): void { featureUse.feature('skin_switch'); setSkinOverride('mobile'); }
@@ -661,7 +667,10 @@ export function useOriginalShell(options?: { sealedReadouts?: typeof createSeale
 
   // ---- Signal Generator (real audio-out tone) ------------------------------------
   const genOn = ref(false);
-  const genHz = ref(1000);
+  const genHz = computed({
+    get: () => presentationState.ui.toneFrequencyHz ?? DEFAULT_TONE_FREQUENCY,
+    set: (value: number) => { presentationState.ui.toneFrequencyHz = value; },
+  });
   let tone: ToneGenerator | null = null;
   function toggleGenerate() { tone ??= createToneGenerator(); if (genOn.value) tone.start(genHz.value); else tone.stop(); }
   watch(genHz, v => { if (genOn.value) tone?.setFrequency(v); });
@@ -753,6 +762,63 @@ export function useOriginalShell(options?: { sealedReadouts?: typeof createSeale
    *  buttons and the placeholders to stand in for the chart, tab pane and project list. */
   const focused = computed(() => focusedProject());
   const projectOpen = computed(() => focusedProject() != null);
+  const problemsOpen = ref(false);
+  const problemFilterId = ref<string | null>(null);
+  const projectProblems = computed<readonly ProjectProblemAction[]>(() => {
+    void projectChanged.value;
+    const projectEntries = (projectOpen.value ? project.value.problems() : []).map(problem => ({
+      kind: problem.kind,
+      severity: problem.severity,
+      text: problem.text,
+      title: problem.title,
+      go: () => goToProjectProblem(problem),
+    }));
+    return [...projectEntries, ...settingsProblems(presentationState, appState).map(issue => ({
+      severity: issue.severity,
+      text: issue.message,
+      go: () => {
+        problemsOpen.value = false;
+        if (issue.field === 'tone-generator') document.getElementById('og-tone-frequency')?.focus();
+        else presentationState.optionsOpen = true;
+      },
+    }))].sort(compareProblemSeverity);
+  });
+  watch(prEditor.cells, cells => { if (cells === null) presentationState.radiatorProblemField = null; });
+  function goToProjectProblem(problem: ProjectProblem): void {
+    const destination = problem.destinations[0];
+    if (!destination) return;
+    problemsOpen.value = false;
+    chartMax.value = false;
+    bottomCollapsed.value = false;
+    activeTab.value = destination.area;
+    if (destination.area === 'driver' && !destination.field.startsWith('project.')) {
+      presentationState.driverProblemField = destination.field;
+      startEdit();
+      return;
+    }
+    if (destination.area === 'enclosure' && destination.field.startsWith('radiator.')) {
+      presentationState.radiatorProblemField = destination.field.slice('radiator.'.length);
+      startEditPR();
+      return;
+    }
+    if (destination.area === 'filters' && destination.field !== '') {
+      problemFilterId.value = null;
+      void nextTick(() => { problemFilterId.value = destination.field; });
+      return;
+    }
+    if (destination.area === 'box' && destination.field.startsWith('losses.')) {
+      const chamber = destination.field.split('.')[1];
+      if (chamber === 'whole' || chamber === 'rear' || chamber === 'front') lossesOpen.value = chamber;
+    }
+    let focus = destination;
+    if (destination.area === 'enclosure' && destination.field.endsWith('.area_m2')) {
+      const port = ventPorts.value.find(item => item.name === destination.field.split('.')[0]);
+      if (port) focus = {area: 'enclosure', field: `${port.name}.${port.vent.shape.value === 'slotted' ? 'width_m' : 'diameter_m'}`};
+    }
+    const id = desktopProblemField(focus, ventPorts.value.length);
+    if (id) void nextTick(() => document.getElementById(id)?.focus());
+  }
+
 
   const errorSwitches = createErrorSwitches({project, projectChanged});
   /** The WinISD deviations whose cue sits by the chart picker: shown on an open chart. */
@@ -812,7 +878,7 @@ export function useOriginalShell(options?: { sealedReadouts?: typeof createSeale
     openDialogOpen, projectRows, shownProjects, projectsFooter, searchOffered, projectQuery, projectOrder, projectScope, projectOrders, storeLabel: projectRepo.storeLabel, exportProjectsArchive: () => designIO.exportProjectsArchive(), openFromDisk, chooseProject, switchToMobile, useAutomaticSkin, skinIsAutomatic,
     projectListRef, duplicateProject, exportProject, cycleProjectColor, setProjectColor, copyProjectCharts, saveProjectRow, renameProject,
     binRows, binTotal, binOpen, binLabel, moveToBin: binView.moveToBin, restoreFromBin: binView.restoreFromBin, deleteForever: binView.deleteForever, emptyBin: binView.emptyBin,
-    saveProject: handleSaveProject, saveAllProjects: handleSaveAllProjects, anyUnsaved, resetProjectToGround, confirmDiscard, about, aboutLabel, optionsOpen,
+    saveProject: handleSaveProject, saveAllProjects: handleSaveAllProjects, anyUnsaved, resetProjectToGround, confirmDiscard, about, aboutLabel, bannerVersion, optionsOpen,
     chartLabel, chartItems, selectChart, toggleChart,
     hzInputText, inputValue, onHzInputFocus, onHzInputBlur, onHzKeydown, onHzWheel,
     startNudge, stopNudge, cursorHz, cursorVal, cursorHzText, unitTokens, chartMeta, inputChecked, selectValue, selectedOption,
@@ -832,7 +898,8 @@ export function useOriginalShell(options?: { sealedReadouts?: typeof createSeale
     model, startEdit, showDriverDisagreements, showDriverInfo: driverBrowsing.showProjectDriverInfo, startWhatIf, driverConsistencyReasons,
     activeVent, activeTuning, ventPorts, END_CORRECTION_OPTIONS, VENT_COUNT_OPTIONS, portPipeResonance_hz,
     prBrowseOpen, loadPREntry, loadBundledPassiveRadiatorEntry, prEditor, startEditPR, defineNewPREntry, prInfoOpen, prInfo, openPRInfo,
-    prAddedMassDq, prTuningDq, prResonanceMassDq, prFsMass_hz, prNaturalFh,
+    prAddedMassDq, prTuningDq, prResonanceMassDq, prFsMass_hz, prNaturalFh, prExcursion, prCountDq,
+    problemsOpen, projectProblems, problemFilterId,
     fmt,
     advTemp, advHumidity, advPressure, advAir, advSoundVelocity, advAirDensity,
     envTempDq, envHumidityDq, envPressureDq, resetAirToAppDefaults,

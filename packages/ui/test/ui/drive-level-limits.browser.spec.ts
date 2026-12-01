@@ -1,16 +1,8 @@
-/**
- * The Signal tab's drive level on each shell (T918, QO953.c21).
- *  - Typed: 0 and -6 in the Driver input voltage box are refused: the box goes red with a note naming
- *    the 10 mV minimum, nothing is stored (the System input power box keeps its value) and the chart
- *    keeps drawing.
- *  - Opened (QO972, 21 Nov 2026): a project file holding -6 V opens with the box showing -6, exactly as
- *    the file states it, with a data-quality mark and no repair message; the chart still draws.
- * A user's actions only: opening a file, tabs, typing, the ⚠.
- */
+/** Signal values are retained and flagged whether pasted or loaded. */
 import {writeFileSync} from 'node:fs';
 import type {Locator, Page, TestInfo} from '@playwright/test';
 import {expect, expectChartDrawn, openAMobileProject, openAProject, test} from '../fixtures.js';
-import {fillAndBlur} from '../fixtures/numField.js';
+import {fillAndBlur, pasteNumber} from '../fixtures/numField.js';
 import {forceMobileSkin, mobileFieldRow} from '../fixtures/mobileSkin.js';
 import {PIXEL_9} from '../fixtures/phoneSizes.js';
 import {readSampleProject, SAMPLE_PROJECT_OWPR} from '../fixtures/sampleProject.js';
@@ -46,6 +38,15 @@ async function openSignal(page: Page, shell: Shell): Promise<void> {
   else await page.locator('.project-nav li', {hasText: /^Signal$/}).click();
 }
 
+async function openAdvanced(page: Page, shell: Shell): Promise<void> {
+  if (shell === 'phone') {
+    await page.getByRole('button', {name: 'Menu'}).click();
+    await page.locator('.mob-menu-item', {hasText: 'Advanced'}).click();
+  } else {
+    await page.locator('.project-nav li', {hasText: /^Advanced$/}).click();
+  }
+}
+
 /** The message shown when a project opens: the toast on the desktop, the message strip on the phone. */
 function openingMessage(page: Page, shell: Shell): Locator {
   return shell === 'phone' ? page.getByTestId('flash-strip') : page.locator('.flash');
@@ -68,7 +69,45 @@ async function expectInside(page: Page, el: Locator): Promise<void> {
 }
 
 for (const shell of ['desktop', 'phone'] as const) {
-  test(`${shell}: 0 and -6 V typed into Driver input voltage are refused with a note naming 10 mV, and the power keeps its value`, async ({page}, testInfo) => {
+  test(`${shell}: minus is blocked and every step control stops at the voltage floor`, async ({page}) => {
+    await open(page, shell, SAMPLE_PROJECT_OWPR);
+    await openSignal(page, shell);
+    const volts = row(page, shell, 'Driver input voltage', 'Volts');
+    const input = volts.locator('input').first();
+    await fillAndBlur(input, '0.01');
+    await input.focus();
+    const floor = await input.inputValue();
+    expect(Number(floor)).toBe(0.01);
+    await input.press('ControlOrMeta+a');
+    await input.press('-');
+    await expect(input).toHaveValue(floor);
+    await expect(volts.getByRole('note')).toHaveText('The drive level must be at least 10 mV.');
+    await input.press('End');
+    await input.press('ArrowDown');
+    await expect(input).toHaveValue(floor);
+    await input.dispatchEvent('wheel', {deltaY: 100, cancelable: true});
+    await expect(input).toHaveValue(floor);
+    const decrease = volts.getByTitle('Decrease', {exact: true});
+    await decrease.click();
+    await expect(input).toHaveValue(floor);
+    await decrease.press('Enter');
+    await expect(input).toHaveValue(floor);
+  });
+
+  test(`${shell}: temperature still accepts the minus key`, async ({page}) => {
+    await open(page, shell, SAMPLE_PROJECT_OWPR);
+    await openAdvanced(page, shell);
+    const input = page.locator(shell === 'phone' ? '#mob-air-temperature' : '#og-air-temperature');
+    await input.locator('xpath=ancestor::*[contains(@class, "ui-field")][1]').getByText('K', {exact: true}).click();
+    await input.focus();
+    await input.press('ControlOrMeta+a');
+    await input.pressSequentially('-5');
+    await expect(input).toHaveValue('-5');
+    await input.blur();
+    expect(Number(await input.inputValue())).toBe(-5);
+  });
+
+  test(`${shell}: 0 and -6 V are stored with a note naming 10 mV and update the calculated power`, async ({page}, testInfo) => {
     await open(page, shell, SAMPLE_PROJECT_OWPR);
     await openSignal(page, shell);
     const volts = row(page, shell, 'Driver input voltage', 'Volts');
@@ -77,7 +116,8 @@ for (const shell of ['desktop', 'phone'] as const) {
     const powerBefore = await power.inputValue();
     for (const text of ['0', '-6']) {
       const input = volts.locator('input').first();
-      await fillAndBlur(input, text);
+      await pasteNumber(input, text);
+      await input.blur();
       await expect(input).toHaveValue(text);
       await expect(input).toHaveClass(/inp-bad/);
       const mark = volts.locator('.ui-field-dq-btn');
@@ -86,16 +126,17 @@ for (const shell of ['desktop', 'phone'] as const) {
       const note = volts.locator('.ui-field-note');
       await expect(note).toHaveText(VOLTS_NOTE);
       await expectInside(page, note);
-      await page.screenshot({path: testInfo.outputPath(`${shell}-typed-${text}-refused.png`)});
+      await page.screenshot({path: testInfo.outputPath(`${shell}-typed-${text}-flagged.png`)});
       await mark.click();
       await expect(note).toHaveCount(0);
-      await expect(power, 'nothing was stored: the power box keeps its value').toHaveValue(powerBefore);
+      await expect(power).not.toHaveValue(powerBefore);
+      await expect(volts.locator('input').first()).toHaveValue(text);
     }
   });
 
   test(`${shell}: a project file holding -6 V opens showing -6 V with a data-quality mark and no repair message`, async ({page}, testInfo) => {
     await open(page, shell, minusSixVoltProject(testInfo));
-    await expect(openingMessage(page, shell)).not.toContainText('set to the 10 mV minimum');
+    await expect(openingMessage(page, shell).filter({hasText: 'set to the 10 mV minimum'})).toHaveCount(0);
     await openSignal(page, shell);
     const volts = row(page, shell, 'Driver input voltage', 'Volts');
     await expect(volts.locator('input').first()).toHaveValue('-6');
@@ -119,7 +160,7 @@ for (const shell of ['desktop', 'phone'] as const) {
     expect(stored, 'the stored project states its signal').not.toBe(raw ?? '');
     await page.evaluate(next => localStorage.setItem('openisd_open_sessions', next), stored);
     await page.reload();
-    await expect(openingMessage(page, shell)).not.toContainText('set to the 10 mV minimum');
+    await expect(openingMessage(page, shell).filter({hasText: 'set to the 10 mV minimum'})).toHaveCount(0);
     await openSignal(page, shell);
     const volts = row(page, shell, 'Driver input voltage', 'Volts');
     await expect(volts.locator('input').first()).toHaveValue('-6');
@@ -134,7 +175,7 @@ async function expectWhole(input: Locator): Promise<void> {
   expect(fits, `the value ${await input.inputValue()} runs past the edge of its box`).toBe(true);
 }
 
-test('desktop: the chart keeps drawing while -6 V is refused', async ({page}) => {
+test('desktop: the chart keeps drawing at the working reference with -6 V entered', async ({page}) => {
   await open(page, 'desktop', SAMPLE_PROJECT_OWPR);
   await openSignal(page, 'desktop');
   const input = row(page, 'desktop', 'Driver input voltage', 'Volts').locator('input').first();
@@ -145,6 +186,6 @@ test('desktop: the chart keeps drawing while -6 V is refused', async ({page}) =>
 
 test('desktop: a project file holding -6 V draws its chart, at the reference drive level', async ({page}, testInfo) => {
   await open(page, 'desktop', minusSixVoltProject(testInfo));
-  await expect(page.locator('.flash')).not.toContainText('set to the 10 mV minimum');
+  await expect(page.locator('.flash').filter({hasText: 'set to the 10 mV minimum'})).toHaveCount(0);
   await expectChartDrawn(page);
 });

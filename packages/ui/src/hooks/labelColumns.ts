@@ -6,7 +6,7 @@ import {ChartInputs, DesktopSizes} from '@openisd/design/fields';
  *
  * A group is the field rows of one screen (a tab, or a dialog) whose labels start at one x: one column of labels.
  * Each row of the group gets `--label-w` = `DesktopSizes.labelColumnPx` of the group's label text widths (an accented label's
- * blue dot counted, QO532), so the
+ * red dot counted, QO532), so the
  * boxes share one left edge, right after the longest label and its warning slot (a group with no common field
  * row, such as a pair of plain pick lists, has no warning and so no slot). Only rows whose label column is
  * `--label-w` take part; a row that sizes its labels some other way (a subgrid, a stacked caption) is left alone.
@@ -21,7 +21,7 @@ export interface LabelColumns {
 
 /** A field row: the common field, or a plain row with its own label. */
 const ROW = '.ui-field, .field';
-/** The class of a row the charts read, whose label carries the blue dot (UIFieldBody). */
+/** The class of a row the charts read, whose label carries the red dot (UIFieldBody). */
 const DRIVES_CHARTS = 'ui-field-drives-charts';
 
 export function createLabelColumns(root: HTMLElement): LabelColumns {
@@ -61,7 +61,7 @@ export function createLabelColumns(root: HTMLElement): LabelColumns {
       const screen = screenOf(row);
       const x = Math.round(label.getBoundingClientRect().left);
       const columns = groups.get(screen) ?? new Map<number, {row: HTMLElement; width: number; warns: boolean}[]>();
-      // A box the charts read has its blue dot after the label's text (QO532): the column holds it too.
+      // A box the charts read has its red dot after the label's text (QO532): the column holds it too.
       const dot = row.classList.contains(DRIVES_CHARTS) ? ChartInputs.DESKTOP_DOT_ROOM_PX : 0;
       columns.set(x, [...(columns.get(x) ?? []), {row, width: text.getBoundingClientRect().width + dot, warns: row.classList.contains('ui-field')}]);
       groups.set(screen, columns);

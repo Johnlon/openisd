@@ -4,10 +4,11 @@
  * fed P/N; winisd_research runs/nd-1).
  *
  * With a usable Re, whichever of the two is entered fixes the other, written as calculated.
- * Without one, the power is not available (the issue names Re) and the voltage keeps what it
+ * Without one, a calculated power is not available (the issue names Re), an entered power stays, and the voltage keeps what it
  * holds — a voltage is always present, so a sweep always has one.
  */
 
+import {DEFAULT_DRIVE_VOLTAGE_V} from '../../fields/defaults.js';
 import {invalidValue, missingDependencies, outsideNormalBand} from '../consistency.js';
 import type {CalculationIssue, DqIssue} from '../consistency.js';
 import {NumberField} from '../../fields/field.js';
@@ -84,6 +85,7 @@ export class SignalEngineImpl implements SignalEngine {
     const field = NumberField.SIGNAL_DRIVEV_V;
     if (!(Number.isFinite(voltage_V) && voltage_V > 0)) return [invalidValue(voltage_V)];
     if (voltage_V < field.limits.min) return [outsideNormalBand(field.value, lowDriveText(field, voltage_V))];
+    if (voltage_V > field.limits.max) return [outsideNormalBand(field.value, `Drive voltage ${voltage_V} V is above the usual range.`)];
     return [];
   }
 
@@ -93,6 +95,7 @@ export class SignalEngineImpl implements SignalEngine {
     if (voltage_V !== null && voltage_V < NumberField.SIGNAL_DRIVEV_V.limits.min) {
       return [outsideNormalBand(field.value, lowDriveText(field, power_W))];
     }
+    if (power_W < field.limits.min || power_W > field.limits.max) return [outsideNormalBand(field.value, `Drive power ${power_W} W is outside the usual range.`)];
     return [];
   }
 
@@ -105,19 +108,24 @@ export class SignalEngineImpl implements SignalEngine {
       // `voltage_V` is the amplifier's voltage: each driver gets `drive.eg_V` through `drive.Rg_ohm`. Absent wiring is Parallel.
       const wiring = p.driverWiring ?? DEFAULT_DRIVER_WIRING;
       if (p.voltage_V.entered) {
-        p.power_W.setCalculated(this.powerFor(p.voltage_V.value, n, wiring, Re_ohm, Rs_ohm, p.rgAtDriverSide !== false));
+        const stated = p.voltage_V.value;
+        const limits = NumberField.SIGNAL_DRIVEV_V.limits;
+        const voltage = usable(stated) ? Math.min(stated, limits.max) : limits.min;
+        p.power_W.setCalculated(this.powerFor(voltage, n, wiring, Re_ohm, Rs_ohm, p.rgAtDriverSide !== false));
         return [];
       }
       const power_W = p.power_W.value;
-      // A power the file states that is zero or negative is kept as stated (never solved to a voltage,
-      // which would take its square root): the voltage keeps what it holds.
-      if (p.power_W.entered && !usable(power_W)) return [];
+      // An impossible power keeps its entry. The derived voltage is the default used by the sweep.
+      if (p.power_W.entered && !usable(power_W)) {
+        p.voltage_V.setCalculated(DEFAULT_DRIVE_VOLTAGE_V);
+        return [];
+      }
       if (usable(power_W)) {
-        p.voltage_V.setCalculated(this.amplifierVoltageFor(power_W, n, wiring, Re_ohm, Rs_ohm, p.rgAtDriverSide !== false));
+        p.voltage_V.setCalculated(this.amplifierVoltageFor(Math.min(power_W, NumberField.SIGNAL_PIN_W.limits.max), n, wiring, Re_ohm, Rs_ohm, p.rgAtDriverSide !== false));
         return [];
       }
     }
-    p.power_W.setNotAvailable();
+    if (!p.power_W.entered) p.power_W.setNotAvailable();
     return [missingDependencies('power_W',
       [{ formula: POWER_FORMULA, required: POWER_INPUTS, missing: usable(Re_ohm) ? ['voltage_V'] : ['Re_ohm'] }])];
   }
@@ -125,6 +133,5 @@ export class SignalEngineImpl implements SignalEngine {
 
 /** The mark text for a stated drive level below the minimum: kept and used, with the minimum named. */
 function lowDriveText(field: NumberField, value: number): string {
-  const min = NumberField.SIGNAL_DRIVEV_V;
-  return `${field.label} ${field.format(value)} ${field.unitLabel()} drives the amplifier below ${min.format(min.limits.min)} ${min.unitLabel()}. It is kept and used; check it.`;
+  return `${field.label} ${field.format(value)} ${field.unitLabel()} drives the amplifier below the 10 mV minimum.`;
 }

@@ -92,6 +92,79 @@ test('Tune and What-if each have their own pull-tab, side by side, and no mode t
   await expect(sheet).toHaveCount(0);
 });
 
+test('phone What-if keeps its boxes, padded chips and arrows aligned at 320 px', async ({page}) => {
+  await page.setViewportSize({width: 320, height: 640});
+  await openGraph(page);
+  await page.getByRole('button', {name: 'Open What-if'}).click();
+  const sheet = page.getByRole('region', {name: 'What-if'});
+  const initialSize = await sheet.evaluate(el => ({width: el.clientWidth, height: el.clientHeight}));
+  const cms = sheet.getByLabel('Cms', {exact: true});
+  await cms.fill('0.3687');
+  await cms.blur();
+  await expect(cms).toHaveValue('0.3687');
+  const power = sheet.getByLabel('Input power', {exact: true});
+  await power.fill('12345');
+  await power.blur();
+  await expect(power).toHaveValue(/^12345(?:\.0+)?$/);
+
+  const rows = await sheet.locator('.mob-sheet-line .ui-field').evaluateAll(async fields => {
+    await document.fonts.ready;
+    const canvas = document.createElement('canvas').getContext('2d')!;
+    return fields.map(field => {
+      const input = field.querySelector<HTMLInputElement | HTMLSelectElement>('input,select')!;
+      const box = input.getBoundingClientRect();
+      const unit = field.querySelector('.ui-field-unit')!;
+      const chip = unit.getBoundingClientRect();
+      const range = document.createRange();
+      range.selectNodeContents(unit);
+      const glyph = range.getBoundingClientRect();
+      const style = getComputedStyle(input);
+      const chipPadding = parseFloat(style.paddingRight);
+      canvas.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+      return {
+        label: field.querySelector('label')?.textContent,
+        left: box.left, right: box.right, width: box.width,
+        arrows: [...field.querySelectorAll('.num-stepper-btn')].map(el => el.getBoundingClientRect().left),
+        symbol: unit.textContent?.trim(), chipWidth: chip.width, chipRight: chip.right, chipPadding,
+        unitInset: Math.min(glyph.left - chip.left, chip.right - glyph.right),
+        textRoom: input.clientWidth - parseFloat(style.paddingLeft) - chipPadding,
+        textWidth: canvas.measureText(input.value).width,
+      };
+    });
+  });
+  expect(rows.length).toBeGreaterThan(8);
+  expect(rows.find(row => row.label === 'Cms')?.symbol).toBe('mm/N');
+  expect(rows.find(row => row.label === 'Rms')?.symbol).toBe('Ns/m');
+  expect(new Set(rows.map(row => row.left)).size).toBe(1);
+  expect(new Set(rows.map(row => row.width)).size).toBe(1);
+  const stepperRows = rows.filter(row => row.arrows.length > 0);
+  for (const row of stepperRows) {
+    expect(row.arrows, row.label).toHaveLength(2);
+    expect(row.arrows, row.label).toEqual(stepperRows[0]?.arrows);
+    expect(row.arrows[0], row.label).toBeGreaterThan(row.right);
+    expect(row.textWidth, row.label).toBeLessThanOrEqual(row.textRoom);
+  }
+  for (const row of rows.filter(row => row.symbol)) {
+    expect(row.chipWidth, row.label).toBe(46);
+    expect(row.chipPadding, row.label).toBe(row.chipWidth);
+    expect(row.chipRight, row.label).toBe(row.right);
+    expect(row.unitInset, row.label).toBeGreaterThanOrEqual(2);
+  }
+  expect(await sheet.locator('.mob-sheet-rows').evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0);
+  expect(await sheet.evaluate(el => ({width: el.scrollWidth, height: el.clientHeight}))).toEqual(initialSize);
+});
+
+test('phone What-if retains the grey driver disagreement marks', async ({page}) => {
+  await openGraph(page);
+  await page.getByRole('button', {name: 'Open What-if'}).click();
+  const sheet = page.getByRole('region', {name: 'What-if'});
+  for (const label of ['Fs', 'Vas', 'Qes']) {
+    const row = sheet.locator('.ui-field').filter({has: page.locator('label', {hasText: new RegExp(`^${label}$`)})});
+    await expect(row.getByRole('button', {name: 'Why this value is flagged'})).toHaveAttribute('data-severity', 'note');
+    await expect(row.locator('input')).toHaveCSS('border-top-color', 'rgb(136, 136, 136)');
+  }
+});
+
 /** The sheet cell's number as shown. */
 const shown = async (cell: Locator) => Number(await cell.locator('input').inputValue());
 

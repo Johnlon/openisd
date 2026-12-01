@@ -22,6 +22,7 @@ import {chipsOf, displayNameOf, driverHasDqIssues, radiatorHasDqIssues} from './
 export function bundledDriverIndexRowOf(driver: OpenISDDriverStandalone, path: string, discontinued: boolean): BundledDriverIndexRow {
   const s = driver.specs;
   const chips = chipsOf(driver);
+  const nominalSize_cm = driver.nominalSize_cm.value;
   return {
     uuid: driver.uuid(),
     path,
@@ -41,6 +42,7 @@ export function bundledDriverIndexRowOf(driver: OpenISDDriverStandalone, path: s
     freq_low_hz: s.freq_low_hz.value,
     freq_high_hz: s.freq_high_hz.value,
     sizeFromSd_in: SizeClass.ofSd(s.Sd_m2.value)?.inches ?? null,
+    ...(nominalSize_cm === null ? {} : {nominalSize_cm}),
   };
 }
 

@@ -5,15 +5,14 @@ import {enableCloudSync, stubGoogleApis} from './fixtures/cloudSyncStubs.js';
 const WIDTHS = [1280, 1024, 900, 780];
 
 test.describe('Original toolbar', () => {
-  test('the toolbar carries the brand, no version, and its groups sit in one row', async ({ appPage: page }) => {
+  test('the toolbar carries the brand and its groups sit in one row', async ({ appPage: page }) => {
     await page.goto('/');
     await openAProject(page, COMPLETE_DRIVER_PROJECT_OWPR);
 
     const brand = page.locator('.app-brand');
     await expect(brand).toContainText('OpenISD');
 
-    // The version lives in About, not the toolbar.
-    await expect(page.locator('.version-chip')).toHaveCount(0);
+    await expect(page.getByTestId('banner-version')).toBeVisible();
     // The brand icon renders either from the public /icon.svg or inline as a data-URI SVG
     // (the shell embeds the loudspeaker mark directly) — assert the icon exists and is SVG.
     await expect(brand.locator('img')).toHaveAttribute('src', /^data:image\/svg\+xml|\/icon\.svg$/);

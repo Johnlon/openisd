@@ -134,6 +134,15 @@ describe('bundledDriverIndexRowOf', () => {
     assert.equal(bundledDriverIndexRowOf(driverOf({ Fs_hz: 45, Znom_ohm: 8 }), 'a/b/openisd.yml', false).sizeFromSd_in, null);
   });
 
+  it('carries the printed nominal size when the record states one, and no key when it states none', () => {
+    const d = driverOf({ Fs_hz: 45 });
+    assert.equal('nominalSize_cm' in bundledDriverIndexRowOf(d, 'a/b/openisd.yml', false), false);
+    const record = { ...structuredClone(d.toOpenIsdDeviceJson()), nominal_size_cm: { value: 20.32 } };
+    const sized = OpenISDDriver.fromConformingRecord(record, createEngine());
+    assert.ok(!Array.isArray(sized));
+    assert.equal(bundledDriverIndexRowOf(sized, 'a/b/openisd.yml', false).nominalSize_cm, 20.32);
+  });
+
   it('a figure the record does not state and the solver cannot derive is null, not 0 or undefined', () => {
     const row = bundledDriverIndexRowOf(driverOf({}), 'a/b/openisd.yml', false);
     assert.equal(row.Fs_hz, null);

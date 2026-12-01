@@ -1,7 +1,6 @@
 /** REPO: domain access to the application settings the user set. Takes a storage, returns
  *  domain values. */
 import {DEFAULT_VENTED_DESIGN_LIMITS, DEFAULT_ENV_DEFAULTS} from '@openisd/design/engine';
-import {NumberField} from '@openisd/design/fields';
 import type {AppSettings, EnvDefaults, VentedDesignLimits} from '@openisd/design/engine';
 import type {KeyValueStorage} from '../storage/keyValueStorage.js';
 import type {StorageBackup} from './storageBackup.js';
@@ -55,8 +54,8 @@ interface StoredAppSettings {
   readonly differenceCues?: boolean;
 }
 
-function isPositiveNumber(v: unknown): v is number {
-  return typeof v === 'number' && Number.isFinite(v) && v > 0;
+function isFiniteNumber(v: unknown): v is number {
+  return typeof v === 'number' && Number.isFinite(v);
 }
 
 /** Parse at the boundary: an unknown blob becomes a `VentedDesignLimits` or nothing. */
@@ -65,28 +64,18 @@ function parseVented(raw: unknown): VentedDesignLimits | null {
   if (!('minVb_m3' in raw) || !('maxVb_m3' in raw)) return null;
   if (!('minFb_hz' in raw) || !('maxFb_hz' in raw)) return null;
   const {minVb_m3, maxVb_m3, minFb_hz, maxFb_hz} = raw;
-  if (!isPositiveNumber(minVb_m3) || !isPositiveNumber(maxVb_m3)) return null;
-  if (!isPositiveNumber(minFb_hz) || !isPositiveNumber(maxFb_hz)) return null;
-  if (minVb_m3 > maxVb_m3 || minFb_hz > maxFb_hz) return null;
+  if (!isFiniteNumber(minVb_m3) || !isFiniteNumber(maxVb_m3)) return null;
+  if (!isFiniteNumber(minFb_hz) || !isFiniteNumber(maxFb_hz)) return null;
   return {minVb_m3, maxVb_m3, minFb_hz, maxFb_hz};
 }
 
-function within(v: number, limits: Readonly<{min: number; max: number}>): boolean {
-  return v >= limits.min && v <= limits.max;
-}
-
-/** Parse at the boundary: an unknown blob becomes an `EnvDefaults` or nothing. Each member must lie
- *  inside its Advanced-tab field's limits (temperature above 0 K), so a stored value the field and
- *  the air solver would refuse reads as absent: its default, repaired, never refused. */
+/** Read the stated environment settings when all three values are finite numbers. */
 function parseEnv(raw: unknown): EnvDefaults | null {
   if (typeof raw !== 'object' || raw === null) return null;
   if (!('tempK' in raw) || !('humidityPct' in raw) || !('pressurePa' in raw)) return null;
   const {tempK, humidityPct, pressurePa} = raw;
-  if (!isPositiveNumber(tempK) || !isPositiveNumber(pressurePa)) return null;
+  if (!isFiniteNumber(tempK) || !isFiniteNumber(pressurePa)) return null;
   if (typeof humidityPct !== 'number' || !Number.isFinite(humidityPct)) return null;
-  if (!within(tempK, NumberField.ADV_TEMP_K.limits)) return null;
-  if (!within(pressurePa, NumberField.ADV_PRESSURE_KPA.limits)) return null;
-  if (!within(humidityPct, NumberField.ADV_HUMIDITY_PCT.limits)) return null;
   return {tempK, humidityPct, pressurePa};
 }
 

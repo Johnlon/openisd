@@ -6,7 +6,7 @@ Run (after side defaults to the newest snapshot; for a local build start `bash s
 
     node scripts/ui-gallery/capture.mjs
 
-`scripts/release.sh` runs it for every release: the snapshot (`https://snapshots.openisd.app/snap/<stamp>/`) after, the current Latest before; a failed capture stops the release.
+Every release runs it: the snapshot (`https://snapshots.openisd.app/snap/<stamp>/`) after, the current Latest before; a failed capture stops the release.
 
 Options:
 

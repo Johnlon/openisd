@@ -1,6 +1,6 @@
 # PLAN 2026-11-15 — Driver library search: size, text, sort, brand, impedance, enclosure (openisd #516)
 
-Status: slice 1 built (T796, size search from Sd, search only; approved). Slices 2-5 not started. Checked against `portingle/main` a5a731de (after T790/T791). Owner repo: openisd (`docs/plans/PLAN_20261115_DRIVER_SEARCH.md`
+Status: slice 1 built (T796, size search from Sd, search only). Slice 4: the printed nominal size is in `openisd.json`, the bundle index and the size filter; the info line is not built. Slices 2, 3 and 5 not started. Checked against `portingle/main` a5a731de (after T790/T791). Owner repo: openisd (`docs/plans/PLAN_20261115_DRIVER_SEARCH.md`
 once moved there). Cross-repo part: winisd_tools (nominal size must reach `openisd.json`), indexed from there.
 Rules obeyed: openisd `CLAUDE.md`, `.claude/rules/{tdd,ui,typescript,field-layout}.md`; offline rule (everything from the
 precached catalogue); scraper-does-no-calcs (the derived size is computed in the app, marked C, never stored).

@@ -208,8 +208,9 @@ export function edgeCases(): Case[] {
         ...[
             ['quality', {missing: [], invalid: [], parse_errors: [], cross_source_only: []}],
             ['categories', {value: [{label: 'Woofers', url: 'https://acme.example/woofers'}]}],
-            ['nominal_size_cm', {value: 20}],
         ].map(([key, v]): [string, (string | number)[], unknown] => [`${String(key)} present`, [String(key)], v]),
+        ['nominal size present', ['nominal_size_cm'], {value: 20}],
+        ['nominal size not a number', ['nominal_size_cm'], {value: '8 in'}],
         ['sku grounds present', ['sku', 'grounds'], [{origin: 'x', reading: 'X1'}]],
         ['manufacturer origin present', ['manufacturer', 'origin'], 'manufacturer_product_page'],
         ['description note present', ['description', 'note'], null],

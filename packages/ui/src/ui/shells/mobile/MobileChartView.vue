@@ -7,14 +7,21 @@ import GraphPanel from '../../components/GraphPanel.vue';
 import MobileSaveButton from './MobileSaveButton.vue';
 import PhoneBand from './PhoneBand.vue';
 import MobileSheet from './MobileSheet.vue';
-import { watch } from 'vue';
+import { useTemplateRef, watch } from 'vue';
 import { useMobileChartView } from '../../../hooks/MobileChartView-hooks.js';
 
-const emit = defineEmits<{ menu: []; sheetOpen: [open: boolean] }>();
+import type {ProjectProblemAction} from '../../../logic/projectProblemSummary.js';
+
+defineProps<{problems: readonly ProjectProblemAction[]}>();
+const emit = defineEmits<{ menu: []; sheetOpen: [open: boolean]; showProblems: [] }>();
 const { legendItems, sizeVars, helpFor, openCharts, chartItems, chartLabel, pickerOpen, pickerButton, pickerList, togglePicker, closePicker, showOnly, toggle,
   chartsHigh, CHARTS_HIGH_OPTIONS, selectedOption, stackEl, stackStyle, traceColour, overlays, sheetOpen, tuneOpen, whatIfOpen, autoY, setAutoY, collectChart, exportAllChartData, TUNE, WHAT_IF } = useMobileChartView();
 // The shell holds its banners back while a sheet is open (QO427 B).
 watch(sheetOpen, open => emit('sheetOpen', open), { immediate: true });
+const whatIfSheet = useTemplateRef('whatIfSheet');
+defineExpose({
+  focusWhatIfPortLength: (port: string) => whatIfOpen.value && (whatIfSheet.value?.focusPortLength(port) ?? false),
+});
 </script>
 
 <template>
@@ -50,7 +57,7 @@ watch(sheetOpen, open => emit('sheetOpen', open), { immediate: true });
     <div ref="stackEl" class="mob-chart-stack" :class="{ stacked: openCharts.length > 1 }" :style="stackStyle">
       <div v-for="id in openCharts" :key="id" class="mob-chart-cell">
         <!-- Auto Y is in the sheet footer (QO267 mock), not over the chart. -->
-        <GraphPanel :ref="el => collectChart(id, el)" :chart-id="id" :bare="true" :classic="true" :primary-color="traceColour" :overlays="overlays" :hide-auto-y="true">
+        <GraphPanel :ref="el => collectChart(id, el)" :chart-id="id" :bare="true" :classic="true" :primary-color="traceColour" :overlays="overlays" :hide-auto-y="true" :problems="problems" @show-problems="emit('showProblems')">
           <template #band="{ title, hasData, openData }">
             <PhoneBand :title="title" :section="helpFor(title) ?? undefined">
               <button v-if="hasData" type="button" class="mob-chart-data" title="Show this chart's data as a table, to copy or download as CSV" @click="openData"><span class="mob-chart-data-chip">Data</span></button>
@@ -63,7 +70,7 @@ watch(sheetOpen, open => emit('sheetOpen', open), { immediate: true });
     <!-- Two separate sheets, each from its own pull-tab, side by side when both are closed. -->
     <div class="mob-sheet-dock" :class="{ 'mob-sheet-dock-closed': !sheetOpen }">
       <MobileSheet v-model:open="tuneOpen" :mode="TUNE" :hidden="whatIfOpen" :auto-y="autoY" @update:auto-y="setAutoY" />
-      <MobileSheet v-model:open="whatIfOpen" :mode="WHAT_IF" :hidden="tuneOpen" :auto-y="autoY" @update:auto-y="setAutoY" />
+      <MobileSheet ref="whatIfSheet" v-model:open="whatIfOpen" :mode="WHAT_IF" :hidden="tuneOpen" :auto-y="autoY" @update:auto-y="setAutoY" />
     </div>
   </div>
 </template>

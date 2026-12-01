@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {SizeClass} from '@openisd/design/filter';
+import {DriverSize, SizeClass, SizeUnit} from '@openisd/design/filter';
 
 /** Drivers whose maker prints the nominal size, with the Sd the record states (m2). Measured on the
  *  bundled catalogue: the class worked out from Sd must be the class the maker printed. */
@@ -44,9 +44,9 @@ describe('SizeClass — the filter chips', () => {
   });
 
   it('labels a derived size as derived, never as the maker\'s nominal size', () => {
-    expect(SizeClass.derivedLabel(8)).toBe('≈ 8 in (from Sd)');
-    expect(SizeClass.derivedLabel(6.5)).toBe('≈ 6.5 in (from Sd)');
-    expect(SizeClass.derivedLabel(null)).toBeNull();
+    expect(DriverSize.of(null, 8)?.label(SizeUnit.Inches)).toBe('≈ 8 in (from Sd)');
+    expect(DriverSize.of(null, 6.5)?.label(SizeUnit.Inches)).toBe('≈ 6.5 in (from Sd)');
+    expect(DriverSize.of(null, null)).toBeNull();
   });
 
   it('admits every driver when no chip is on, and only the chosen classes when some are', () => {
@@ -59,7 +59,61 @@ describe('SizeClass — the filter chips', () => {
   });
 
   it('names the chosen classes for the "Filters on" line', () => {
-    expect(SizeClass.filterLabel([])).toBeNull();
-    expect(SizeClass.filterLabel(['10', '8'])).toBe('Size ≈ 8 or 10 in (from Sd)');
+    expect(SizeClass.filterLabel([], SizeUnit.Inches)).toBeNull();
+    expect(SizeClass.filterLabel(['10', '8'], SizeUnit.Inches)).toBe('Size 8 or 10 in');
+    expect(SizeClass.filterLabel(['10', '8'], SizeUnit.Millimetres)).toBe('Size 203.2 or 254 mm');
+  });
+});
+
+describe('SizeUnit — the unit the size filter and the list read in', () => {
+  it('heads the chip row with the unit, and each of the two units switches to the other', () => {
+    expect(SizeUnit.Inches.heading).toBe('Size (inches)');
+    expect(SizeUnit.Millimetres.heading).toBe('Size (mm)');
+    expect(SizeUnit.Inches.other).toBe(SizeUnit.Millimetres);
+    expect(SizeUnit.Millimetres.other).toBe(SizeUnit.Inches);
+    expect(SizeUnit.parse(SizeUnit.Millimetres.value)).toBe(SizeUnit.Millimetres);
+    expect(SizeUnit.parse('cm')).toBeNull();
+  });
+
+  it('writes every class in inches as it is, and in millimetres as the exact conversion', () => {
+    expect(SizeClass.ALL.map(c => SizeUnit.Inches.figure(c.inches)))
+      .toEqual(['1', '1.5', '2', '2.5', '3', '3.5', '4', '5', '6.5', '8', '10', '12', '15', '18', '21']);
+    expect(SizeClass.ALL.map(c => SizeUnit.Millimetres.figure(c.inches)))
+      .toEqual(['25.4', '38.1', '50.8', '63.5', '76.2', '88.9', '101.6', '127', '165.1', '203.2', '254', '304.8', '381', '457.2', '533.4']);
+  });
+});
+
+describe('DriverSize — the maker\'s printed nominal size, and the class worked out from Sd', () => {
+  it('searches a printed size by its nearest class and shows it beside the class from Sd, each saying which it is', () => {
+    const size = DriverSize.of(20.32, 6.5);
+    expect(size?.sizeClass.value).toBe('8');
+    expect(size?.label(SizeUnit.Inches)).toBe('8 in (maker\'s size) · ≈ 6.5 in (from Sd)');
+    expect(size?.label(SizeUnit.Millimetres)).toBe('203.2 mm (maker\'s size) · ≈ 165.1 mm (from Sd)');
+  });
+
+  it('shows both figures where they agree', () => {
+    expect(DriverSize.of(20.32, 8)?.label(SizeUnit.Inches)).toBe('8 in (maker\'s size) · ≈ 8 in (from Sd)');
+  });
+
+  it('shows the printed size alone where Sd gives no class', () => {
+    expect(DriverSize.of(13.335, null)?.label(SizeUnit.Inches)).toBe('5.25 in (maker\'s size)');
+    expect(DriverSize.of(13.335, null)?.label(SizeUnit.Millimetres)).toBe('133.35 mm (maker\'s size)');
+    expect(DriverSize.of(13.335, null)?.sizeClass.value).toBe('5');
+  });
+
+  it('writes a metric print in the chosen unit, to two decimals', () => {
+    const size = DriverSize.of(17, null);
+    expect(size?.label(SizeUnit.Inches)).toBe('6.69 in (maker\'s size)');
+    expect(size?.label(SizeUnit.Millimetres)).toBe('170 mm (maker\'s size)');
+    expect(size?.sizeClass.value).toBe('6.5');
+  });
+
+  it('falls back to the class from Sd, saying so, where no size is printed', () => {
+    const size = DriverSize.of(null, 6.5);
+    expect(size?.sizeClass.value).toBe('6.5');
+    expect(size?.label(SizeUnit.Inches)).toBe('≈ 6.5 in (from Sd)');
+    expect(size?.label(SizeUnit.Millimetres)).toBe('≈ 165.1 mm (from Sd)');
+    expect(DriverSize.of(0, 8)?.label(SizeUnit.Inches)).toBe('≈ 8 in (from Sd)');
+    expect(DriverSize.of(null, null)).toBeNull();
   });
 });

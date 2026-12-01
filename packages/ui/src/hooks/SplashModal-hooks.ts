@@ -36,6 +36,8 @@ export interface SplashModalAPI {
   readonly passiveRadiatorCount: Ref<number | null>;
   /** The Versions list; null until the list of hosted builds has been read. */
   readonly versions: Ref<VersionsView | null>;
+  /** The running build's public or demo version, shared with About. */
+  readonly bannerVersion: ComputedRef<string>;
   /** The Info menu's About item text: "About OpenISD 7.0.959", or "About OpenISD" while no number is known. */
   readonly aboutLabel: ComputedRef<string>;
   /** Close it and record that it was seen — it stays shut on every later visit. */
@@ -61,6 +63,7 @@ export function useSplashModal(state: SplashState, catalogue?: SplashCatalogue, 
   const driverCount = ref<number | null>(null);
   const passiveRadiatorCount = ref<number | null>(null);
   const versions = ref<VersionsView | null>(null);
+  const bannerVersion = computed(() => versions.value?.running?.version ?? '');
 
   // Asked at start: the Info menu names the version before About is ever opened.
   if (builds !== undefined) void builds.view().then(v => { versions.value = v; }, () => { /* no list, no section */ });
@@ -84,7 +87,7 @@ export function useSplashModal(state: SplashState, catalogue?: SplashCatalogue, 
     forced.value = true;
   }
 
-  return {open, driverCount, passiveRadiatorCount, versions, aboutLabel, dismiss, show};
+  return {open, driverCount, passiveRadiatorCount, versions, bannerVersion, aboutLabel, dismiss, show};
 }
 
 /** Build the one splash the app has and hand it to every descendant. Called by the composition

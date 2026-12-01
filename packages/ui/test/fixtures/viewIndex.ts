@@ -147,4 +147,13 @@ const DESKTOP_TWINS:readonly ViewEntry[]=[
   desktopTwin('desktop/diagnostic-repairs',ViewKind.Dialog,CMP+'DiagnosticsModal.vue','Diagnostics, run a repair action: the repair outcome shows.'),
   desktopTwin('desktop/cloud-confirm',ViewKind.Dialog,CMP+'CloudSyncDialog.vue','Cloud sync, conflict, choose an action: a confirmation shows.'),
 ];
-export const VIEW_INDEX:readonly ViewEntry[]=Object.freeze([...MOBILE_SURFACES.map(fromMobile),...DESKTOP_SURFACES.map(fromDesktop),...RULED_VIEWS,...DESKTOP_TWINS]);
+/** A view added by a reviewed change: the commit that added it stands as its record. */
+function addedInCommit(ref:string, date:string):ViewDecision {
+  return {kind:'ruling', by:'commit', date, ref};
+}
+const PROJECT_PROBLEMS: ViewEntry = {
+  id: 'shared/project-problems', skin: ViewSkin.Both, kind: ViewKind.Dialog,
+  owner: CMP + 'ProjectProblemsPanel.vue', reach: 'Open a project and press the problem count in the footer.',
+  decision: addedInCommit('60d7e3971', '2026-11-25'),
+};
+export const VIEW_INDEX:readonly ViewEntry[]=Object.freeze([...MOBILE_SURFACES.map(fromMobile),...DESKTOP_SURFACES.map(fromDesktop),...RULED_VIEWS,...DESKTOP_TWINS,PROJECT_PROBLEMS]);

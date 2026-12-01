@@ -9,6 +9,8 @@
  * gain is modest, and a short ramp avoids clicks. CSP-safe: no external assets.
  */
 
+import {NumberField} from '@openisd/design/fields';
+
 /**
  * The minimal Web-Audio surface this needs, described as our OWN interfaces rather than
  * `Pick<AudioContext>`. A real `AudioContext` satisfies it structurally, and a test fake
@@ -62,12 +64,12 @@ export interface ToneGenerator {
   playing(): boolean;
 }
 
-const MIN_HZ = 20;
-const MAX_HZ = 20000;
+const {min: MIN_HZ, max: MAX_HZ} = NumberField.SIGNAL_GENHZ_HZ.limits;
+export const DEFAULT_TONE_FREQUENCY = 1000;
 const GAIN = 0.15;        // modest — never blast the user
 const RAMP = 0.015;       // seconds; short attack/release avoids clicks
 
-const clampHz = (f: number): number => {
+export const workingToneFrequency = (f: number): number => {
   if (!Number.isFinite(f)) return MIN_HZ;
   return Math.min(MAX_HZ, Math.max(MIN_HZ, f));
 };
@@ -94,7 +96,7 @@ export function createToneGenerator(makeCtx: () => ToneCtx = () => new AudioCont
         const o = context.createOscillator();
         const g = context.createGain();
         o.type = 'sine';
-        o.frequency.setValueAtTime(clampHz(freqHz), context.currentTime);
+        o.frequency.setValueAtTime(workingToneFrequency(freqHz), context.currentTime);
         g.gain.setValueAtTime(0, context.currentTime);
         g.gain.linearRampToValueAtTime(GAIN, context.currentTime + RAMP);   // fade in
         o.connect(g);
@@ -111,7 +113,7 @@ export function createToneGenerator(makeCtx: () => ToneCtx = () => new AudioCont
         const t = ctx.currentTime;
         osc.frequency.cancelScheduledValues(t);
         osc.frequency.setValueAtTime(osc.frequency.value, t);
-        osc.frequency.linearRampToValueAtTime(clampHz(freqHz), t + RAMP);
+        osc.frequency.linearRampToValueAtTime(workingToneFrequency(freqHz), t + RAMP);
       }
     },
 

@@ -1,3 +1,4 @@
+import {DEFAULT_DRIVE_VOLTAGE_V} from '../../fields/defaults.js';
 import type { DqIssue, SignalEngine, SignalIssue } from '../../engine/index.js';
 import { DefaultingFieldImpl, DualWriteFieldImpl, absentCell, calculatedCell, enteredCell } from '../cell.js';
 import type { SimpleField } from '../cell.js';
@@ -5,12 +6,8 @@ import { calculatedEntry, enteredEntry } from '../specEntry.js';
 import type { OpenISDProjectJson } from '../openisdSchema.js';
 import { NumberField } from '../../fields/field.js';
 
-/** The voltage a sweep runs at before anything is known. */
-const DEFAULT_DRIVE_VOLTAGE_V = 1;
-/** The lowest drive voltage a project may hold: 10 mV, the Driver input voltage box's own minimum. */
+/** The lower end of the voltage input's normal band. */
 const MIN_DRIVE_VOLTAGE_V = NumberField.SIGNAL_DRIVEV_V.limits.min;
-/** "the 10 mV minimum": how a message names that minimum. */
-const MIN_DRIVE_DESCRIBED = 'the 10 mV minimum';
 /** The reference drive voltage: the level a sweep runs at ONLY when the project's stated drive level is
  *  not a positive finite voltage (a loaded -6 V, 0 V, or a negative power). It is for the calculation
  *  alone and is never written back into a field: the boxes keep showing what the file stated, with their marks. */
@@ -73,8 +70,6 @@ export class ProjectSignal {
                     if (this.#usableRe() === null) {
                         throw new Error('powerDrive_W cannot be entered: the driver has no usable Re_ohm yet.');
                     }
-                    // Refused, the previous value kept: the box's own bounds (`minimumPower_W`) say why.
-                    if (this.powerDriveRefusal(v) !== '') return;
                     signal.set({...signal.value, power_W: enteredEntry(v), voltage_V: undefined});
                 },
                 // With Re known, the voltage stays as it reads and becomes the entered one.
@@ -95,22 +90,7 @@ export class ProjectSignal {
         return this.#winisdReWithoutRg() ? 0 : this.#rsOhm();
     }
 
-    /** Why a typed drive voltage is refused (below the 10 mV minimum, QO953.c21, c26); '' when it is taken. */
-    driveVoltageRefusal(v: number): string {
-        if (v >= MIN_DRIVE_VOLTAGE_V) return '';
-        return `${NumberField.SIGNAL_DRIVEV_V.label} ${v} ${NumberField.SIGNAL_DRIVEV_V.unitLabel()} is below ${MIN_DRIVE_DESCRIBED}, so the previous value stays.`;
-    }
-
-    /** Why a typed drive power is refused (0 W or below, or a power that drives the amplifier below
-     *  10 mV, QO953.c21, c26); '' when it is taken. Without a usable Re no power can be entered at all. */
-    powerDriveRefusal(v: number): string {
-        const Re_ohm = this.#usableRe();
-        if (Re_ohm === null) return `${NumberField.SIGNAL_PIN_W.label} cannot be entered: the driver has no usable Re yet.`;
-        if (v > 0 && this.#amplifierVoltageFor(v, Re_ohm, this.readoutRs_ohm) >= MIN_DRIVE_VOLTAGE_V) return '';
-        return `${NumberField.SIGNAL_PIN_W.label} ${v} ${NumberField.SIGNAL_PIN_W.unitLabel()} drives below ${MIN_DRIVE_DESCRIBED}, so the previous value stays.`;
-    }
-
-    /** The smallest power the System input power box takes: its own minimum, or the power that drives
+    /** The lower end of the power field’s band: its own minimum, or the power that drives
      *  10 mV when that is more. The box's minimum alone without a usable Re (the box is locked then). */
     get minimumPower_W(): number {
         const Re_ohm = this.#usableRe();
@@ -142,17 +122,25 @@ export class ProjectSignal {
      *  chart drives its Re-only power readout into Re + Rg. */
     get sweepVoltage_V(): number {
         const stated = this.driveVoltage_V.value;
-        const V = Number.isFinite(stated) && stated > 0 ? stated : REFERENCE_DRIVE_VOLTAGE_V;
+        const V = Number.isFinite(stated) && stated > 0
+            ? Math.min(stated, NumberField.SIGNAL_DRIVEV_V.limits.max) : REFERENCE_DRIVE_VOLTAGE_V;
         const Re_ohm = this.#usableRe();
         const power_W = this.powerDrive_W.value;
         if (!this.#winisdReWithoutRg() || Re_ohm === null || power_W === null || !(Number.isFinite(power_W) && power_W > 0)) return V;
-        return this.#amplifierVoltageFor(power_W, Re_ohm, this.#rsOhm());
+        return this.#amplifierVoltageFor(Math.min(power_W, NumberField.SIGNAL_PIN_W.limits.max), Re_ohm, this.#rsOhm());
+    }
+
+    /** The signal diagnostics name the voltage actually handed to the sweep. */
+    get sweepNotes(): readonly string[] {
+        const field = this.driveVoltage_V.entered ? this.driveVoltage_V : this.powerDrive_W;
+        if (!field.entered || field.dq.length === 0) return [];
+        const label = this.driveVoltage_V.entered ? NumberField.SIGNAL_DRIVEV_V.label : NumberField.SIGNAL_PIN_W.label;
+        return [`${label} is ${field.value} ${this.driveVoltage_V.entered ? 'V' : 'W'}. The charts use ${this.sweepVoltage_V} V.`];
     }
 
     /**
      * The drive voltage each driver gets — the `eg` every sweep runs at (see `sweepVoltage_V`). Never absent: an empty slot reads
-     * `DEFAULT_DRIVE_VOLTAGE_V` as calculated, and a typed one below 10 mV is refused; a loaded one is
-     * kept exactly as the file states it, with a data-quality mark (the engine's `driveVoltageIssues`). Entering it needs no
+     * `DEFAULT_DRIVE_VOLTAGE_V` as calculated. Entered voltage keeps its value with any data-quality marks. Entering it needs no
      * Re. `.clear()` empties the pair; the resolve then fills it back from its defaults.
      */
     get driveVoltage_V(): DefaultingFieldImpl<number> {
@@ -167,8 +155,6 @@ export class ProjectSignal {
             },
             {
                 entered: (v: number) => {
-                    // Refused, the previous value kept: the box's own bounds say why.
-                    if (this.driveVoltageRefusal(v) !== '') return;
                     signal.set({...signal.value, voltage_V: enteredEntry(v), power_W: undefined});
                 },
                 // With Re known, the power stays as it reads and becomes the entered one.

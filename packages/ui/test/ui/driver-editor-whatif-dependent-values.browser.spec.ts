@@ -4,7 +4,7 @@ import {
   backAtStart, differences, field, openSweepProject, readAllBoxes,
   type SweepInput, type SweepScreen, type SweepViewport,
 } from '../fixtures/dependentValues.js';
-import {entrySteps, freshVisit, innerProblems, judge, projectProblems, startingBox, surfaceOf, visit, type SurfaceName} from '../fixtures/dependentValuesSurfaces.js';
+import {entrySteps, freshVisit, innerProblems, projectProblems, startingBox, surfaceOf, visit, type SurfaceName} from '../fixtures/dependentValuesSurfaces.js';
 
 /**
  * Dependent-value sweep, slice 3: the Driver tab, the Driver Editor and the desktop What-if panel
@@ -121,14 +121,11 @@ for (const viewport of ['desktop', 'phone'] as const satisfies readonly SweepVie
           const options = await locate(page).evaluate(el => el instanceof HTMLSelectElement ? [...el.options].map(o => o.value) : []);
           await surface.leave(page);
 
-          let accepted = start;
           for (const [step, text] of entrySteps(input, original, options)) {
             const live = await visit(page, viewport, surface, input, row.tab, screens, text);
             const typed = await freshVisit(browser, baseUrl(), viewport, 'vented', surface, input, row.tab, screens, text);
-            const verdict = judge(typed, accepted, homeKey(group, row), text, original);
-            accepted = verdict.accepted;
-            const surfaceDiffs = innerProblems(verdict.expectedInner, live);
-            await expect.poll(async () => [...surfaceDiffs, ...differences(verdict.expectedOuter, await readAllBoxes(page, viewport, screens), 'exact', true)],
+            const surfaceDiffs = innerProblems(typed.inner, live);
+            await expect.poll(async () => [...surfaceDiffs, ...differences(typed.outer, await readAllBoxes(page, viewport, screens), 'exact', true)],
               {message: `${row.label} typed ${step} (${text}): every box must show what a fresh project shows`, timeout: 20_000}).toEqual([]);
           }
 

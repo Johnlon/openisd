@@ -1,3 +1,4 @@
+import {workingVentCount} from '../box/isPortCount.js';
 import type {
     Air, AirIssue, AirValues, BoxParamsIssue, EnvironmentIssue, Engine, MaxCurvesSolveResult, PrIssue, SimulatableBoxType,
     SimulationEngine, SweepDriver, SweepIssue, SweepParams, SweepSolveResult, VentIssue,
@@ -58,6 +59,8 @@ export interface ProjectSweepSource {
     readonly coilAlfaVC_per_K: number;
     readonly sweepN: SimpleField<number | null>;
     readonly driveVoltage_V: number;
+    readonly signalNotes: readonly string[];
+    readonly numericNotes: () => readonly string[];
     /** The project's air. */
     readonly air: Air;
     /** What is wrong with the conditions the air runs in (an entered temperature the air model
@@ -306,10 +309,20 @@ function ventSweepIssuesOf(source: ProjectSweepSource, box: 'vented' | 'bandpass
     const tuningOf = (port: 'rear' | 'front'): TuningField => box === 'vented' ? b.vented.tuning_goal_hz
         : box === 'bandpass4' ? b.bandpass4.chambers.front.tuning_goal_hz
             : (box === 'bandpass6' ? b.bandpass6 : b.abc).chambers[port].tuning_goal_hz;
-    const stopping = (issues: readonly VentIssue[], port: 'rear' | 'front'): readonly VentIssue[] => !isUnusableTuning(tuningOf(port))
-        ? issues
-        : issues.filter(issue => !((issue.kind === 'inconsistent-inputs' && issue.target === 'tuning_goal_hz')
-            || (issue.kind === 'missing-dependencies' && issue.target === 'length_m')));
+    const stopping = (issues: readonly VentIssue[], port: 'rear' | 'front'): readonly VentIssue[] => {
+        const tuning = tuningOf(port);
+        const vent = box === 'vented' ? b.vented.vent
+            : box === 'bandpass4' ? b.bandpass4.vents.front
+                : (box === 'bandpass6' ? b.bandpass6 : b.abc).vents[port];
+        const usesFallbackTuning = isUnusableTuning(tuning);
+        const hasWorkingTuning = tuning.value !== null && Number.isFinite(tuning.value) && tuning.value > 0;
+        const badEnteredLengthWithTuning = hasWorkingTuning
+            && vent.length_m.entered && vent.length_m.value !== null && vent.length_m.value < 0;
+        return issues.filter(issue => !((usesFallbackTuning
+            && ((issue.kind === 'inconsistent-inputs' && issue.target === 'tuning_goal_hz')
+                || (issue.kind === 'missing-dependencies' && issue.target === 'length_m')))
+            || (badEnteredLengthWithTuning && issue.kind === 'result-refused' && issue.target === 'length_m')));
+    };
     const solved = box === 'bandpass6' || box === 'abc'
         ? [...stopping(source.rearVentIssues, 'rear'), ...stopping(source.ventIssues, 'front')]
         : stopping(source.ventIssues, 'front');
@@ -395,11 +408,15 @@ function workingBoxInputs(checks: Engine['issues'], source: ProjectSweepSource, 
         case 'vented':
             apply(workingTuning(checks, 'Fb', NumberField.BOX_FB_HZ.label, box.vented.tuning_goal_hz, box.vented.vent,
                 box.vented.volume_m3.value, startingChambersOf('bandpass4').frontTuning_hz), 'Fb', true);
+            apply(workingEnteredPortLength(checks, box.vented.tuning_goal_hz, box.vented.vent,
+                box.vented.volume_m3.value, 'Fb'), 'Fb', true);
             break;
         case 'bandpass4': {
             const front = box.bandpass4.chambers.front;
             apply(workingTuning(checks, 'Ff', NumberField.BOX_FFC_HZ.label, front.tuning_goal_hz, box.bandpass4.vents.front,
                 front.volume_m3.value, startingChambersOf('bandpass4').frontTuning_hz), 'Ff', true);
+            apply(workingEnteredPortLength(checks, front.tuning_goal_hz, box.bandpass4.vents.front,
+                front.volume_m3.value, 'Ff'), 'Ff', true);
             break;
         }
         case 'bandpass6':
@@ -410,6 +427,10 @@ function workingBoxInputs(checks: Engine['issues'], source: ProjectSweepSource, 
                 two.chambers.rear.volume_m3.value, starting.rearTuning_hz ?? starting.frontTuning_hz), 'Fr', false);
             apply(workingTuning(checks, 'Ff', NumberField.BOX_FFC_HZ.label, two.chambers.front.tuning_goal_hz, two.vents.front,
                 two.chambers.front.volume_m3.value, starting.frontTuning_hz), 'Ff', false);
+            apply(workingEnteredPortLength(checks, two.chambers.rear.tuning_goal_hz, two.vents.rear,
+                two.chambers.rear.volume_m3.value, 'Fr'), 'Fr', false);
+            apply(workingEnteredPortLength(checks, two.chambers.front.tuning_goal_hz, two.vents.front,
+                two.chambers.front.volume_m3.value, 'Ff'), 'Ff', false);
             if (boxType === 'abc') {
                 const intra = box.abc.vents.intra;
                 const length = intra.length_m.value;
@@ -439,6 +460,20 @@ function workingBoxInputs(checks: Engine['issues'], source: ProjectSweepSource, 
         case 'sealed': break;
     }
     return issues;
+}
+
+/** Keep a positive saved tuning for charts when its entered physical port length is impossible. */
+function workingEnteredPortLength(
+    checks: Engine['issues'], tuning: TuningField, vent: Vent, Vb: number | null, key: 'Fb' | 'Ff' | 'Fr',
+): ReturnType<typeof workingTuning> {
+    const fb = tuning.value;
+    const length = vent.length_m.value;
+    if (fb === null || !Number.isFinite(fb) || fb <= 0 || !vent.length_m.entered || length === null || !(length < 0)) return null;
+    const physicalLength = vent.lengthForTuning_m(Vb, fb);
+    const end = vent.endCorrectionLength_m();
+    const Leff_m = physicalLength === null || end === null ? undefined : Math.max(0, physicalLength) + end;
+    return {tuning_hz: fb, Leff_m, issue: checks.approximateCharts(key, [key],
+        `Negative port length: ${length} m. Charts use the port length for ${fb.toFixed(1)} Hz.`)};
 }
 
 const SWEEP_LOSSES = Object.freeze({
@@ -525,6 +560,12 @@ export function sweepPlanOf(source: ProjectSweepSource, P: FrequencyGrid): Sweep
     const maxCurves = sweepParamsOf(source, P, 2.83, box, Vb);
     const checks = source.engine.issues;
     const issues = [...workingLosses(checks, sweep), ...statedTuningIssues(source, box), ...workingBoxInputs(checks, source, box, sweep)];
+    for (const filter of source.filters.value) {
+        const issue = source.engine.filters.issue(filter);
+        if (issue !== null && filter.enabled) issues.push(checks.approximateCharts('filters', ['filters'], issue.text));
+    }
+    for (const note of source.numericNotes()) issues.push(checks.approximateCharts('numeric-entry', ['numeric-entry'], note));
+    for (const note of source.signalNotes) issues.push(checks.approximateCharts('eg', ['eg'], note));
     workingLosses(checks, maxCurves);
     workingBoxInputs(checks, source, box, maxCurves);
     // The air, counts, series resistance, grid, losses and tunings: the engine's own rules.
@@ -597,7 +638,7 @@ export function ventMaxReachableFbOf(source: ProjectSweepSource): Readable<numbe
         if (Vb === null || !(Vb > 0) || Sp === null) {
             return absentCell<number>('ventMaxReachableFb');
         }
-        const count = source.box.vented.vent.count.value;
+        const count = workingVentCount(source.box.vented.vent.count.value);
         const v = source.engine.vent.tuningFromLength(Vb, 0, Sp, count, source.air, source.box.vented.vent.endCorrection_m.value);
         return calculatedCell<number | null>('ventMaxReachableFb', v);
     });

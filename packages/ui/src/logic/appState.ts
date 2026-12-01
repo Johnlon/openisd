@@ -23,6 +23,7 @@ import type {
 } from '@openisd/design/engine';
 import {type Engine, type EnvDefaults} from '@openisd/design/engine';
 import {driverPrerequisiteMessage, sweepIssueMessage} from './sweepIssueMessage.js';
+import {settingsProblems, workingFrequencyRange} from './plotWindow.js';
 import {SweepScheduler} from './sweepScheduler.js';
 import {LatestSweepRunner} from './latestSweepRunner.js';
 import {SweepComputer, type SweepReply} from './sweepRequest.js';
@@ -575,14 +576,14 @@ export function createAppState(deps: AppStateDeps): AppState {
    *  which project is focused. */
   const syncedP = computed<PlotParams>(() => {
     const p = live.value;
-    if (!p) return {fmin: presentation.sweepRange.min, fmax: presentation.sweepRange.max};
+    const {min: fmin, max: fmax} = workingFrequencyRange(presentation.sweepRange);
+    if (!p) return {fmin, fmax};
     const box = p.box.boxType.value;
     const prXmax = box === 'box-passive-radiator'
       ? (p.box.passiveRadiator.radiator.spec.Xmax_m.value ?? undefined)
       : undefined;
     return {
-      fmin: presentation.sweepRange.min,
-      fmax: presentation.sweepRange.max,
+      fmin, fmax,
       splXmaxLimited: p.splGraphIsXmaxLimited.value,
       prXmax,
       portVelocityLimit_m_per_s: p.portVelocityLimit_m_per_s.value,
@@ -691,7 +692,7 @@ export function createAppState(deps: AppStateDeps): AppState {
   });
 
   const allIssues = computed<DriverError[]>(
-    () => [...sweepErrors.value, ...paramIssues.value, ...curveIssues.value],
+    () => [...sweepErrors.value, ...paramIssues.value, ...curveIssues.value, ...settingsProblems(presentation, appSettings)],
   );
 
   /** True when the focused project has unsaved changes (`OpenISDProject.isModified()`). False
@@ -867,6 +868,8 @@ export function createAppState(deps: AppStateDeps): AppState {
   function applyViewSnapshot(v: ViewSnapshot): void {
     if (v.ui) {
       Object.assign(presentation.ui, v.ui);   // the whole view context is carried by a share link (stateToUrl) — nothing in it is stripped
+      const toneFrequency = v.ui.toneFrequencyHz;
+      if (typeof toneFrequency !== 'number' || !Number.isFinite(toneFrequency)) delete presentation.ui.toneFrequencyHz;
       presentation.ui.unitTokens = {...parseUnitRotation(v.ui.unitTokens)};   // an older save's short-named unit choices move to their field
       const skin = parseSkinChoice(v.ui.skinOverride);   // a skin the app does not offer is dropped: the skin then follows the window (F58)
       if (skin === undefined) delete presentation.ui.skinOverride;

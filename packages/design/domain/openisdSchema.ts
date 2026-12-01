@@ -523,6 +523,8 @@ export const openISDDeviceJsonSchema = z.strictObject({
     sku: valueFieldOf(z.string()),
     driver_type: driverRolesField,
     series: textField.optional(),
+    // The nominal size the maker prints, in cm. Absent where none is printed.
+    nominal_size_cm: valueFieldOf(z.number()).optional(),
     // The links the app opens (QO395): a datasheet, a product page and a listing page, the maker's
     // and, when the maker publishes no datasheet, the distributor's copy (QO282).
     // Any other source stays in driver.json.
@@ -649,6 +651,7 @@ export type VentedLossesJson = z.infer<typeof ventedLossesJsonSchema>;
 const chamberJsonSchemaOf = <L extends z.ZodType>(losses: L) => z.strictObject({
     // `null`: left blank by the owner — shown with a ⚠, and nothing that needs it is calculated.
     volume_m3: z.number().nullable(),
+    zeroVolumeEntered: z.literal(true).optional(),
     // A solver-set slot (S7-a) — see `ventJsonSchema.length_m`'s note.
     tuning_goal_hz: specEntryJsonSchema.optional(),
     losses,
@@ -660,6 +663,7 @@ export type ChamberJson = z.infer<typeof ventedChamberJsonSchema>;
  *  `wdr` and not a driver spec field. */
 const passiveRadiatorJsonSchema = z.strictObject({
     volume_m3: z.number().nullable(),
+    zeroVolumeEntered: z.literal(true).optional(),
     // A solver-set slot (S7-a) — see `ventJsonSchema.length_m`'s note.
     tuning_goal_hz: specEntryJsonSchema.optional(),
     count: z.number(),
@@ -689,7 +693,7 @@ const openISDBoxJsonSchema = z.strictObject({
     // Optional: absent reads as 17 m/s, matching every project saved before it.
     portVelocityLimit_m_per_s: z.number().optional(),
     sealed: z.strictObject({
-        volume_m3: z.number().nullable(), losses: sealedLossesJsonSchema,
+        volume_m3: z.number().nullable(), zeroVolumeEntered: z.literal(true).optional(), losses: sealedLossesJsonSchema,
         // A solver-set slot (S7-a) — see `ventJsonSchema.length_m`'s note; a slot for the
         // sealed-alignment solve to write, wired up in S2-7d.
         Qtc: specEntryJsonSchema.optional(),

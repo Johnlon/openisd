@@ -268,20 +268,27 @@ test.describe('Original Advanced tab', () => {
       expect(parseFloat(await vel.inputValue())).toBeGreaterThan(velAt301_30);
       expect(parseFloat(await density.inputValue())).toBeLessThan(rhoAt301_30);
 
-      // 153 % is impossible air, so it is refused like every box (QO953.c14: refuse impossible,
-      // warn odd): red with the refusal note, and 80 % stays in
-      // the sums, so sound velocity and density do not move.
+      // 153 % is impossible air. It is kept as typed and flagged: red with the note, the sums use the value on screen, and Esc
+      // leaves it there. Typing 80 again restores the readouts.
       const velAt80 = await vel.inputValue();
       const rhoAt80 = await density.inputValue();
       await fillAndBlur(hum, '153');
+      await expect(hum).toHaveValue(/^153(\.0+)?$/);
       await expect(hum).toHaveClass(/inp-bad/);
       await expect(page.locator('.ui-field', { hasText: 'Relative humidity' }).locator('.ui-field-dq-btn'))
         .toHaveAttribute('title', 'Relative humidity is above its maximum — enter a value between 0.00 and 100.00 %.');
-      await expect(vel).toHaveValue(velAt80);
-      await expect(density).toHaveValue(rhoAt80);
+      await expect(vel).not.toHaveValue(velAt80);
+      expect(parseFloat(await vel.inputValue())).toBeGreaterThan(parseFloat(velAt80));
+      await expect(density).not.toHaveValue(rhoAt80);
       await hum.focus();
       await hum.press('Escape');
+      await expect(hum).toHaveValue(/^153(\.0+)?$/);
+      await expect(hum).toHaveClass(/inp-bad/);
+      await fillAndBlur(hum, '80');
       await expect(hum).toHaveValue(/80/);
+      await expect(hum).not.toHaveClass(/inp-bad/);
+      await expect(vel).toHaveValue(velAt80);
+      await expect(density).toHaveValue(rhoAt80);
     });
 
     test('moves density with pressure while sound velocity stays flat', async ({ appPage: page }) => {

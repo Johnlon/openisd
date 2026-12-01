@@ -15,8 +15,10 @@ export interface Refusal {
 export interface RefusalLedger {
   /** A box's refusal text now; '' clears it. */
   report(owner: symbol, tab: string, text: string): void;
+  flag(owner: symbol, tab: string, text: string): void;
   clear(owner: symbol): void;
   readonly entries: Readonly<Ref<readonly Refusal[]>>;
+  readonly flaggedTabs: ComputedRef<ReadonlySet<string>>;
   readonly refusedTabs: ComputedRef<ReadonlySet<string>>;
   /** What OK says when entries are standing: the first refusal, and how many more; '' when none. */
   summary(): string;
@@ -34,14 +36,21 @@ export function tabOf(el: TabHost | null): string {
 
 export function createRefusalLedger(): RefusalLedger {
   const entries = shallowRef<readonly Refusal[]>([]);
+  const flags = shallowRef<readonly Refusal[]>([]);
   const without = (owner: symbol) => entries.value.filter(e => e.owner !== owner);
   return {
     entries,
+    flaggedTabs: computed(() => new Set(flags.value.map(e => e.tab))),
     refusedTabs: computed(() => new Set(entries.value.map(e => e.tab))),
     report(owner, tab, text) {
       entries.value = text === '' ? without(owner) : [...without(owner), {owner, tab, text}];
     },
+    flag(owner, tab, text) {
+      const remaining = flags.value.filter(e => e.owner !== owner);
+      flags.value = text === '' || tab === '' ? remaining : [...remaining, {owner, tab, text}];
+    },
     clear(owner) {
+      flags.value = flags.value.filter(e => e.owner !== owner);
       entries.value = without(owner);
     },
     summary() {

@@ -26,7 +26,7 @@ const phone = computed(() => presentation.shownSkin() === 'mobile');
 
       <!-- The phone's About opens with the version and the change log (PHONE_CLASSIC_BUILD_SPEC row 21). -->
       <p v-if="phone && versions !== null && versions.running !== null" class="sp-version-line" data-testid="about-version-line">
-        {{ AboutText.versionLine(versions.running.version, versions.running.stamp) }} ·
+        {{ versions.running.stamp ? AboutText.versionLine(versions.running.version, versions.running.stamp) : `Version ${versions.running.version}` }}<template v-if="versions.running.stamp"> ·</template>
         <a :href="AboutText.CHANGE_LOG_URL" target="_blank" rel="noopener">{{ AboutText.CHANGE_LOG_LABEL }}</a>
       </p>
 

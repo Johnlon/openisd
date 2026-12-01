@@ -238,24 +238,6 @@ export async function openSweepProject(page: Page, viewport: SweepViewport, type
   await setFocusedBoxType(page, type);
 }
 
-/**
- * What every box must show after `text` is typed. A refused entry leaves the last accepted value in force, so the
- * boxes follow the clean project holding that value (never the whole history, which would repeat a latch instead of
- * catching it); the refused box itself shows what the clean project shows for the typed text.
- */
-export function expectedAfterEntry(typed: BoxReadings, lastAccepted: BoxReadings): BoxReadings {
-  const refusedKeys = typed.filter(r => r.refused).map(r => r.key);
-  if (refusedKeys.length === 0) return typed;
-  const kept = lastAccepted.filter(r => !refusedKeys.includes(r.key));
-  const shown = typed.filter(r => refusedKeys.includes(r.key)).map(r => ({...r, calculated: lastAccepted.find(a => a.key === r.key)?.calculated ?? r.calculated}));
-  return [...kept, ...shown];
-}
-
-/** The readings of the last accepted entry: the new ones unless the entry was refused. */
-export function acceptedAfterEntry(typed: BoxReadings, lastAccepted: BoxReadings): BoxReadings {
-  return typed.some(r => r.refused) ? lastAccepted : typed;
-}
-
 /** What is still wrong once an input has its shown starting text typed back: held to the start within the rounding the
  *  screen shows, and exactly to a clean project with that same text typed. */
 export function backAtStart(start: BoxReadings, fresh: BoxReadings, now: BoxReadings, startedCalculated: boolean): string[] {

@@ -5,6 +5,7 @@
 // phone keeps the last four behind More, as the driver editor). Opened by Edit, and by the Select popup's "+ Define new
 // passive radiator" on a blank radiator. The project's choices (count, added mass, tuning) are not here (QO946.c38).
 // Thin: the editor object (hooks/passiveRadiatorEditor.ts) holds the copy and does the work.
+import {useChartInputMarks} from '../../hooks/chartInputMarks.js';
 import {onMounted, ref} from 'vue';
 import type {PassiveRadiatorEditorView, PassiveRadiatorFigure} from '../../hooks/passiveRadiatorEditor.js';
 import type {PassiveRadiatorStepCells} from '../../hooks/OriginalNewProject-hooks.js';
@@ -16,7 +17,7 @@ import {provideCellScope} from './cellScope.js';
 import {PHONE_DRIVER_EDITOR_SKIN} from './driverEditorSkin.js';
 import {useEscToClose} from '../../logic/useEscToClose.js';
 
-const props = defineProps<{ editor: PassiveRadiatorEditorView; cells: PassiveRadiatorStepCells; phone?: boolean }>();
+const props = defineProps<{ editor: PassiveRadiatorEditorView; cells: PassiveRadiatorStepCells; phone?: boolean; initialField?: string | null }>();
 const {title, name, savedNote, autoCalculate, inspect, provenance, identity, setIdentity, ok, cancel, reset, saveToMyPRs,
   setAutoCalculate, setInspect, inspectField, exportFile, importText} = props.editor;
 
@@ -28,10 +29,16 @@ provideCellScope({ revision, written: () => { revision.value++; } });
 // A new radiator starts on General at its name; an existing one opens on Parameters without the keyboard.
 const tab = ref<'general' | 'parameters'>(name.value === '' ? 'general' : 'parameters');
 const panelEl = ref<HTMLElement | null>(null);
-onMounted(() => { if (name.value === '') panelEl.value?.querySelector<HTMLInputElement>('#pr-editor-name')?.focus(); });
+onMounted(() => {
+  if (props.initialField) {
+    const row = ROWS.find(item => item.key === props.initialField);
+    if (row) panelEl.value?.querySelector<HTMLInputElement>(`#${row.id}`)?.focus();
+  } else if (name.value === '') panelEl.value?.querySelector<HTMLInputElement>('#pr-editor-name')?.focus();
+});
 const more = ref(false);
 function fromMore(action: () => void): void { more.value = false; action(); }
 useEscToClose(() => true, cancel);
+const {radiatorChartInputs} = useChartInputMarks();
 
 const fileEl = ref<HTMLInputElement | null>(null);
 function pickImport(): void { fileEl.value?.click(); }
@@ -74,7 +81,7 @@ const ROWS: readonly FigureRow[] = [
         <button type="button" role="tab" :aria-selected="tab === 'general'" :class="{on: tab === 'general'}" @click="tab = 'general'">General</button>
         <button type="button" role="tab" :aria-selected="tab === 'parameters'" :class="{on: tab === 'parameters'}" @click="tab = 'parameters'">Parameters</button>
       </div>
-      <div class="prd-legend"><i class="g"></i>Entered <i class="b"></i>Calculated <i class="k"></i>Not Available</div>
+      <div class="prd-legend"><i class="g"></i>Entered <i class="b"></i>Calculated <i class="k"></i>Not Available <span class="prd-key chart-key"><i class="chart-key-dot" :style="{background: ChartInputs.DOT_COLOUR}"></i>{{ ChartInputs.KEY_TEXT }}</span></div>
       <div class="prd-scroll">
         <template v-if="tab === 'general'">
           <div class="prd-band">General</div>
@@ -95,7 +102,7 @@ const ROWS: readonly FigureRow[] = [
             <div v-for="r in ROWS" :key="r.key" class="prd-fig"
                  :class="{'prd-inspected': provenance?.key === r.key, 'prd-feeds': provenance?.inputs.includes(r.key)}"
                  @click.capture="inspectField(r.key)" @focusin="inspectField(r.key)">
-              <UIField :class="phone ? 'mob-ui-field' : undefined" stepper :input-id="r.id" :field="r.field" :cell="cells[r.key]" :deviation="r.deviation" :chart-inputs="ChartInputs.RADIATOR" />
+              <UIField :class="phone ? 'mob-ui-field' : undefined" stepper :input-id="r.id" :field="r.field" :cell="cells[r.key]" :deviation="r.deviation" :chart-inputs="radiatorChartInputs" />
             </div>
           </div>
         </template>

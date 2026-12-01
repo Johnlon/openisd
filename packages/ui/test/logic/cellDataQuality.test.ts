@@ -80,7 +80,7 @@ describe('cellDataQuality', () => {
     it('an entered air pressure of 5000 Pa is a warning only: no flag, and the ⚠ says it without the conflict prefix', () => {
       const {project} = createCompleteProject();
       project.envPressurePa.set(5000);
-      expect(marksOfCell(project.envPressurePa)).toEqual({dq: [], dqState: 'E', warnings: [SAYS]});
+      expect(marksOfCell(project.envPressurePa)).toEqual({dq: [], dqState: 'E', warnings: [SAYS], severity: 'caution'});
       expect(dqOfCell(project.envPressurePa)).toEqual({dq: [], dqState: 'E'});
       expect(marksReason(marksOfCell(project.envPressurePa))).toBe(SAYS);
     });

@@ -1,10 +1,8 @@
 /**
- * A vent's tuning and length state one fact, so a project states at most one of them as entered.
- * A file that marks both entered (hand-edited or foreign-written) keeps the tuning entered and
- * loses the length entry, so the solver calculates the length from it (QO178). An entered tuning that is
- * not a finite number above zero decides nothing, so both entries stay as the file states them (QO972). Applies to the
- * vented box, the bandpass4 front vent, and both vents of bandpass6 and ABC; the ABC
- * connecting vent has no tuning.
+ * A file with two usable entered values for a vent's tuning and length keeps the tuning and lets
+ * the solver calculate the length (QO178). An unusable tuning or a negative length stays entered
+ * so it can be reported at its field. The sweep can use a separate working port. This applies
+ * to the vented box, the bandpass4 front vent, and both chamber vents of bandpass6 and ABC.
  */
 import type {OpenISDProjectJson, OpenISDProjectSessionJson, SpecEntryJson} from '../openisdSchema.js';
 import type {FieldPath} from '../schemaRepair.js';
@@ -12,13 +10,13 @@ import type {FieldPath} from '../schemaRepair.js';
 interface TuningSide {readonly tuning_goal_hz?: SpecEntryJson | undefined}
 interface LengthSide {readonly length_m?: SpecEntryJson | undefined}
 
-const isEntered = (entry: SpecEntryJson | undefined): boolean => entry !== undefined && entry.state === 'E';
 const isUsableTuning = (entry: SpecEntryJson | undefined): boolean =>
     entry !== undefined && entry.state === 'E' && Number.isFinite(entry.value) && entry.value > 0;
 
-/** `vent` without its length entry when `chamber` states a usable entered tuning and `vent` an entered length. */
+/** Drop a conflicting usable length while retaining a negative length for diagnostics. */
 function pairResolved<V extends LengthSide>(chamber: TuningSide, vent: V): {vent: V; dropped: boolean} {
-    if (!isUsableTuning(chamber.tuning_goal_hz) || !isEntered(vent.length_m)) return {vent, dropped: false};
+    const length = vent.length_m;
+    if (!isUsableTuning(chamber.tuning_goal_hz) || length?.state !== 'E' || length.value < 0) return {vent, dropped: false};
     return {vent: {...vent, length_m: undefined}, dropped: true};
 }
 
@@ -54,8 +52,7 @@ function resolvedProject(project: OpenISDProjectJson, where: 'saved' | 'edited')
     };
 }
 
-/** `session` with every vent pair that states both sides entered reduced to the tuning, and the
- *  length fields that lost their entry. */
+/** The session with conflicting usable vent pairs reduced to tuning, and the dropped length fields. */
 export function singleEnteredVentPairs(session: OpenISDProjectSessionJson): {session: OpenISDProjectSessionJson; repaired: FieldPath[]} {
     const saved = resolvedProject(session.saved, 'saved');
     const edited = session.edited === null ? null : resolvedProject(session.edited, 'edited');

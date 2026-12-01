@@ -1,8 +1,8 @@
-import {decimal, pct, plainNames, relativeGap} from './issueText.js';
+import {decimal, pct, plainNames} from './issueText.js';
 import type {MaxCurvesResult, SweepResult, Wiring} from './types.js';
 import type {VentedPlausibilityIssue} from './plausibility.js';
 import type {NonFiniteResultIssue} from '../calculatedResult.js';
-import {disagreementText} from '../fields/disagreementText.js';
+import {disagreementText, relativeGap} from '../fields/disagreementText.js';
 
 /** One route to a derivable quantity: the formula, everything it needs, and whatever of that
  *  is still absent. `missing` is empty exactly when the route is usable. */
@@ -196,7 +196,7 @@ export function inconsistentInputs<Q extends string>(
   relative: number,
 ): CalculationIssue<Q> {
   const details = {target, fields, formula, expected, actual, relative, gap: pct(relativeGap(expected, actual))};
-  return {kind: 'inconsistent-inputs', ...details, text: disagreementText(details)};
+  return {kind: 'inconsistent-inputs', ...details, text: disagreementText(details, true)};
 }
 
 /** The charts are drawn, but from a fallback standing in for values the driver does not state. */

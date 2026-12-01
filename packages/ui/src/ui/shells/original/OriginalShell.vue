@@ -6,7 +6,8 @@
 // src/hooks/OriginalShell-hooks.ts (`useOriginalShell`), where it is a plain composable that
 // gets unit-tested without a DOM. This `<script setup>` is nothing but a hook call plus the
 // child-component imports; the template reads the destructured API surface only.
-import {APP_UPDATE_TEXT, ChartInputs, CompatSwitchGroup, DesktopLabels, NO_PROJECT_OPEN, NumberField, ReadoutFormat, TextField, ToggleField, WinisdDeviation} from '@openisd/design/fields';
+import {useChartInputMarks} from '../../../hooks/chartInputMarks.js';
+import {APP_UPDATE_TEXT, CompatSwitchGroup, DesktopLabels, NO_PROJECT_OPEN, NumberField, ReadoutFormat, TextField, ToggleField, WinisdDeviation} from '@openisd/design/fields';
 import ProvenanceLegend from '../../components/ProvenanceLegend.vue';
 import UIField from '../../components/UIField.vue';
 import {endCorrectionChoices} from '../../../logic/statedOption.js';
@@ -22,6 +23,8 @@ import GraphPanel from '../../components/GraphPanel.vue';
 import ExportMenu from '../../components/ExportMenu.vue';
 import ToolbarIcon from '../../components/ToolbarIcon.vue';
 import OriginalFilters from './OriginalFilters.vue';
+import ProjectProblemsButton from '../../components/ProjectProblemsButton.vue';
+import ProjectProblemsPanel from '../../components/ProjectProblemsPanel.vue';
 import PRBrowser from '../../components/PRBrowser.vue';
 import PREditorDialog from '../../components/PREditorDialog.vue';
 import PRInfoDialog from '../../components/PRInfoDialog.vue';
@@ -56,7 +59,7 @@ const {
   projectRows, shownProjects, projectsFooter, searchOffered, projectQuery, projectOrder, projectScope, projectOrders, storeLabel, exportProjectsArchive, openFromDisk, chooseProject, switchToMobile, useAutomaticSkin, skinIsAutomatic,
   projectListRef, duplicateProject, exportProject, cycleProjectColor, setProjectColor, copyProjectCharts, saveProjectRow, renameProject,
   binRows, binTotal, binOpen, binLabel, moveToBin, restoreFromBin, deleteForever, emptyBin,
-  saveProject, saveAllProjects, anyUnsaved, resetProjectToGround, confirmDiscard, about, aboutLabel, optionsOpen,
+  saveProject, saveAllProjects, anyUnsaved, resetProjectToGround, confirmDiscard, about, aboutLabel, bannerVersion, optionsOpen,
   chartLabel, chartItems, selectChart, toggleChart,
   hzInputText, inputValue, onHzInputFocus, onHzInputBlur, onHzKeydown, onHzWheel,
   startNudge, stopNudge, cursorVal, cursorHzText, unitTokens, chartMeta, inputChecked, selectedOption,
@@ -78,7 +81,7 @@ const {
   model, startEdit, showDriverDisagreements, showDriverInfo, startWhatIf, driverConsistencyReasons,
   ventPorts, END_CORRECTION_OPTIONS, VENT_COUNT_OPTIONS,
   prBrowseOpen, loadPREntry, loadBundledPassiveRadiatorEntry, prEditor, startEditPR, defineNewPREntry, prInfoOpen, prInfo, openPRInfo,
-  prResonanceMassDq, prFsMass_hz,
+  prResonanceMassDq, prFsMass_hz, prExcursion, prCountDq, problemsOpen, projectProblems, problemFilterId,
   advTemp, advHumidity, advPressure, advSoundVelocity, advAirDensity,
   envTempStored, envHumidityStored, envPressureStored, envTempDq, envHumidityDq, envPressureDq,
   envSoundVelocityStored, envAirDensityStored, envSoundVelocityDq, envAirDensityDq,
@@ -95,10 +98,11 @@ const feedback = injectFeedbackDialog();
 // The project announces its own writes (`projectChanged`), so a UIField has nothing to add.
 const { projectChanged } = useApp().appState;
 provideCellScope({ revision: projectChanged, written: () => {} });
+const {radiatorChartInputs} = useChartInputMarks();
 </script>
 
 <template>
-  <div class="original-root">
+  <div class="original-root" :class="{ 'what-if-open': presentationState.editDriver }">
     <!-- ================= Toolbar ================= -->
     <div class="toolbar">
       <div class="tb-icons">
@@ -176,6 +180,7 @@ provideCellScope({ revision: projectChanged, written: () => {} });
       <div class="app-brand" title="OpenISD">
         <img class="brand-icon" src="/icon.svg" alt="" aria-hidden="true">
         <span>OpenISD</span>
+        <span v-if="bannerVersion" class="banner-version" data-testid="banner-version">{{ bannerVersion }}</span>
       </div>
       <div class="cursor-readout">
         <span class="ro-hz">
@@ -294,7 +299,7 @@ provideCellScope({ revision: projectChanged, written: () => {} });
               <input type="checkbox" v-model="genOn" aria-label="Generate tone" @change="toggleGenerate">
               <span aria-hidden="true"></span>
             </label>
-            <UIFixedField class="signal-gen-field" :field="NumberField.SIGNAL_GENHZ_HZ" label="" :value="genHz" @update:value="v => { genHz = v; }" />
+            <UIFixedField class="signal-gen-field" input-id="og-tone-frequency" :field="NumberField.SIGNAL_GENHZ_HZ" label="" :value="genHz" @update:value="v => { genHz = v; }" />
           </div>
         </div>
       </div>
@@ -310,7 +315,7 @@ provideCellScope({ revision: projectChanged, written: () => {} });
         <div class="graph-wrap">
           <div v-if="projectOpen && !pending" ref="chartStackEl" class="chart-stack" :style="chartStackStyle">
             <div v-for="id in openCharts" :key="id" class="chart-cell">
-              <GraphPanel :chartId="id" :bare="true" :primaryColor="WINISD_TRACE" :overlays="overlays" />
+              <GraphPanel :chartId="id" :bare="true" :primaryColor="WINISD_TRACE" :overlays="overlays" :problems="projectProblems" @show-problems="problemsOpen = true" />
               <button v-if="openCharts.length > 1" class="chart-close" title="Remove this chart from the stack" @click="toggleChart(id)">✕</button>
             </div>
           </div>
@@ -412,7 +417,7 @@ provideCellScope({ revision: projectChanged, written: () => {} });
                 <DesktopBand :section="rearChamberHelp" @help="openSectionHelp" />
                 <div class="field-row"><UIField class="field" input-id="og-box-volume" :field="NumberField.BOX_VB_L" :cell="boxVolumeCell" /></div>
                 <div class="field-row">
-                  <UIField v-if="rearTuningCell && (selectedBox === 'bandpass6' || selectedBox === 'abc')" class="field" :field="NumberField.BOX_FRC_HZ" :cell="rearTuningCell" />
+                  <UIField v-if="rearTuningCell && (selectedBox === 'bandpass6' || selectedBox === 'abc')" class="field" input-id="og-rear-tuning" :field="NumberField.BOX_FRC_HZ" :cell="rearTuningCell" />
                   <UIFixedField v-else class="field" :field="NumberField.BOX_REARRESONANCE_HZ" :label="selectedBox === 'bandpass4' ? 'Frc' : 'Tuning freq'" :value="rearResonance" readonly />
                 </div>
                 <div v-if="selectedBox === 'bandpass4'" class="field-row">
@@ -474,8 +479,8 @@ provideCellScope({ revision: projectChanged, written: () => {} });
               <DesktopBand :section="advancedOptionsHelp" @help="openSectionHelp" />
               <div class="beside-hint">
                 <div class="driver-advanced-fields">
-                  <div class="field-row"><UIFixedField class="field" :field="NumberField.DRIVER_VCTEMPRISE_K" :value="project.vcTempRise_K.value" @update:value="v => project.vcTempRise_K.set(v)" /></div>
-                  <div class="field-row"><UIFixedField class="field" :field="NumberField.DRIVER_ADDEDMASS_G" :value="project.driverAddedMass_kg.value" @update:value="v => project.driverAddedMass_kg.set(v)" /></div>
+                  <div class="field-row"><UIFixedField class="field" input-id="og-coil-temperature-rise" :field="NumberField.DRIVER_VCTEMPRISE_K" :value="project.vcTempRise_K.value" @update:value="v => project.vcTempRise_K.set(v)" /></div>
+                  <div class="field-row"><UIFixedField class="field" input-id="og-driver-added-mass" :field="NumberField.DRIVER_ADDEDMASS_G" :value="project.driverAddedMass_kg.value" @update:value="v => project.driverAddedMass_kg.set(v)" /></div>
                   <div class="field-row"><UIFixedField class="field" :field="NumberField.ALFAVC_PER_K" :value="project.alfaVC_per_K.value" @update:value="v => project.alfaVC_per_K.set(v)" :deviation="projectAlfaVCDeviationShown ? WinisdDeviation.PROJECT_ALFAVC : undefined" /></div>
                 </div>
 
@@ -504,20 +509,20 @@ provideCellScope({ revision: projectChanged, written: () => {} });
               <div>
                 <DesktopBand :section="passiveRadiatorHelp" title="Passive radiator parameters" @help="openSectionHelp" />
                 <div style="display: grid; grid-template-columns: auto auto; column-gap: 5px; row-gap: 0; margin-bottom: 0;">
-                  <UIField class="field" :chart-inputs="ChartInputs.RADIATOR" input-id="og-pr-vas" :field="NumberField.PR_VAS_L" :cell="project.box.passiveRadiator.radiator.spec.Vas_m3" />
-                  <UIField class="field" :chart-inputs="ChartInputs.RADIATOR" input-id="og-pr-qms" :field="NumberField.PR_QMS" :cell="project.box.passiveRadiator.radiator.spec.Qms" />
-                  <UIField class="field" :chart-inputs="ChartInputs.RADIATOR" input-id="og-pr-fs" :field="NumberField.PR_FS_HZ" :cell="project.box.passiveRadiator.radiator.spec.Fs_hz" />
-                  <UIField class="field" :chart-inputs="ChartInputs.RADIATOR" :field="NumberField.PR_SD_CM2" :cell="project.box.passiveRadiator.radiator.spec.Sd_m2" />
-                  <UIField class="field" :chart-inputs="ChartInputs.RADIATOR" input-id="og-pr-mms" :field="NumberField.MMS_KG" :cell="project.box.passiveRadiator.radiator.spec.Mms_kg" :deviation="WinisdDeviation.PR_MMS_CMS_TYPING" />
-                  <UIField class="field" :chart-inputs="ChartInputs.RADIATOR" input-id="og-pr-cms" :field="NumberField.CMS_M_PER_N" :cell="project.box.passiveRadiator.radiator.spec.Cms_m_per_N" :deviation="WinisdDeviation.PR_MMS_CMS_TYPING" />
-                  <UIField class="field" :chart-inputs="ChartInputs.RADIATOR" input-id="og-pr-rms" :field="NumberField.RMS_KG_PER_S" :cell="project.box.passiveRadiator.radiator.spec.Rms_kg_per_s" />
-                  <UIField class="field" :chart-inputs="ChartInputs.RADIATOR" :field="NumberField.PR_XMAX_MM" :cell="project.box.passiveRadiator.radiator.spec.Xmax_m" />
+                  <UIField class="field" :chart-inputs="radiatorChartInputs" input-id="og-pr-vas" :field="NumberField.PR_VAS_L" :cell="project.box.passiveRadiator.radiator.spec.Vas_m3" />
+                  <UIField class="field" :chart-inputs="radiatorChartInputs" input-id="og-pr-qms" :field="NumberField.PR_QMS" :cell="project.box.passiveRadiator.radiator.spec.Qms" />
+                  <UIField class="field" :chart-inputs="radiatorChartInputs" input-id="og-pr-fs" :field="NumberField.PR_FS_HZ" :cell="project.box.passiveRadiator.radiator.spec.Fs_hz" />
+                  <UIField class="field" :chart-inputs="radiatorChartInputs" :field="NumberField.PR_SD_CM2" :cell="project.box.passiveRadiator.radiator.spec.Sd_m2" />
+                  <UIField class="field" :chart-inputs="radiatorChartInputs" input-id="og-pr-mms" :field="NumberField.MMS_KG" :cell="project.box.passiveRadiator.radiator.spec.Mms_kg" :deviation="WinisdDeviation.PR_MMS_CMS_TYPING" />
+                  <UIField class="field" :chart-inputs="radiatorChartInputs" input-id="og-pr-cms" :field="NumberField.CMS_M_PER_N" :cell="project.box.passiveRadiator.radiator.spec.Cms_m_per_N" :deviation="WinisdDeviation.PR_MMS_CMS_TYPING" />
+                  <UIField class="field" :chart-inputs="radiatorChartInputs" input-id="og-pr-rms" :field="NumberField.RMS_KG_PER_S" :cell="project.box.passiveRadiator.radiator.spec.Rms_kg_per_s" />
+                  <UIField class="field" :chart-inputs="radiatorChartInputs" :field="NumberField.PR_XMAX_MM" :cell="project.box.passiveRadiator.radiator.spec.Xmax_m" />
                 </div>
               </div>
               <div>
                 <DesktopBand :section="userOptionsHelp" @help="openSectionHelp" />
                 <div class="field-row" style="margin-bottom:3px;">
-                  <UIFixedField class="field" input-id="og-pr-count" :field="NumberField.PR_NUM" :dq="project.box.passiveRadiator.countDq" :value="project.box.passiveRadiator.count.value" @update:value="n => project.box.passiveRadiator.count.set(n)" :deviation="prNprDeviationShown ? WinisdDeviation.PR_NPR_RESONANCE : undefined" />
+                  <UIFixedField class="field" input-id="og-pr-count" :field="NumberField.PR_NUM" :dq="prCountDq" :value="project.box.passiveRadiator.count.value" @update:value="n => project.box.passiveRadiator.count.set(n)" :deviation="prNprDeviationShown ? WinisdDeviation.PR_NPR_RESONANCE : undefined" />
                 </div>
                 <div class="field-row" style="margin-bottom:3px;">
                   <UIField class="field" input-id="og-pr-fp" :field="NumberField.PR_FP_HZ" :cell="project.box.passiveRadiator.tuning_goal_hz" />
@@ -526,10 +531,11 @@ provideCellScope({ revision: projectChanged, written: () => {} });
                   <UIField class="field" input-id="og-pr-madd" :field="NumberField.PR_MADD_G" :cell="project.box.passiveRadiator.addedMass_kg" />
                 </div>
                 <div class="field-row" style="margin-bottom:3px;">
-                  <UIFixedField :class="['field', { 'dq-flag': prResonanceMassDq.dq.length > 0 }]" input-id="og-pr-fs-mass" :field="NumberField.PR_FSMASS_HZ" :value="prFsMass_hz" :dq="prResonanceMassDq.dq" readonly />
+                  <UIFixedField :class="['field', { 'dq-flag': prResonanceMassDq.severity === 'error' }]" input-id="og-pr-fs-mass" :field="NumberField.PR_FSMASS_HZ" :value="prFsMass_hz" :dq="prResonanceMassDq.dq" :dq-severity="prResonanceMassDq.severity" readonly />
                 </div>
               </div>
             </div>
+            <p v-if="prExcursion" id="og-pr-excursion-advice" style="margin: 2px 0; font-size: 0.9em; white-space: normal;">{{ prExcursion.text }}</p>
           </div>
 
 
@@ -585,7 +591,7 @@ provideCellScope({ revision: projectChanged, written: () => {} });
 
         <!-- ===== Filters tab — OriginalFilters, wired to the project's filter chain ===== -->
         <section class="tab-section" :class="{ active: activeTab === 'filters' }">
-          <OriginalFilters :api="originalFilters" />
+          <OriginalFilters :api="originalFilters" :problem-filter-id="problemFilterId" />
         </section>
 
         <!-- ===== Signal tab ===== -->
@@ -599,9 +605,9 @@ provideCellScope({ revision: projectChanged, written: () => {} });
             </div>
             <div>
               <DesktopBand :section="signalSourceHelp" @help="openSectionHelp" />
-              <div class="field-row"><UIField class="field" :field="NumberField.SIGNAL_PIN_W" :cell="project.powerDrive_W" :min="minimumPower" :readonly="powerLocked" /></div>
-              <div class="field-row"><UIField class="field" :field="NumberField.SIGNAL_DRIVEV_V" :cell="project.driveVoltage_V" /></div>
-              <div class="field-row"><UIFixedField class="field" :field="NumberField.SIGNAL_RS_OHM" :value="rsOhm" @update:value="v => project.Rs_ohm.set(v)" /></div>
+              <div class="field-row"><UIField class="field" input-id="og-signal-power" :field="NumberField.SIGNAL_PIN_W" :cell="project.powerDrive_W" :min="minimumPower" :readonly="powerLocked" /></div>
+              <div class="field-row"><UIField class="field" input-id="og-signal-voltage" :field="NumberField.SIGNAL_DRIVEV_V" :cell="project.driveVoltage_V" /></div>
+              <div class="field-row"><UIFixedField class="field" input-id="og-signal-resistance" :field="NumberField.SIGNAL_RS_OHM" :value="rsOhm" @update:value="v => project.Rs_ohm.set(v)" /></div>
             </div>
           </div>
         </section>
@@ -612,13 +618,13 @@ provideCellScope({ revision: projectChanged, written: () => {} });
             <div class="adv-left-col">
               <div class="adv-air-fields">
                 <div class="adv-air-col">
-                <div class="field-row"><UISettlingField class="field adv-air-field" :field="NumberField.ADV_TEMP_K" :value="advTemp" @update:value="v => advTemp = v" @clear="advTemp = null" :defaulted="!envTempStored" :dq="envTempDq.dq" :dq-warnings="envTempDq.warnings" :dq-state="envTempDq.dqState" stepper allow-out-of-range /></div>
-                <div class="field-row"><UISettlingField class="field adv-air-field" :field="NumberField.ADV_HUMIDITY_PCT" :value="advHumidity" @update:value="v => advHumidity = v" @clear="advHumidity = null" :defaulted="!envHumidityStored" :dq="envHumidityDq.dq" :dq-warnings="envHumidityDq.warnings" :dq-state="envHumidityDq.dqState" stepper /></div>
-                <div class="field-row"><UISettlingField class="field adv-air-field" :field="NumberField.ADV_PRESSURE_KPA" :value="advPressure" @update:value="v => advPressure = v" @clear="advPressure = null" :defaulted="!envPressureStored" :dq="envPressureDq.dq" :dq-warnings="envPressureDq.warnings" :dq-state="envPressureDq.dqState" stepper allow-out-of-range /></div>
+                <div class="field-row"><UISettlingField class="field adv-air-field" input-id="og-air-temperature" :field="NumberField.ADV_TEMP_K" :value="advTemp" @update:value="v => advTemp = v" @clear="advTemp = null" :defaulted="!envTempStored" :dq="envTempDq.dq" :dq-warnings="envTempDq.warnings" :dq-severity="envTempDq.severity" :dq-state="envTempDq.dqState" stepper allow-out-of-range /></div>
+                <div class="field-row"><UISettlingField class="field adv-air-field" input-id="og-air-humidity" :field="NumberField.ADV_HUMIDITY_PCT" :value="advHumidity" @update:value="v => advHumidity = v" @clear="advHumidity = null" :defaulted="!envHumidityStored" :dq="envHumidityDq.dq" :dq-warnings="envHumidityDq.warnings" :dq-severity="envHumidityDq.severity" :dq-state="envHumidityDq.dqState" stepper /></div>
+                <div class="field-row"><UISettlingField class="field adv-air-field" input-id="og-air-pressure" :field="NumberField.ADV_PRESSURE_KPA" :value="advPressure" @update:value="v => advPressure = v" @clear="advPressure = null" :defaulted="!envPressureStored" :dq="envPressureDq.dq" :dq-warnings="envPressureDq.warnings" :dq-severity="envPressureDq.severity" :dq-state="envPressureDq.dqState" stepper allow-out-of-range /></div>
                 </div>
                 <div class="adv-air-col">
-                <div class="field-row"><UISettlingField class="field adv-air-field" :field="NumberField.ADV_SOUNDVELOCITY_M_PER_S" :value="advSoundVelocity" @update:value="v => advSoundVelocity = v" @clear="advSoundVelocity = null" :defaulted="!envSoundVelocityStored" :dq="envSoundVelocityDq.dq" :dq-warnings="envSoundVelocityDq.warnings" :dq-state="envSoundVelocityDq.dqState" allow-out-of-range /></div>
-                <div class="field-row"><UISettlingField class="field adv-air-field" :field="NumberField.ADV_AIRDENSITY_KG_PER_M3" :value="advAirDensity" @update:value="v => advAirDensity = v" @clear="advAirDensity = null" :defaulted="!envAirDensityStored" :dq="envAirDensityDq.dq" :dq-warnings="envAirDensityDq.warnings" :dq-state="envAirDensityDq.dqState" allow-out-of-range /></div>
+                <div class="field-row"><UISettlingField class="field adv-air-field" input-id="og-air-sound-speed" :field="NumberField.ADV_SOUNDVELOCITY_M_PER_S" :value="advSoundVelocity" @update:value="v => advSoundVelocity = v" @clear="advSoundVelocity = null" :defaulted="!envSoundVelocityStored" :dq="envSoundVelocityDq.dq" :dq-warnings="envSoundVelocityDq.warnings" :dq-severity="envSoundVelocityDq.severity" :dq-state="envSoundVelocityDq.dqState" allow-out-of-range /></div>
+                <div class="field-row"><UISettlingField class="field adv-air-field" input-id="og-air-air-density" :field="NumberField.ADV_AIRDENSITY_KG_PER_M3" :value="advAirDensity" @update:value="v => advAirDensity = v" @clear="advAirDensity = null" :defaulted="!envAirDensityStored" :dq="envAirDensityDq.dq" :dq-warnings="envAirDensityDq.warnings" :dq-severity="envAirDensityDq.severity" :dq-state="envAirDensityDq.dqState" allow-out-of-range /></div>
                 <button class="reset-air-btn" @click="resetAirToAppDefaults">Reset to app levels</button>
                 </div>
               </div>
@@ -727,7 +733,9 @@ provideCellScope({ revision: projectChanged, written: () => {} });
 
     <ProvenanceLegend>
       <span v-if="isModified" class="unsaved-label" title="This project has unsaved changes."><span class="unsaved-dot"></span>Unsaved changes</span>
+      <ProjectProblemsButton v-if="projectOpen" class="project-problems-button" :problems="projectProblems" :expanded="problemsOpen" @open="problemsOpen = !problemsOpen" />
     </ProvenanceLegend>
+    <ProjectProblemsPanel v-if="projectOpen && problemsOpen" :problems="projectProblems" @close="problemsOpen = false" />
 
     <!-- ===== Box losses modal: the one chamber set whose Advanced-> opened it ===== -->
     <div class="overlay" :class="{ open: lossesOpen !== null }" @click.self="lossesOpen = null">
@@ -739,10 +747,10 @@ provideCellScope({ revision: projectChanged, written: () => {} });
         <div class="modal-body">
           <template v-for="g in openLossGroups" :key="g.chamber">
             <div v-if="g.heading !== null" class="section-header">{{ g.heading }}</div>
-            <div class="field-row"><UISettlingField class="field" :field="NumberField.LOSS_QL" :value="g.Ql.value" :dq="g.dq.Ql.map(issue => issue.text)" dq-state="E" @update:value="v => g.Ql.set(v)" @clear="g.Ql.clear()" /></div>
-            <div class="field-row"><UISettlingField class="field" :field="NumberField.LOSS_QA" :value="g.Qa.value" :dq="g.dq.Qa.map(issue => issue.text)" dq-state="E" @update:value="v => g.Qa.set(v)" @clear="g.Qa.clear()" /></div>
-            <div class="field-row" v-if="g.Qp !== null"><UISettlingField class="field" :field="NumberField.LOSS_QP" :value="g.Qp.value" :dq="g.dq.Qp.map(issue => issue.text)" dq-state="E" @update:value="v => g.Qp?.set(v)" @clear="g.Qp?.clear()" /></div>
-            <div class="field-row" v-if="g.Qicl !== null"><UISettlingField class="field" :field="NumberField.LOSS_QICL" :value="g.Qicl.value" :dq="g.dq.Qicl.map(issue => issue.text)" dq-state="E" @update:value="v => g.Qicl?.set(v)" @clear="g.Qicl?.clear()" /></div>
+            <div class="field-row"><UISettlingField class="field" :input-id="`og-losses-${g.chamber}-ql`" :field="NumberField.LOSS_QL" :value="g.Ql.value" :dq="g.dq.Ql.map(issue => issue.text)" dq-state="E" @update:value="v => g.Ql.set(v)" @clear="g.Ql.clear()" /></div>
+            <div class="field-row"><UISettlingField class="field" :input-id="`og-losses-${g.chamber}-qa`" :field="NumberField.LOSS_QA" :value="g.Qa.value" :dq="g.dq.Qa.map(issue => issue.text)" dq-state="E" @update:value="v => g.Qa.set(v)" @clear="g.Qa.clear()" /></div>
+            <div class="field-row" v-if="g.Qp !== null"><UISettlingField class="field" :input-id="`og-losses-${g.chamber}-qp`" :field="NumberField.LOSS_QP" :value="g.Qp.value" :dq="g.dq.Qp.map(issue => issue.text)" dq-state="E" @update:value="v => g.Qp?.set(v)" @clear="g.Qp?.clear()" /></div>
+            <div class="field-row" v-if="g.Qicl !== null"><UISettlingField class="field" :input-id="`og-losses-${g.chamber}-qicl`" :field="NumberField.LOSS_QICL" :value="g.Qicl.value" :dq="g.dq.Qicl.map(issue => issue.text)" dq-state="E" @update:value="v => g.Qicl?.set(v)" @clear="g.Qicl?.clear()" /></div>
           </template>
           <p class="hint">Qa (stuffing): 100 = none · 20–50 = light · 5–10 = heavy. WinISD defaults: Ql=10, Qa=100, Qp=100, Qicl=100.</p>
         </div>
@@ -829,7 +837,7 @@ provideCellScope({ revision: projectChanged, written: () => {} });
     <PRBrowser v-if="prBrowseOpen" :editor="prEditor" @close="prBrowseOpen = false"
       @load="loadPREntry" @load-bundled="loadBundledPassiveRadiatorEntry" @define="defineNewPREntry" />
     <PRInfoDialog v-if="prInfoOpen && prInfo" :info="prInfo" @close="prInfoOpen = false" />
-    <PREditorDialog v-if="!prBrowseOpen && prEditor.cells.value" :editor="prEditor" :cells="prEditor.cells.value" />
+    <PREditorDialog v-if="!prBrowseOpen && prEditor.cells.value" :editor="prEditor" :cells="prEditor.cells.value" :initial-field="presentationState.radiatorProblemField" />
 
     <OptionsModal v-if="optionsOpen" @close="optionsOpen = false" />
 
@@ -861,6 +869,14 @@ provideCellScope({ revision: projectChanged, written: () => {} });
 </template>
 
 <style scoped>
+.project-problems-button { margin-left: auto; }
+.original-root:has(.project-problems-button:is([data-severity="error"], [data-severity="caution"]):not(.is-collapsed)) { --problems-bottom: 62px; }
+/* The docked What-if panel occupies the right edge of the status bar. */
+.original-root.what-if-open .project-problems-button { order: -1; margin-left: 0; }
+.original-root.what-if-open :deep(.problems-panel) { right: auto; left: 8px; }
+@media (max-width: 600px), (max-height: 520px) {
+  .original-root:has(.project-problems-button[data-severity]) :deep(.prov-legend-item) { display: none; }
+}
 /* Class names, layout and chrome follow WinISD's own window. The WinISD-light palette and
    the --chart-* custom properties keep the shared GraphPanel/canvas rendering light without
    a fork, and the `:deep(input)` rules give the shared NumInput's inner <input> the same
@@ -875,14 +891,15 @@ provideCellScope({ revision: projectChanged, written: () => {} });
   --chart-bg:#ffffff; --chart-grid:#dde3ea; --chart-text:#5a6b7b;
   --chart-cross:#00000055; --chart-band:rgba(0,0,0,0.05); --chart-band-line:rgba(0,0,0,0.3);
   --readout-bg:rgba(248,250,252,0.92);
-  display:flex; flex-direction:column; width:100%; height:100vh; background:#f2f2f2;
+  display:flex; flex-direction:column; width:100%; height:100vh; height:100dvh; background:#f2f2f2;
   overflow:hidden; color:#1a1a1a; font-family:var(--font-ui); font-size:14px;
 }
-.original-root button, .original-root select, .original-root input, .original-root textarea { font-family:inherit; font-size:14px; }
+.original-root button:where(:not(.problems-button)), .original-root select, .original-root input, .original-root textarea { font-family:inherit; font-size:14px; }
 
 .app-icon { width:20px; height:20px; border-radius:50%; background:radial-gradient(circle at 35% 35%, #888, #333 70%); display:inline-block; }
 .app-brand { display:flex; align-items:center; gap:6px; flex:0 0 auto; min-width:0; overflow:hidden; white-space:nowrap; font-weight:600; }
 .brand-icon { width:20px; height:20px; display:block; }
+.banner-version { font-size:10px; line-height:1; font-weight:400; color:#666; font-variant-numeric:tabular-nums; }
 
 
 /* ---------- Toolbar ---------- */
@@ -930,6 +947,7 @@ provideCellScope({ revision: projectChanged, written: () => {} });
   border-bottom-color: var(--acc, #1868d1);
   color: color-mix(in srgb, var(--acc, #1868d1) 60%, black);
 }
+.update-strip { position: relative; z-index: 61; }
 .cloud-hint {
   background: var(--panel2, #ececec);
   border-bottom-color: var(--line, #bbb);

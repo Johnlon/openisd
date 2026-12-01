@@ -91,7 +91,7 @@ function qesMoves(shown: WhatIfFigures, Qes: number, air: Air): readonly (readon
  *  `air`. The typed figure itself is not listed. */
 export function whatIfMoves(figure: WhatIfFigure, value: number, shown: WhatIfFigures, air: Air): WhatIfMoves {
   const field = NumberField.named(figure);
-  if (field === undefined || numberEntryProblem(field.floor, field.limits, value) !== null) return {};
+  if (field === undefined || numberEntryProblem(field.floor, {min: -Infinity, max: undefined}, value) !== null) return {};
   switch (figure) {
     case 'Fs_hz': {
       if (!positive(shown.Fs_hz)) return {};

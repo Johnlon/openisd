@@ -43,11 +43,11 @@ const { openNewDriver } = selection;
 // no controls for them. The custom-GitHub-URL loader they were grouped with has no
 // implementation anywhere in the codebase — dead, not merely hidden.
 const {
-  DRIVER_TYPES, DRIVER_TYPE_HELP_ROWS, DRIVER_SCOPES, SIZE_CLASSES,
+  DRIVER_TYPES, DRIVER_TYPE_HELP_ROWS, DRIVER_SCOPES,
   allDrivers, statusMsg, statusErr,
   filterQ, typeStates,
   fsMin, fsMax, rangeFrom, rangeTo, rangeKeepUnstated, sdMin, sdMax, selZ, selSizes, displayLimit,
-  toggleType, toggleSize, sizeLabelOf, toggleZ, clearParamFilters, activeFilters, filtersOn, foldedFilterCount, clearAllFilters,
+  toggleType, toggleSize, sizeUnit, toggleSizeUnit, sizeChips, sizeOf, toggleZ, clearParamFilters, activeFilters, filtersOn, foldedFilterCount, clearAllFilters,
   filteredDrivers, displayedDrivers, listTruncated, listedCount,
   filteredMyDrivers, displayNameOf, driverId, editMyDriver, editOverviewDriver, deleteMyDriver,
   favoritesAvailable, favoritesOnly, isFavorite, toggleFavorite, toggleFavoritesOnly,
@@ -174,15 +174,15 @@ onMounted(openedLibrary);
           </span>
         </div>
 
-        <!-- Size: the class worked out from Sd, for search only. It is not the maker's nominal size,
-             so the row and every label say "from Sd". -->
+        <!-- Size: the maker's printed nominal size; a class worked out from Sd only where none is printed,
+             and the row then says "from Sd". The heading states the unit and switches it. -->
         <div class="size-row">
-          <span class="plabel" :class="{ active: selSizes.length }"
-                title="Size class worked out from Sd, for searching only. It is not the maker's nominal size.">Size ≈</span>
-          <button v-for="c in SIZE_CLASSES" :key="c.value" class="zchip" :class="{ active: selSizes.includes(c.value) }"
-                  :title="`Drivers whose Sd gives a size class of about ${c.label} (worked out from Sd, not the maker's nominal size)`"
-                  @click="toggleSize(c.value)">{{ c.value }}</button>
-          <span class="plabel" :class="{ active: selSizes.length }">in (from Sd)</span>
+          <button type="button" class="size-heading" :class="{ active: selSizes.length }"
+                  title="Switch the sizes between inches and millimetres"
+                  @click="toggleSizeUnit()">{{ sizeUnit.heading }}</button>
+          <button v-for="c in sizeChips" :key="c.value" class="zchip" :class="{ active: selSizes.includes(c.value) }"
+                  :title="c.title"
+                  @click="toggleSize(c.value)">{{ c.text }}</button>
         </div>
 
         <!-- The slot the All Sources dropdown vacated. Two chips that compose: scope says
@@ -271,7 +271,7 @@ onMounted(openedLibrary);
                   <span v-if="d.dq" class="dq-flag" title="Data quality issues detected — some core fields may be missing or have suspicious values (e.g. Fs=0). Open to review.">⚠</span>
                 </div>
                 <span class="dl-sub">
-                  <span v-if="sizeLabelOf(d)" class="dsize" title="Size class worked out from Sd, for searching. The maker's nominal size is not shown here.">{{ sizeLabelOf(d) }}</span>
+                  <span v-if="sizeOf(d)" class="dsize" :title="sizeOf(d)?.title">{{ sizeOf(d)?.label }}</span>
                   <a v-if="d.datasheet" class="dpdf" :href="d.datasheet" target="_blank" rel="noopener"
                      title="Open manufacturer datasheet (PDF)" @click.stop>PDF</a>
                   <a v-if="d.productPage" class="dpdf" :href="d.productPage" target="_blank" rel="noopener"
@@ -288,7 +288,7 @@ onMounted(openedLibrary);
             <b>{{ d.name }}</b>
             <span v-if="d.dq" class="dq-flag" title="Data quality issues detected — some core fields may be missing or have suspicious values (e.g. Fs=0). Open to review.">⚠</span>
             <span class="dmeta">
-              <span v-if="sizeLabelOf(d)" class="dsize" title="Size class worked out from Sd, for searching. The maker's nominal size is not shown here.">{{ sizeLabelOf(d) }}</span>
+              <span v-if="sizeOf(d)" class="dsize" :title="sizeOf(d)?.title">{{ sizeOf(d)?.label }}</span>
               <a v-if="d.datasheet" class="dpdf"
                  :href="d.datasheet" target="_blank" rel="noopener"
                  title="Open manufacturer datasheet (PDF)" @click.stop>PDF</a>
@@ -858,6 +858,20 @@ onMounted(openedLibrary);
 .driver-library .dsize { font-size: 10px; color: #555; white-space: nowrap; }
 .filters-block { display: contents; }
 .size-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+/* The size heading: its own line above the chips, underlined because it is a button (it switches the unit). */
+.driver-library .size-heading {
+  flex-basis: 100%;
+  text-align: left;
+  padding: 0;
+  border: none;
+  background: none;
+  font-size: 11px;
+  color: #444;
+  text-decoration: underline dotted;
+  text-underline-offset: 2px;
+}
+.driver-library .size-heading:hover { background: none; color: #0066cc; }
+.driver-library .size-heading.active { color: #0066cc; font-weight: 600; }
 .driver-library .dpdf {
   font-size: 9px;
   font-weight: 600;
@@ -1140,6 +1154,7 @@ onMounted(openedLibrary);
    or its empty state with Clear filters, whatever rows the dialog gains and whatever the phone. */
 .driver-library.dl-phone .filters-block { display: flex; flex-direction: column; flex: 0 1 auto; min-height: 0; overflow-y: auto; }
 .driver-library.dl-phone .size-row { flex: none; gap: 6px; padding: 6px 16px; }
+.driver-library.dl-phone .size-heading { font-size: 13px; min-height: 30px; }
 .driver-library.dl-phone .dsize { font-size: 12px; color: #666; white-space: normal; }
 .driver-library.dl-phone .dl-sub .dsize + .dpdf::before { content: ' · '; }
 .driver-library.dl-phone .type-chip, .driver-library.dl-phone .zchip { height: 30px; padding: 0 10px; border-radius: 15px; font-size: 13px; }

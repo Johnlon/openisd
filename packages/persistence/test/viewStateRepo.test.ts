@@ -15,11 +15,11 @@ describe('view state repo — chart ranges', () => {
     expect(repo.load()?.chart).toEqual({sweepRange: {min: 1.111, max: 22222}, yRanges: {SPL: {min: -11, max: 111}}});
   });
 
-  it('drops a stored chart view whose sweep range is inside out', () => {
+  it('preserves a stored chart view whose sweep range is inside out', () => {
     const storage = createSharedMemoryStorage().tab();
     const repo = viewStateRepoOn(storage);
     repo.save({ui: {}, chart: {sweepRange: {min: 999, max: 1}, yRanges: {}}});
-    expect(repo.load()?.chart).toBeUndefined();
+    expect(repo.load()?.chart).toEqual({sweepRange: {min: 999, max: 1}, yRanges: {}});
   });
 
   it('drops only a Y range with an unset end, keeping the rest of the chart view', () => {

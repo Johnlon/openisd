@@ -1,7 +1,7 @@
 import type {Browser, Page} from '@playwright/test';
 import {editorTab, type EditorTab} from '../fixtures.js';
 import {
-  type BoxReadings, type SweepBoxType, type SweepValues, differences, expectedAfterEntry, sweepValues, type SweepInput, type SweepScreen, type SweepViewport,
+  type BoxReadings, type SweepBoxType, type SweepValues, differences, sweepValues, type SweepInput, type SweepScreen, type SweepViewport,
   enterText, importSample, newReferencePage, openScreen, readAllBoxes,
 } from './dependentValues.js';
 
@@ -210,37 +210,6 @@ export function entrySteps(input: SweepInput, original: string, options: readonl
   const swept: SweepValues = sweepValues(input, original.trim() === '' ? '1' : original);
   const v = input.field.limits.max >= 1e100 ? {...swept, top: '1000000000', high: '1000000000000000000000000000000'} : swept;
   return [['normal', v.normal], ['tiny', v.tiny], ['top', v.top], ['high', v.high], ['low', v.low]].map(([step, text]) => [step ?? '', plain(text ?? '')] as const);
-}
-
-/** Whether a box shows the text that was typed, within the rounding of what it shows (half a unit of the last digit, or half a percent). */
-function showsText(shown: string, typed: string): boolean {
-  if (shown.trim() === '' || typed.trim() === '') return shown.trim() === typed.trim();
-  const a = Number(shown), b = Number(typed);
-  if (!Number.isFinite(a) || !Number.isFinite(b)) return shown === typed;
-  const decimals = shown.includes('.') ? shown.length - shown.indexOf('.') - 1 : 0;
-  return Math.abs(a - b) <= Math.max(0.005 * Math.max(Math.abs(a), Math.abs(b)), 0.5 * 10 ** -decimals);
-}
-
-export interface Judgement {
-  readonly expectedInner: BoxReadings;
-  readonly expectedOuter: BoxReadings;
-  /** The readings of the last accepted entry after this one. */
-  readonly accepted: Visit;
-}
-
-/**
- * What every box must show after `text` is typed, given a fresh project's visit with that entry and the last accepted visit. A box refuses an
- * entry in one of two ways: it stays marked bad with the typed text, or it goes back to the value it held before (the editor does this: Xmax
- * 5000 puts 9.25 back, and the box is not marked). Either leaves the last accepted entry in force on the project.
- */
-export function judge(typed: Visit, accepted: Visit, homeKey: string, text: string, original: string): Judgement {
-  const refusedInner = typed.inner.some(r => r.refused);
-  const refusedOuter = typed.outer.some(r => r.refused);
-  const home = [...typed.inner, ...typed.outer].find(r => r.key === homeKey);
-  const reverted = !refusedInner && !refusedOuter && home !== undefined && !showsText(home.value, text) && home.value === original;
-  const expectedInner = reverted ? accepted.inner : expectedAfterEntry(typed.inner, accepted.inner);
-  const expectedOuter = reverted ? accepted.outer : refusedOuter ? expectedAfterEntry(typed.outer, accepted.outer) : refusedInner ? accepted.outer : typed.outer;
-  return {expectedInner, expectedOuter, accepted: refusedInner || refusedOuter || reverted ? accepted : typed};
 }
 
 /** Differences between what the live surface showed and what a fresh project shows, for the surface's own boxes. */

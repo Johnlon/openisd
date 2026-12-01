@@ -14,7 +14,7 @@
  * shares one label edge, one value edge and one unit edge.
  * bugs/BUG_20261005_no-common-ui-field-component.md
  */
-import {computed, onBeforeUnmount, ref, useId, watch} from 'vue';
+import {computed, onBeforeUnmount, onMounted, ref, useId, watch} from 'vue';
 import {ChartInputs, NumberEditor, PhoneRowColumns} from '@openisd/design/fields';
 import NumInput from './NumInput.vue';
 import {selectedOption} from '../../logic/domEvents.js';
@@ -25,7 +25,7 @@ import WinisdDeviationCue from './WinisdDeviationCue.vue';
 import {useCellScope} from './cellScope.js';
 import type {UIBinding, UIFieldCommon} from './uiFieldBinding.js';
 import {CellClass, cellClassOf} from '../../logic/driverCells.js';
-import {dqOfCell, marksReason, warningsOfCell} from '../../logic/cellDataQuality.js';
+import {dqOfCell, fieldMarkSeverity, marksReason, warningsOfCell} from '../../logic/cellDataQuality.js';
 import {useFieldNotePlacement} from '../../hooks/useFieldNotePlacement.js';
 import {tabOf, useRefusalLedger} from '../../logic/refusalLedger.js';
 
@@ -41,6 +41,7 @@ const props = withDefaults(defineProps<UIFieldCommon & {binding: UIBinding}>(), 
   label: undefined,
   deviation: undefined,
   dq: undefined,
+  dqSeverity: undefined,
   dqWarnings: undefined,
   noteTone: undefined,
   dqState: undefined,
@@ -72,7 +73,7 @@ const view = computed(() => {
       return {
         value: binding.cell.value, precision: null, provenanceClass: props.defaulted === true ? CellClass.Calculated : CellClass.Entered, mandatory: false,
         reason: marksReason({dq, warnings, dqState: props.dqState ?? 'N'}),
-        warnedOnly: !hasDq && warnings.length > 0,
+        severity: props.dqSeverity ?? (hasDq ? 'error' : warnings.length ? 'caution' : undefined),
         dqClasses: {'dq-flag': hasDq, 'dq-root': hasDq && props.dqState === 'E', 'dq-symptom': hasDq && props.dqState === 'C', 'dq-warn': !hasDq && warnings.length > 0},
       };
     }
@@ -88,7 +89,7 @@ const view = computed(() => {
         provenanceClass: cellClassOf(cell),
         mandatory: props.required || cell.mandatoryAndUnsatisfied,
         reason: marksReason({dq, warnings, dqState}),
-        warnedOnly: dq.length === 0 && warnings.length > 0,
+        severity: fieldMarkSeverity(cell, props.dq ?? [], Boolean(props.dqWarnings?.length)),
         dqClasses: {
           'dq-flag': dq.length > 0,
           'dq-root': dq.length > 0 && dqState === 'E',
@@ -107,6 +108,13 @@ const countChoices = computed(() => {
   return withStatedOption(props.field.countOptions(), view.value.value, stated => ({value: stated, label: String(stated)}));
 });
 
+const countProblem = computed(() => {
+  const value = view.value.value;
+  if (props.field.editor !== NumberEditor.CountSelect || value === null) return '';
+  return props.field.countOptions().some(option => option.value === value) ? ''
+    : `${props.field.label} must be a whole number from ${props.field.limits.min} to ${props.field.limits.max}.`;
+});
+
 /** Whether the popup is shown: a click on the glyph toggles it, a new refusal opens it; a click
  *  outside, Esc and a cleared refusal close it, so it can always be dismissed. */
 const reasonOpen = ref(false);
@@ -118,10 +126,19 @@ const noteStyle = useFieldNotePlacement(root, noteEl, reasonOpen);
  *  refused entry was never stored, so the cell's own DQ cannot know about it. */
 const refusal = ref('');
 /** The ⚠ sentence: a refused entry first, since it is what the person is looking at. */
-const reason = computed(() => refusal.value !== '' ? refusal.value : view.value.reason);
+const inputProblem = ref('');
+const preferInputProblem = ref(false);
+const reason = computed(() => refusal.value || (preferInputProblem.value && inputProblem.value ? inputProblem.value : view.value.reason) || inputProblem.value || countProblem.value);
 
 const ledger = useRefusalLedger();
 const ledgerOwner = Symbol('UIFieldBody');
+function setInputProblem(text: string, open: boolean): void {
+  inputProblem.value = text;
+  preferInputProblem.value = open;
+  reasonOpen.value = open && text !== '';
+  ledger?.flag(ledgerOwner, tabOf(root.value), text);
+}
+onMounted(() => ledger?.flag(ledgerOwner, tabOf(root.value), inputProblem.value));
 watch(refusal, text => {
   reasonOpen.value = text !== '';
   ledger?.report(ledgerOwner, tabOf(root.value), text);
@@ -180,19 +197,19 @@ function write(v: number | null, precision?: number): void {
   <div ref="root" @focusout="closeOnFocusLeave" :data-field="field.value" :data-access="readonly ? 'readonly' : 'writable'" :style="drivesCharts ? [columnVars, dotVars] : columnVars" :class="['ui-field', {'ui-field-readout': readonly, 'ui-field-defaulted': defaulted === true, 'ui-field-stored': defaulted === false, 'ui-field-drives-charts': drivesCharts}]">
     <label class="ui-field-label" :for="id" :title="field.description || undefined">{{ label ?? field.label }}</label>
     <span class="ui-field-dq">
-      <button v-if="reason" type="button" class="ui-field-dq-btn" :title="reason" :aria-expanded="reasonOpen"
+      <button v-if="reason" type="button" class="ui-field-dq-btn" :data-severity="refusal ? 'error' : view.severity" :title="reason" :aria-expanded="reasonOpen"
         aria-label="Why this value is flagged" @click.stop="reasonOpen = !reasonOpen">&#9888;</button>
     </span>
     <span class="ui-field-value">
       <slot name="value" :view="view" :id="id" :write="write" :refusal="refusal" :set-refusal="(text: string) => refusal = text">
         <NumReadout v-if="readonly" :id="id" :class="['calculated', 'greyed', view.dqClasses]" :value="view.value" :field="field" :format="format" />
-        <select v-else-if="field.editor === NumberEditor.CountSelect" :id="id" :value="view.value"
+        <select v-else-if="field.editor === NumberEditor.CountSelect" :id="id" :value="view.value" :class="{'dq-root': countProblem}" :aria-invalid="countProblem !== ''"
           @change="event => { const value = selectedOption(event, field.countOptions()); if (value !== null) write(value); }">
           <option v-for="option in countChoices" :key="option.value" :value="option.value">{{ option.label }}</option>
         </select>
-        <NumInput v-else :id="id" :class="[view.provenanceClass, view.dqClasses]" :model-value="view.value" :field="field"
-          :half-width="view.precision" :mandatory="view.mandatory" :min="min" :max="max" :allow-out-of-range="allowOutOfRange" :stepper="stepper" :spin="spin" :blank-refused="binding.kind === 'fixed'"
-          @update:model-value="write" @refusal="text => refusal = text">
+        <NumInput v-else :id="id" :class="[view.provenanceClass, view.dqClasses]" :data-dq-severity="view.severity" :model-value="view.value" :field="field"
+          :validate-stored="binding.kind !== 'clearable' || binding.cell.entered" :half-width="view.precision" :mandatory="view.mandatory" :min="min" :max="max" :allow-out-of-range="allowOutOfRange" :stepper="stepper" :spin="spin" :blank-refused="binding.kind === 'fixed'"
+          @update:model-value="write" @refusal="text => refusal = text" @problem="setInputProblem">
           <template #unit><UnitToggle :field="field" unit-class="ui-field-unit" /></template>
         </NumInput>
       </slot>
@@ -201,7 +218,7 @@ function write(v: number | null, precision?: number): void {
     <span v-if="deviation" class="ui-field-dev">
       <WinisdDeviationCue :deviation="deviation" />
     </span>
-    <span v-if="reasonOpen && reason" ref="noteEl" :style="noteStyle" :class="['ui-field-note', {'ui-field-note-warning': noteTone === 'warning' || (view.warnedOnly && refusal === '')}]" role="note">{{ reason }}</span>
+    <span v-if="reasonOpen && reason" ref="noteEl" :style="noteStyle" :class="['ui-field-note', {'ui-field-note-warning': noteTone === 'warning' || (view.severity === 'caution' && refusal === '')}]" :data-severity="refusal ? 'error' : view.severity" role="note">{{ reason }}</span>
   </div>
 </template>
 
@@ -234,7 +251,7 @@ function write(v: number | null, precision?: number): void {
   background: #fff; font: inherit; text-align: left;
 }
 .ui-field-value :deep(.num-stepper) { margin-left: 0; }
-/* A box the charts read (QO532): a blue dot just right of the label text.
+/* A box the charts read (QO532): a red dot just right of the label text.
    It is absolutely placed at the text's end (its static position) and centred on the label, so no box, label or column changes
    size, padding, font or place, and the label's measured text width (labelColumns, phoneLabelColumn) leaves it out. */
 .ui-field.ui-field-drives-charts > label { position: relative; }
@@ -248,7 +265,7 @@ function write(v: number | null, precision?: number): void {
 .ui-field-dev { display: inline-flex; justify-content: center; min-width: 16px; width: auto; flex: none; grid-column: 5; }
 .ui-field-dq-btn {
   border: none; background: none; padding: 0 2px; margin: 0;
-  font-family: inherit; font-size: 15px; line-height: 1; color: #d68a00; cursor: help;
+  font-family: inherit; font-size: 15px; line-height: 1; color: var(--field-dq-color, #d68a00); cursor: help;
 }
 .ui-field-unit { flex: none; 
   grid-column: 3; justify-self: start; width: max-content; min-width: 34px; box-sizing: border-box;
@@ -263,5 +280,7 @@ function write(v: number | null, precision?: number): void {
   padding: 4px 6px; border: 1px solid var(--bad); border-radius: 4px;
   background: var(--panel); color: var(--fg); font-size: 11px; line-height: 1.3;
 }
+.ui-field-dq-btn[data-severity="note"] { --field-dq-color: #666; }
+.ui-field-note[data-severity="note"] { border-color: #888; }
 .ui-field-note-warning { border-color: var(--acc2); background: color-mix(in srgb, var(--acc2) 8%, var(--panel)); }
 </style>

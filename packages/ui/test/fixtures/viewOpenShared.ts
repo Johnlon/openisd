@@ -136,6 +136,13 @@ const make = (id: string, build: (skin: WalkSkin) => OpenStep): (readonly [WalkS
 
 /** The step table: skin and view id to its open step. */
 export const SHARED_STEPS: readonly (readonly [WalkSkin, string, OpenStep])[] = [
+  ...make('shared/project-problems', () => ({
+    root: '.problems-panel',
+    open: async page => {
+      await page.locator('button.problems-button:visible').click();
+      await page.getByRole('dialog', {name: 'Project problems', exact: true}).waitFor();
+    },
+  })),
   ...make('shared/field-catalogue', fieldCatalogue),
   ...make('shared/flash-message', () => flashMessage),
   ...make('shared/chart-readout', chartReadout),

@@ -25,7 +25,7 @@ describe('MobileShell-hooks revertProject', () => {
     app.provide(APP_LOGIC, logic);
     app.provide(FOCUSED_PROJECT, computed(() => project));
     app.provide(SplashModalKey, {
-      open: computed(() => false), driverCount: ref(null), passiveRadiatorCount: ref(null), versions: ref(null), aboutLabel: computed(() => 'About OpenISD'),
+      open: computed(() => false), driverCount: ref(null), passiveRadiatorCount: ref(null), versions: ref(null), bannerVersion: computed(() => ''), aboutLabel: computed(() => 'About OpenISD'),
       dismiss: () => undefined, show: () => undefined,
     });
     provideCloudSync(app, null, createCloudUiStore(createMemoryStorage()));
@@ -50,7 +50,7 @@ describe('MobileShell-hooks usage counts', () => {
     app.provide(APP_LOGIC, logic);
     app.provide(FOCUSED_PROJECT, computed(() => project));
     app.provide(SplashModalKey, {
-      open: computed(() => false), driverCount: ref(null), passiveRadiatorCount: ref(null), versions: ref(null), aboutLabel: computed(() => 'About OpenISD'),
+      open: computed(() => false), driverCount: ref(null), passiveRadiatorCount: ref(null), versions: ref(null), bannerVersion: computed(() => ''), aboutLabel: computed(() => 'About OpenISD'),
       dismiss: () => undefined, show: () => undefined,
     });
     provideCloudSync(app, null, createCloudUiStore(createMemoryStorage()));

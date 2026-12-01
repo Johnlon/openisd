@@ -5,7 +5,7 @@
  * Escape) ends the What-if; Reset puts the project's values back. Behaviour in
  * `OriginalWhatIf-hooks.ts`.
  */
-import {computed, provide, ref} from 'vue';
+import {computed, ref} from 'vue';
 import {useApp} from '../../../logic/app.js';
 import type {NumericDriverSpecFieldName} from '@openisd/design';
 import {NumberField} from '@openisd/design/fields';
@@ -13,14 +13,13 @@ import ProvenanceLegend from '../../components/ProvenanceLegend.vue';
 import UIField from '../../components/UIField.vue';
 import UIFixedField from '../../components/UIFixedField.vue';
 import WhatIfBoxField from '../../components/WhatIfBoxField.vue';
-import {provideCellScope, RESTORE_REFUSED_ENTRY} from '../../components/cellScope.js';
+import {provideCellScope} from '../../components/cellScope.js';
 import {useEscToClose} from '../../../logic/useEscToClose.js';
 import {useOriginalWhatIf} from '../../../hooks/OriginalWhatIf-hooks.js';
 const {appState, presentation: presentationState} = useApp();
 const {projectChanged} = appState;
 
 provideCellScope({ revision: projectChanged, written: () => {} });
-provide(RESTORE_REFUSED_ENTRY, true);
 
 const whatIf = useOriginalWhatIf();
 const collapsed = ref(false);
@@ -166,6 +165,8 @@ useEscToClose(() => presentationState.editDriver, close);
 /* The colour legend shares the footer row with Reset and Close, so the four What-if inputs (QO535)
    still fit a 1280 x 720 window without the panel scrolling. */
 .what-if-legend { margin-right: auto; border: 1px solid var(--line); border-radius: 4px; }
+/* No box in this panel carries the red dot, so its key leaves that entry out. */
+.what-if-legend :deep(.chart-key) { display: none; }
 /* The content is a grid, where margins add up instead of merging. The hint keeps the spacing it had
    as a block: 1em above it counting the title bar's 6px, and below it only the next heading's 10px. */
 .what-if-hint { width:0; min-width:100%; color: #777; font-style: italic; font-size: 11.5px; margin: calc(1em - 6px) 0 0; }
@@ -174,7 +175,7 @@ useEscToClose(() => presentationState.editDriver, close);
    column's label track is as wide as the longest label it shows and every box in the column
    starts at one edge, right after it (QO449.c11: no wide gap between labels
    and cells). The same structure as the driver editor's fields. */
-.what-if-panel { --what-if-box-w:93px; --what-if-chip-w:29px; --what-if-cue-w:24px; --what-if-spacer-w:12px; }
+.what-if-panel { --what-if-box-w:102px; --what-if-chip-w:44px; --what-if-cue-w:24px; --what-if-spacer-w:12px; }
 .what-if-content {
   display:grid; column-gap:2px; row-gap:0;
   grid-template-columns:max-content var(--what-if-box-w) max-content var(--what-if-cue-w) var(--what-if-spacer-w) max-content var(--what-if-box-w) max-content var(--what-if-cue-w);
@@ -186,23 +187,16 @@ useEscToClose(() => presentationState.editDriver, close);
 .what-if-box-placeholder { min-width:0; }
 /* A window too narrow for two columns stacks them into one, so the right column is never cut off. */
 @media (max-width: 520px) {
-  .what-if-content { grid-template-columns:max-content var(--what-if-box-w) max-content var(--what-if-cue-w); }
+  .what-if-panel { width:calc(100vw - 32px); }
+  .what-if-content { grid-template-columns:minmax(0, 1fr) var(--what-if-box-w) calc(2 * var(--ctl-stepper-w, 18px) + 2px) var(--what-if-cue-w); }
   .what-if-grid > :nth-child(even), .what-if-box-line > :nth-child(even) { grid-column:1 / 5; }
 }
 .what-if-panel .what-if-content :deep(.ui-field.ui-field[data-field]) {
   grid-template-columns:subgrid !important; width:auto !important; max-width:none !important;
   --joined-chip:var(--what-if-chip-w);
-}
-/* A 29px chip, 7px left inset and two 1px borders leave 55px for the number. */
-.what-if-panel .what-if-content :deep(.ui-field.ui-field:is([data-field="Cms_m_per_N"], [data-field="Rms_kg_per_s"])) {
-  --joined-inset:7px;
-}
-.what-if-panel :deep(.ui-field.ui-field:is([data-field="Cms_m_per_N"], [data-field="Rms_kg_per_s"]) .ui-field-unit) {
-  font-size:10px; letter-spacing:-0.5px;
+  --joined-inset:4px;
 }
 .what-if-panel :deep(.ui-field.ui-field[data-field] .ui-field-unit:not(.unit-toggle)) { min-width:var(--joined-chip); }
-/* Let the centred, switchable symbols use the full chip around the divider and outer border. */
-.what-if-panel :deep(.ui-field.ui-field[data-field] .ui-field-unit.unit-toggle) { padding-inline:0; }
 /* The label track is the longest label plus the desktop's 22px warning slot after every label (kept
    so a warning never moves the boxes). */
 .what-if-panel .what-if-content :deep(.ui-field.ui-field[data-field] > .ui-field-label) {
@@ -210,6 +204,10 @@ useEscToClose(() => presentationState.editDriver, close);
 }
 .what-if-subsect { color: #7d9fc9; font-weight: 600; font-size: 12px; margin: 8px 0 2px; }
 .what-if-btns { display: flex; align-items: center; gap: 8px; justify-content: flex-end; padding-top: 8px; border-top: 1px solid #ddd; margin-top: 6px; }
+@media (max-width: 520px) {
+  .what-if-btns { flex-wrap:wrap; }
+  .what-if-legend { overflow:visible; margin-right:0; flex-basis:100%; gap:8px; }
+}
 .what-if-btns button { border: 1px solid #999; background: #f0f0f0; border-radius: 3px; padding: 6px 12px; cursor: pointer; }
 .what-if-btns button:hover { background: #dbeaff; border-color: #7fb3ff; }
 .what-if-btns button.footer-buttons-pri { background: #1868d1; color: #fff; border-color: #1868d1; }

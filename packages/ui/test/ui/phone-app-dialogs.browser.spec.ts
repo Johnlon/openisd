@@ -255,7 +255,7 @@ test('Options: the colours, the username and the import choice are kept by OK an
   await expect(dialog.locator('#opt-phone-color-airSpeedLimit')).toHaveValue('#112233');
 });
 
-test('Options: a bad frequency range shows its reason under the tabs and holds OK back', async ({page}) => {
+test('Options: a bad frequency range shows its reason under the tabs, and OK saves it as typed', async ({page}) => {
   await startOnPhone(page, PIXEL_9);
   await tapMobileMenuItem(page, 'Options');
   const dialog = page.locator('.mob-dlg[aria-label="Options"]');
@@ -263,7 +263,13 @@ test('Options: a bad frequency range shows its reason under the tabs and holds O
   await dialog.locator('#opt-phone-lim-fmin').fill('20000');
   await dialog.locator('#opt-phone-lim-fmin').blur();
   await expect(dialog.getByTestId('settings-error')).toBeVisible();
-  await expect(dialog.getByRole('button', {name: 'OK'})).toBeDisabled();
+  await expect(dialog.getByRole('button', {name: 'OK'})).toBeEnabled();
+  await dialog.getByRole('button', {name: 'OK'}).click();
+  await expect(dialog).toHaveCount(0);
+  await tapMobileMenuItem(page, 'Options');
+  await dialog.locator('.opt-phone-tabs button', {hasText: 'Plot Window'}).click();
+  expect(Number(await dialog.locator('#opt-phone-lim-fmin').inputValue())).toBe(20000);
+  await expect(dialog.getByTestId('settings-error')).toBeVisible();
 });
 
 for (const size of PHONE_SIZES) {

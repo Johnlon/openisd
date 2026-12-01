@@ -181,3 +181,5 @@ export {
   feedbackAskAfter, feedbackAskDue, parseFeedbackAskState,
   type FeedbackAskEvent, type FeedbackAskState, type FeedbackTexts, type FeedbackTone,
 } from './feedback.js';
+
+export {ventedLimitsProblem, workingEnvDefaults} from './numericSettings.js';

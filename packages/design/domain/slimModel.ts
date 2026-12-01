@@ -2,7 +2,7 @@
  * The slim model (QO395): openisd.json holds only what the app uses. A record or
  * project saved before `schemaVersion` 3 carries more: each source's readings and the winning
  * origin, the corroboration verdict, data-quality marks, a `quality` summary, a short code's
- * grounds, data sources other than links, categories and the nominal size. `withSlimModel` takes them
+ * grounds, data sources other than links and categories. `withSlimModel` takes them
  * off a parsed JSON value, before the strict schema reads it, and keeps what the app reads.
  *
  * The one thing worked out from what goes: an entered value's stated precision, taken from the
@@ -28,10 +28,10 @@ const IMPORT_PLACEHOLDER = 'WPR-IMPORT';
 /** The text-like device fields that are `{value}` and nothing more once slim. */
 const VALUE_ONLY_KEYS: readonly string[] = Object.freeze([
     'manufacturer', 'brand', 'model', 'sku', 'driver_type', 'series', 'product_image',
-    'description', 'surround_material', 'provided_by', 'comment', 'added', 'uuid',
+    'description', 'surround_material', 'provided_by', 'comment', 'added', 'uuid', 'nominal_size_cm',
 ]);
 /** Device keys the slim model does not have. */
-const DROPPED_DEVICE_KEYS: readonly string[] = Object.freeze(['quality', 'authoritative', 'categories', 'nominal_size_cm']);
+const DROPPED_DEVICE_KEYS: readonly string[] = Object.freeze(['quality', 'authoritative', 'categories']);
 /** The links the app opens: the maker's three and, as a backup, the distributor's three (QO282). */
 const KEPT_DATA_SOURCES: readonly string[] = Object.freeze([
     'manufacturer_datasheet', 'manufacturer_product_page', 'manufacturer_listing_page',

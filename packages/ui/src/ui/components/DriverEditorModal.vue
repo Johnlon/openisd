@@ -1,7 +1,8 @@
 <script setup lang="ts">
+import {useChartInputMarks} from '../../hooks/chartInputMarks.js';
 import {ChartInputs, DateField, isoDay, EnumField, NumberField, PhoneEditorText, PhoneHelp, PhoneLabels, TextField, WinisdDeviation} from '@openisd/design/fields';
 import DriverDimensionsDiagram from './DriverDimensionsDiagram.vue'
-import {computed, nextTick, onBeforeUnmount, provide, ref, watch} from 'vue';
+import {computed, nextTick, onBeforeUnmount, onMounted, provide, ref, watch} from 'vue';
 import {createPhoneLabelColumn, type PhoneLabelColumn} from '../../hooks/phoneLabelColumn.js';
 import type {NumSpecField} from '../../logic/appState.js';
 import {useFocusedProject} from '../../logic/focusedProjectContext.js';
@@ -11,18 +12,20 @@ import {readDriverFileText} from '../../logic/driverFileText.js';
 import {driverToWdrBytes} from '../../logic/fileImportExport.js';
 import {cellClassOf} from '../../logic/driverCells.js';
 import {dqOfCell, dqReason} from '../../logic/cellDataQuality.js';
-import {commitMyDriver, useDriverDimensionLabels, useDriverEditorHelp} from '../../hooks/DriverEditorModal-hooks.js';
+import {chartQualityOf, commitMyDriver, useDriverDimensionLabels, useDriverEditorHelp} from '../../hooks/DriverEditorModal-hooks.js';
 import {useFeatureUse} from '../../hooks/telemetryContext.js';
 import type {DqReason} from '@openisd/design';
 import type {Calculated, Clearable, Entered, Precise, Readable, Writable} from '@openisd/design';
 import UIField from './UIField.vue';
 import UIFixedField from './UIFixedField.vue';
 import UIPickField from './UIPickField.vue';
+import WinisdDeviationCue from './WinisdDeviationCue.vue';
 import type {DriverEditorSkin} from './driverEditorSkin.js';
 import {provideCellScope} from './cellScope.js';
 import {provideEditedDriver} from '../../hooks/refusalSeen.js';
 import {createRefusalLedger, provideRefusalLedger} from '../../logic/refusalLedger.js';
 import {useEscToClose} from '../../logic/useEscToClose.js';
+import {driverEditorTabFor} from '../../logic/driverEditorDestination.js';
 import {DriverFileFormat} from '../../fileFormat.js';
 import EquationInspectorModal from './EquationInspectorModal.vue';
 import MobileKeyStrip from '../shells/mobile/MobileKeyStrip.vue';
@@ -38,7 +41,7 @@ function cellOf(field: NumSpecField): Readable<number | null> & Entered & Calcul
   return fieldOf(field);
 }
 
-const { presentation: presentationState, selection, myDrivers, logging, driverFileStorage, designFiles, driverDrafts, confirmPort, engine } = useApp();
+const { appState, presentation: presentationState, selection, myDrivers, logging, driverFileStorage, designFiles, driverDrafts, confirmPort, engine } = useApp();
 /** The formulas the engine works each field out by, as the formula panel shows them (T902). */
 const provenance = provenanceMap(engine.driver.routeFormulas());
 const featureUse = useFeatureUse();
@@ -70,8 +73,11 @@ const TABS: Tab[] = ['General', 'Parameters', 'Advanced', 'Dimensions'];
 // What subject is open, fixed for the dialog's whole lifetime (selection is not consulted
 // again until this dialog closes).
 const subject = selection.editSubject();
-const tab = ref<Tab>('Parameters');
+const requestedProblemField = presentationState.driverProblemField;
+const tab = ref<Tab>(requestedProblemField === null ? 'Parameters' : driverEditorTabFor(requestedProblemField));
+presentationState.driverProblemField = null;
 const project = useFocusedProject();
+const {driverChartInputs} = useChartInputMarks(subject.kind !== 'myDriver');
 
 // The title names WHICH driver is on screen, because this one dialog edits two subjects with
 // different consequences: OK on the project's driver changes the design, OK on a saved driver
@@ -91,6 +97,14 @@ const refusals = createRefusalLedger();
 provideRefusalLedger(refusals);
 provideEditedDriver(() => draft.driver);
 const draftDriver = computed(() => { void trigger.value; return draft.driver; });
+
+const chartQuality = computed(() => {
+  const editingProject = subject.kind !== 'myDriver';
+  void appState.projectChanged.value;
+  if (editingProject && project.value.winisdDriverModel.value) return null;
+  return chartQualityOf(draftDriver.value, editingProject && project.value.winisdChartFromFsVasQms.value,
+    editingProject ? project.value.air : undefined);
+});
 
 /** OK on a myDriver subject: save the draft under its uuid — in place, same identity. A save
  *  that would CHANGE the driver's brand/model first asks the ONE ruled question (rename in
@@ -279,6 +293,16 @@ provide(FIELD_EDIT_MODE, {
 // beside its right edge when there is room, its left edge otherwise — so it can never cover the
 // dialog it is inspecting, at any viewport size.
 const modalRootEl = ref<HTMLElement | null>(null);
+onMounted(() => {
+  if (requestedProblemField === null) return;
+  void nextTick(() => {
+    const field = Array.from(modalRootEl.value?.querySelectorAll<HTMLElement>('[data-field-key]') ?? [])
+      .find(element => element.dataset.fieldKey === requestedProblemField);
+    field?.scrollIntoView({block: 'nearest'});
+    const input = field?.querySelector<HTMLElement>('input, select, textarea');
+    (input ?? field?.querySelector<HTMLElement>('button'))?.focus();
+  });
+});
 // On the phone the label column follows the longest label shown (the desktop skin sizes its own).
 let phoneLabelColumn: PhoneLabelColumn | null = null;
 watch(modalRootEl, el => { phoneLabelColumn?.stop(); phoneLabelColumn = el !== null && props.skin !== undefined ? createPhoneLabelColumn(el) : null; }, {flush: 'post'});
@@ -748,8 +772,9 @@ const {helpSection, showHelp, closeHelp} = useDriverEditorHelp();
       <PhoneHelpSheet v-if="helpSection" :section="helpSection" @close="closeHelp" />
 
       <span id="de-tab-refused-note" class="de-sr-only">holds an entry that was not applied</span>
+      <span id="de-tab-flagged-note" class="de-sr-only">holds a value that needs checking</span>
       <div class="de-tabs">
-        <button v-for="t in TABS" :key="t" class="de-tab" :class="{ on: tab === t, 'de-tab-refused': refusals.refusedTabs.value.has(t) }" :aria-describedby="refusals.refusedTabs.value.has(t) ? 'de-tab-refused-note' : undefined" @click="tab = t">{{ t }}<span v-if="refusals.refusedTabs.value.has(t)" class="de-tab-sign" aria-hidden="true"> &#9888;</span></button>
+        <button v-for="t in TABS" :key="t" class="de-tab" :class="{ on: tab === t, 'de-tab-refused': refusals.refusedTabs.value.has(t) || refusals.flaggedTabs.value.has(t) }" :aria-describedby="refusals.refusedTabs.value.has(t) ? 'de-tab-refused-note' : refusals.flaggedTabs.value.has(t) ? 'de-tab-flagged-note' : undefined" @click="tab = t">{{ t }}<span v-if="refusals.refusedTabs.value.has(t) || refusals.flaggedTabs.value.has(t)" class="de-tab-sign" aria-hidden="true"> &#9888;</span></button>
       </div>
 
       <MobileKeyStrip v-if="skin" />
@@ -759,7 +784,7 @@ const {helpSection, showHelp, closeHelp} = useDriverEditorHelp();
         <div class="body de-body" :class="{ 'labels-left': tab !== 'General' }"
              :style="dockedCardHeight > 0 ? { paddingBottom: `${dockedCardHeight}px`, scrollPaddingBottom: `${dockedCardHeight}px` } : {}" @click="handleBodyClickOrFocus" @focusin="handleBodyClickOrFocus">
           <!-- ============================= General ============================= -->
-          <div v-if="tab === 'General' || refusals.refusedTabs.value.has('General')" :class="{'de-tab-off': tab !== 'General'}" data-de-tab="General" class="de-general">
+          <div v-if="tab === 'General' || refusals.refusedTabs.value.has('General') || refusals.flaggedTabs.value.has('General')" :class="{'de-tab-off': tab !== 'General'}" data-de-tab="General" class="de-general">
             <div v-for="(row, i) in GENERAL_TEXT_ROWS" :key="i" class="de-row2">
               <template v-for="t in row" :key="t.key">
                 <UIPickField v-if="skin" class="de-fld" :class="skin.field" :data-field-key="t.key" :title="t.def.description" :label="t.def.label" :input-id="`de-text-${t.key}`">
@@ -781,36 +806,39 @@ const {helpSection, showHelp, closeHelp} = useDriverEditorHelp();
           </div>
 
           <!-- ============================= Parameters ============================= -->
-          <div v-if="tab === 'Parameters' || refusals.refusedTabs.value.has('Parameters')" :class="{'de-tab-off': tab !== 'Parameters'}" data-de-tab="Parameters" class="de-params">
+          <div v-if="tab === 'Parameters' || refusals.refusedTabs.value.has('Parameters') || refusals.flaggedTabs.value.has('Parameters')" :class="{'de-tab-off': tab !== 'Parameters'}" data-de-tab="Parameters" class="de-params">
             <div class="de-group">
               <PhoneBand v-if="skin" :section="PhoneHelp.EDITOR_THIELE_SMALL" />
               <div v-else class="de-hdr">Thiele/Small parameters<button type="button" class="de-help-button" aria-label="Help: Thiele/Small parameters" @click="showHelp(PhoneHelp.EDITOR_THIELE_SMALL)">?</button></div>
               <div class="de-cols">
-                <UIField class="de-fld" :chart-inputs="ChartInputs.DRIVER" :class="[skin?.field, inspectClass('Qes')]" data-field-key="Qes" :style="getFieldStyle('Qes')" :field="NumberField.QES" :cell="fieldOf('Qes')" />
-                <UIField class="de-fld" :chart-inputs="ChartInputs.DRIVER" :class="[skin?.field, inspectClass('Qms')]" data-field-key="Qms" :style="getFieldStyle('Qms')" :field="NumberField.QMS" :cell="fieldOf('Qms')" />
-                <UIField class="de-fld" :chart-inputs="ChartInputs.DRIVER" :class="[skin?.field, inspectClass('Qts')]" data-field-key="Qts" :style="getFieldStyle('Qts')" :field="NumberField.QTS" :cell="fieldOf('Qts')" />
-                <UIField class="de-fld" :chart-inputs="ChartInputs.DRIVER" :class="[skin?.field, inspectClass('Fs_hz')]" data-field-key="Fs_hz" :style="getFieldStyle('Fs_hz')" :field="NumberField.FS_HZ" :cell="fieldOf('Fs_hz')" required />
-                <UIField class="de-fld" :chart-inputs="ChartInputs.DRIVER" :class="[skin?.field, inspectClass('Vas_m3')]" data-field-key="Vas_m3" :style="getFieldStyle('Vas_m3')" :field="NumberField.VAS_M3" :cell="fieldOf('Vas_m3')" required />
+                <UIField class="de-fld" :chart-inputs="driverChartInputs" :class="[skin?.field, inspectClass('Qes')]" data-field-key="Qes" :style="getFieldStyle('Qes')" :field="NumberField.QES" :cell="fieldOf('Qes')" />
+                <UIField class="de-fld" :chart-inputs="driverChartInputs" :class="[skin?.field, inspectClass('Qms')]" data-field-key="Qms" :style="getFieldStyle('Qms')" :field="NumberField.QMS" :cell="fieldOf('Qms')" />
+                <UIField class="de-fld" :chart-inputs="driverChartInputs" :class="[skin?.field, inspectClass('Qts')]" data-field-key="Qts" :style="getFieldStyle('Qts')" :field="NumberField.QTS" :cell="fieldOf('Qts')" />
+                <UIField class="de-fld" :chart-inputs="driverChartInputs" :class="[skin?.field, inspectClass('Fs_hz')]" data-field-key="Fs_hz" :style="getFieldStyle('Fs_hz')" :field="NumberField.FS_HZ" :cell="fieldOf('Fs_hz')" required />
+                <UIField class="de-fld" :chart-inputs="driverChartInputs" :class="[skin?.field, inspectClass('Vas_m3')]" data-field-key="Vas_m3" :style="getFieldStyle('Vas_m3')" :field="NumberField.VAS_M3" :cell="fieldOf('Vas_m3')" required />
               </div>
+              <p v-if="chartQuality" class="de-note de-chart-quality">Chart uses Qes {{ chartQuality.qes }} and Qts {{ chartQuality.qts }}.</p>
             </div>
 
             <div class="de-group">
-              <PhoneBand v-if="skin" :section="PhoneHelp.EDITOR_ELECTRO_MECHANICAL" />
+              <PhoneBand v-if="skin" :section="PhoneHelp.EDITOR_ELECTRO_MECHANICAL">
+                <WinisdDeviationCue class="de-phone-model-cue" :deviation="WinisdDeviation.DRIVER_MMS_CMS_TYPING" />
+              </PhoneBand>
               <div v-else class="de-hdr">Electro-Mechanical parameters<button type="button" class="de-help-button" aria-label="Help: Electro-Mechanical parameters" @click="showHelp(PhoneHelp.EDITOR_ELECTRO_MECHANICAL)">?</button></div>
               <div class="de-cols">
-                <UIField class="de-fld" :chart-inputs="ChartInputs.DRIVER" :class="[skin?.field, inspectClass('Mms_kg')]" data-field-key="Mms_kg" :style="getFieldStyle('Mms_kg')" :field="NumberField.MMS_KG" :cell="fieldOf('Mms_kg')" :dq="chartFieldNotes('Mms_kg')" :deviation="WinisdDeviation.DRIVER_MMS_CMS_TYPING" />
-                <UIField class="de-fld" :chart-inputs="ChartInputs.DRIVER" :class="[skin?.field, inspectClass('Cms_m_per_N')]" data-field-key="Cms_m_per_N" :style="getFieldStyle('Cms_m_per_N')" :field="NumberField.CMS_M_PER_N" :cell="fieldOf('Cms_m_per_N')" :dq="chartFieldNotes('Cms_m_per_N')" :deviation="WinisdDeviation.DRIVER_MMS_CMS_TYPING" />
-                <UIField class="de-fld" :chart-inputs="ChartInputs.DRIVER" :class="[skin?.field, inspectClass('Rms_kg_per_s')]" data-field-key="Rms_kg_per_s" :style="getFieldStyle('Rms_kg_per_s')" :field="NumberField.RMS_KG_PER_S" :cell="fieldOf('Rms_kg_per_s')" :dq="chartFieldNotes('Rms_kg_per_s')" />
-                <UIField class="de-fld" :chart-inputs="ChartInputs.DRIVER" :class="[skin?.field, inspectClass('Re_ohm')]" data-field-key="Re_ohm" :style="getFieldStyle('Re_ohm')" :field="NumberField.RE_OHM" :cell="fieldOf('Re_ohm')" :dq="chartFieldNotes('Re_ohm')" required />
-                <UIField class="de-fld" :chart-inputs="ChartInputs.DRIVER" :class="[skin?.field, inspectClass('BL_Tm')]" data-field-key="BL_Tm" :style="getFieldStyle('BL_Tm')" :field="NumberField.BL_TM" :cell="fieldOf('BL_Tm')" :dq="chartFieldNotes('BL_Tm')" />
-                <UIField class="de-fld" :chart-inputs="ChartInputs.DRIVER" :class="[skin?.field, inspectClass('Dd_m')]" data-field-key="Dd_m" :style="getFieldStyle('Dd_m')" :field="NumberField.DD_M" :cell="fieldOf('Dd_m')" />
-                <UIField class="de-fld" :chart-inputs="ChartInputs.DRIVER" :class="[skin?.field, inspectClass('Le_H')]" data-field-key="Le_H" :style="getFieldStyle('Le_H')" :field="NumberField.LE_H" :cell="fieldOf('Le_H')" />
-                <UIField class="de-fld" :chart-inputs="ChartInputs.DRIVER" :class="[skin?.field, inspectClass('Sd_m2')]" data-field-key="Sd_m2" :style="getFieldStyle('Sd_m2')" :field="NumberField.SD_M2" :cell="fieldOf('Sd_m2')" :dq="chartFieldNotes('Sd_m2')" required />
+                <UIField class="de-fld" :chart-inputs="driverChartInputs" :class="[skin?.field, inspectClass('Mms_kg')]" data-field-key="Mms_kg" :style="getFieldStyle('Mms_kg')" :field="NumberField.MMS_KG" :cell="fieldOf('Mms_kg')" :dq="chartFieldNotes('Mms_kg')" :deviation="skin ? undefined : WinisdDeviation.DRIVER_MMS_CMS_TYPING" />
+                <UIField class="de-fld" :chart-inputs="driverChartInputs" :class="[skin?.field, inspectClass('Cms_m_per_N')]" data-field-key="Cms_m_per_N" :style="getFieldStyle('Cms_m_per_N')" :field="NumberField.CMS_M_PER_N" :cell="fieldOf('Cms_m_per_N')" :dq="chartFieldNotes('Cms_m_per_N')" :deviation="skin ? undefined : WinisdDeviation.DRIVER_MMS_CMS_TYPING" />
+                <UIField class="de-fld" :chart-inputs="driverChartInputs" :class="[skin?.field, inspectClass('Rms_kg_per_s')]" data-field-key="Rms_kg_per_s" :style="getFieldStyle('Rms_kg_per_s')" :field="NumberField.RMS_KG_PER_S" :cell="fieldOf('Rms_kg_per_s')" :dq="chartFieldNotes('Rms_kg_per_s')" />
+                <UIField class="de-fld" :chart-inputs="driverChartInputs" :class="[skin?.field, inspectClass('Re_ohm')]" data-field-key="Re_ohm" :style="getFieldStyle('Re_ohm')" :field="NumberField.RE_OHM" :cell="fieldOf('Re_ohm')" :dq="chartFieldNotes('Re_ohm')" required />
+                <UIField class="de-fld" :chart-inputs="driverChartInputs" :class="[skin?.field, inspectClass('BL_Tm')]" data-field-key="BL_Tm" :style="getFieldStyle('BL_Tm')" :field="NumberField.BL_TM" :cell="fieldOf('BL_Tm')" :dq="chartFieldNotes('BL_Tm')" />
+                <UIField class="de-fld" :chart-inputs="driverChartInputs" :class="[skin?.field, inspectClass('Dd_m')]" data-field-key="Dd_m" :style="getFieldStyle('Dd_m')" :field="NumberField.DD_M" :cell="fieldOf('Dd_m')" />
+                <UIField class="de-fld" :chart-inputs="driverChartInputs" :class="[skin?.field, inspectClass('Le_H')]" data-field-key="Le_H" :style="getFieldStyle('Le_H')" :field="NumberField.LE_H" :cell="fieldOf('Le_H')" />
+                <UIField class="de-fld" :chart-inputs="driverChartInputs" :class="[skin?.field, inspectClass('Sd_m2')]" data-field-key="Sd_m2" :style="getFieldStyle('Sd_m2')" :field="NumberField.SD_M2" :cell="fieldOf('Sd_m2')" :dq="chartFieldNotes('Sd_m2')" required />
                 <!-- fLe is STORED IN HERTZ (docs/design/WINISD_SCHEMA.md) and shown in kHz, so the
                      scale DIVIDES by 1000. NumInput renders `SI × scale`, so a ×1000 here read
                      Hz as kHz and put the field out by 1e6. -->
-                <UIField class="de-fld" :chart-inputs="ChartInputs.DRIVER" :class="[skin?.field, inspectClass('fLe_hz')]" data-field-key="fLe_hz" :style="getFieldStyle('fLe_hz')" :field="NumberField.FLE_HZ" :cell="fieldOf('fLe_hz')" />
-                <UIField class="de-fld" :chart-inputs="ChartInputs.DRIVER" :class="[skin?.field, inspectClass('KLe_H_sqrtHz')]" data-field-key="KLe_H_sqrtHz" :style="getFieldStyle('KLe_H_sqrtHz')" :field="NumberField.KLE_H_SQRTHZ" :cell="fieldOf('KLe_H_sqrtHz')" />
+                <UIField class="de-fld" :chart-inputs="driverChartInputs" :class="[skin?.field, inspectClass('fLe_hz')]" data-field-key="fLe_hz" :style="getFieldStyle('fLe_hz')" :field="NumberField.FLE_HZ" :cell="fieldOf('fLe_hz')" />
+                <UIField class="de-fld" :chart-inputs="driverChartInputs" :class="[skin?.field, inspectClass('KLe_H_sqrtHz')]" data-field-key="KLe_H_sqrtHz" :style="getFieldStyle('KLe_H_sqrtHz')" :field="NumberField.KLE_H_SQRTHZ" :cell="fieldOf('KLe_H_sqrtHz')" />
               </div>
             </div>
 
@@ -818,13 +846,13 @@ const {helpSection, showHelp, closeHelp} = useDriverEditorHelp();
               <PhoneBand v-if="skin" :section="PhoneHelp.EDITOR_LARGE_SIGNAL" />
               <div v-else class="de-hdr">Large-Signal parameters<button type="button" class="de-help-button" aria-label="Help: Large-Signal parameters" @click="showHelp(PhoneHelp.EDITOR_LARGE_SIGNAL)">?</button></div>
               <div class="de-cols">
-                <UIField class="de-fld" :chart-inputs="ChartInputs.DRIVER" :class="[skin?.field, inspectClass('Xmax_m')]" data-field-key="Xmax_m" :style="getFieldStyle('Xmax_m')" :field="NumberField.XMAX_M" :cell="fieldOf('Xmax_m')" />
-                <UIField class="de-fld" :chart-inputs="ChartInputs.DRIVER" :class="[skin?.field, inspectClass('Hc_m')]" data-field-key="Hc_m" :style="getFieldStyle('Hc_m')" :field="NumberField.HC_M" :cell="fieldOf('Hc_m')" />
-                <UIField class="de-fld" :chart-inputs="ChartInputs.DRIVER" :class="[skin?.field, inspectClass('Hg_m')]" data-field-key="Hg_m" :style="getFieldStyle('Hg_m')" :field="NumberField.HG_M" :cell="fieldOf('Hg_m')" />
+                <UIField class="de-fld" :chart-inputs="driverChartInputs" :class="[skin?.field, inspectClass('Xmax_m')]" data-field-key="Xmax_m" :style="getFieldStyle('Xmax_m')" :field="NumberField.XMAX_M" :cell="fieldOf('Xmax_m')" />
+                <UIField class="de-fld" :chart-inputs="driverChartInputs" :class="[skin?.field, inspectClass('Hc_m')]" data-field-key="Hc_m" :style="getFieldStyle('Hc_m')" :field="NumberField.HC_M" :cell="fieldOf('Hc_m')" />
+                <UIField class="de-fld" :chart-inputs="driverChartInputs" :class="[skin?.field, inspectClass('Hg_m')]" data-field-key="Hg_m" :style="getFieldStyle('Hg_m')" :field="NumberField.HG_M" :cell="fieldOf('Hg_m')" />
 
-                <UIField class="de-fld" :chart-inputs="ChartInputs.DRIVER" :class="[skin?.field, inspectClass('Vd_m3')]" data-field-key="Vd_m3" :style="getFieldStyle('Vd_m3')" :field="NumberField.VD_M3" :cell="fieldOf('Vd_m3')" />
-                <UIField class="de-fld" :chart-inputs="ChartInputs.DRIVER" :class="[skin?.field, inspectClass('Xlim_m')]" data-field-key="Xlim_m" :style="getFieldStyle('Xlim_m')" :field="NumberField.XLIM_M" :cell="fieldOf('Xlim_m')" />
-                <UIField class="de-fld" :chart-inputs="ChartInputs.DRIVER" :class="[skin?.field, inspectClass('Pe_W')]" data-field-key="Pe_W" :style="getFieldStyle('Pe_W')" :field="NumberField.PE_W" :cell="fieldOf('Pe_W')" />
+                <UIField class="de-fld" :chart-inputs="driverChartInputs" :class="[skin?.field, inspectClass('Vd_m3')]" data-field-key="Vd_m3" :style="getFieldStyle('Vd_m3')" :field="NumberField.VD_M3" :cell="fieldOf('Vd_m3')" />
+                <UIField class="de-fld" :chart-inputs="driverChartInputs" :class="[skin?.field, inspectClass('Xlim_m')]" data-field-key="Xlim_m" :style="getFieldStyle('Xlim_m')" :field="NumberField.XLIM_M" :cell="fieldOf('Xlim_m')" />
+                <UIField class="de-fld" :chart-inputs="driverChartInputs" :class="[skin?.field, inspectClass('Pe_W')]" data-field-key="Pe_W" :style="getFieldStyle('Pe_W')" :field="NumberField.PE_W" :cell="fieldOf('Pe_W')" />
               </div>
             </div>
 
@@ -832,29 +860,29 @@ const {helpSection, showHelp, closeHelp} = useDriverEditorHelp();
               <PhoneBand v-if="skin" :section="PhoneHelp.EDITOR_MISCELLANEOUS" />
               <div v-else class="de-hdr">Miscellaneous parameters<button type="button" class="de-help-button" aria-label="Help: Miscellaneous parameters" @click="showHelp(PhoneHelp.EDITOR_MISCELLANEOUS)">?</button></div>
               <div class="de-cols">
-                <UIField class="de-fld" :chart-inputs="ChartInputs.DRIVER" :class="[skin?.field, inspectClass('no')]" data-field-key="no" :style="getFieldStyle('no')" :field="NumberField.NO" :cell="fieldOf('no')" />
-                <UIField class="de-fld" :chart-inputs="ChartInputs.DRIVER" :class="[skin?.field, inspectClass('Znom_ohm')]" data-field-key="Znom_ohm" :style="getFieldStyle('Znom_ohm')" :field="NumberField.ZNOM_OHM" :cell="fieldOf('Znom_ohm')" />
-                <UIField class="de-fld" :chart-inputs="ChartInputs.DRIVER" :class="[skin?.field, inspectClass('USPL_dB')]" data-field-key="USPL_dB" :style="getFieldStyle('USPL_dB')" :field="NumberField.USPL_DB" :cell="fieldOf('USPL_dB')" />
-                <UIField class="de-fld" :chart-inputs="ChartInputs.DRIVER" :class="[skin?.field, inspectClass('SPL_dB')]" data-field-key="SPL_dB" :style="getFieldStyle('SPL_dB')" :field="NumberField.SPL_DB" :cell="fieldOf('SPL_dB')" />
-                <UIField class="de-fld" :chart-inputs="ChartInputs.DRIVER" :class="[skin?.field, inspectClass('numVC')]" data-field-key="numVC" :style="getFieldStyle('numVC')" :field="NumberField.NUMVC" :cell="fieldOf('numVC')" />
+                <UIField class="de-fld" :chart-inputs="driverChartInputs" :class="[skin?.field, inspectClass('no')]" data-field-key="no" :style="getFieldStyle('no')" :field="NumberField.NO" :cell="fieldOf('no')" />
+                <UIField class="de-fld" :chart-inputs="driverChartInputs" :class="[skin?.field, inspectClass('Znom_ohm')]" data-field-key="Znom_ohm" :style="getFieldStyle('Znom_ohm')" :field="NumberField.ZNOM_OHM" :cell="fieldOf('Znom_ohm')" />
+                <UIField class="de-fld" :chart-inputs="driverChartInputs" :class="[skin?.field, inspectClass('USPL_dB')]" data-field-key="USPL_dB" :style="getFieldStyle('USPL_dB')" :field="NumberField.USPL_DB" :cell="fieldOf('USPL_dB')" />
+                <UIField class="de-fld" :chart-inputs="driverChartInputs" :class="[skin?.field, inspectClass('SPL_dB')]" data-field-key="SPL_dB" :style="getFieldStyle('SPL_dB')" :field="NumberField.SPL_DB" :cell="fieldOf('SPL_dB')" />
+                <UIField class="de-fld" :chart-inputs="driverChartInputs" :class="[skin?.field, inspectClass('numVC')]" data-field-key="numVC" :style="getFieldStyle('numVC')" :field="NumberField.NUMVC" :cell="fieldOf('numVC')" />
                 <UIPickField class="de-fld de-conn" :class="skin?.field" data-field-key="VCCon" :title="EnumField.VCCON.description" :label="EnumField.VCCON.label" input-id="de-conn-sel">
                   <select id="de-conn-sel" class="de-conn-sel" :class="wiringClass" :value="driverRaw.VCCon ?? ''" @change="setWiring"><option value="">{{ WIRING_NOT_STATED }}</option><option v-for="o in WIRING_OPTIONS" :key="o.value" :value="o.value">{{ o.label }}</option></select>
                   <template #dq><button v-if="wiringDqReason" type="button" class="ui-field-dq-btn" :title="wiringDqReason" aria-label="Why this value is flagged">&#9888;</button></template>
                 </UIPickField>
-                <UIField class="de-fld" :chart-inputs="ChartInputs.DRIVER" :class="[skin?.field, inspectClass('power_peak_W')]" data-field-key="power_peak_W" :style="getFieldStyle('power_peak_W')" :field="NumberField.POWER_PEAK_W" :cell="fieldOf('power_peak_W')" />
+                <UIField class="de-fld" :chart-inputs="driverChartInputs" :class="[skin?.field, inspectClass('power_peak_W')]" data-field-key="power_peak_W" :style="getFieldStyle('power_peak_W')" :field="NumberField.POWER_PEAK_W" :cell="fieldOf('power_peak_W')" />
               </div>
             </div>
           </div>
 
           <!-- ============================= Advanced parameters ============================= -->
-          <div v-if="tab === 'Advanced' || refusals.refusedTabs.value.has('Advanced')" :class="{'de-tab-off': tab !== 'Advanced'}" data-de-tab="Advanced" class="de-params de-adv">
+          <div v-if="tab === 'Advanced' || refusals.refusedTabs.value.has('Advanced') || refusals.flaggedTabs.value.has('Advanced')" :class="{'de-tab-off': tab !== 'Advanced'}" data-de-tab="Advanced" class="de-params de-adv">
             <div class="de-group">
               <PhoneBand v-if="skin" :section="PhoneHelp.EDITOR_THERMAL" />
               <div v-else class="de-hdr">Thermal parameters<button type="button" class="de-help-button" aria-label="Help: Thermal parameters" @click="showHelp(PhoneHelp.EDITOR_THERMAL)">?</button></div>
               <div class="de-cols">
-                <UIField class="de-fld" :chart-inputs="ChartInputs.DRIVER" :class="[skin?.field, inspectClass('alfaVC_per_K')]" data-field-key="alfaVC_per_K" :style="getFieldStyle('alfaVC_per_K')" :field="NumberField.ALFAVC_PER_K" :cell="fieldOf('alfaVC_per_K')" />
-                <UIField class="de-fld" :chart-inputs="ChartInputs.DRIVER" :class="[skin?.field, inspectClass('Rt_K_per_W')]" data-field-key="Rt_K_per_W" :style="getFieldStyle('Rt_K_per_W')" :field="NumberField.RT_K_PER_W" :cell="fieldOf('Rt_K_per_W')" />
-                <UIField class="de-fld" :chart-inputs="ChartInputs.DRIVER" :class="[skin?.field, inspectClass('Ct_J_per_K')]" data-field-key="Ct_J_per_K" :style="getFieldStyle('Ct_J_per_K')" :field="NumberField.CT_J_PER_K" :cell="fieldOf('Ct_J_per_K')" />
+                <UIField class="de-fld" :chart-inputs="driverChartInputs" :class="[skin?.field, inspectClass('alfaVC_per_K')]" data-field-key="alfaVC_per_K" :style="getFieldStyle('alfaVC_per_K')" :field="NumberField.ALFAVC_PER_K" :cell="fieldOf('alfaVC_per_K')" />
+                <UIField class="de-fld" :chart-inputs="driverChartInputs" :class="[skin?.field, inspectClass('Rt_K_per_W')]" data-field-key="Rt_K_per_W" :style="getFieldStyle('Rt_K_per_W')" :field="NumberField.RT_K_PER_W" :cell="fieldOf('Rt_K_per_W')" />
+                <UIField class="de-fld" :chart-inputs="driverChartInputs" :class="[skin?.field, inspectClass('Ct_J_per_K')]" data-field-key="Ct_J_per_K" :style="getFieldStyle('Ct_J_per_K')" :field="NumberField.CT_J_PER_K" :cell="fieldOf('Ct_J_per_K')" />
               </div>
             </div>
 
@@ -862,16 +890,16 @@ const {helpSection, showHelp, closeHelp} = useDriverEditorHelp();
               <PhoneBand v-if="skin" :section="PhoneHelp.EDITOR_FIGURE_OF_MERIT" />
               <div v-else class="de-hdr">Figure of merits<button type="button" class="de-help-button" aria-label="Help: Figure of merits" @click="showHelp(PhoneHelp.EDITOR_FIGURE_OF_MERIT)">?</button></div>
               <div class="de-cols">
-                <UIField class="de-fld" :chart-inputs="ChartInputs.DRIVER" :class="[skin?.field, inspectClass('SPLmaxLF_dB')]" data-field-key="SPLmaxLF_dB" :style="getFieldStyle('SPLmaxLF_dB')" :field="NumberField.SPLMAXLF_DB" :cell="fieldOf('SPLmaxLF_dB')" />
-                <UIField class="de-fld" :chart-inputs="ChartInputs.DRIVER" :class="[skin?.field, inspectClass('SPLmax_dB')]" data-field-key="SPLmax_dB" :style="getFieldStyle('SPLmax_dB')" :field="NumberField.SPLMAX_DB" :cell="fieldOf('SPLmax_dB')" />
-                <UIField class="de-fld" :chart-inputs="ChartInputs.DRIVER" :class="[skin?.field, inspectClass('Rme_kg_per_s')]" data-field-key="Rme_kg_per_s" :style="getFieldStyle('Rme_kg_per_s')" :field="NumberField.RME_KG_PER_S" :cell="fieldOf('Rme_kg_per_s')" />
-                <UIField class="de-fld" :chart-inputs="ChartInputs.DRIVER" :class="[skin?.field, inspectClass('gamma_m_per_s2_A')]" data-field-key="gamma_m_per_s2_A" :style="getFieldStyle('gamma_m_per_s2_A')" :field="NumberField.GAMMA_M_PER_S2_A" :cell="fieldOf('gamma_m_per_s2_A')" />
-                <UIField class="de-fld" :chart-inputs="ChartInputs.DRIVER" :class="[skin?.field, inspectClass('Mpow_N_per_sqrtW')]" data-field-key="Mpow_N_per_sqrtW" :style="getFieldStyle('Mpow_N_per_sqrtW')" :field="NumberField.MPOW_N_PER_SQRTW" :cell="fieldOf('Mpow_N_per_sqrtW')" />
-                <UIField class="de-fld" :chart-inputs="ChartInputs.DRIVER" :class="[skin?.field, inspectClass('Mcost_kg_per_s')]" data-field-key="Mcost_kg_per_s" :style="getFieldStyle('Mcost_kg_per_s')" :field="NumberField.MCOST_KG_PER_S" :cell="fieldOf('Mcost_kg_per_s')" />
-                <UIField class="de-fld" :chart-inputs="ChartInputs.DRIVER" :class="[skin?.field, inspectClass('EBP_hz')]" data-field-key="EBP_hz" :style="getFieldStyle('EBP_hz')" :field="NumberField.EBP_HZ" :cell="fieldOf('EBP_hz')" />
+                <UIField class="de-fld" :chart-inputs="driverChartInputs" :class="[skin?.field, inspectClass('SPLmaxLF_dB')]" data-field-key="SPLmaxLF_dB" :style="getFieldStyle('SPLmaxLF_dB')" :field="NumberField.SPLMAXLF_DB" :cell="fieldOf('SPLmaxLF_dB')" />
+                <UIField class="de-fld" :chart-inputs="driverChartInputs" :class="[skin?.field, inspectClass('SPLmax_dB')]" data-field-key="SPLmax_dB" :style="getFieldStyle('SPLmax_dB')" :field="NumberField.SPLMAX_DB" :cell="fieldOf('SPLmax_dB')" />
+                <UIField class="de-fld" :chart-inputs="driverChartInputs" :class="[skin?.field, inspectClass('Rme_kg_per_s')]" data-field-key="Rme_kg_per_s" :style="getFieldStyle('Rme_kg_per_s')" :field="NumberField.RME_KG_PER_S" :cell="fieldOf('Rme_kg_per_s')" />
+                <UIField class="de-fld" :chart-inputs="driverChartInputs" :class="[skin?.field, inspectClass('gamma_m_per_s2_A')]" data-field-key="gamma_m_per_s2_A" :style="getFieldStyle('gamma_m_per_s2_A')" :field="NumberField.GAMMA_M_PER_S2_A" :cell="fieldOf('gamma_m_per_s2_A')" />
+                <UIField class="de-fld" :chart-inputs="driverChartInputs" :class="[skin?.field, inspectClass('Mpow_N_per_sqrtW')]" data-field-key="Mpow_N_per_sqrtW" :style="getFieldStyle('Mpow_N_per_sqrtW')" :field="NumberField.MPOW_N_PER_SQRTW" :cell="fieldOf('Mpow_N_per_sqrtW')" />
+                <UIField class="de-fld" :chart-inputs="driverChartInputs" :class="[skin?.field, inspectClass('Mcost_kg_per_s')]" data-field-key="Mcost_kg_per_s" :style="getFieldStyle('Mcost_kg_per_s')" :field="NumberField.MCOST_KG_PER_S" :cell="fieldOf('Mcost_kg_per_s')" />
+                <UIField class="de-fld" :chart-inputs="driverChartInputs" :class="[skin?.field, inspectClass('EBP_hz')]" data-field-key="EBP_hz" :style="getFieldStyle('EBP_hz')" :field="NumberField.EBP_HZ" :cell="fieldOf('EBP_hz')" />
                 <!-- The model holds the FRACTION the .wdr carries; WinISD's pane prints a
                      percentage. The `percent` unit group is the ONE place that ×100 lives. -->
-                <UIField class="de-fld" :chart-inputs="ChartInputs.DRIVER" :class="[skin?.field, inspectClass('Gloss')]" data-field-key="Gloss" :style="getFieldStyle('Gloss')" :field="NumberField.GLOSS" :cell="fieldOf('Gloss')" />
+                <UIField class="de-fld" :chart-inputs="driverChartInputs" :class="[skin?.field, inspectClass('Gloss')]" data-field-key="Gloss" :style="getFieldStyle('Gloss')" :field="NumberField.GLOSS" :cell="fieldOf('Gloss')" />
               </div>
             </div>
 
@@ -886,7 +914,7 @@ const {helpSection, showHelp, closeHelp} = useDriverEditorHelp();
           </div>
 
           <!-- ============================= Dimensions ============================= -->
-          <div v-if="tab === 'Dimensions' || refusals.refusedTabs.value.has('Dimensions')" :class="{'de-tab-off': tab !== 'Dimensions'}" data-de-tab="Dimensions" class="de-dims">
+          <div v-if="tab === 'Dimensions' || refusals.refusedTabs.value.has('Dimensions') || refusals.flaggedTabs.value.has('Dimensions')" :class="{'de-tab-off': tab !== 'Dimensions'}" data-de-tab="Dimensions" class="de-dims">
             <div class="de-dimlist">
               <PhoneBand v-if="skin" :section="PhoneHelp.EDITOR_DIMENSIONS" />
               <div v-else class="de-hdr">Dimensions<button type="button" class="de-help-button" aria-label="Help: Dimensions" @click="showHelp(PhoneHelp.EDITOR_DIMENSIONS)">?</button></div>
@@ -894,17 +922,17 @@ const {helpSection, showHelp, closeHelp} = useDriverEditorHelp();
                    the same unit the Parameters tab uses for Xmax/Hc/Hg/Dd, and one of the units
                    WinISD offers on each of these fields. Unscaled, a 6.5" basket read "0.17";
                    Thick read a metre value under an inches label. -->
-              <UIField class="de-fld" :chart-inputs="ChartInputs.DRIVER" :class="skin?.field" data-field-key="Thick_m" :label="skin ? PhoneLabels.THICK : undefined" :field="NumberField.THICK_M" :cell="fieldOf('Thick_m')" />
-              <UIField class="de-fld" :chart-inputs="ChartInputs.DRIVER" :class="[skin?.field, inspectClass('Depth_m')]" data-field-key="Depth_m" :label="skin ? PhoneLabels.DEPTH : undefined" :style="getFieldStyle('Depth_m')" :field="NumberField.DEPTH_M" :cell="fieldOf('Depth_m')" />
-              <UIField class="de-fld" :chart-inputs="ChartInputs.DRIVER" :class="[skin?.field, inspectClass('MagDepth_m')]" data-field-key="MagDepth_m" :label="skin ? PhoneLabels.MAG_DEPTH : undefined" :style="getFieldStyle('MagDepth_m')" :field="NumberField.MAGDEPTH_M" :cell="fieldOf('MagDepth_m')" />
-              <UIField class="de-fld" :chart-inputs="ChartInputs.DRIVER" :class="[skin?.field, inspectClass('Magnet_m')]" data-field-key="Magnet_m" :label="skin ? PhoneLabels.MAGNET : undefined" :style="getFieldStyle('Magnet_m')" :field="NumberField.MAGNET_M" :cell="fieldOf('Magnet_m')" />
-              <UIField class="de-fld" :chart-inputs="ChartInputs.DRIVER" :class="skin?.field" data-field-key="Basket_m" :label="skin ? PhoneLabels.BASKET : undefined" :field="NumberField.BASKET_M" :cell="fieldOf('Basket_m')" />
-              <UIField class="de-fld" :chart-inputs="ChartInputs.DRIVER" :class="skin?.field" data-field-key="Outer_m" :label="skin ? PhoneLabels.OUTER : undefined" :field="NumberField.OUTER_M" :cell="fieldOf('Outer_m')" />
-              <UIField class="de-fld" :chart-inputs="ChartInputs.DRIVER" :class="skin?.field" data-field-key="OuterX_m" :label="skin ? PhoneLabels.OUTER_X : NumberField.OUTERX_M.fullLabel" :field="NumberField.OUTERX_M" :cell="fieldOf('OuterX_m')" />
-              <UIField class="de-fld" :chart-inputs="ChartInputs.DRIVER" :class="skin?.field" data-field-key="OuterY_m" :label="skin ? PhoneLabels.OUTER_Y : NumberField.OUTERY_M.fullLabel" :field="NumberField.OUTERY_M" :cell="fieldOf('OuterY_m')" />
-              <UIField class="de-fld" :chart-inputs="ChartInputs.DRIVER" :class="skin?.field" data-field-key="weight_kg" :label="skin ? PhoneLabels.WEIGHT : undefined" :field="NumberField.WEIGHT_KG" :cell="fieldOf('weight_kg')" />
-              <UIField class="de-fld" :chart-inputs="ChartInputs.DRIVER" :class="skin?.field" data-field-key="Vcd_m" :label="skin ? PhoneLabels.VCD : NumberField.VCD_M.fullLabel" :field="NumberField.VCD_M" :cell="fieldOf('Vcd_m')" />
-              <UIField class="de-fld" :chart-inputs="ChartInputs.DRIVER" :class="[skin?.field, inspectClass('DVol_m3')]" data-field-key="DVol_m3" :label="skin ? PhoneLabels.DVOL : NumberField.DVOL_M3.fullLabel" :style="getFieldStyle('DVol_m3')" :field="NumberField.DVOL_M3" :cell="fieldOf('DVol_m3')" />
+              <UIField class="de-fld" :chart-inputs="driverChartInputs" :class="skin?.field" data-field-key="Thick_m" :label="skin ? PhoneLabels.THICK : undefined" :field="NumberField.THICK_M" :cell="fieldOf('Thick_m')" />
+              <UIField class="de-fld" :chart-inputs="driverChartInputs" :class="[skin?.field, inspectClass('Depth_m')]" data-field-key="Depth_m" :label="skin ? PhoneLabels.DEPTH : undefined" :style="getFieldStyle('Depth_m')" :field="NumberField.DEPTH_M" :cell="fieldOf('Depth_m')" />
+              <UIField class="de-fld" :chart-inputs="driverChartInputs" :class="[skin?.field, inspectClass('MagDepth_m')]" data-field-key="MagDepth_m" :label="skin ? PhoneLabels.MAG_DEPTH : undefined" :style="getFieldStyle('MagDepth_m')" :field="NumberField.MAGDEPTH_M" :cell="fieldOf('MagDepth_m')" />
+              <UIField class="de-fld" :chart-inputs="driverChartInputs" :class="[skin?.field, inspectClass('Magnet_m')]" data-field-key="Magnet_m" :label="skin ? PhoneLabels.MAGNET : undefined" :style="getFieldStyle('Magnet_m')" :field="NumberField.MAGNET_M" :cell="fieldOf('Magnet_m')" />
+              <UIField class="de-fld" :chart-inputs="driverChartInputs" :class="skin?.field" data-field-key="Basket_m" :label="skin ? PhoneLabels.BASKET : undefined" :field="NumberField.BASKET_M" :cell="fieldOf('Basket_m')" />
+              <UIField class="de-fld" :chart-inputs="driverChartInputs" :class="skin?.field" data-field-key="Outer_m" :label="skin ? PhoneLabels.OUTER : undefined" :field="NumberField.OUTER_M" :cell="fieldOf('Outer_m')" />
+              <UIField class="de-fld" :chart-inputs="driverChartInputs" :class="skin?.field" data-field-key="OuterX_m" :label="skin ? PhoneLabels.OUTER_X : NumberField.OUTERX_M.fullLabel" :field="NumberField.OUTERX_M" :cell="fieldOf('OuterX_m')" />
+              <UIField class="de-fld" :chart-inputs="driverChartInputs" :class="skin?.field" data-field-key="OuterY_m" :label="skin ? PhoneLabels.OUTER_Y : NumberField.OUTERY_M.fullLabel" :field="NumberField.OUTERY_M" :cell="fieldOf('OuterY_m')" />
+              <UIField class="de-fld" :chart-inputs="driverChartInputs" :class="skin?.field" data-field-key="weight_kg" :label="skin ? PhoneLabels.WEIGHT : undefined" :field="NumberField.WEIGHT_KG" :cell="fieldOf('weight_kg')" />
+              <UIField class="de-fld" :chart-inputs="driverChartInputs" :class="skin?.field" data-field-key="Vcd_m" :label="skin ? PhoneLabels.VCD : NumberField.VCD_M.fullLabel" :field="NumberField.VCD_M" :cell="fieldOf('Vcd_m')" />
+              <UIField class="de-fld" :chart-inputs="driverChartInputs" :class="[skin?.field, inspectClass('DVol_m3')]" data-field-key="DVol_m3" :label="skin ? PhoneLabels.DVOL : NumberField.DVOL_M3.fullLabel" :style="getFieldStyle('DVol_m3')" :field="NumberField.DVOL_M3" :cell="fieldOf('DVol_m3')" />
             </div>
 
             <div class="de-diagram" aria-hidden="true" title="Driver cross-section (not to scale)">
@@ -934,7 +962,7 @@ const {helpSection, showHelp, closeHelp} = useDriverEditorHelp();
         </div>
         <div v-if="!skin && inconsistentInputReasons.length" class="de-incomplete de-inconsistent"
              :title="reasonTitle(inconsistentInputReasons)">
-          <span class="de-incomplete-hd">⚠ Saves fine and the charts plot from the values as stated, but those values disagree because:</span>
+          <span class="de-incomplete-hd">⚠ Saves fine and the charts use the values shown, but some values disagree:</span>
           <ul class="de-incomplete-list">
             <li v-for="r in inconsistentInputReasons" :key="r.subject + r.text"><strong class="de-incomplete-subject">{{ r.subject }}</strong> {{ r.text }}</li>
           </ul>
@@ -979,6 +1007,7 @@ const {helpSection, showHelp, closeHelp} = useDriverEditorHelp();
           <span class="de-legend-item"><span class="de-sw value-e"></span>Entered</span>
           <span class="de-legend-item"><span class="de-sw value-c"></span>Calculated</span>
           <span class="de-legend-item"><span class="de-sw value-n"></span>Not entered</span>
+          <span class="de-legend-item chart-key"><i class="chart-key-dot" :style="{background: ChartInputs.DOT_COLOUR}"></i>{{ ChartInputs.KEY_TEXT }}</span>
         </div>
         <div class="de-btns">
           <input type="file" ref="fileInput" style="display:none" @change="handleFileLoaded" :accept="DriverFileFormat.ACCEPT">
@@ -1273,6 +1302,7 @@ input.value-n, .de-fld.value-n input, .de-modal select.value-n { color: var(--mu
   flex-shrink: 0;
 }
 .de-note { font-size: 11px; color: var(--mut); font-style: italic; margin-top: 4px; }
+.de-chart-quality { grid-column: 1 / -1; margin: 4px 0; }
 .de-diagram { flex: 1 1 auto; display: flex; justify-content: center; align-items: center; min-width: 260px; height: 100%; }
 .de-diagram :deep(.dd-dim-svg) { width: 100%; max-width: 440px; max-height: 350px; height: auto; color: var(--fg); }
 .de-diagram :deep(text) { fill: var(--fg); }
@@ -1428,6 +1458,12 @@ input.value-n, .de-fld.value-n input, .de-modal select.value-n { color: var(--mu
 .de-phone .de-provenance-chk { flex: 1 1 0; min-width: 0; min-height: var(--mob-input-h); box-sizing: border-box; font-size: 12px; }
 .de-phone .de-provenance-chk input { width: 18px; height: 18px; }
 .de-phone .de-incomplete { overflow-wrap: anywhere; }
+/* The band that carries the model cue is as tall as the cue's tap target, so the cue stays inside it. It takes the room of
+   an ordinary band and its gap (28 + 12 px): the rest of the height lies in the blank above and below the neighbouring boxes.
+   The band is a child component's element, reached by what it holds. */
+.de-phone :deep(.mob-band:has(.de-phone-model-cue)) { min-height: var(--mob-touch-min); margin-block: calc((40px - var(--mob-touch-min)) / 2); }
+.de-phone-model-cue { margin-inline-start: 8px; }
+.de-phone-model-cue :deep(.winisd-deviation-cue) { min-height: var(--mob-touch-min); min-width: var(--mob-touch-min); }
 .de-phone .de-footer { padding-left: 10px; padding-right: 10px; }
 .de-phone .de-legend2 { flex-wrap: wrap; gap: 4px 12px; }
 .de-phone .de-btns { min-width: 0; flex-direction: column; align-items: stretch; gap: 6px; }

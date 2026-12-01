@@ -15,7 +15,8 @@ import {
 import type {Wiring} from '../types.js';
 import type {VentedDesignQuantity, VentedPlausibilityIssue} from '../plausibility.js';
 import {nonPhysicalQuantity, quantityOutOfBand} from '../plausibility.js';
-import {pct, plainNames, relativeGap} from '../issueText.js';
+import {pct, plainNames} from '../issueText.js';
+import {relativeGap} from '../../fields/disagreementText.js';
 
 export interface IssueEngine {
   /** A sentence with every internal field key replaced by the name a person reads. */

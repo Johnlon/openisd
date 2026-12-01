@@ -1,10 +1,11 @@
 import type {IssueEngine} from '../../engine/index.js';
-import { focus, settlingNullableField } from '../cell.js';
+import { focus } from '../cell.js';
 import type { Clearable, Entered, Precise, Readable, SimpleField, Writable } from '../cell.js';
 import type { TuningField } from './box.js';
 import type { VentedLosses } from '../losses.js';
 import type { VentedChamber } from './ventedChamber.js';
 import type { ChamberJson } from '../openisdSchema.js';
+import {volumeField} from './volumeEntry.js';
 import { VentedLossesWindow } from './ventedLossesWindow.js';
 
 /** A chamber with both a volume and a tuning of its own and no Qicl — bandpass6's and ABC's
@@ -23,7 +24,7 @@ export class VentedChamberWindow {
         /** What a cleared volume settles to — the chamber's starting volume. */
         startVolume: () => number,
     ) {
-        this.volume_m3 = settlingNullableField(lens, 'volume_m3', () => startVolume(), (v) => issues.requiredPositiveIssue(volumeLabel, v));
+        this.volume_m3 = volumeField(lens, startVolume, (v) => issues.requiredPositiveIssue(volumeLabel, v));
         this.tuning_goal_hz = tuning;
         this.losses = new VentedLossesWindow(focus(lens, 'losses'));
     }

@@ -12,7 +12,7 @@
  */
 import {computed, type ComputedRef, ref, type Ref} from 'vue';
 import type {AirValues, ChartId, EnvDefaults, EnvironmentEngine, VentedDesignLimits} from '@openisd/design/engine';
-import {NumberField} from '@openisd/design/fields';
+import {NumberField, ventedLimitsProblem, workingEnvDefaults} from '@openisd/design/fields';
 import {CHART_COLOR_ROWS, chartColorDefault, type ChartColorKey, type ChartColorRow} from '@openisd/design/chart';
 import {DEFAULT_ENV_DEFAULTS, DEFAULT_VENTED_DESIGN_LIMITS} from '@openisd/design/engine';
 import {useApp} from '../logic/app.js';
@@ -83,10 +83,10 @@ export interface OptionsModalAPI {
    *  the same OK that applies the settings. */
   readonly freqRangeDraft: Ref<{fmin: number | string; fmax: number | string}>;
   setFreqRange(fmin: number | string, fmax: number | string): void;
-  /** Why the edited settings are not savable, or null when they are. Covers BOTH the band and
-   *  the frequency range: OK is one write or none. */
+  /** Guidance for the stated vented-design band. */
   readonly error: ComputedRef<string | null>;
-  /** Whether `apply()` would write. False exactly when `error` is set. */
+  /** Guidance for the stated frequency range. */
+  readonly freqError: ComputedRef<string | null>;
   readonly canApply: ComputedRef<boolean>;
   /** Whether the edited band is the factory one — what greys out its reset. */
   readonly limitsAreFactory: ComputedRef<boolean>;
@@ -100,15 +100,10 @@ export interface OptionsModalAPI {
   resetEnv(): void;
   /** Put the factory "shown" in the markers draft. Writes nothing. */
   resetDifferenceCues(): void;
-  /** Write the draft — every setting — and through them recall every open project. Writes
-   *  nothing at all while `error` is set. */
+  /** Write the draft and recall every open project. */
   apply(): void;
 }
 
-
-function isPositive(v: number): boolean {
-  return Number.isFinite(v) && v > 0;
-}
 
 function isFiniteNumber(v: unknown): v is number {
   return typeof v === 'number' && Number.isFinite(v);
@@ -166,41 +161,21 @@ export function useOptionsModal(deps?: OptionsModalDeps): OptionsModalAPI {
     pressurePa: pressurePa.value,
   }));
 
-  const error = computed<string | null>(() => {
-    const b = editedBand.value;
-    if (!isPositive(b.minVb_m3) || !isPositive(b.maxVb_m3)) {
-      return 'Both volume limits must be greater than zero.';
-    }
-    if (!isPositive(b.minFb_hz) || !isPositive(b.maxFb_hz)) {
-      return 'Both tuning limits must be greater than zero.';
-    }
-    if (b.minVb_m3 >= b.maxVb_m3) {
-      return 'Minimum volume must be below maximum volume.';
-    }
-    if (b.minFb_hz >= b.maxFb_hz) {
-      return 'Minimum tuning must be below maximum tuning.';
-    }
-    return null;
-  });
-
-  /** The frequency range's draft pair, validated where the user set it: both halves a finite
-   *  number and Start below End. `v-model.number` keeps a CLEARED field as the raw empty
-   *  string, and `v-limits` deliberately leaves transient empties alone, so without this gate
-   *  `''` (and any inverted pair) reached `sweepRange` on OK and broke every chart's
-   *  frequency axis — persistently (BUG_20261001 options-frequency-range-unvalidated-empty-inverted).
-   *  The dialog's single error covers every tab's edits: OK is one write or none. */
+  const error = computed(() => ventedLimitsProblem(editedBand.value));
   const freqError = computed<string | null>(() => {
     const lo = freqRangeDraft.value.fmin, hi = freqRangeDraft.value.fmax;
     if (!isFiniteNumber(lo) || !isFiniteNumber(hi)) {
       return 'Frequency range needs both a start and an end.';
     }
+    const band = NumberField.PLOT_FREQ_AXIS_HZ;
+    if (lo < band.min || hi > band.max) return `The charts need a range inside ${band.min}–${band.max} ${NumberField.PLOT_FMIN_HZ.unitLabel()}.`;
     if (lo >= hi) {
       return 'Frequency range start must be below its end.';
     }
     return null;
   });
 
-  const canApply = computed(() => error.value === null && freqError.value === null);
+  const canApply = computed(() => isFiniteNumber(freqRangeDraft.value.fmin) && isFiniteNumber(freqRangeDraft.value.fmax));
 
   const limitsAreFactory = computed(() => {
     const b = editedBand.value;
@@ -217,7 +192,7 @@ export function useOptionsModal(deps?: OptionsModalDeps): OptionsModalAPI {
       && e.pressurePa === DEFAULT_ENV_DEFAULTS.pressurePa;
   });
 
-  const defaultAir = computed<AirValues>(() => settings.environment.solve(editedEnv.value).values);
+  const defaultAir = computed<AirValues>(() => settings.environment.solve(workingEnvDefaults(editedEnv.value, DEFAULT_ENV_DEFAULTS)).values);
 
   function resetLimits(): void {
     minVolume_m3.value = DEFAULT_VENTED_DESIGN_LIMITS.minVb_m3;
@@ -247,7 +222,7 @@ export function useOptionsModal(deps?: OptionsModalDeps): OptionsModalAPI {
     colorRows: CHART_COLOR_ROWS, colorDefault: chartColorDefault,
     minVolume_m3, maxVolume_m3, minTuning_hz, maxTuning_hz,
     tempK, humidityPct, pressurePa, differenceCuesShown,
-    freqRangeDraft, setFreqRange,
+    freqRangeDraft, setFreqRange, freqError,
     error, canApply, limitsAreFactory, envIsFactory, defaultAir,
     resetLimits, resetEnv, resetDifferenceCues, apply,
   };

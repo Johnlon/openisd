@@ -15,6 +15,8 @@ import {testAppLogic} from './testAppLogic.js';
 import {APP_LOGIC, type AppLogic} from '../../src/logic/app.js';
 import type {AppState} from '../../src/logic/appState.js';
 import type {PresentationState} from '../../src/logic/presentationState.js';
+import {openISDProjectSessionJsonSchema} from '../../../design/domain/openisdSchema.js';
+import {readSampleProject} from '../fixtures/sampleProject.js';
 
 let logic: AppLogic;
 let appState: AppState;
@@ -59,6 +61,47 @@ async function renderHook(props: GraphPanelProps, project = createTestProject())
 
 describe('GraphPanel-hooks', () => {
   describe('useGraphPanel', () => {
+    it('reports the saved negative port length while drawing the SPL curve', async () => {
+      const raw: unknown = JSON.parse(readSampleProject().toString('utf8'));
+      const session = openISDProjectSessionJsonSchema.parse(raw);
+      const savedTuning = session.saved.box.vented.chamber.tuning_goal_hz;
+      if (savedTuning?.state !== 'E') throw new Error('The sample project must have an entered tuning');
+      session.saved.box.vented.vent.length_m = {state: 'E', value: -0.01};
+      vi.stubGlobal('FileReader', class {
+        result: ArrayBuffer | null = null;
+        onload?: () => void;
+
+        async readAsArrayBuffer(file: File) {
+          this.result = await file.arrayBuffer();
+          this.onload?.();
+        }
+      });
+      await logic.designIO.importFile(new File([JSON.stringify(session)], 'negative-port-length.owpr'));
+
+      const [project] = appState.openProjects();
+      if (!project) throw new Error('The sample project did not open');
+      const api = runHook(computed(() => project), () => useGraphPanel({chartId: 'SPL'}, logic.engine), logic);
+      await vi.waitFor(() => expect(appState.curvesData.value).not.toBeNull());
+      const {vent, tuning_goal_hz: tuning} = project.box.vented;
+      const length = vent.length_m;
+      expect(length.value).toBe(-0.01);
+      expect(length.entered).toBe(true);
+      expect(length.dq.length).toBeGreaterThan(0);
+      expect(tuning.entered).toBe(true);
+      expect(tuning.value).toBe(savedTuning.value);
+      const problem = project.problems().find(item => item.kind === 'negative-port-length');
+      expect(problem?.text).toMatch(/negative port length/i);
+      expect(problem?.destinations).toContainEqual({area: 'enclosure', field: 'Vent.length_m'});
+      expect(api.warnings.value[0]?.message).toMatch(/negative port length/i);
+      expect(api.blocked.value).toBe(false);
+      expect(api.viewPlot.value?.series.some(series =>
+        !series.reference && !series.phantom && series.ys.some(Number.isFinite))).toBe(true);
+
+      const saved: unknown = JSON.parse(project.toOwprText());
+      expect(openISDProjectSessionJsonSchema.parse(saved).saved.box.vented.vent.length_m)
+        .toMatchObject({state: 'E', value: -0.01});
+    });
+
     it('currentDesign follows the box type when it changes after the first read', () => {
       const project = createTestProject();
       appState.addProject(project);   // the change tick only fires for a project appState holds

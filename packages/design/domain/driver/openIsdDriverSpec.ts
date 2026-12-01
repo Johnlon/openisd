@@ -1,5 +1,4 @@
 import type {Air, DqIssue, DriverEngine, DriverIssue, DriverQuantityName, DriverSolverParams, DriverValues, IssueEngine, SolverInput, SweepDriver, WhatIfFigure, WhatIfFigures, Wiring, WiringIssue} from '../../engine/index.js';
-import {numberEntryProblem} from '../../fields/entryRefusal.js';
 import {NumberField} from '../../fields/field.js';
 import type {ValueFloor} from '../../fields/field.js';
 import type {
@@ -18,7 +17,6 @@ import type {DriverDeviceJson, SpecEntryJson, WiringEntryJson} from '../openisdS
 import {calculatedWiring, enteredWiring, VoiceCoilWiring} from '../voiceCoilWiring.js';
 import {inferMeasuredWiring, titleNamesSeveralCoils} from './wiringInference.js';
 import type {DriverContext} from './driverContext.js';
-import {withDisagreementNote} from './disagreementNote.js';
 import {computedSlot} from './computedSlot.js';
 import {driverSection} from './driverSection.js';
 import type {DriverSpecFieldName, NumericDriverSpecFieldName} from './driverSpecFieldName.js';
@@ -268,12 +266,15 @@ export class OpenIsdDriverSpec {
             set: (v) => {
                 const spec = sectionLens.value;
                 const {[key]: _removed, ...rest} = spec;
-                if (v === undefined) { sectionLens.set(rest); return; }
+                if (v === undefined) {
+                    if (spec[key]?.state === 'E') context.whatIfReference?.(null);
+                    sectionLens.set(rest);
+                    return;
+                }
                 if (v.state === 'E' && context.inWhatIf()) {
-                    const field = NumberField.named(key);
-                    if (field !== undefined && numberEntryProblem(field.floor, field.limits, v.value) !== null) return;
                     // A What-if edit moves its dependent figures in the same write, preserving their states (QO535).
                     const figure = this.#driver.whatIfFigures.find(name => name === key);
+                    if (figure === undefined) context.whatIfReference?.(null);
                     const moved = figure === undefined ? {} : this.#whatIfEntries(figure, v.value);
                     sectionLens.set({...spec, ...moved, [key]: v});
                     return;
@@ -352,6 +353,10 @@ export class OpenIsdDriverSpec {
         this.numVC = f('numVC');
         this.Fs_hz = f('Fs_hz');
         this.Re_ohm = f('Re_ohm');
+        const loadedWiring = wiringSlot.value;
+        this.#loadedWiring = loadedWiring !== undefined && loadedWiring.state === 'C'
+            ? {wiring: loadedWiring.value, Re_ohm: this.Re_ohm.value}
+            : null;
         this.Le_H = f('Le_H');
         this.fLe_hz = f('fLe_hz');
         this.KLe_H_sqrtHz = f('KLe_H_sqrtHz');
@@ -430,14 +435,14 @@ export class OpenIsdDriverSpec {
             wiring: this.VCCon,
         } satisfies DriverSolverParams;
         const solved = this.#driver.solve(params, air);
-        // What-if suppresses disagreement marks and warns when a kept value is outside its normal range.
+        // What-if warns when a kept value is outside its normal range.
         const shown = this.#context.inWhatIf()
-            ? solved.filter(issue => issue.kind !== 'inconsistent-inputs').map(issue => {
+            ? solved.map(issue => {
                 if (issue.kind !== 'out-of-range') return issue;
                 const target = DRIVER_QUANTITY_NAMES.find(key => key === issue.field);
                 return target === undefined ? issue : this.#driver.whatIfRangeWarning(issue, target);
             })
-            : solved.map(issue => issue.kind === 'inconsistent-inputs' ? withDisagreementNote(issue) : issue);
+            : solved;
         this.#issues = [...shown, ...wiringIssues];
         this.#markDq(params, this.#issues);
         return this.#issues;
@@ -451,11 +456,14 @@ export class OpenIsdDriverSpec {
             SPL_dB: this.SPL_dB.value, Mms_kg: this.Mms_kg.value, Cms_m_per_N: this.Cms_m_per_N.value,
             Rms_kg_per_s: this.Rms_kg_per_s.value, BL_Tm: this.BL_Tm.value, Sd_m2: this.Sd_m2.value, Re_ohm: this.Re_ohm.value,
         } satisfies WhatIfFigures;
-        const moves = this.#driver.whatIfMoves(key, value, shown, this.#context.air());
+        const reference = this.#context.whatIfReference?.({field: key, shown});
+        const moves = this.#driver.whatIfMoves(key, value, reference ?? shown, this.#context.air());
         const out: Partial<Record<WhatIfFigure, SpecEntryJson>> = {};
         for (const name of this.#driver.whatIfFigures) {
-            const moved = moves[name];
-            if (moved !== undefined) out[name] = {state: field(name).entered ? 'E' : 'C', value: moved};
+            if (name === key) continue;
+            const cell = field(name);
+            const moved = moves[name] ?? reference?.[name];
+            if (moved != null && moved !== cell.value) out[name] = {state: cell.entered ? 'E' : 'C', value: moved};
         }
         return out;
     }
@@ -465,11 +473,18 @@ export class OpenIsdDriverSpec {
      *  otherwise it is unknown. A record with fewer coils keeps whatever VCCon it holds: nothing
      *  reads it. Returns the wiring issues (QO909): "not stated" for 2 or more coils with no
      *  wiring, "inferred" as a note, and a multi-coil title with no coil count. */
+    #loadedWiring: {readonly wiring: VoiceCoilWiring | null; readonly Re_ohm: number | null} | null = null;
+
     #resolveWiring(): WiringIssue[] {
         const numVC = this.numVC.value;
         if (numVC === null) return titleNamesSeveralCoils(this.#title()) ? [this.#issueEngine.multiCoilWithoutNumVC()] : [];
         if (numVC < 2 || this.VCCon.entered) return [];
+        // A calculated wiring the file carried is shown as the file states it while the Re it was worked out from is
+        // unchanged; re-inferring from Re would swap it for a different wiring than the one saved with the project.
+        const loaded = this.#loadedWiring;
+        const keepLoaded = loaded !== null && this.VCCon.value === loaded.wiring && this.Re_ohm.value === loaded.Re_ohm;
         const inference = inferMeasuredWiring(this.#title(), this.Re_ohm.value, numVC);
+        if (keepLoaded && (inference === null || inference.wiring === null || inference.wiring !== this.VCCon.value)) return [];
         if (inference === null || inference.wiring === null) {
             if (this.VCCon.value !== null) this.VCCon.setNotAvailable();
             return [this.#issueEngine.wiringNotStated(numVC)];

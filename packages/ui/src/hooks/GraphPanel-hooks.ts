@@ -1,3 +1,4 @@
+import {usableLevelRange} from '../logic/plotWindow.js';
 import type {InjectionKey, Ref} from 'vue';
 import {useApp} from '../logic/app.js';
 import {computed, ref, watch} from 'vue';
@@ -120,7 +121,7 @@ export function useGraphPanel(props: GraphPanelProps, chartEngine: ChartEngineAr
   const viewPlot = computed<PlotData | null>(() => {
     const p = plotData.value;
     const ov = yOverride.value;
-    const axis = p && ov ? p.levelAxis.overridden(ov.min, ov.max) : null;
+    const axis = p && ov && usableLevelRange(props.chartId, ov) ? p.levelAxis.overridden(ov.min, ov.max) : null;
     return p && axis ? {...p, ymin: axis.min, ymax: axis.max, levelAxis: axis} : p;
   });
   watch(viewPlot, plot => { if (plot !== null) perf.chartDrawn(); }, {immediate: true, flush: 'post'});

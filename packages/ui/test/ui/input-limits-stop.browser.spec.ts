@@ -1,12 +1,3 @@
-/**
- * A value no design can use stops at its box with a note, on each shell (T916,
- * bugs/BUG_20261118_input-limits-sweep.md; QO951, QO953).
- *  - Air pressure, sound velocity and air density (Advanced tab): 0 and -1 are refused; a value above 0
- *    is stored as before, however odd (1000 Pa, 1 kPa, is out of scope and accepted).
- *  - Tuning freq (Frc) of a 6th-order bandpass (Box tab): 0 Hz is refused; 30 Hz is stored.
- * A refused entry stays in its box, red, with a ⚠ whose note says what to enter; nothing is stored, so
- * the chart keeps drawing. A user's actions only: tabs, the box type picker, typing, the ⚠.
- */
 import type {Locator, Page} from '@playwright/test';
 import {expect, expectChartDrawn, openAMobileProject, openAProject, setFocusedBoxType, test} from '../fixtures.js';
 import {fillAndBlur} from '../fixtures/numField.js';
@@ -52,7 +43,7 @@ async function expectInside(page: Page, el: Locator): Promise<void> {
 }
 
 /** Types `text`, then checks the box keeps it red with a ⚠ whose note says `note`. */
-async function expectRefused(page: Page, field: Locator, text: string, note: RegExp): Promise<void> {
+async function expectFlagged(page: Page, field: Locator, text: string, note: RegExp): Promise<void> {
   const input = field.locator('input').first();
   await fillAndBlur(input, text);
   await expect(input).toHaveValue(text);
@@ -91,33 +82,34 @@ function frcField(page: Page, shell: Shell): Locator {
 const FRC_NOTE = /^Tuning freq \(Frc\) must be greater than 0 — enter a value above 0, up to 20000(\.00)? Hz\.$/;
 
 for (const shell of ['desktop', 'phone'] as const) {
-  test(`${shell}: air pressure, sound velocity and air density refuse 0 and -1 with a note, and take a value above 0`, async ({page}) => {
+  test(`${shell}: air pressure, sound velocity and air density store and flag 0 and -1 with a note, and take a value above 0`, async ({page}) => {
     await open(page, shell);
     await openAdvanced(page, shell);
     for (const {label, note, odd} of AIR) {
       const field = row(page, shell, label);
       await expect(field).toBeVisible();
-      await expectRefused(page, field, '0', note);
-      await expectRefused(page, field, '-1', note);
+      await expectFlagged(page, field, '0', note);
+      await expectFlagged(page, field, '-1', note);
       await expectAccepted(field, odd);
     }
   });
 
-  test(`${shell}: Frc 0 Hz on a 6th-order bandpass is refused with a note, and 30 Hz is taken`, async ({page}) => {
+  test(`${shell}: Frc 0 Hz on a 6th-order bandpass is stored and flagged, and 30 Hz is taken`, async ({page}) => {
     await open(page, shell);
     await setFocusedBoxType(page, 'bandpass6');
     const field = frcField(page, shell);
     await expect(field).toBeVisible();
-    await expectRefused(page, field, '0', FRC_NOTE);
+    await expectFlagged(page, field, '0', FRC_NOTE);
     await expectAccepted(field, '30');
   });
 }
 
-test('desktop: the chart keeps drawing while Frc 0 Hz is refused', async ({page}) => {
+test('desktop: the chart keeps drawing using a working tuning when Frc is entered as 0 Hz', async ({page}) => {
   await open(page, 'desktop');
   await setFocusedBoxType(page, 'bandpass6');
   const field = frcField(page, 'desktop');
   await expect(field).toBeVisible();
-  await expectRefused(page, field, '0', FRC_NOTE);
+  await expectFlagged(page, field, '0', FRC_NOTE);
   await expectChartDrawn(page);
+  await expect(field.locator('input').first()).toHaveValue('0');
 });

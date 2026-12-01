@@ -1,9 +1,9 @@
-import {clearWithKeyboard} from '../fixtures/numField.js';
+import {clearWithKeyboard, fillAndBlur} from '../fixtures/numField.js';
 import {editorTab, expect, openAProject, test} from '../fixtures.js';
 
 // These editor-semantics tests run on the clean synthetic driver, not the scraped W5 sample:
 // W5's scraped T/S is internally inconsistent (manufacturer-ballpark values), so its editor
-// always carries a "those values disagree because … imply …" strip. That noise is exactly what
+// always carries a "some values disagree … imply …" strip. That noise is exactly what
 // these assertions must not depend on — a test that wants the W5 sample opens it itself.
 import {COMPLETE_DRIVER_PROJECT_OWPR, SAMPLE_PROJECT_OWPR, ensureSampleProject} from '../fixtures/sampleProject.js';
 
@@ -239,7 +239,7 @@ test('stated values that disagree raise the CONSISTENCY strip, and no chart stri
   await openAProject(page, SAMPLE_PROJECT_OWPR);
   await openParameters(page);
 
-  const disagree = page.locator('.de-incomplete', { hasText: 'those values disagree' });
+  const disagree = page.locator('.de-incomplete', { hasText: 'some values disagree' });
   await expect(disagree).toBeVisible();
   await expect(disagree).toContainText('the others imply');
 
@@ -288,15 +288,11 @@ test('two of Qts/Qes/Qms are needed to simulate — the trio is flagged as a GRO
   await expect(okBtn(page)).toBeEnabled();
 });
 
-test('an entered zero for Fs is out of range — red on the field, kept until Esc (QO11.5)', async ({ page }) => {
+test('an entered zero for Fs stays in the draft and is flagged', async ({ page }) => {
   await openParameters(page);
   const fs = field(page, 'Fs');
   const good = await fs.inputValue();
 
-  // Fs has a min of 1. Type the zero with keystrokes so the caret-safe raw-echo path runs
-  // (the path fill() never exercises): the field says OUT OF RANGE while the model keeps the
-  // last good value, and blur re-commits that value. Zero is thereby neither blanked nor
-  // accepted — it is rejected in the open, which is what red-while-typing means.
   await fs.click();
   await fs.press('Control+a');
   await fs.pressSequentially('0');
@@ -304,12 +300,11 @@ test('an entered zero for Fs is out of range — red on the field, kept until Es
   await expect(fs).toHaveClass(/inp-bad/);
   await expect(fs).toBeFocused();
 
-  // Ruling "b": leaving keeps the refused entry; Esc restores the stored one.
   await fs.blur();
   await expect(fs).toHaveValue('0');
   await expect(fs).toHaveClass(/inp-bad/);
-  await fs.focus();
-  await fs.press('Escape');
+  await expect(okBtn(page)).toBeEnabled();
+  await fillAndBlur(fs, good);
   await expect(fs).toHaveValue(good);
   await expect(fs).not.toHaveClass(/inp-bad/);
   await expect(okBtn(page)).toBeEnabled();               // still saveable

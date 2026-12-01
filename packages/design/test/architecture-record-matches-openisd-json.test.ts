@@ -25,11 +25,11 @@ describe('OpenISDDeviceJson matches the openisd.json record', () => {
     'uuid', 'manufacturer', 'brand', 'model', 'sku',
     'driver_type', 'data_sources', 'specs',
   ];
-  // openisd.json is the slim model (QO395): `quality`, `authoritative`,
-  // `categories` and `nominal_size_cm` are not in it. A record that still carries them is
+  // openisd.json is the slim model (QO395): `quality`, `authoritative` and
+  // `categories` are not in it. A record that still carries them is
   // upgraded on load (`slimModel.ts`) and they stay in driver.json.
   const SOMETIMES = [
-    'series', 'product_image', 'description',
+    'series', 'nominal_size_cm', 'product_image', 'description',
     'surround_material', 'provided_by', 'comment', 'added', 'curves',
   ];
 

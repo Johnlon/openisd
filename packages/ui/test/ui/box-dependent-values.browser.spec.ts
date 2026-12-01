@@ -1,7 +1,7 @@
 import {expect, test} from '../fixtures.js';
 import {fillAndCommit} from '../fixtures/numField.js';
 import {
-  type BoxReadings, desktopScreens, differences, expectedAfterEntry, field, freshProjectReadings, openSweepProject, phoneScreens, readAllBoxes, sweepValues, acceptedAfterEntry, backAtStart,
+  desktopScreens, differences, field, freshProjectReadings, openSweepProject, phoneScreens, readAllBoxes, sweepValues, backAtStart,
   type SweepBoxType, type SweepInput, type SweepScreen, type SweepViewport,
 } from '../fixtures/dependentValues.js';
 
@@ -166,16 +166,11 @@ for (const viewport of ['desktop', 'phone'] as const satisfies readonly SweepVie
           const startedCalculated = start.some(r => r.key.startsWith(`${home.name}|${item.field.value}`) && r.value === original && r.calculated);
           const values = sweepValues(item, original);
 
-          // A refused entry leaves the last accepted value in force; the clean project it is compared with has only that
-          // value typed (never the whole history, which would repeat a latch instead of catching it).
-          let accepted: BoxReadings = start;
           for (const [step, text] of [['normal', values.normal], ['tiny', values.tiny], ['top', values.top], ['high', values.high], ['low', values.low]] as const) {
             await page.locator('.project-nav li, .mob-tab', {hasText: home.tab}).first().click();
             await fillAndCommit(item.locate(page), text);
             const typed = await freshProjectReadings(browser, baseUrl(), viewport, type, screens, item, text);
-            const expected = expectedAfterEntry(typed, accepted);
-            accepted = acceptedAfterEntry(typed, accepted);
-            await expect.poll(async () => differences(expected, await readAllBoxes(page, viewport, screens), 'exact', true),
+            await expect.poll(async () => differences(typed, await readAllBoxes(page, viewport, screens), 'exact', true),
               {message: `${item.label} typed ${step} (${text}): every box must show what a clean project shows`, timeout: 20_000}).toEqual([]);
           }
 

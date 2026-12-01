@@ -2243,7 +2243,7 @@
         "rowHeight": 40,
         "rowWidth": 374,
         "unit": {
-          "leftFromValueRight": -40,
+          "leftFromValueRight": -46,
           "rightFromValueRight": 0,
           "topFromValueTop": 0,
           "height": 34
@@ -2256,7 +2256,7 @@
         "rowHeight": 40,
         "rowWidth": 374,
         "unit": {
-          "leftFromValueRight": -40,
+          "leftFromValueRight": -46,
           "rightFromValueRight": 0,
           "topFromValueTop": 0,
           "height": 34
@@ -2277,7 +2277,7 @@
         "rowHeight": 40,
         "rowWidth": 374,
         "unit": {
-          "leftFromValueRight": -40,
+          "leftFromValueRight": -46,
           "rightFromValueRight": 0,
           "topFromValueTop": 0,
           "height": 34
@@ -2290,7 +2290,7 @@
         "rowHeight": 40,
         "rowWidth": 374,
         "unit": {
-          "leftFromValueRight": -40,
+          "leftFromValueRight": -46,
           "rightFromValueRight": 0,
           "topFromValueTop": 0,
           "height": 34
@@ -2303,7 +2303,7 @@
         "rowHeight": 40,
         "rowWidth": 374,
         "unit": {
-          "leftFromValueRight": -40,
+          "leftFromValueRight": -46,
           "rightFromValueRight": 0,
           "topFromValueTop": 0,
           "height": 34
@@ -2326,6 +2326,53 @@
         "unit": null
       },
       {
+        "field": "Qts",
+        "specimen": null,
+        "valueWidth": 146,
+        "rowHeight": 40,
+        "rowWidth": 374,
+        "unit": null
+      },
+      {
+        "field": "SPL_dB",
+        "specimen": null,
+        "valueWidth": 146,
+        "rowHeight": 40,
+        "rowWidth": 374,
+        "unit": {
+          "leftFromValueRight": -46,
+          "rightFromValueRight": 0,
+          "topFromValueTop": 0,
+          "height": 34
+        }
+      },
+      {
+        "field": "Cms_m_per_N",
+        "specimen": null,
+        "valueWidth": 146,
+        "rowHeight": 40,
+        "rowWidth": 374,
+        "unit": {
+          "leftFromValueRight": -46,
+          "rightFromValueRight": 0,
+          "topFromValueTop": 0,
+          "height": 34
+        }
+      },
+      {
+        "field": "Rms_kg_per_s",
+        "specimen": null,
+        "valueWidth": 146,
+        "rowHeight": 40,
+        "rowWidth": 374,
+        "unit": {
+          "leftFromValueRight": -46,
+          "rightFromValueRight": 0,
+          "topFromValueTop": 0,
+          "height": 34
+        }
+      },
+      {
         "field": "driver_nDrivers",
         "specimen": null,
         "valueWidth": 146,
@@ -2345,6 +2392,11 @@
       "date": "2026-11-16",
       "task": "T840",
       "reason": "QO946.c115, c117, approved c118; 12:57-13:01): the phone Box tab shows the passive radiator by name, its figures move to the radiator's editor; Key figures Fpr, Mms, Sd, Xmax and Vd (read only) sit between the radiator and User options. The rows keep the widths and unit chip offsets frozen for the same fields before; Vd takes Sd's (cm-based unit chip)."
+    },
+    {
+      "date": "2026-11-30",
+      "task": "QO535",
+      "reason": "The phone What-if gained Qts, Sensitivity, Cms and Rms rows and its unit chips widened to 46 px on purpose (the sheet keeps the chip and number rails constant as units change). The four rows take the box widths frozen for the sheet's other rows."
     }
   ]
 }

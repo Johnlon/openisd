@@ -1,14 +1,3 @@
-/**
- * `FilterEngine.editX` — one typed edit method per filter class, the core's own decision on
- * what a filter EDITOR is allowed to write: order rounded to the nearest integer then clamped to
- * the Filter Editor entry range (1..20; WinISD stops at 10 only because of a calculation bug above it), every other numeric field clamped to its own entry
- * range (`packages/design/fields/filterLimits.ts`). Every `*Editor.vue` calls one of these and
- * emits the result — it owns no rounding or clamping of its own
- * (bugs/archive/BUG_20260927_filter-editors-hold-domain-logic.md).
- *
- * Rounding/clamp order for `order`: round first, then clamp — 2.6 rounds to 3 (in range, no
- * clamp needed); 0 rounds to 0, then clamps up to the 1 floor.
- */
 import {describe, expect, it} from 'vitest';
 import {createEngine} from '../../engine/Engine.js';
 import type {AllpassFilter, LinkwitzFilter, ParametricEqFilter, PassFilter, PeakHighpassFilter, RaisedCosineFilter, ShelfFilter, StaticGainFilter} from '../../engine/types.js';
@@ -18,28 +7,42 @@ describe('Engine.updatePassFilter', () => {
   const base: PassFilter =
     {type: 'lowpass', enabled: true, family: 'butterworth', order: 2, fc: 50, Q: 0.707};
 
-  it('rounds a fractional order to the nearest integer: 2.6 -> 3', () => {
-    expect(engine.filters.editPass(base, {order: 2.6}).order).toBe(3);
+  it('keeps a fractional order and reports the working order', () => {
+    const entered = engine.filters.editPass(base, {order: 2.6});
+    expect(entered.order).toBe(2.6);
+    expect(engine.filters.issue(entered)?.text).toContain('uses 3');
   });
 
-  it('clamps order at the 1..20 floor: 0 -> 1', () => {
-    expect(engine.filters.editPass(base, {order: 0}).order).toBe(1);
+  it('keeps zero order and reports the working order', () => {
+    const entered = engine.filters.editPass(base, {order: 0});
+    expect(entered.order).toBe(0);
+    expect(engine.filters.issue(entered)?.text).toContain('uses 1');
   });
 
-  it('clamps an out-of-range fc to the entry ceiling', () => {
-    expect(engine.filters.editPass(base, {fc: 999999}).fc).toBe(20000);
+  it('keeps an out-of-range fc and reports the working value', () => {
+    const entered = engine.filters.editPass(base, {fc: 999999});
+    expect(entered.fc).toBe(999999);
+    expect(engine.filters.issue(entered)?.text).toContain('uses 20000');
   });
 
   it('keeps an order above WinISD\'s 10 (WinISD\'s cap is a calculation bug, not a design limit)', () => {
     expect(engine.filters.editPass(base, {order: 15}).order).toBe(15);
   });
 
-  it('Linkwitz-Riley takes even orders only: 3 -> 4, 5 -> 6, 1 -> 2, 25 -> 20; switching to it rounds the order to even', () => {
+  it('Linkwitz-Riley keeps the written order and reports its even working order; switching family rounds the order', () => {
     const lr: PassFilter = {...base, family: 'linkwitzRiley', order: 4};
-    expect(engine.filters.editPass(lr, {order: 3}).order).toBe(4);
-    expect(engine.filters.editPass(lr, {order: 5}).order).toBe(6);
-    expect(engine.filters.editPass(lr, {order: 1}).order).toBe(2);
-    expect(engine.filters.editPass(lr, {order: 25}).order).toBe(20);
+    const order3 = engine.filters.editPass(lr, {order: 3});
+    expect(order3.order).toBe(3);
+    expect(engine.filters.issue(order3)?.text).toContain('uses 4');
+    const order5 = engine.filters.editPass(lr, {order: 5});
+    expect(order5.order).toBe(5);
+    expect(engine.filters.issue(order5)?.text).toContain('uses 6');
+    const order1 = engine.filters.editPass(lr, {order: 1});
+    expect(order1.order).toBe(1);
+    expect(engine.filters.issue(order1)?.text).toContain('uses 2');
+    const order25 = engine.filters.editPass(lr, {order: 25});
+    expect(order25.order).toBe(25);
+    expect(engine.filters.issue(order25)?.text).toContain('uses 20');
     expect(engine.filters.editPass({...base, order: 3}, {family: 'linkwitzRiley'}).order).toBe(4);
   });
 
@@ -53,8 +56,10 @@ describe('Engine.updatePassFilter', () => {
     expect({limits: bw.limits, spin: bw.spin, editable: bw.editable}).toEqual({limits: {min: 1, max: 20}, spin: {kind: 'integer', step: 1}, editable: true});
   });
 
-  it('clamps order at the 1..20 ceiling: 25 -> 20', () => {
-    expect(engine.filters.editPass(base, {order: 25}).order).toBe(20);
+  it('keeps an order above the ceiling and reports the working order', () => {
+    const entered = engine.filters.editPass(base, {order: 25});
+    expect(entered.order).toBe(25);
+    expect(engine.filters.issue(entered)?.text).toContain('uses 20');
   });
 
   it('leaves every other field untouched and keeps the variant', () => {
@@ -76,16 +81,22 @@ describe('Engine.updatePassFilter', () => {
 describe('Engine.updateAllpassFilter', () => {
   const base: AllpassFilter = {type: 'allpass', enabled: true, order: 1, t: 0.001, Q: 0.707};
 
-  it('rounds a fractional order to the nearest integer: 2.6 -> 3', () => {
-    expect(engine.filters.editAllpass(base, {order: 2.6}).order).toBe(3);
+  it('keeps a fractional order and reports the working order', () => {
+    const entered = engine.filters.editAllpass(base, {order: 2.6});
+    expect(entered.order).toBe(2.6);
+    expect(engine.filters.issue(entered)?.text).toContain('uses 3');
   });
 
-  it('clamps order at the 1..20 floor: 0 -> 1', () => {
-    expect(engine.filters.editAllpass(base, {order: 0}).order).toBe(1);
+  it('keeps zero order and reports the working order', () => {
+    const entered = engine.filters.editAllpass(base, {order: 0});
+    expect(entered.order).toBe(0);
+    expect(engine.filters.issue(entered)?.text).toContain('uses 1');
   });
 
-  it('clamps an out-of-range Q to the entry ceiling', () => {
-    expect(engine.filters.editAllpass(base, {Q: 5000}).Q).toBe(100);
+  it('keeps an out-of-range Q and reports the working value', () => {
+    const entered = engine.filters.editAllpass(base, {Q: 5000});
+    expect(entered.Q).toBe(5000);
+    expect(engine.filters.issue(entered)?.text).toContain('uses 100');
   });
 
   it('leaves t untouched and keeps the variant', () => {
@@ -99,12 +110,16 @@ describe('Engine.updateLinkwitzFilter', () => {
   const base: LinkwitzFilter =
     {type: 'linkwitz', enabled: true, f0: 50, Q0: 0.7, fp: 20, Qp: 0.5};
 
-  it('clamps an out-of-range f0 to the entry ceiling', () => {
-    expect(engine.filters.editLinkwitz(base, {f0: 999999}).f0).toBe(20000);
+  it('keeps an out-of-range f0 and reports the working value', () => {
+    const entered = engine.filters.editLinkwitz(base, {f0: 999999});
+    expect(entered.f0).toBe(999999);
+    expect(engine.filters.issue(entered)?.text).toContain('uses 20000');
   });
 
-  it('clamps an out-of-range Q0 to the entry floor', () => {
-    expect(engine.filters.editLinkwitz(base, {Q0: 0.0001}).Q0).toBe(0.1);
+  it('keeps an out-of-range Q0 and reports the working value', () => {
+    const entered = engine.filters.editLinkwitz(base, {Q0: 0.0001});
+    expect(entered.Q0).toBe(0.0001);
+    expect(engine.filters.issue(entered)?.text).toContain('uses 0.1');
   });
 
   it('leaves fp/Qp untouched and keeps the variant', () => {
@@ -118,8 +133,10 @@ describe('Engine.updateLinkwitzFilter', () => {
 describe('Engine.updateParametricEqFilter', () => {
   const base: ParametricEqFilter = {type: 'peaking', enabled: true, fc: 30, Q: 2, gain: 6};
 
-  it('clamps an out-of-range gain to the entry ceiling', () => {
-    expect(engine.filters.editParametricEq(base, {gain: 999}).gain).toBe(60);
+  it('keeps an out-of-range gain and reports the working value', () => {
+    const entered = engine.filters.editParametricEq(base, {gain: 999});
+    expect(entered.gain).toBe(999);
+    expect(engine.filters.issue(entered)?.text).toContain('uses 60');
   });
 
   it('leaves fc/Q untouched and keeps the variant', () => {
@@ -133,8 +150,10 @@ describe('Engine.updateParametricEqFilter', () => {
 describe('Engine.updatePeakHighpassFilter', () => {
   const base: PeakHighpassFilter = {type: 'peakHighpass', enabled: true, fpk: 20, gainPk: 6};
 
-  it('clamps an out-of-range fpk to the entry floor', () => {
-    expect(engine.filters.editPeakHighpass(base, {fpk: -5}).fpk).toBe(1);
+  it('keeps an out-of-range fpk and reports the working value', () => {
+    const entered = engine.filters.editPeakHighpass(base, {fpk: -5});
+    expect(entered.fpk).toBe(-5);
+    expect(engine.filters.issue(entered)?.text).toContain('uses 1');
   });
 
   it('leaves gainPk untouched and keeps the variant', () => {
@@ -147,8 +166,10 @@ describe('Engine.updatePeakHighpassFilter', () => {
 describe('Engine.updateStaticGainFilter', () => {
   const base: StaticGainFilter = {type: 'staticGain', enabled: true, gain: 0};
 
-  it('clamps an out-of-range gain to the entry floor', () => {
-    expect(engine.filters.editStaticGain(base, {gain: -999}).gain).toBe(-60);
+  it('keeps an out-of-range gain and reports the working value', () => {
+    const entered = engine.filters.editStaticGain(base, {gain: -999});
+    expect(entered.gain).toBe(-999);
+    expect(engine.filters.issue(entered)?.text).toContain('uses -60');
   });
 
   it('keeps the variant', () => {
@@ -160,8 +181,10 @@ describe('Engine.updateRaisedCosineFilter', () => {
   const base: RaisedCosineFilter =
     {type: 'raisedCosine', enabled: true, fc: 100, bwOct: 0.333, gain: 6};
 
-  it('clamps an out-of-range bwOct to the entry ceiling', () => {
-    expect(engine.filters.editRaisedCosine(base, {bwOct: 50}).bwOct).toBe(10);
+  it('keeps an out-of-range bwOct and reports the working value', () => {
+    const entered = engine.filters.editRaisedCosine(base, {bwOct: 50});
+    expect(entered.bwOct).toBe(50);
+    expect(engine.filters.issue(entered)?.text).toContain('uses 10');
   });
 
   it('leaves fc/gain untouched and keeps the variant', () => {
@@ -175,12 +198,16 @@ describe('Engine.updateRaisedCosineFilter', () => {
 describe('Engine.updateShelfFilter', () => {
   const base: ShelfFilter = {type: 'lowshelf', enabled: true, fc: 150, Q: Math.SQRT1_2, gain: 6};
 
-  it('clamps an out-of-range fc to the entry ceiling', () => {
-    expect(engine.filters.editShelf(base, {fc: 999999}).fc).toBe(20000);
+  it('keeps an out-of-range fc and reports the working value', () => {
+    const entered = engine.filters.editShelf(base, {fc: 999999});
+    expect(entered.fc).toBe(999999);
+    expect(engine.filters.issue(entered)?.text).toContain('uses 20000');
   });
 
-  it('clamps an out-of-range gain to the entry floor', () => {
-    expect(engine.filters.editShelf(base, {gain: -999}).gain).toBe(-60);
+  it('keeps an out-of-range gain and reports the working value', () => {
+    const entered = engine.filters.editShelf(base, {gain: -999});
+    expect(entered.gain).toBe(-999);
+    expect(engine.filters.issue(entered)?.text).toContain('uses -60');
   });
 
   it('leaves Q untouched and preserves each variant', () => {

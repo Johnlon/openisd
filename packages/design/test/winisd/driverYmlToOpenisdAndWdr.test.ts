@@ -613,7 +613,7 @@ describe('driverYmlToOpenisdAndWdr', () => {
       // derives on load, and — since driver.yml stopped carrying them (D15) — the `origin`/
       // `corroboration` a spec entry now gets computed for it here rather than supplied. Since
       // openisd.json is the slim model (QO395) it also drops what stays in driver.json: `readings`,
-      // `quality`, `dq_scraper`, `sku.grounds`, `categories`, `nominal_size_cm`, `authoritative`, and
+      // `quality`, `dq_scraper`, `sku.grounds`, `categories`, `authoritative`, and
       // takes the stated `precision` off the winning reading. Anything else that changed is a silent
       // loss, and this is the assertion that names it.
       const source = daytonDriverYml();
@@ -621,7 +621,7 @@ describe('driverYmlToOpenisdAndWdr', () => {
       assert.ok(openisd !== null);
       const isCalculatedEntry = (v: unknown): boolean =>
         isRecord(v) && !Array.isArray(v) && v.state === 'C';
-      const SLIM_DROPS = ['readings', 'quality', 'dq_scraper', 'grounds', 'categories', 'nominal_size_cm', 'authoritative', 'precision'];
+      const SLIM_DROPS = ['readings', 'quality', 'dq_scraper', 'grounds', 'categories', 'authoritative', 'precision'];
       const stripDeep = (v: unknown): unknown => {
         if (Array.isArray(v)) return v.map(stripDeep);
         if (!isRecord(v)) return v;

@@ -15,7 +15,7 @@ import {createBundledDriverRepo, createFileStorage, createMemoryStorage, createP
 import type {Logging} from '../../src/logging/flash.js';
 import {createDriverSelection} from '../../src/logic/driverSelection.js';
 import {createDriverBrowsingState} from '../../src/logic/driverBrowsingState.js';
-import {SizeClass} from '@openisd/design/filter';
+import {SizeClass, SizeUnit} from '@openisd/design/filter';
 import {activeFilterLabels, searchSubjectOfDriver, type SearchCriteria} from '../../src/logic/driverDisplay.js';
 import {DesignFiles} from '../../src/logic/fileImportExport.js';
 import {ProjectFileFormat} from '../../src/fileFormat.js';
@@ -28,28 +28,32 @@ const NONE: SearchCriteria = {
 
 describe('activeFilterLabels: which filters are on, in words', () => {
   it('is empty when no filter is on', () => {
-    expect(activeFilterLabels(NONE, DriverScope.All)).toEqual([]);
+    expect(activeFilterLabels(NONE, DriverScope.All, SizeUnit.Inches)).toEqual([]);
   });
 
   it('names every filter that is on', () => {
     expect(activeFilterLabels({
       ...NONE, query: ' W5-1138 ', typeStates: {tweet: 'include', sub: 'exclude'},
       fsMin: '20', fsMax: '40', sdMin: '90', selZ: ['4', '8'], favoritesOnly: true,
-    }, DriverScope.Mine)).toEqual([
+    }, DriverScope.Mine, SizeUnit.Inches)).toEqual([
       '"W5-1138"', 'not Sub', 'Tweet', 'Fs 20–40 Hz', 'Sd ≥ 90 cm²', 'Z 4Ω or 8Ω', 'My Drivers only', 'Favorites',
     ]);
   });
 
-  it('names the size classes, saying they are worked out from Sd', () => {
-    expect(activeFilterLabels({...NONE, sizes: ['10', '8']}, DriverScope.All)).toEqual(['Size ≈ 8 or 10 in (from Sd)']);
+  it('names the size classes', () => {
+    expect(activeFilterLabels({...NONE, sizes: ['10', '8']}, DriverScope.All, SizeUnit.Inches)).toEqual(['Size 8 or 10 in']);
+  });
+
+  it('names the size classes in millimetres when that unit is chosen', () => {
+    expect(activeFilterLabels({...NONE, sizes: ['10', '8']}, DriverScope.All, SizeUnit.Millimetres)).toEqual(['Size 203.2 or 254 mm']);
   });
 
   it('names a maximum alone', () => {
-    expect(activeFilterLabels({...NONE, fsMax: '40'}, DriverScope.Bundled)).toEqual(['Fs ≤ 40 Hz', 'Bundled only']);
-    expect(activeFilterLabels({...NONE, rangeFrom: '40', rangeTo: '2000'}, DriverScope.All)).toEqual(['Range 40–2000 Hz']);
-    expect(activeFilterLabels({...NONE, rangeFrom: '40'}, DriverScope.All)).toEqual(['Range from 40 Hz']);
-    expect(activeFilterLabels({...NONE, rangeTo: '2000'}, DriverScope.All)).toEqual(['Range to 2000 Hz']);
-    expect(activeFilterLabels({...NONE, rangeFrom: '40', rangeKeepUnstated: false}, DriverScope.All)).toEqual(['Range from 40 Hz, stated only']);
+    expect(activeFilterLabels({...NONE, fsMax: '40'}, DriverScope.Bundled, SizeUnit.Inches)).toEqual(['Fs ≤ 40 Hz', 'Bundled only']);
+    expect(activeFilterLabels({...NONE, rangeFrom: '40', rangeTo: '2000'}, DriverScope.All, SizeUnit.Inches)).toEqual(['Range 40–2000 Hz']);
+    expect(activeFilterLabels({...NONE, rangeFrom: '40'}, DriverScope.All, SizeUnit.Inches)).toEqual(['Range from 40 Hz']);
+    expect(activeFilterLabels({...NONE, rangeTo: '2000'}, DriverScope.All, SizeUnit.Inches)).toEqual(['Range to 2000 Hz']);
+    expect(activeFilterLabels({...NONE, rangeFrom: '40', rangeKeepUnstated: false}, DriverScope.All, SizeUnit.Inches)).toEqual(['Range from 40 Hz, stated only']);
   });
 });
 
@@ -108,21 +112,37 @@ describe('the driver list filters', () => {
     expect(browsing.filteredMyDrivers.value).toHaveLength(1);
   });
 
-  it('the size chips narrow My Drivers by the class worked out from Sd, and Clear filters turns them off', () => {
+  it('the size chips narrow My Drivers by the driver\'s size class, and Clear filters turns them off', () => {
     const {browsing} = setUp();
-    const own = searchSubjectOfDriver(browsing.myDrivers.value[0].driver).sizeFromSd_in;
+    const own = searchSubjectOfDriver(browsing.myDrivers.value[0].driver).sizeClass_in;
     expect(own).not.toBeNull();
     const other = SizeClass.ALL.find(c => c.inches !== own);
     if (!other) throw new Error('there is more than one class');
     browsing.toggleSize(other.value);
     expect(browsing.filteredMyDrivers.value).toHaveLength(0);
-    expect(browsing.activeFilters.value).toEqual([SizeClass.filterLabel([other.value])]);
+    expect(browsing.activeFilters.value).toEqual([SizeClass.filterLabel([other.value], SizeUnit.Inches)]);
     browsing.toggleSize(String(own));
     expect(browsing.filteredMyDrivers.value).toHaveLength(1);
     browsing.toggleSize(other.value);
     browsing.toggleSize(String(own));
     browsing.clearParamFilters();
     expect(browsing.selSizes.value).toEqual([]);
+  });
+
+  it('switching the size unit rewrites the chips and keeps the chosen sizes; Clear filters keeps the unit', () => {
+    const {browsing} = setUp();
+    browsing.toggleSize('6.5');
+    expect(browsing.sizeUnit.value).toBe(SizeUnit.Inches);
+    expect(browsing.sizeChips.value.find(c => c.value === '6.5')?.text).toBe('6.5');
+    browsing.toggleSizeUnit();
+    expect(browsing.sizeUnit.value).toBe(SizeUnit.Millimetres);
+    expect(browsing.sizeChips.value.find(c => c.value === '6.5')?.text).toBe('165.1');
+    expect(browsing.selSizes.value).toEqual(['6.5']);
+    expect(browsing.activeFilters.value).toEqual(['Size 165.1 mm']);
+    browsing.clearParamFilters();
+    expect(browsing.sizeUnit.value).toBe(SizeUnit.Millimetres);
+    browsing.toggleSizeUnit();
+    expect(browsing.sizeUnit.value).toBe(SizeUnit.Inches);
   });
 
   it('says which filters are on, and Clear filters clears every one', () => {

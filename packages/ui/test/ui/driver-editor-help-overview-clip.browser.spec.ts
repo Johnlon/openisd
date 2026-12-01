@@ -1,6 +1,6 @@
 /**
- * The help sheet fits within the viewport at 1880 × 1000 and 1280 × 720 while the editor keeps its size.
- * Sheets that need scrolling show “More below” until the reader reaches the end.
+ * The help overview fits within the viewport at 1880 × 1000 and 1280 × 720 while the editor keeps its size.
+ * Longer help sheets keep their explanations, scroll when needed, and show “More below” until the reader reaches the end.
  */
 import {expect, openAProject, test} from '../fixtures.js';
 import {DESKTOP_SURFACES, DesktopRoute, type DesktopSurface} from '../fixtures/desktopSurfaceManifest.js';

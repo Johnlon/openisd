@@ -6,7 +6,7 @@
  */
 import {driverInfoRows, type OpenISDDriver, type OpenISDDriverStandalone, type OpenISDPassiveRadiatorStandalone, type ProvenanceLetter, type Readable} from '@openisd/design';
 import type {BundledDriverIndexRow, BundledPassiveRadiatorIndexRow} from '@openisd/persistence';
-import {Chip, DriverType, SizeClass} from '@openisd/design/filter';
+import {Chip, DriverSize, DriverType, SizeClass, type SizeUnit} from '@openisd/design/filter';
 import {isoDay, NumberField} from '@openisd/design/fields';
 import {DriverScope} from '../driverScope.js';
 
@@ -37,7 +37,7 @@ export interface SearchCriteria {
   sdMin: string; sdMax: string;
   /** Nominal impedances to admit, as strings: '4', '8', '16'. */
   selZ: string[];
-  /** Size classes to admit, as `SizeClass.value` strings: '6.5', '8'. Matched on the class worked out from Sd. */
+  /** Size classes to admit, as `SizeClass.value` strings: '6.5', '8'. Matched on the driver's size class (`DriverSize`). */
   sizes: string[];
   /** When true only subjects whose id is in `favorites` are admitted. */
   favoritesOnly: boolean;
@@ -58,21 +58,26 @@ export interface SearchSubject {
   /** The frequency range the maker states. */
   readonly freq_low_hz: number | null;
   readonly freq_high_hz: number | null;
-  /** The size class worked out from Sd (search only), inches. */
-  readonly sizeFromSd_in: number | null;
+  /** The driver's size class, inches (`DriverSize`): from the printed nominal size, else worked out from Sd. */
+  readonly sizeClass_in: number | null;
 }
 
 export function searchSubjectOfDriver(driver: OpenISDDriverStandalone): SearchSubject {
   const s = specSummaryOf(driver);
   return { id: driver.uuid(), name: displayNameOf(driver), chips: chipsOf(driver).types, Fs_hz: s.Fs, Sd_m2: s.Sd, Znom_ohm: s.Znom,
     freq_low_hz: driver.specs.freq_low_hz.value, freq_high_hz: driver.specs.freq_high_hz.value,
-    sizeFromSd_in: SizeClass.ofSd(s.Sd)?.inches ?? null };
+    sizeClass_in: DriverSize.of(driver.nominalSize_cm.value, SizeClass.ofSd(s.Sd)?.inches ?? null)?.sizeClass.inches ?? null };
+}
+
+/** A bundled row's size: the printed nominal size it carries, else the class worked out from Sd. */
+export function sizeOfIndexRow(row: BundledDriverIndexRow): DriverSize | null {
+  return DriverSize.of(row.nominalSize_cm ?? null, row.sizeFromSd_in);
 }
 
 export function searchSubjectOfIndexRow(row: BundledDriverIndexRow): SearchSubject {
   return { id: row.uuid, name: row.name, chips: row.chips, Fs_hz: row.Fs_hz, Sd_m2: row.Sd_m2, Znom_ohm: row.Znom_ohm,
     freq_low_hz: row.freq_low_hz, freq_high_hz: row.freq_high_hz,
-    sizeFromSd_in: row.sizeFromSd_in };
+    sizeClass_in: sizeOfIndexRow(row)?.sizeClass.inches ?? null };
 }
 
 /** The stated T/S numbers of one driver's active section, plus its derived inductance — the
@@ -176,7 +181,7 @@ export function matchesCriteria(subject: SearchSubject, c: SearchCriteria): bool
   if (c.selZ.length &&
       !c.selZ.some(oz => Znom != null && Math.abs(Znom - parseFloat(oz)) < 1.5)) return false;
 
-  if (!SizeClass.admits(c.sizes, subject.sizeFromSd_in)) return false;
+  if (!SizeClass.admits(c.sizes, subject.sizeClass_in)) return false;
 
   if (c.favoritesOnly && !c.favorites.includes(subject.id)) return false;
   return true;
@@ -206,7 +211,7 @@ function statedRangeLabel(from: string, to: string, unit: string, keepUnstated: 
  * between openings, so it must say which are on: an empty list with no hint is the bug this answers.
  * The scope counts when it is not All, since it narrows the list like any filter.
  */
-export function activeFilterLabels(c: SearchCriteria, scope: DriverScope): string[] {
+export function activeFilterLabels(c: SearchCriteria, scope: DriverScope, sizeUnit: SizeUnit): string[] {
   const labels: string[] = [];
   const query = c.query.trim();
   if (query) labels.push(`"${query}"`);
@@ -223,7 +228,7 @@ export function activeFilterLabels(c: SearchCriteria, scope: DriverScope): strin
   const sd = rangeLabel('Sd', c.sdMin, c.sdMax, NumberField.SD_M2.unitLabel('cm2'));
   if (sd) labels.push(sd);
   if (c.selZ.length) labels.push(`Z ${c.selZ.map(z => `${z}${NumberField.ZNOM_OHM.unitLabel()}`).join(' or ')}`);
-  const size = SizeClass.filterLabel(c.sizes);
+  const size = SizeClass.filterLabel(c.sizes, sizeUnit);
   if (size) labels.push(size);
   if (scope !== DriverScope.All) labels.push(`${scope.label} only`);
   if (c.favoritesOnly) labels.push('Favorites');

@@ -136,7 +136,7 @@ test('leaving the field stops held keyboard spinning before key release', async 
 });
 
 
-test('leaving a refused field stops held repeat from repainting its digit marker', async ({page}) => {
+test('leaving a field whose step is refused at the limit stops held repeat from repainting its digit marker', async ({page}) => {
   const time = new Date('2026-10-27T00:00:00Z');
   await page.clock.install({time});
   await page.clock.pauseAt(time);
@@ -145,15 +145,17 @@ test('leaving a refused field stops held repeat from repainting its digit marker
   await input.fill('1.000');
   await input.evaluate(el => { if (el instanceof HTMLInputElement) el.setSelectionRange(0, 1); });
   await page.keyboard.down('ArrowDown');
-  await expect(input).toHaveValue('0.000');
-  await expect(input).toHaveAttribute('title', /must be greater than 0/);
+  // Qms must be above 0, so the step to 0.000 is not taken.
+  await page.clock.runFor(1000);
+  await expect(input).toHaveValue('1.000');
+  await expect(input).not.toHaveClass(/inp-bad/);
   await expect(row.locator('.num-mark-underline')).toBeVisible();
   await page.getByRole('heading', {name: 'Field appearance catalogue', exact: true}).click();
   await expect(input).not.toBeFocused();
   await expect(row.locator('.num-mark-underline')).toHaveCount(0);
+  // Once the field is left it shows the stored 1 at the field's own two decimals.
   await page.clock.runFor(1000);
-  await expect(input).toHaveValue('0.000');
-  await expect(input).toHaveAttribute('title', /must be greater than 0/);
+  await expect(input).toHaveValue('1.00');
   await expect(row.locator('.num-mark-underline')).toHaveCount(0);
   await page.keyboard.up('ArrowDown');
 });

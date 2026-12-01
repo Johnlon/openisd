@@ -7,6 +7,7 @@
  * Re-sweeps an overlay project only when its own sweep job changes: editing the focused project
  * re-runs this computed, and re-sweeping every other project per spinner step blocked the page.
  */
+import {workingFrequencyRange} from '../logic/plotWindow.js';
 import {computed, type ComputedRef} from 'vue';
 import type {OpenISDProject} from '@openisd/design';
 import type {SimulationEngine} from '@openisd/design/engine';
@@ -39,8 +40,8 @@ export function useCompareOverlays(
         ? (p.box.passiveRadiator.radiator.spec.Xmax_m.value ?? undefined)
         : undefined;
       const P: PlotParams = {
-        fmin: presentationState.sweepRange.min,
-        fmax: presentationState.sweepRange.max,
+        fmin: workingFrequencyRange(presentationState.sweepRange).min,
+        fmax: workingFrequencyRange(presentationState.sweepRange).max,
         splXmaxLimited: p.splGraphIsXmaxLimited.value,
         prXmax,
         portVelocityLimit_m_per_s: p.portVelocityLimit_m_per_s.value,

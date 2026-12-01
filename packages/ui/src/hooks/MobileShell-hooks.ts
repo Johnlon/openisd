@@ -3,8 +3,11 @@
  * destination, plus the manual skin switch and the no-project empty state. One hook, one
  * component (`.claude/rules/ui.md`); every ref/computed/write lives here.
  */
+import {settingsProblems} from '../logic/plotWindow.js';
 import {type Ref, computed, nextTick, onMounted, onUnmounted, provide, ref, watch} from 'vue';
-import type {OpenISDProject} from '@openisd/design';
+import {compareProblemSeverity, type OpenISDProject, type ProjectProblem} from '@openisd/design';
+import {mobileProblemField} from '../logic/problemDestination.js';
+import type {ProjectProblemAction} from '../logic/projectProblemSummary.js';
 import {cycleTraceColor} from '../logic/presentationState.js';
 import {useApp} from '../logic/app.js';
 import {useFeatureUse, useRecentActions} from './telemetryContext.js';
@@ -58,6 +61,9 @@ const PANE_ACTIONS: Record<MobilePane, ActionName> = {
 };
 
 export interface MobileShellApi {
+  problemsOpen: import('vue').Ref<boolean>;
+  projectProblems: import('vue').ComputedRef<readonly ProjectProblemAction[]>;
+  chartView: Ref<{focusWhatIfPortLength(port: string): boolean} | null>;
   storeLabel: string;
   projectOpen: import('vue').ComputedRef<boolean>;
   /** The focused project's title for the top bar; '' with no project open. */
@@ -96,6 +102,7 @@ export interface MobileShellApi {
   about: () => void;
   /** The Info menu's About item text, with the version once known. */
   aboutLabel: import('vue').ComputedRef<string>;
+  bannerVersion: import('vue').ComputedRef<string>;
   pane: import('vue').Ref<MobilePane | null>;
   closePane: () => void;
   goToProject: () => void;
@@ -106,6 +113,9 @@ export interface MobileShellApi {
   viewportTopPx: import('vue').Ref<number>;
   /** A box in a Graph sheet has focus with the keyboard up: the page gives the rows the height. */
   sheetTyping: import('vue').ComputedRef<boolean>;
+  /** The shell's own problems button: hidden behind a pane (which carries its own), and while a sheet box is being typed in
+   *  unless an error or caution has to stay in view; the rows and the keyboard have the screen otherwise. */
+  problemsButtonShown: import('vue').ComputedRef<boolean>;
   /** Set by the Graph page: its Tune or What-if sheet is open. */
   graphSheetOpen: import('vue').Ref<boolean>;
   /** A Graph sheet is open: the banner strip (messages, new version, cloud sync) waits until it closes (QO427). */
@@ -188,16 +198,81 @@ export interface MobileShellApi {
 
 export function useMobileShell(): MobileShellApi {
   const recentActions = useRecentActions();
-  const { appState, presentation: presentationState } = useApp();
+  const { appState, presentation: presentationState, selection } = useApp();
   const { setTraceVisible, focusedProject, focusProject, isModified, openProjects, projectChanged, projectDisplayName, projectHasUnsavedChanges, removeProject, resetProjectToGround } = appState;
   const { setSkinOverride } = presentationState;
   const { designIO, projectRepo, projectBin, appUpdate, appVersion, confirmPort, logging } = useApp();
   const { saveProject, saveAllProjects } = designIO;
-  const { show: about, aboutLabel } = injectSplashModal();
+  const { show: about, aboutLabel, bannerVersion } = injectSplashModal();
   const projectOpen = computed(() => focusedProject() != null);
   const projectTitle = computed(() => { void projectChanged.value; return focusedProject()?.title() ?? ''; });
   const destination = ref<MobileDestination>('box');
   const pane = ref<MobilePane | null>(null);
+  const problemsOpen = ref(false);
+  const chartView = ref<MobileShellApi['chartView']['value']>(null);
+  const projectProblems = computed<readonly ProjectProblemAction[]>(() => {
+    void projectChanged.value;
+    const projectEntries = (focusedProject()?.problems() ?? []).map(problem => ({
+      kind: problem.kind,
+      severity: problem.severity,
+      text: problem.text,
+      title: problem.title,
+      go: () => goToProjectProblem(problem),
+    }));
+    return [...projectEntries, ...settingsProblems(presentationState, appState).map(issue => ({
+      severity: issue.severity,
+      text: issue.message,
+      go: () => { problemsOpen.value = false; presentationState.optionsOpen = true; },
+    }))].sort(compareProblemSeverity);
+  });
+  function goToProjectProblem(problem: ProjectProblem): void {
+    const target = problem.destinations[0];
+    if (!target) return;
+    problemsOpen.value = false;
+    pane.value = null;
+    if (target.area === 'enclosure' && target.field.endsWith('.length_m')
+      && chartView.value?.focusWhatIfPortLength(target.field.split('.')[0] ?? '')) return;
+    if (target.area === 'advanced') pane.value = 'advanced';
+    else if (target.area === 'enclosure' || target.area === 'box') destination.value = 'box';
+    else destination.value = target.area;
+    if (target.area === 'driver' && !target.field.startsWith('project.')) {
+      presentationState.driverProblemField = target.field;
+      selection.editProjectDriver();
+      return;
+    }
+    if (target.area === 'enclosure' && target.field.startsWith('radiator.')) {
+      presentationState.radiatorProblemField = target.field.slice('radiator.'.length);
+      void nextTick(() => document.getElementById('mob-pr-edit')?.click());
+      return;
+    }
+    if (target.area === 'filters' && target.field) {
+      void nextTick(() => {
+        const row = Array.from(document.querySelectorAll<HTMLElement>('[data-filter-id]'))
+          .find(element => element.dataset.filterId === target.field);
+        row?.scrollIntoView({block: 'nearest'});
+        row?.querySelector<HTMLElement>('input:not([type=checkbox])')?.focus();
+      });
+      return;
+    }
+    if (target.area === 'box' && target.field.startsWith('losses.')) {
+      const chamber = target.field.split('.')[1];
+      void nextTick(() => {
+        document.getElementById(chamber === 'front' ? 'mob-box-losses-front' : 'mob-box-losses-rear')?.click();
+        const id = mobileProblemField(target);
+        if (id) void nextTick(() => document.getElementById(id)?.focus());
+      });
+      return;
+    }
+    let focus = target;
+    if (target.area === 'enclosure' && target.field.endsWith('.area_m2')) {
+      const project = focusedProject();
+      const port = project?.box.ventPortsOf(project.box.boxType.value).find(item => item.name === target.field.split('.')[0]);
+      if (port) focus = {area: 'enclosure', field: `${port.name}.${port.vent.shape.value === 'slotted' ? 'width_m' : 'diameter_m'}`};
+    }
+    const id = mobileProblemField(focus);
+    if (id) void nextTick(() => document.getElementById(id)?.focus());
+  }
+
   const featureUse = useFeatureUse();
   watch(destination, d => {
     presentationState.mobileDestination = d;
@@ -459,6 +534,8 @@ export function useMobileShell(): MobileShellApi {
   const keyboardUp = ref(false);
   const sheetBoxFocused = ref(false);
   const sheetTyping = computed(() => keyboardUp.value && sheetBoxFocused.value);
+  const problemsButtonShown = computed(() => pane.value === null
+    && (!sheetTyping.value || projectProblems.value.some(problem => problem.severity !== 'note')));
   const graphSheetOpen = ref(false);
   const bannersHeld = computed(() => destination.value === 'graph' && graphSheetOpen.value);
   // A box's ▲▼ stepper counts as the box: tapping it must not bring the hidden Auto Y / Close bar back
@@ -633,12 +710,13 @@ export function useMobileShell(): MobileShellApi {
   }
 
   return {
+    problemsOpen, projectProblems, chartView,
     projectOpen, projectTitle, destination, fileInput, openImportedFile, openNewProject, switchToDesktop, useAutomaticSkin, skinIsAutomatic,
     menuOpen, toggleMenu, closeMenu, exportProjectsArchive: () => designIO.exportProjectsArchive(), openFromDisk, isModified,
-    saveProject, saveAllProjects, anyUnsaved, updateBannerVisible, reloadForUpdate, dismissUpdateBanner, revertProject, browseDrivers, optionsOpen, openOptions, about, aboutLabel, goToProject,
+    saveProject, saveAllProjects, anyUnsaved, updateBannerVisible, reloadForUpdate, dismissUpdateBanner, revertProject, browseDrivers, optionsOpen, openOptions, about, aboutLabel, bannerVersion, goToProject,
     contentEl, canScrollUp, canScrollDown, updateScrollEdges, username, appVersion: appVersion.label,
     flashMessage: logging.message, dismissFlash: () => logging.flash(''),
-    goToAdvanced, pane, closePane, viewportHeightPx, viewportTopPx, sheetTyping, graphSheetOpen, bannersHeld, pinSpacePx, onContentScroll,
+    goToAdvanced, pane, closePane, viewportHeightPx, viewportTopPx, sheetTyping, problemsButtonShown, graphSheetOpen, bannersHeld, pinSpacePx, onContentScroll,
     projectsPaneOpen, openProjectsPane, closeProjectsPane,
     projectRows, shownProjects, projectsFooter, searchOffered, projectQuery, projectOrder, projectScope, projectOrders, storeLabel: projectRepo.storeLabel, chooseProject,
     openProjectRows, selectOpenProject, closeOpenProject,

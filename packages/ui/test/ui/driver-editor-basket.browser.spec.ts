@@ -9,7 +9,7 @@ async function openDimensions(page: Page): Promise<void> {
   await page.getByRole('button', {name: 'Dimensions', exact: true}).click();
 }
 
-test('Basket Diameter refuses 2380 mm and saves 750 mm with a warning', async ({page}) => {
+test('Basket Diameter stores 2380 mm and saves 750 mm with a warning', async ({page}) => {
   await page.goto('/');
   await openAProject(page);
   await openDimensions(page);
@@ -28,7 +28,8 @@ test('Basket Diameter refuses 2380 mm and saves 750 mm with a warning', async ({
   await ok.click();
 
   await openDimensions(page);
-  await expect(input).toHaveValue('165.00');
+  expect(Number(await input.inputValue())).toBe(2380);
+  await expect(basket.getByRole('button', {name: 'Why this value is flagged'})).toBeVisible();
   await fillAndBlur(input, '750');
   const warning = basket.getByRole('button', {name: 'Why this value is flagged'});
   await warning.click();

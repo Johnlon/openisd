@@ -82,10 +82,8 @@ export function measureFieldLayoutRules(root: Element, minStepperGapPx: number):
     const list = (pick: (f: (typeof group)[number]) => string) => group.map(f => `${f.label}:${pick(f)}`).join(', ');
     if (new Set(group.map(f => f.x)).size > 1) issues.push(`R3 ${key} value left edges differ: ${list(f => String(f.x))}`);
     if (root.matches('.what-if-panel')) {
-      // Only the columns that needed widening carry the fix.
       for (const f of group) {
-        const wide = f.control.closest('.ui-field')?.matches('[data-field="Cms_m_per_N"], [data-field="Rms_kg_per_s"]');
-        const expected = wide ? 102 : 93;
+        const expected = 102;
         if (f.width !== expected) issues.push(`R4 ${key} ${f.label} is ${f.width}px wide, needs ${expected}px`);
         const wrapper = f.control.closest('.num-input-wrap');
         if (wrapper !== null) {
@@ -144,7 +142,7 @@ export function measureFieldLayoutRules(root: Element, minStepperGapPx: number):
  */
 export function measureLabelGaps(root: Element, maxGapPx: number): string[] {
   const doc = root.ownerDocument;
-  /** A box the charts read has a blue dot after its label's text (QO532): the dot, its gap before and the same gap after count as text. */
+  /** A box the charts read has a red dot after its label's text (QO532): the dot, its gap before and the same gap after count as text. */
   const dotRoom = (label: Element): number => {
     const dot = doc.defaultView?.getComputedStyle(label, '::after');
     if (dot === undefined) return 0;

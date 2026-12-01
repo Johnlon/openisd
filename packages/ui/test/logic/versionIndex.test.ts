@@ -91,6 +91,30 @@ describe('the public version number', () => {
   });
 });
 
+describe('a demo version', () => {
+  const R3 = entry('20260301T1200Z', 'release', {version: '7.0.953', latest: true});
+
+  it('is shown instead of the listed number, with the running build\'s day and stamp', () => {
+    const view = describeVersions('v20260301T1200Z', [R3], '7.0.951');
+    expect(view.running).toMatchObject({version: '7.0.951', stamp: '20260301T1200Z'});
+    expect(view.running?.heading).toMatch(/^OpenISD 7\.0\.951 · \d{1,2} Mar 2026$/);
+    expect(aboutMenuLabel(view)).toBe('About OpenISD 7.0.951');
+  });
+
+  it('is shown without the list', () => {
+    expect(describeVersions('v20260301T1200Z', null, '7.0.951').running?.version).toBe('7.0.951');
+  });
+
+  it('is shown on a dev server, which has no stamp', () => {
+    expect(describeVersions('', null, '7.0.951').running).toEqual({version: '7.0.951', heading: 'OpenISD 7.0.951', stamp: ''});
+  });
+
+  it('is carried by the index made at start', async () => {
+    const index = startVersionIndex('v20260301T1200Z', () => Promise.resolve(response([R3])), '7.0.951');
+    expect((await index.view()).running?.version).toBe('7.0.951');
+  });
+});
+
 describe('startVersionIndex', () => {
   it('fetches once at start and describes on demand', async () => {
     const fetchFn = vi.fn(() => Promise.resolve(response([R1, R2])));

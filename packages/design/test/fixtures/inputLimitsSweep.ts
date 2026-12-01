@@ -26,7 +26,7 @@ import type {OpenISDProjectSessionJson} from '../../domain/openisdSchema.js';
 import {WinIsdProjectConverter} from '../../domain/winIsdProjectConverter.js';
 import {DRIVER_SPEC_FIELD_NAMES} from '../../domain/driver/driverSpecFieldName.js';
 import type {NumericDriverSpecFieldName} from '../../domain/driver/driverSpecFieldName.js';
-import {NumberField} from '../../fields/field.js';
+import {NumberEditor, NumberField} from '../../fields/field.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const WPR_DIR = join(here, '..', 'winisd', 'fixtures');
@@ -408,17 +408,12 @@ export function trialsFor(inp: Input): readonly Trial[] {
   });
 }
 
-/** Whether the screen would store the trial: inside the field's band and floor, as
- *  `entryRefusal` (packages/design/fields/entryRefusal.ts) decides, or any finite number for a box
- *  bound `allow-out-of-range`. An empty box is stored where the screen offers a clear. */
+/** Whether the screen can store the trial as typed or as a listed count. */
 export function screenAccepts(inp: Input, trial: Trial): boolean {
   const v = trial.value;
   if (v === null) return inp.clear !== null;
-  if (inp.anyFinite) return Number.isFinite(v);
-  const {min, max} = inp.field.limits;
-  const floor = inp.field.floor;
-  const tooLow = floor === 'positive' && min <= 0 ? v <= 0 : v < (floor === 'non-negative' ? Math.max(0, min) : min);
-  return !tooLow && v <= max;
+  if (!Number.isFinite(v)) return false;
+  return inp.field.editor !== NumberEditor.CountSelect || inp.field.countOptions().some(option => option.value === v);
 }
 
 // ── running a case ──────────────────────────────────────────────────────────────────────────────

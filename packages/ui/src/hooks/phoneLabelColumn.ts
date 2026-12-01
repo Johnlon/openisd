@@ -37,7 +37,7 @@ export function createPhoneLabelColumn(root: HTMLElement, reserved: readonly str
       const style = view.getComputedStyle(label);
       font = style;
       canvas.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`; // the font shorthand reads back empty
-      // A box the charts read has its blue dot after the label's text (QO532): the column holds it too.
+      // A box the charts read has its red dot after the label's text (QO532): the column holds it too.
       const margin = parseFloat(style.marginRight) || 0;
       const dot = label.closest('.ui-field-drives-charts') === null ? 0 : ChartInputs.phoneDotRoomPx(margin);
       widths.push(canvas.measureText(text).width + margin + dot);

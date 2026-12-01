@@ -3,6 +3,7 @@
  * display, the cells its number fields bind, and the writes its selects make. The overlay takes
  * this and never the domain's own port.
  */
+import {NumberField} from '@openisd/design/fields';
 import type {OpenISDProject, Vent} from '@openisd/design';
 import type {ClearableUICell} from '../ui/components/uiFieldBinding.js';
 
@@ -50,7 +51,7 @@ export function portFieldsView(vent: Vent, project: OpenISDProject): PortFieldsV
       if (shape === 'slotted' && vent.shape.value === 'round'
         && vent.width_m.value === null && vent.height_m.value === null) {
         const area = vent.area_m2.value;
-        if (area !== null && area > 0) {
+        if (area !== null && area > 0 && area <= NumberField.VENT_CROSSAREA_M2.limits.max) {
           const {width_m, height_m} = vent.equivalentSlotDimensions_m(area);
           vent.width_m.set(width_m);
           vent.height_m.set(height_m);

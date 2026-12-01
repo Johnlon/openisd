@@ -132,23 +132,26 @@ describe('a system input power a file states is kept as stated, with its mark (Q
   });
 });
 
-describe('a typed drive level is unchanged: below 10 mV is refused, the old value stays (QO953.c21, c26)', () => {
-  it('typing 5 mV into Driver input voltage keeps the old value and says why', () => {
+describe('typed drive levels are stored and diagnosed like loaded levels', () => {
+  it('keeps a typed 5 mV voltage and exposes the working voltage', () => {
     const project = loadProject('sealed');
     project.driveVoltage_V.set(2);
     project.driveVoltage_V.set(0.005);
-    expect(project.driveVoltage_V.value).toBe(2);
-    expect(project.signal.driveVoltageRefusal(0.005)).toContain('is below the 10 mV minimum');
+    expect(project.driveVoltage_V.value).toBe(0.005);
+    expect(project.driveVoltage_V.dq.map(i => i.text).join(' ')).toContain('10 mV');
+    expect(project.signal.sweepVoltage_V).toBe(0.005);
   });
 
-  it('typing a negative voltage or a 0 W power keeps the old value', () => {
+  it('stores negative voltage and zero power as entered and flags both', () => {
     const project = loadProject('sealed');
     project.driveVoltage_V.set(2);
     project.driveVoltage_V.set(-6);
-    expect(project.driveVoltage_V.value).toBe(2);
+    expect(project.driveVoltage_V.value).toBe(-6);
+    expect(project.driveVoltage_V.dq.map(i => i.kind)).toContain('invalid-value');
     project.powerDrive_W.set(3);
     project.powerDrive_W.set(0);
-    expect(project.powerDrive_W.value).toBe(3);
+    expect(project.powerDrive_W.value).toBe(0);
+    expect(project.powerDrive_W.dq.map(i => i.kind)).toContain('invalid-value');
   });
 });
 

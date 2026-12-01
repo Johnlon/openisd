@@ -1,4 +1,4 @@
-import type { Air, DriveLoad, DriverCircuitFieldIssue, DriverError, Engine, Wiring, DriverIssue, EbpSuitability, SealedParams, VentedAlignment, VentedDesign } from '../../engine/index.js';
+import type { Air, ChartResonanceFigures, DriveLoad, DriverCircuitFieldIssue, DriverError, Engine, Wiring, DriverIssue, EbpSuitability, SealedParams, VentedAlignment, VentedDesign } from '../../engine/index.js';
 import { realAppContext } from '../appContext.js';
 import type { AppServices } from '../appContext.js';
 import { ReadableFieldImpl, SetOnlyFieldImpl, absentCell, enteredCell, resolvingField } from '../cell.js';
@@ -265,14 +265,19 @@ export abstract class OpenISDDriver extends OpenISDDevice {
         return feed === null || !(volume_m3 > 0) ? null : this.engine.sealed.resonance({...feed, Vb: volume_m3}).Fsc;
     }
 
+    /** Resonance figures implied by the chart's single-BL circuit, including its Qes and Qts. */
+    chartResonanceFigures(winisdWay: boolean, air = this.context.air()): ChartResonanceFigures | null {
+        const chart = this.engine.driver.chartValues(this.specs.sweepDriverIn(air).values, air, winisdWay);
+        return this.engine.driver.chartResonanceFigures(chart, air);
+    }
+
     /** What the sealed-box engine takes of this driver as the CHART runs it, so the Box tab's Fsc and Qtc are the chart's impedance
      *  peak and Q: the circuit's Mms, Cms, Rms and BL (`chartValues`, which follows "Chart from Fs, Vas, Qms (WinISD's way)" through
      *  `winisdWay`) give Fs, Vas and the Q's, the source resistance and coil heating of `load` fold into Qes, and the drivers
      *  scale Vas. The stated Fs, Vas and Qts (`#sealedFeed`) while the chart's figures cannot be formed; null while those are not
      *  stated either. `air` is the project's. */
     chartSealedFeed(load: DriveLoad, losses: SealedBoxLosses, air: Air, winisdWay: boolean): Omit<SealedParams, 'Vb'> | null {
-        const chart = this.engine.driver.chartValues(this.specs.sweepDriverIn(air).values, air, winisdWay);
-        const figures = this.engine.driver.chartResonanceFigures(chart, air);
+        const figures = this.chartResonanceFigures(winisdWay, air);
         if (figures === null) return this.#sealedFeed(load, losses);
         const Qts = this.engine.driver.heatedSourceLoadedQts(
             figures.Qms, figures.Qes, figures.Re_ohm, load.Rs_ohm, load.alfaVC_per_K, load.vcTempRise_K, figures.Qts);
@@ -333,7 +338,7 @@ export abstract class OpenISDDriver extends OpenISDDevice {
                 case 'inconsistent-inputs':
                     return [{
                         subject: this.engine.issues.plainNames(issue.target),
-                        text: `stated as ${displayed(issue.target, issue.actual)}, the others imply ${displayed(issue.target, issue.expected)}, ${this.engine.issues.percentApart(issue.expected, issue.actual)} apart`,
+                        text: `${this.specs.solverParams()[issue.target].entered ? 'stated' : 'calculated'} as ${displayed(issue.target, issue.actual)}, the others imply ${displayed(issue.target, issue.expected)}, ${this.engine.issues.percentApart(issue.expected, issue.actual)} apart`,
                     }];
                 case 'missing-dependencies':
                 case 'approximate-charts':
@@ -467,6 +472,15 @@ export abstract class OpenISDDriver extends OpenISDDevice {
         return new ReadableFieldImpl<string | null>(() => {
             const v = this.record.value.series?.value ?? null;
             return v === null ? absentCell<string>('series') : enteredCell<string | null>('series', v);
+        });
+    }
+
+    /** The nominal size the maker prints, in cm, or null where none is printed. Read for the library's size search and
+     *  its list; never a simulated quantity. */
+    get nominalSize_cm(): Readable<number | null> {
+        return new ReadableFieldImpl<number | null>(() => {
+            const v = this.record.value.nominal_size_cm?.value ?? null;
+            return v === null ? absentCell<number>('nominal_size_cm') : enteredCell<number | null>('nominal_size_cm', v);
         });
     }
 

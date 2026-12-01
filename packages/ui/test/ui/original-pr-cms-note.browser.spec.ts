@@ -1,10 +1,11 @@
 /**
- * The P173 uses its catalogue Cms and Mms. The consistency check accounts for the precision of Vas and Fs.
- * An inconsistent Vas edit places a warning on Vas and Cms. Chart inputs retain their size and show a blue dot.
+ * A passive radiator picked from the library keeps its stated Cms and Mms; the consistency check accounts for the
+ * precision of Vas and Fs. An inconsistent Vas edit places a warning on Vas and Cms. Its chart-input boxes keep
+ * their size and type and show a red dot.
  */
 import {expect, openTab, test} from '../fixtures.js';
 import {boxLooks, boxesChangedByAccent, drawnDots} from '../fixtures/engineDot.js';
-import {ChartInputs} from '@openisd/design/fields';
+import {ChartInputs, ToggleField} from '@openisd/design/fields';
 
 test('P173 keeps its stated Cms; a typed Vas that disagrees marks Vas and Cms in plain names; the four chart boxes are accented', async ({appPage: page}) => {
   await page.locator('.tb-btn[title*="New project"]').click();
@@ -53,4 +54,9 @@ test('P173 keeps its stated Cms; a typed Vas that disagrees marks Vas and Cms in
   const looks = await boxLooks(page.locator('.pr-controls .ui-field input'));
   expect(looks.filter(l => l.accented)).toHaveLength(4);
   expect(boxesChangedByAccent(looks)).toEqual([]);
+
+  await openTab(page, 'Advanced');
+  await page.getByLabel(ToggleField.ADV_WINISDCHARTFROMFSVASQMS.label).check();
+  await openTab(page, 'Passive Radiator');
+  await expect.poll(async () => (await drawnDots(page, '.pr-controls')).map(d => d.label).sort()).toEqual(['Fpr', 'Qms', 'Sd', 'Vas']);
 });

@@ -1,6 +1,6 @@
 import type {FeatureUse} from '../logic/telemetry/featureUse.js';
 import {computed, type ComputedRef, ref, type Ref} from 'vue';
-import type {OpenISDProject, SealedBoxLosses} from '@openisd/design';
+import type {OpenISDProject} from '@openisd/design';
 import {WinisdDeviation} from '@openisd/design/fields';
 import type {DriverEngine, EbpSuitability, SealedAlignmentOption, SealedEngine} from '@openisd/design/engine';
 
@@ -59,9 +59,7 @@ export class SealedAlignmentEditor implements SealedAlignmentEditorAPI {
     // resistance and box losses.
     this.qtc = computed(() => {
       void changed.value;
-      const p = project.value;
-      const volume = this.volume_m3.value;
-      return volume == null ? null : p.driver.sealedQtc(volume, p.driveLoad, this.#losses());
+      return project.value.box.sealed.alignmentQtc(this.volume_m3.value);
     });
     this.selectedOption = computed(() => this.qtc.value == null ? null : sealed.closestAlignment(this.qtc.value));
     this.ebp = computed(() => {
@@ -79,12 +77,6 @@ export class SealedAlignmentEditor implements SealedAlignmentEditorAPI {
     });
   }
 
-  /** The project's box losses for the closed box. */
-  #losses(): SealedBoxLosses {
-    const losses = this.project.value.box.sealed.losses;
-    return {Ql: losses.Ql.value, Qa: losses.Qa.value};
-  }
-
   openEditor(): void {
     this.featureUse.feature('alignment');
     this.volume_m3.value = this.project.value.box.sealed.volume_m3.value;
@@ -93,16 +85,14 @@ export class SealedAlignmentEditor implements SealedAlignmentEditorAPI {
 
   selectQtc(targetQtc: number): void {
     const p = this.project.value;
-    const winisdPicker = p.winisdSealedPicker.value;
-    const volume = p.driver.sealedPickerVolume(targetQtc, p.driveLoad, this.#losses(), winisdPicker);
-    this.volume_m3.value = volume;
+    this.volume_m3.value = p.box.sealed.alignmentVolume(targetQtc, p.winisdSealedPicker.value);
   }
 
   /** The accepted volume is kept as the box's entered volume, picked or typed: Qtc is then calculated, and a
    *  driver edit leaves the volume alone, as in WinISD (QO274). */
   accept(): void {
     const v = this.volume_m3.value;
-    if (v != null && v > 0) this.project.value.box.sealed.volume_m3.set(v);
+    if (v !== null) this.project.value.box.sealed.volume_m3.set(v);
     this.open.value = false;
   }
 

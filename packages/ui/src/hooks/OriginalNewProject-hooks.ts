@@ -1,7 +1,7 @@
 import { computed, type ComputedRef, ref, type Ref, shallowRef, triggerRef, watch } from 'vue';
 // Type-only: the store constructs projects (`newProject()`) and owns the engine instance; this
 // hook only names their shapes, so neither import is a layering edge (QO80).
-import { type OpenISDDriver, type OpenISDProject, OpenISDPassiveRadiatorStandalone, defaultProjectName, startingChambersOf, takesChamberTunings, WizardPlan, WizardStep } from '@openisd/design';
+import { CompatSwitch, type OpenISDDriver, type OpenISDProject, OpenISDPassiveRadiatorStandalone, defaultProjectName, startingChambersOf, takesChamberTunings, WizardPlan, WizardStep } from '@openisd/design';
 import type { BundledPassiveRadiatorRepo, MyPassiveRadiatorRepo } from '@openisd/persistence';
 import { type BoxType, type DriveLoad, type EbpSuitability, type EnvironmentEngine, FixedAir, type PrEngine, type SealedEngine, type VentedAlignment, type VentedEngine } from '@openisd/design/engine';
 import {DEFAULT_ALFAVC_PER_K, DEFAULT_NEW_PROJECT_QA, DEFAULT_NEW_PROJECT_VENTED_QL, DEFAULT_SEALED_QTC, DEFAULT_SEALED_VOLUME_L, DEFAULT_SOURCE_RESISTANCE_OHM, DEFAULT_VC_TEMP_RISE_K, DEFAULT_VENTED_ALIGNMENT, NumberField, SEALED_ALIGNMENT_OPTIONS, VENTED_ALIGNMENT_OPTIONS, type SelectorOption} from '@openisd/design/fields';
@@ -321,17 +321,18 @@ export function useOgNewProject(deps?: OriginalNewProjectDeps): OriginalNewProje
     alfaVC_per_K: DEFAULT_ALFAVC_PER_K, vcTempRise_K: DEFAULT_VC_TEMP_RISE_K,
   });
 
-  const qtc = computed(() => {
+  const newProjectAir = () => new FixedAir(eng.environment.solve(eng.environment.defaults()).values);
+  const sealedFeed = (driver: OpenISDDriver) => driver.chartSealedFeed(newProjectLoad(), NEW_PROJECT_SEALED_LOSSES,
+    newProjectAir(), CompatSwitch.CHART_FROM_FS_VAS_QMS.winisdValue);
+  const sealedResonance = computed(() => {
     const driver = selectedDriver.value;
-    if (!driver) return null;
-    return driver.sealedQtc(sealedVolume_m3.value, newProjectLoad(), NEW_PROJECT_SEALED_LOSSES);
+    const Vb = sealedVolume_m3.value;
+    const feed = driver === null ? null : sealedFeed(driver);
+    return feed === null || !(Vb > 0) ? null : eng.sealed.resonance({...feed, Vb});
   });
 
-  const sealedFsc_hz = computed(() => {
-    const driver = selectedDriver.value;
-    if (!driver) return null;
-    return driver.sealedFsc(sealedVolume_m3.value, newProjectLoad(), NEW_PROJECT_SEALED_LOSSES);
-  });
+  const qtc = computed(() => sealedResonance.value?.Qtc ?? null);
+  const sealedFsc_hz = computed(() => sealedResonance.value?.Fsc ?? null);
 
   const selectedSealedAlignment = computed(() => {
     return qtc.value != null ? eng.sealed.closestAlignment(qtc.value) : null;
@@ -345,8 +346,10 @@ export function useOgNewProject(deps?: OriginalNewProjectDeps): OriginalNewProje
   /** Re-derive the sealed volume from the current driver and target Qtc; a driver without
    *  Qts/Vas leaves the previous volume standing. */
   function recomputeSealedVolume(driver: OpenISDDriver, target: number): void {
-    const winisdPicker = winisdSealedPicker();
-    const calculated_m3 = driver.sealedPickerVolume(target, newProjectLoad(), NEW_PROJECT_SEALED_LOSSES, winisdPicker);
+    const feed = sealedFeed(driver);
+    const calculated_m3 = winisdSealedPicker()
+      ? driver.sealedPickerVolume(target, newProjectLoad(), NEW_PROJECT_SEALED_LOSSES, true)
+      : feed === null ? null : eng.sealed.volumeForLossyQtc(feed, target);
     // The engine's volume as it gives it, as the Box tab's picker stores it; the volume field rounds only what it shows (T902).
     if (calculated_m3 != null) sealedVolume_m3.value = calculated_m3;
   }
@@ -434,7 +437,7 @@ export function useOgNewProject(deps?: OriginalNewProjectDeps): OriginalNewProje
   /** Calculates what the copy's stated figures give, in the app's air (a radiator's figures do
    *  not depend on the project's own, which does not exist yet). */
   function resolveCopy(pr: OpenISDPassiveRadiatorStandalone): void {
-    pr.resolve(eng.pr, new FixedAir(eng.environment.solve(eng.environment.defaults()).values));
+    pr.resolve(eng.pr, newProjectAir());
   }
 
   /** The wizard edits its radiator, so it never holds the repo's cached instance: a box emptied

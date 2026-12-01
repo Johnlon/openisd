@@ -1,11 +1,11 @@
-import {expect, openAProject, test} from '../fixtures.js';
+import {expect, openAProject, setFocusedBoxType, test} from '../fixtures.js';
 import type {Locator, Page} from '@playwright/test';
-import {fillAndBlur} from '../fixtures/numField.js';
+import {fillAndBlur, pasteNumber} from '../fixtures/numField.js';
 
 /**
  * NumInput.vue (shared by both skins) as the Original shell drives it: the display precision is
  * screen formatting only (the model keeps full precision), a spinner step never gains decimal
- * places, and an invalid entry is flagged while typing and never reaches the model.
+ * places, and an invalid number goes into the model and is flagged while typing.
  */
 
 /** The Box volume as the field shows it in cm³ (the unit label clicked round from L), then back to L. */
@@ -158,89 +158,59 @@ test.describe('NumInput', () => {
     expect(checked, 'class-level sweep visited too few spinners — selector likely drifted').toBeGreaterThan(12);
   });
 
-  test('negative or out-of-range entry is rejected, flagged or clamped, per the field contract', async ({ page }) => {
-    // 1. NumInput (registry-bound): typing a negative into Box Volume must flag it and NOT
-    //    reach the model. Ruling "b": leaving the box keeps the refused entry
-    //    and its flag; Esc puts the stored value back.
-    await page.locator('.project-nav li', { hasText: 'Box' }).click();
-    const vb = page.locator('.tab-section.active .field', { hasText: 'Volume' }).locator('input').first();
+  test('out-of-range values are kept and flagged in the Box, Advanced and What-if fields', async ({page}) => {
+    await setFocusedBoxType(page, 'sealed');
+    const vb = page.locator('.tab-section.active .field', {hasText: 'Volume'}).locator('input').first();
     const before = await vb.inputValue();
     const goodReadouts = await otherBoxReadouts(page);
-    expect(goodReadouts.length, 'the Box tab shows readouts beside Volume').toBeGreaterThan(0);
-    await vb.fill('-5');
-    await expect(vb).toHaveClass(/inp-bad/); // rejected, red-flagged
-    await vb.blur();
-    await expect(vb).toHaveValue('-5');      // the refused entry stays, still flagged
+    expect(goodReadouts.length).toBeGreaterThan(0);
+    await pasteNumber(vb, '-5');
     await expect(vb).toHaveClass(/inp-bad/);
-    expect(await otherBoxReadouts(page)).toEqual(goodReadouts);  // the calculated readouts never took the negative
-    await vb.focus();
-    await vb.press('Escape');
-    await expect(vb).toHaveValue(before);
-    // 2. Relative humidity outside 0-100 % is impossible, so it is refused like every box (QO953.c14,
-    //    18 Nov 2026: refuse impossible, warn odd; replaces the
-    //    2026-09-17 flag-and-keep contract): the box goes red with the refusal as its note, and
-    //    the previous humidity stays in the sums (sound velocity and air density do not move).
-    await page.locator('.project-nav li', { hasText: 'Advanced' }).click();
-    const rh = page.locator('.tab-section.active .field', { hasText: 'Relative humidity' }).locator('input');
-    const rhMark = page.locator('.tab-section.active .ui-field', { hasText: 'Relative humidity' }).locator('.ui-field-dq-btn');
-    const airVel = page.locator('.tab-section.active .field', { hasText: 'Sound velocity' }).locator('input');
-    const airRho = page.locator('.tab-section.active .field', { hasText: 'Air density' }).locator('input');
+    await vb.blur();
+    await expect(vb).toHaveValue('-5');
+    await expect(vb).toHaveClass(/inp-bad/);
+    await expect.poll(() => otherBoxReadouts(page)).not.toEqual(goodReadouts);
+    await fillAndBlur(vb, before);
+
+    await page.locator('.project-nav li', {hasText: /^Advanced$/}).click();
+    const rh = page.locator('.tab-section.active .field', {hasText: 'Relative humidity'}).locator('input');
+    const mark = page.locator('.tab-section.active .ui-field', {hasText: 'Relative humidity'}).locator('.ui-field-dq-btn');
     const rhBefore = await rh.inputValue();
-    const airBefore = [await airVel.inputValue(), await airRho.inputValue()];
-    await rh.fill('-20');
-    await rh.blur();
-    await expect(rh).toHaveClass(/inp-bad/);           // refused, red
-    await expect(rhMark).toHaveAttribute('title', 'Relative humidity is below its minimum — enter a value between 0.00 and 100.00 %.');
-    expect([await airVel.inputValue(), await airRho.inputValue()]).toEqual(airBefore);
-    await rh.fill('250');
-    await rh.blur();
-    await expect(rh).toHaveClass(/inp-bad/);           // ceiling too, not just the floor
-    await expect(rhMark).toHaveAttribute('title', 'Relative humidity is above its maximum — enter a value between 0.00 and 100.00 %.');
-    expect([await airVel.inputValue(), await airRho.inputValue()]).toEqual(airBefore);
-    await rh.focus();
-    await rh.press('Escape');
-    await expect(rh).toHaveValue(rhBefore);
-    // 3. What-if panel (NumInput since T222): Fs typed negative is refused and red-flagged, as in every field.
-    await page.locator('.project-nav li', { hasText: 'Driver' }).click();
+    for (const [value, issue] of [['-20', 'minimum'], ['250', 'maximum']] as const) {
+      await fillAndBlur(rh, value);
+      await expect(rh).toHaveValue(value);
+      await expect(rh).toHaveClass(/inp-bad/);
+      await expect(mark).toHaveAttribute('title', new RegExp(`Relative humidity is .* its ${issue}`));
+    }
+    await fillAndBlur(rh, rhBefore);
+
+    await page.locator('.project-nav li', {hasText: /^Driver$/}).click();
     await page.locator('.save-rail .what-if-btn').click();
-    const fs = page.locator('.what-if-panel .what-if-fld', { hasText: 'Fs' }).first().locator('input');
-    await fs.fill('-40');
+    const fs = page.locator('.what-if-panel .what-if-fld', {hasText: 'Fs'}).first().locator('input');
+    await pasteNumber(fs, '-40');
     await fs.press('Enter');
-    await expect(fs).toHaveClass(/inp-bad/); // refused and flagged like every NumInput; Esc restores
+    await expect(fs).toHaveValue('-40');
+    await expect(fs).toHaveClass(/inp-bad/);
     await page.locator('.what-if-panel .close-btn').click();
   });
 
-  test('an out-of-range value typed character-by-character goes red before blur', async ({ page }) => {
-    await page.locator('.project-nav li', { hasText: 'Box' }).click();
-
-    const vb = page.locator('.tab-section.active .field', { hasText: 'Volume' }).locator('input').first();
+  test('a positive out-of-range value goes red before blur and stays in the model', async ({page}) => {
+    await setFocusedBoxType(page, 'sealed');
+    const vb = page.locator('.tab-section.active .field', {hasText: 'Volume'}).locator('input').first();
     const before = await vb.inputValue();
     const goodReadouts = await otherBoxReadouts(page);
-    expect(goodReadouts.length, 'the Box tab shows readouts beside Volume').toBeGreaterThan(0);
+    expect(goodReadouts.length).toBeGreaterThan(0);
     await vb.click();
     await vb.press('Control+a');
-
-    // ONE keystroke. A lone '-' is not a number, which is the
-    // exact moment the field became un-numeric — it must say so, and it must NOT be mistaken for
-    // the field having been emptied (which would clear the model out from under the charts).
-    await vb.pressSequentially('-');
+    await vb.pressSequentially('999999');
+    await expect(vb).toHaveValue('999999');
+    await expect(vb).toBeFocused();
     await expect(vb).toHaveClass(/inp-bad/);
-    await expect(vb).toBeFocused();
-    expect(await otherBoxReadouts(page)).toEqual(goodReadouts);
-
-    // Typed, not filled: pressSequentially fires the keydowns that put NumInput on its raw-echo
-    // path, which is the path `fill()` never exercises.
-    await vb.pressSequentially('5');
-    await expect(vb).toHaveValue('-5');                 // the keystrokes are echoed, caret intact
-    await expect(vb).toHaveClass(/inp-bad/);            // red WHILE the caret is still in the field
-    await expect(vb).toBeFocused();
-    expect(await otherBoxReadouts(page)).toEqual(goodReadouts);  // ...and the bad value never reached the calculated readouts
-
+    await expect.poll(() => otherBoxReadouts(page)).not.toEqual(goodReadouts);
     await vb.blur();
-    await expect(vb).toHaveValue('-5');                 // ruling "b": leaving keeps the refused entry
+    await expect(vb).toHaveValue('999999');
     await expect(vb).toHaveClass(/inp-bad/);
-    await vb.focus();
-    await vb.press('Escape');                           // Esc restores the last good value
+    await fillAndBlur(vb, before);
     await expect(vb).toHaveValue(before);
     await expect(vb).not.toHaveClass(/inp-bad/);
   });

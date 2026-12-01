@@ -21,6 +21,7 @@ useEscToClose(() => true, () => emit('close'));
     <div class="mob-dlg-body"><slot /></div>
     <div class="mob-dlg-footer">
       <slot name="footer">
+        <slot name="footer-leading" />
         <button type="button" class="mob-dlg-ok" @click="emit('close')">Close</button>
       </slot>
     </div>

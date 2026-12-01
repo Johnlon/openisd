@@ -8,6 +8,7 @@ import type { Calculatable, Calculated, Clearable, Entered, Precise, Readable, S
 import type { AirIssue, EnvironmentIssue } from '../../engine/index.js';
 import { airOf } from './projectAir.js';
 import { DEFAULT_SOURCE_RESISTANCE_OHM } from '../../fields/defaults.js';
+import {NumberField} from '../../fields/field.js';
 import type { OpenISDProjectJson, OpenISDProjectSessionJson } from '../openisdSchema.js';
 import type { Box } from '../box/box.js';
 import type { FrequencyGrid } from '../box/frequencyGrid.js';
@@ -27,7 +28,8 @@ import { storedTextOf, owprTextOf, parseOwprSession, parseOwprSessionRepairing, 
 import type { FieldPath } from '../schemaRepair.js';
 import { boxParamsIssuesOf, maxCurvesOf, sweepOf, sweepPlanOf, ventAchievedFbOf, ventMaxReachableFbOf } from './projectSweep.js';
 import type { ProjectSweepSource, SweepPlan } from './projectSweep.js';
-import { ProjectContext } from '../driver/driverContext.js';
+import { ProjectContext, type WhatIfReference } from '../driver/driverContext.js';
+import {numericProjectProblems, projectProblemsOf, type ProjectProblem} from './projectProblems.js';
 
 import { withNullEmbeddedDriverId } from './nullDriverId.js';
 import type { ProjectIssues } from './projectIssues.js';
@@ -89,7 +91,10 @@ export class OpenISDProject {
     #edited: OpenISDProjectJson | null = null;
 
     /** The transient tuning session. It is never promoted or serialized. */
-    #whatif: OpenISDProjectJson | null = null;
+    #whatif: {
+        record: OpenISDProjectJson;
+        reference?: NonNullable<Parameters<WhatIfReference>[0]>;
+    } | null = null;
 
     readonly #listeners = new ProjectListeners();
 
@@ -112,6 +117,19 @@ export class OpenISDProject {
         this.#resolve();
     }
 
+    /** Editing the same What-if input again changes it from the same starting parts.
+     *  The sweep always uses the current record, including an unusable entered value. */
+    #referenceForWhatIf(edit: Parameters<WhatIfReference>[0]): ReturnType<WhatIfReference> {
+        const session = this.#whatif;
+        if (session === null) return undefined;
+        if (edit === null) {
+            delete session.reference;
+            return undefined;
+        }
+        if (session.reference?.field !== edit.field) session.reference = edit;
+        return session.reference.shown;
+    }
+
     /** A window onto a driver embedded in `root`'s whole record — `get driver()` below is
      *  `#driverOver(this.#root())`; `#resolve()` calls it with a DIRECT (non-notifying) root of
      *  its own instead. One construction, parameterised by which lens backs it. */
@@ -119,7 +137,7 @@ export class OpenISDProject {
         return OpenISDDriverEmbedded.wrap(
             focus(focus(root, 'driverEmbedding'), 'device'),
             this.#engine,
-            ProjectContext.of(() => this.#airOver(root), () => this.isWhatIfActive()),
+            ProjectContext.of(() => this.#airOver(root), () => this.isWhatIfActive(), edit => this.#referenceForWhatIf(edit)),
             () => this.#issues.driver,
             () => this.#appContext.newId(),
             () => root.value.driverEmbedding.VCCon,
@@ -530,7 +548,7 @@ export class OpenISDProject {
         const coloured = (json: OpenISDProjectJson): OpenISDProjectJson => ({...json, charts: {...json.charts, traceColor: color}});
         this.#saved = coloured(this.#saved);
         if (this.#edited) this.#edited = coloured(this.#edited);
-        if (this.#whatif) this.#whatif = coloured(this.#whatif);
+        if (this.#whatif) this.#whatif.record = coloured(this.#whatif.record);
         this.#notify();
     }
 
@@ -632,7 +650,7 @@ export class OpenISDProject {
 
     /** The record every live project read goes to. */
     #current(): OpenISDProjectJson {
-        return this.#whatif ?? this.#committed();
+        return this.#whatif?.record ?? this.#committed();
     }
 
     /** Enter the edited state if not already in it, and answer the record a write must build on. */
@@ -649,8 +667,8 @@ export class OpenISDProject {
      *  write performs anyway. */
     #slot<K extends keyof OpenISDProjectJson>(key: K): SimpleField<OpenISDProjectJson[K]> {
         return simpleField(() => this.#current()[key], (value) => {
-            const base = this.#whatif ?? this.#ensureEditing();
-            if (this.#whatif) this.#whatif = {...base, [key]: value};
+            const base = this.#whatif?.record ?? this.#ensureEditing();
+            if (this.#whatif) this.#whatif.record = {...base, [key]: value};
             else this.#edited = this.#stampModified(base, {...base, [key]: value});
             this.#resolve();
             this.#notify();
@@ -677,7 +695,7 @@ export class OpenISDProject {
      *  here that whole object is the entire project record. */
     #root(): SimpleField<OpenISDProjectJson> {
         return simpleField(() => this.#current(), (json) => {
-            if (this.#whatif) this.#whatif = json;
+            if (this.#whatif) this.#whatif.record = json;
             else this.#edited = this.#stampModified(this.#ensureEditing(), json);
             this.#resolve();
             this.#notify();
@@ -699,9 +717,9 @@ export class OpenISDProject {
     /** The current layer, read and written directly: no promotion to `#edited`, no notify. */
     #directRoot(): SimpleField<OpenISDProjectJson> {
         return simpleField<OpenISDProjectJson>(
-            () => this.#whatif ?? this.#edited ?? this.#saved,
+            () => this.#whatif?.record ?? this.#edited ?? this.#saved,
             (json) => {
-                if (this.#whatif) this.#whatif = json;
+                if (this.#whatif) this.#whatif.record = json;
                 else if (this.#edited) this.#edited = json;
                 else this.#saved = json;
             });
@@ -825,7 +843,7 @@ export class OpenISDProject {
 
     /**
      * The drive voltage each driver gets — the `eg` every sweep runs at. Never absent: an empty slot reads
-     * the default as calculated, and it is never below 10 mV. Entering it needs no Re.
+     * the default as calculated. Entering it needs no Re.
      * `.clear()` empties the
      * pair; the resolve then fills it back from its defaults.
      */
@@ -833,8 +851,7 @@ export class OpenISDProject {
         return this.#signalOver(this.#root()).driveVoltage_V;
     }
 
-    /** The Signal tab's drive level window: what a typed drive level is refused for, and the
-     *  smallest power the System input power box takes. Built fresh on every access. */
+    /** The Signal tab's drive level, working voltage and power range. Built fresh on every access. */
     get signal(): ProjectSignal {
         return this.#signalOver(this.#root());
     }
@@ -950,6 +967,8 @@ export class OpenISDProject {
             coilAlfaVC_per_K: this.driveLoad.alfaVC_per_K,
             sweepN: this.sweepN,
             driveVoltage_V: this.#signalOver(root).sweepVoltage_V,
+            signalNotes: this.#signalOver(root).sweepNotes,
+            numericNotes: () => numericProjectProblems(this).map(problem => problem.text),
             air: this.#airOver(root),
             airIssues: this.#airRangeIssues(root),
             engine: this.#engine,
@@ -972,6 +991,30 @@ export class OpenISDProject {
      *  project itself needs to sweep (its box volume, its drive voltage) is not yet stated. */
     sweep(P: FrequencyGrid): SweepSolveResult {
         return sweepOf(this.#sweepSource(), P);
+    }
+
+    /** Simulate the radiator at this signal and filter setting, including each suggested count. */
+    passiveRadiatorExcursionAdvice(): {readonly text: string; readonly warning: boolean} | null {
+        if (this.box.boxType.value !== 'box-passive-radiator') return null;
+        const radiator = this.box.passiveRadiator;
+        const xmax = radiator.radiator.spec.Xmax_m.value;
+        const power = this.powerDrive_W.value;
+        if (xmax === null || power === null || !Number.isFinite(power) || !(power > 0)) return null;
+        const count = radiator.count.value;
+        const assessment = this.#engine.pr.assessExcursion(count, xmax, NumberField.PR_NUM.limits.max, n => {
+            const candidate = OpenISDProject.wrapWithIdentity(structuredClone(this.#root().value), this.#uuid, this.#engine, this.#appContext);
+            candidate.box.passiveRadiator.count.set(n);
+            const result = candidate.sweep({fmin: 10, fmax: 20000, N: 400});
+            if (result.values === null || result.issues.some(issue => issue.kind === 'approximate-charts')) return null;
+            return {frequency_hz: result.values.fs, excursion_mm: result.values.excPR};
+        });
+        return assessment === null ? null : {text: this.#engine.pr.excursionAdvice(assessment, power, count),
+            warning: assessment.kind === 'exceeded'};
+    }
+
+    /** Input data-quality problems across the active project. */
+    problems(): readonly ProjectProblem[] {
+        return projectProblemsOf(this, this.#engine.issues, this.#engine.filters);
     }
 
     /** The excursion- and power-limited maximum SPL curves. Reports on the same terms as `sweep`,
@@ -1052,8 +1095,8 @@ export class OpenISDProject {
     /** Start a transient what-if session from the current committed design. */
     beginWhatIf(): void {
         if (this.#whatif) return;
-        this.#whatif = structuredClone(this.#committed());
-        // The What-if boxes carry no disagreement mark (QO535): the layer's issues are rebuilt as it opens, not at the first edit.
+        this.#whatif = {record: structuredClone(this.#committed())};
+        // Rebuild the layer's field diagnostics as it opens.
         this.#resolve();
         this.#notify();
     }
@@ -1082,7 +1125,7 @@ export class OpenISDProject {
      *  when one is open but untouched. */
     hasWhatIfChanges(): boolean {
         const whatIf = this.#whatif;
-        return whatIf !== null && stringifyWithOverflow(whatIf, {}) !== stringifyWithOverflow(this.#committed(), {});
+        return whatIf !== null && stringifyWithOverflow(whatIf.record, {}) !== stringifyWithOverflow(this.#committed(), {});
     }
 
     /** Keep the What-if layer: its values become ordinary unsaved edits of the design and the
@@ -1091,7 +1134,7 @@ export class OpenISDProject {
         const whatIf = this.#whatif;
         if (!whatIf) return;
         this.#whatif = null;
-        this.#edited = this.#stampModified(this.#committed(), whatIf);
+        this.#edited = this.#stampModified(this.#committed(), whatIf.record);
         this.#resolve();
         this.#notify();
     }
@@ -1111,7 +1154,7 @@ export class OpenISDProject {
      *  layer's CONTENT changes (a fresh clone), so `#issues` is rebuilt the same way. */
     resetWhatIf(): void {
         if (!this.#whatif) return;
-        this.#whatif = structuredClone(this.#committed());
+        this.#whatif = {record: structuredClone(this.#committed())};
         this.#resolve();
         this.#notify();
     }

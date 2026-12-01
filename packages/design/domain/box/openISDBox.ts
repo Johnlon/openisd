@@ -1,6 +1,6 @@
 import {type Engine} from '../../engine/index.js';
 import type { Air, BoxType, DqIssue, DriveLoad, SealedParams, VentedAlignment } from '../../engine/index.js';
-import { CalculatedFieldImpl, DerivableFieldImpl, DualWriteFieldImpl, absentCell, enteredCell, calculatedCell, defaultedField, entryField, focus, nullableField, pairedField, settlingNullableField, simpleField } from '../cell.js';
+import { CalculatedFieldImpl, DerivableFieldImpl, DualWriteFieldImpl, absentCell, enteredCell, calculatedCell, defaultedField, entryField, focus, pairedField, simpleField } from '../cell.js';
 import type { Clearable, Entered, Precise, Readable, SimpleField, Writable } from '../cell.js';
 import type { SealedLosses } from '../losses.js';
 import { WINISD_BOX_LOSSES } from '../boxDefaults.js';
@@ -24,6 +24,7 @@ import type { PassiveRadiatorBox } from './passiveRadiatorBox.js';
 import type { SealedBox } from './sealedBox.js';
 import { SealedLossesWindow } from './sealedLossesWindow.js';
 import { STARTING_ABC_INTRA_VENT_LENGTH_M, STARTING_SHARED_VOLUME_M3, startingChambersOf } from './startingChambers.js';
+import {volumeField} from './volumeEntry.js';
 import { VentWindow, type VentStart } from './ventWindow.js';
 import type { VentedBox } from './ventedBox.js';
 import { VentedChamberWindow } from './ventedChamberWindow.js';
@@ -78,9 +79,9 @@ function startSlotWidth(driverDd_m: number | null): number {
 /** Fill the geometry pair a vent's `shape` uses, where unset. */
 function startVentGeometry(vent: Vent, driverDd_m: number | null, roundDiameter_m: number = STARTING.ventDiameter_m): void {
     if (vent.shape.value === 'slotted') {
-        if ((vent.width_m.value ?? 0) <= 0) vent.width_m.set(startSlotWidth(driverDd_m));
-        if ((vent.height_m.value ?? 0) <= 0) vent.height_m.set(STARTING.ventSlotHeight_m);
-    } else if ((vent.diameter_m.value ?? 0) <= 0) {
+        if (vent.width_m.value === null) vent.width_m.set(startSlotWidth(driverDd_m));
+        if (vent.height_m.value === null) vent.height_m.set(STARTING.ventSlotHeight_m);
+    } else if (vent.diameter_m.value === null) {
         vent.diameter_m.set(roundDiameter_m);
     }
 }
@@ -105,10 +106,10 @@ function startVentGeometry(vent: Vent, driverDd_m: number | null, roundDiameter_
  * The box reaches the driver through its PUBLIC surface (`project.driver.Fs_hz.value`), never
  * through the record — the privacy rule holds inside the module too.
  */
-/** A volume a box can be built with: entered and above 0. Blank, or the 0 an unused box type's
+/** A volume already stated. Blank, or the 0 an unused box type's
  *  record holds, is not — `applyStartingValues` fills those. */
-function isStated(volume_m3: number | null): volume_m3 is number {
-    return volume_m3 !== null && volume_m3 > 0;
+function isStated(volume_m3: number | null, zeroVolumeEntered?: true): boolean {
+    return volume_m3 !== null && (volume_m3 !== 0 || zeroVolumeEntered === true);
 }
 
 /** The Box losses popup of a two-chamber box: one set per chamber, as WinISD gives each chamber
@@ -168,6 +169,7 @@ export class OpenISDBox implements Box {
 
     /** The driver this box loads, read through its PUBLIC field surface — never its record. A
      *  chamber's resonance depends on the driver, and this is the only thing the box needs it for. */
+    readonly #record: SimpleField<OpenISDBoxJson>;
     readonly #driver: OpenISDDriverEmbedded;
     /** The one calculation surface. Injected, never constructed here. */
     readonly #engine: Engine;
@@ -183,6 +185,7 @@ export class OpenISDBox implements Box {
     private constructor(lens: SimpleField<OpenISDBoxJson>, parts: OpenISDBoxParts) {
         const {driver, engine, load, issues, ventTuningExtra, air, chartFromFsVasQms} = parts;
         this.#chartFromFsVasQms = chartFromFsVasQms;
+        this.#record = lens;
         this.#driver = driver;
         this.#engine = engine;
         this.#load = load;
@@ -205,7 +208,7 @@ export class OpenISDBox implements Box {
         };
 
         const sealedLens = focus(lens, 'sealed');
-        const sealedVolumeStored = nullableField(sealedLens, 'volume_m3', (v) => engine.issues.requiredPositiveIssue('Box volume', v, 'alignment'));
+        const sealedVolumeStored = volumeField(sealedLens, () => null, (v) => engine.issues.requiredPositiveIssue('Box volume', v, 'alignment'));
         const sealedLosses = new SealedLossesWindow(focus(sealedLens, 'losses'));
         const sealedQtcEntry = entryField(focus(sealedLens, 'Qtc'), 'q_tc', () => groupDq(issues().sealed));
         const sealedFscEntry = entryField(focus(sealedLens, 'Fsc'), 'resonance_hz');
@@ -278,6 +281,8 @@ export class OpenISDBox implements Box {
             resonance_hz: sealedFsc,
             q_tc: sealedQtc,
             losses: sealedLosses,
+            alignmentQtc: volume => this.#sealedResonance(volume, sealedLosses, 'lossy')?.Qtc ?? null,
+            alignmentVolume: (targetQtc, winisdPicker) => this.#sealedAlignmentVolume(targetQtc, sealedLosses, winisdPicker),
         };
 
         const ventedLens = focus(lens, 'vented');
@@ -306,7 +311,7 @@ export class OpenISDBox implements Box {
             // has no `setDq` for a resolve to write through, and the band it is judged against is an
             // application setting the user can change under an already-open project. Reading it
             // now is what makes a Settings edit land without the record being rewritten.
-            volume_m3: settlingNullableField(ventedChamber, 'volume_m3', () => this.#ventedAlignmentVolume(), (v) => {
+            volume_m3: volumeField(ventedChamber, () => this.#ventedAlignmentVolume(), (v) => {
                 // Only the ACTIVE box type has a design to judge. Every other box's record sits
                 // at its schema default (a 0 m³ vented chamber under a sealed project), which is
                 // not an implausible design — it is no design. The resolve cascade draws the
@@ -342,7 +347,7 @@ export class OpenISDBox implements Box {
                 // rear is SEALED — no port, so no `vents.rear`, and a read-only calculated
                 // `resonance_hz()` (WinISD's "Frc") stands in for the tuning it cannot be given.
                 rear: {
-                    volume_m3: settlingNullableField(bp4Rear, 'volume_m3', () => startingChambersOf('bandpass4').rearVolume_m3, (v) => engine.issues.requiredPositiveIssue('Rear chamber volume', v)),
+                    volume_m3: volumeField(bp4Rear, () => startingChambersOf('bandpass4').rearVolume_m3, (v) => engine.issues.requiredPositiveIssue('Rear chamber volume', v)),
                     // LOSSLESS here, unlike the plain sealed box above, because that is what
                     // WinISD itself writes for a bandpass4 rear chamber. Two goldens written by
                     // the same winisd.exe 89 seconds apart with the identical driver, identical
@@ -369,7 +374,7 @@ export class OpenISDBox implements Box {
                 },
                 // front's volume is a Field, consistent with the rear chamber.
                 front: {
-                    volume_m3: settlingNullableField(bp4Front, 'volume_m3', () => startingChambersOf('bandpass4').frontVolume_m3, (v) => engine.issues.requiredPositiveIssue('Front chamber volume', v)),
+                    volume_m3: volumeField(bp4Front, () => startingChambersOf('bandpass4').frontVolume_m3, (v) => engine.issues.requiredPositiveIssue('Front chamber volume', v)),
                     tuning_goal_hz: bp4FrontPair.tuning,
                     losses: new VentedLossesWindow(focus(bp4Front, 'losses')),
                 },
@@ -438,7 +443,7 @@ export class OpenISDBox implements Box {
         const getRadiator = (): OpenISDPassiveRadiatorEmbedded => {
             return new OpenISDPassiveRadiatorEmbedded(prSlot, () => issues().radiator, engine.issues.positiveValueIssue);
         };
-        const prVolume = settlingNullableField(pr, 'volume_m3', () => STARTING_SHARED_VOLUME_M3, (v) => engine.issues.requiredPositiveIssue('Box volume', v));
+        const prVolume = volumeField(pr, () => STARTING_SHARED_VOLUME_M3, (v) => engine.issues.requiredPositiveIssue('Box volume', v));
         const prFieldDq = (target: string): readonly DqIssue[] => groupDq(issues().pr.filter(
             issue => !('cause' in issue) || issue.target === target,
         ));
@@ -718,9 +723,10 @@ export class OpenISDBox implements Box {
     applyStartingValues(): void {
         // Every new project carries a usable dummy, including a sealed project whose PR is dormant.
         this.#startDummyRadiator();
-        switch (this.boxType.value) {
+        const stored = this.#record.value;
+        switch (stored.boxType) {
             case 'sealed': {
-                if (isStated(this.sealed.volume_m3.value)) return;
+                if (isStated(this.sealed.volume_m3.value, stored.sealed.zeroVolumeEntered)) return;
                 const losses = this.sealed.losses;
                 const feed = this.#sealedFeed({Ql: losses.Ql.value, Qa: losses.Qa.value});
                 const Vb = feed === null ? null : this.#engine.sealed.volumeForLossyQtc(feed, STARTING.sealedQtc);
@@ -728,13 +734,13 @@ export class OpenISDBox implements Box {
                 return;
             }
             case 'vented': {
-                if (!isStated(this.vented.volume_m3.value)) this.resetVentedAlignment(STARTING.ventedAlignment);
+                if (!isStated(this.vented.volume_m3.value, stored.vented.chamber.zeroVolumeEntered)) this.resetVentedAlignment(STARTING.ventedAlignment);
                 startVentGeometry(this.vented.vent, this.#driver.specs.Dd_m.value);
                 return;
             }
             case 'box-passive-radiator': {
                 const pr = this.passiveRadiator;
-                if (!isStated(pr.volume_m3.value)) pr.volume_m3.set(STARTING_SHARED_VOLUME_M3);
+                if (!isStated(pr.volume_m3.value, stored.passiveRadiator.zeroVolumeEntered)) pr.volume_m3.set(STARTING_SHARED_VOLUME_M3);
                 // No mass added to the radiator cone; the tuning is calculated from it.
                 if (!pr.addedMass_kg.entered && !pr.tuning_goal_hz.entered) pr.addedMass_kg.set(0);
                 if (pr.radiator.brand.value === '') pr.radiator.brand.set(STARTING.radiatorBrand);
@@ -763,8 +769,8 @@ export class OpenISDBox implements Box {
             case 'bandpass4': {
                 const {chambers, vents} = this.bandpass4;
                 const start = startingChambersOf('bandpass4');
-                if (!isStated(chambers.rear.volume_m3.value)) chambers.rear.volume_m3.set(start.rearVolume_m3);
-                if (!isStated(chambers.front.volume_m3.value)) chambers.front.volume_m3.set(start.frontVolume_m3);
+                if (!isStated(chambers.rear.volume_m3.value, stored.bandpass4.rear.zeroVolumeEntered)) chambers.rear.volume_m3.set(start.rearVolume_m3);
+                if (!isStated(chambers.front.volume_m3.value, stored.bandpass4.front.zeroVolumeEntered)) chambers.front.volume_m3.set(start.frontVolume_m3);
                 if (chambers.front.tuning_goal_hz.value === null) chambers.front.tuning_goal_hz.set(start.frontTuning_hz);
                 startVentGeometry(vents.front, this.#driver.specs.Dd_m.value);
                 return;
@@ -773,8 +779,8 @@ export class OpenISDBox implements Box {
             case 'abc': {
                 const {chambers, vents} = this.boxType.value === 'abc' ? this.abc : this.bandpass6;
                 const start = startingChambersOf(this.boxType.value === 'abc' ? 'abc' : 'bandpass6');
-                if (!isStated(chambers.rear.volume_m3.value)) chambers.rear.volume_m3.set(start.rearVolume_m3);
-                if (!isStated(chambers.front.volume_m3.value)) chambers.front.volume_m3.set(start.frontVolume_m3);
+                if (!isStated(chambers.rear.volume_m3.value, stored[stored.boxType].rear.zeroVolumeEntered)) chambers.rear.volume_m3.set(start.rearVolume_m3);
+                if (!isStated(chambers.front.volume_m3.value, stored[stored.boxType].front.zeroVolumeEntered)) chambers.front.volume_m3.set(start.frontVolume_m3);
                 if (start.rearTuning_hz !== null && chambers.rear.tuning_goal_hz.value === null) chambers.rear.tuning_goal_hz.set(start.rearTuning_hz);
                 if (chambers.front.tuning_goal_hz.value === null) chambers.front.tuning_goal_hz.set(start.frontTuning_hz);
                 const Dd_m = this.#driver.specs.Dd_m.value;
@@ -834,7 +840,17 @@ export class OpenISDBox implements Box {
     /** What the sealed readout runs on: the driver as the CHART runs it (the same Mms, Cms, Rms and BL, "Chart from Fs, Vas, Qms
      *  (WinISD's way)" included), with all the project's drivers in the one box. Null while the driver states too little. */
     #sealedFeed(losses: {Ql: number; Qa: number}): Omit<SealedParams, 'Vb'> | null {
-        return this.#driver.chartSealedFeed(this.#load(), losses, this.#air(), this.#chartFromFsVasQms());
+        const checks = this.#engine.issues;
+        const working = {Ql: boxLossInput(checks, 'Ql', losses.Ql).value, Qa: boxLossInput(checks, 'Qa', losses.Qa).value};
+        return this.#driver.chartSealedFeed(this.#load(), working, this.#air(), this.#chartFromFsVasQms());
+    }
+
+    /** The selected Qtc and the Box tab use the same circuit and losses. */
+    #sealedAlignmentVolume(targetQtc: number, {Ql, Qa}: SealedLosses, winisdPicker: boolean): number | null {
+        const losses = {Ql: Ql.value, Qa: Qa.value};
+        if (winisdPicker) return this.#driver.sealedPickerVolume(targetQtc, this.#load(), losses, true);
+        const feed = this.#sealedFeed(losses);
+        return feed === null ? null : this.#engine.sealed.volumeForLossyQtc(feed, targetQtc);
     }
 
     /** The sealed volume an entered Qtc or an entered Fsc gives; null with neither entered or when no box reaches it. */

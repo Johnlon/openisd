@@ -93,8 +93,15 @@ describe('matchesCriteria over a subject', () => {
   it('size chips admit the class worked out from Sd (a 5 inch class here), and a subject with no Sd is out when one is on', () => {
     assert.equal(matchesCriteria(searchSubjectOfIndexRow(row), { ...noCriteria, sizes: ['5', '8'] }), true);
     assert.equal(matchesCriteria(searchSubjectOfIndexRow(row), { ...noCriteria, sizes: ['8'] }), false);
-    assert.equal(matchesCriteria({ ...searchSubjectOfIndexRow(row), sizeFromSd_in: null }, { ...noCriteria, sizes: ['5'] }), false);
-    assert.equal(matchesCriteria({ ...searchSubjectOfIndexRow(row), sizeFromSd_in: null }, noCriteria), true);
+    assert.equal(matchesCriteria({ ...searchSubjectOfIndexRow(row), sizeClass_in: null }, { ...noCriteria, sizes: ['5'] }), false);
+    assert.equal(matchesCriteria({ ...searchSubjectOfIndexRow(row), sizeClass_in: null }, noCriteria), true);
+  });
+
+  it('a printed nominal size decides the size class; the Sd class is used only where none is printed', () => {
+    const printed = searchSubjectOfIndexRow({ ...row, nominalSize_cm: 20.32 });
+    assert.equal(matchesCriteria(printed, { ...noCriteria, sizes: ['8'] }), true);
+    assert.equal(matchesCriteria(printed, { ...noCriteria, sizes: ['5'] }), false);
+    assert.equal(matchesCriteria(searchSubjectOfIndexRow(row), { ...noCriteria, sizes: ['5'] }), true);
   });
 
   it('favourites-only admits a subject whose id is starred', () => {

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // What the three value colours mean, as one thin row: a screen that shows entered (green),
 // calculated (blue) and not-entered (black) values puts this at its bottom.
+import {ChartInputs} from '@openisd/design/fields';
 import {CellClass} from '../../logic/driverCells.js';
 
 const ITEMS = [
@@ -15,6 +16,7 @@ const ITEMS = [
     <span v-for="item in ITEMS" :key="item.cell" class="prov-legend-item">
       <span class="prov-legend-sw" :class="item.cell"></span>{{ item.label }}
     </span>
+    <span class="prov-legend-item chart-key"><i class="chart-key-dot" :style="{background: ChartInputs.DOT_COLOUR}"></i>{{ ChartInputs.KEY_TEXT }}</span>
     <slot />
   </div>
 </template>

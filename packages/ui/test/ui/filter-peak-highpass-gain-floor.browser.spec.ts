@@ -1,12 +1,4 @@
-/**
- * The Peaking 2nd order highpass Peak mag (Gpk) box stops at 0 dB when typing (QO951.c9: the UI does not
- * allow it and the maths still does what was entered). A user's journey on
- * each shell: add the filter, type -6 dB, read the note saying why. Nothing is stored (ruling "b",
- * bugs/archive/BUG_20261005_no-common-ui-field-component.md): the filter keeps its 6 dB, draws its
- * curve, and Esc puts 6 back in the box. 0 dB is accepted.
- * A file that already holds a -6 dB Gpk still opens, keeps it and shows the engine's message:
- * filter-negative-peak-message.browser.spec.ts (T913).
- */
+/** A negative Peak HP gain is kept and explained in both skins. */
 import type {Locator, Page} from '@playwright/test';
 import {expect, openAMobileProject, openAProject, test} from '../fixtures.js';
 import {fillAndCommit} from '../fixtures/numField.js';
@@ -33,7 +25,7 @@ async function expectNotClipped(page: Page, note: Locator): Promise<void> {
   }), 'the note shows whole, not cut off by the list around it').toBe(true);
 }
 
-/** Types -6 (refused, with its note), Esc, then 0; returns the Gpk field for the caller's checks on 0. */
+/** Enters -6 with its note and then enters 0; returns the Gpk field for the caller's checks on 0. */
 async function typeMinusSixThenZero(page: Page, scope: Locator): Promise<Locator> {
   const field = gpkField(scope);
   const box = field.locator('input');
@@ -43,18 +35,14 @@ async function typeMinusSixThenZero(page: Page, scope: Locator): Promise<Locator
   const note = field.locator('.ui-field-note');
   await expect(note).toHaveText(NOTE);
   await expectNotClipped(page, note);
-  await expect(scope.locator('.filter-issue'), 'nothing negative was stored, so the engine has nothing to say').toHaveCount(0);
-
+  await expect(scope.locator('.filter-issue')).toContainText(/no curve.*-6 dB/i);
   await box.focus();
-  await box.press('Escape');
-  await expect(box).toHaveValue('6.00');
-  await expect(box).not.toHaveClass(/inp-bad/);
-
+  expect(Number(await box.inputValue())).toBe(-6);
   await fillAndCommit(box, '0');
   return field;
 }
 
-test('desktop: typing -6 into a Peak HP Gpk box is refused with a note saying why; 0 is accepted', async ({page}) => {
+test('desktop: typing -6 into a Peak HP Gpk box is stored with a note saying why; 0 is accepted', async ({page}) => {
   await page.goto('/');
   await openAProject(page);
   await page.locator('.project-nav li', {hasText: 'Filters'}).click();
@@ -66,7 +54,7 @@ test('desktop: typing -6 into a Peak HP Gpk box is refused with a note saying wh
   await expect(panel.locator('.filter-issue')).toHaveCount(0);
 });
 
-test('phone: typing -6 into a Peak HP Gpk box is refused with a note saying why; 0 is accepted', async ({appPage: page}) => {
+test('phone: typing -6 into a Peak HP Gpk box is stored with a note saying why; 0 is accepted', async ({appPage: page}) => {
   await forceMobileSkin(page);
   await page.goto('/');
   await openAMobileProject(page);

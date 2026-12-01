@@ -1026,6 +1026,17 @@ describe('useOgNewProject — vented volume and tuning stay typeable', () => {
     expect(project?.box.vented.volume_m3.value).toBeCloseTo(0.05, 9);
     expect(project?.box.vented.tuning_goal_hz.value).toBeCloseTo(33, 9);
   });
+  it('builds the project with the stated zero volume and flags it after saving', () => {
+    const wizard = ventedWizard();
+    wizard.setVentedVolume_m3(0);
+    wizard.setVentedTuning_hz(0);
+    const project = wizard.createProject();
+    expect(project?.box.vented.volume_m3.value).toBe(0);
+    expect(project?.box.vented.tuning_goal_hz.value).toBe(0);
+    expect(project?.problems().some(problem => problem.destinations.some(d => d.field === 'volume'))).toBe(true);
+    expect(project?.committedSnapshot().box.vented.volume_m3.value).toBe(0);
+  });
+
 });
 
 describe('the radiator step holds all eight figures, stated or calculated (T703)', () => {

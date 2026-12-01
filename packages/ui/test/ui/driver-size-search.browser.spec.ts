@@ -1,13 +1,19 @@
 /**
- * Search by size: a size chip row filters the driver library by the
- * class worked out from Sd. The class is for searching only, so wherever a row shows it, it says
- * "from Sd" and never reads as the maker's nominal size. Both skins.
+ * Search by size: a size chip row filters the driver library by the maker's printed nominal size,
+ * and, only where none is printed, by a class worked out from Sd. That class is for searching only,
+ * so a row showing it says "from Sd" and never reads as the maker's nominal size. Both skins.
  */
 import type {Page} from '@playwright/test';
+import {readFileSync} from 'node:fs';
+import {dirname, join} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {z} from 'zod';
 import {expect, openAMobileProject, openAProject, test} from '../fixtures.js';
 import {forceMobileSkin} from '../fixtures/mobileSkin.js';
 
 const DERIVED_5 = '≈ 5 in (from Sd)';
+const PRINTED_8 = /^8 in \(maker's size\)/;
+const PRINTED_AND_SD_TITLE = "The maker's printed nominal size, then the size class worked out from Sd. Searching uses the maker's size.";
 
 /** The test catalogue holds 16 drivers; three have an Sd that gives the 5 in class. */
 async function expectOnlySize5Listed(page: Page): Promise<void> {
@@ -26,7 +32,7 @@ test('desktop: the 5 in size chip narrows the library to drivers whose Sd gives 
   await page.locator('.size-row .zchip', {hasText: /^5$/}).click();
   await expectOnlySize5Listed(page);
   expect(await page.locator('.dlist .ditem:not(.my-ditem)').count()).toBeLessThan(all);
-  await expect(page.locator('.filters-on-pill', {hasText: 'from Sd'})).toBeVisible();
+  await expect(page.locator('.filters-on-pill', {hasText: 'Size 5 in'})).toBeVisible();
   await page.locator('.filters-on .filters-clear').click();
   await expect(page.locator('.size-row .zchip.active')).toHaveCount(0);
 });
@@ -41,6 +47,78 @@ test('phone: the 5 in size chip, inside Filters, narrows the library and the row
   await page.locator('.dl-filters-toggle').click();
   await page.locator('.size-row .zchip', {hasText: /^5$/}).click();
   await expectOnlySize5Listed(page);
+  await expect(page.locator('.dl-filters-toggle')).toContainText('(1)');
+});
+
+/** The built catalogue.json the test server answers with, read from disk. */
+const BUILT_CATALOGUE = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..', 'build',
+  `test-dist-${process.env.OPENISD_TEST_PORT ?? '4100'}`, 'catalogue.json');
+const CATALOGUE_SHAPE = z.object({driverRows: z.array(z.record(z.string(), z.unknown()))}).passthrough();
+
+/** The test catalogue prints no nominal size, so one is given to its first driver row: a printed 8 in size,
+ *  whatever that driver's Sd says. */
+async function printNominalSizeOnFirstRow(page: Page): Promise<void> {
+  const built = CATALOGUE_SHAPE.parse(JSON.parse(readFileSync(BUILT_CATALOGUE, 'utf8')));
+  const [first, ...rest] = built.driverRows;
+  const body = JSON.stringify({...built, driverRows: [{...first, nominalSize_cm: 20.32}, ...rest]});
+  await page.route('**/catalogue.json', route => route.fulfill({contentType: 'application/json', body}));
+}
+
+test('desktop: a printed nominal size is listed as printed and found by its own size chip', async ({page}) => {
+  await printNominalSizeOnFirstRow(page);
+  await page.goto('/');
+  await openAProject(page);
+  await page.locator('[title*="librar" i]').first().click();
+  await page.locator('.size-row .zchip', {hasText: /^8$/}).click();
+  const printed = page.locator('.dlist .ditem:not(.my-ditem) .dsize').filter({hasText: PRINTED_8});
+  await expect(printed).toHaveCount(1);
+  await expect(printed).toHaveText(/^8 in \(maker's size\) · ≈ [\d.]+ in \(from Sd\)$/);
+  await expect(printed).toHaveAttribute('title', PRINTED_AND_SD_TITLE);
+});
+
+/** The size heading above the chips switches the unit and back: chips, rows and the "Filters on" line follow, and the
+ *  chosen size stays chosen. */
+async function expectUnitSwitches(page: Page): Promise<void> {
+  const heading = page.locator('.size-row .size-heading');
+  const chosen = page.locator('.size-row .zchip.active');
+  const printed = page.locator('.dlist .ditem:not(.my-ditem) .dsize').filter({hasText: "(maker's size)"});
+  await expect(heading).toHaveText('Size (inches)');
+  const headingBox = await heading.boundingBox();
+  const chipBox = await page.locator('.size-row .zchip').first().boundingBox();
+  expect(headingBox).not.toBeNull();
+  expect(chipBox).not.toBeNull();
+  expect(headingBox!.y + headingBox!.height, 'heading above the chips').toBeLessThanOrEqual(chipBox!.y + 0.5);
+  await expect(chosen).toHaveText(['8']);
+
+  await heading.click();
+  await expect(heading).toHaveText('Size (mm)');
+  await expect(page.locator('.size-row .zchip')).toHaveText(
+    ['25.4', '38.1', '50.8', '63.5', '76.2', '88.9', '101.6', '127', '165.1', '203.2', '254', '304.8', '381', '457.2', '533.4']);
+  await expect(chosen).toHaveText(['203.2']);
+  await expect(printed).toHaveText(/^203\.2 mm \(maker's size\) · ≈ [\d.]+ mm \(from Sd\)$/);
+  for (const label of await page.locator('.dlist .ditem:not(.my-ditem) .dsize').allTextContents()) expect(label).not.toMatch(/ in /);
+
+  await heading.click();
+  await expect(heading).toHaveText('Size (inches)');
+  await expect(chosen).toHaveText(['8']);
+  await expect(printed).toHaveText(/^8 in \(maker's size\) · ≈ [\d.]+ in \(from Sd\)$/);
+}
+
+test('desktop: the size heading switches between inches and millimetres, keeping the chosen size', async ({page}) => {
+  await printNominalSizeOnFirstRow(page);
+  await page.goto('/');
+  await openAProject(page);
+  await page.locator('[title*="librar" i]').first().click();
+  await page.locator('.size-row .zchip', {hasText: /^8$/}).click();
+  await expectUnitSwitches(page);
+  await page.locator('.size-row .size-heading').click();
+  await expect(page.locator('.filters-on-pill', {hasText: 'Size 203.2 mm'})).toBeVisible();
+});
+
+test('phone: the size heading switches between inches and millimetres, keeping the chosen size', async ({page}) => {
+  await printNominalSizeOnFirstRow(page);
+  await openPhoneLibraryWithSize(page, {width: 390, height: 844}, '8');
+  await expectUnitSwitches(page);
   await expect(page.locator('.dl-filters-toggle')).toContainText('(1)');
 });
 
@@ -98,6 +176,13 @@ async function openPhoneLibraryWithSize(page: Page, size: {width: number; height
 }
 
 for (const size of PHONES) {
+  test(`phone ${size.width}x${size.height}: in millimetres with a size chosen, the footer buttons stay in view and the list keeps a row`, async ({page}) => {
+    await openPhoneLibraryWithSize(page, size, '5');
+    await page.locator('.size-row .size-heading').click();
+    await expect(page.locator('.dlist .ditem:not(.my-ditem)')).toHaveCount(3);
+    await expectFooterWholeAndListShowsARow(page, '.overlay.on .wb-modal');
+  });
+
   test(`phone ${size.width}x${size.height}: filters open with a size chosen, the footer buttons stay in view and the list keeps a row`, async ({page}) => {
     await openPhoneLibraryWithSize(page, size, '5');
     await expect(page.locator('.dlist .ditem:not(.my-ditem)')).toHaveCount(3);

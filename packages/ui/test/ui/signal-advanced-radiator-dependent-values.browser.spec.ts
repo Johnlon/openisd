@@ -1,7 +1,7 @@
 import type {Page} from '@playwright/test';
 import {expect, test} from '../fixtures.js';
 import {
-  type BoxReadings, acceptedAfterEntry, backAtStart, differences, enterText, expectedAfterEntry, field, freshProjectReadings, openScreen, openSweepProject, readAllBoxes, sweepValues,
+  backAtStart, differences, enterText, field, freshProjectReadings, openScreen, openSweepProject, readAllBoxes, sweepValues,
   type SweepBoxType, type SweepInput, type SweepScreen, type SweepViewport,
 } from '../fixtures/dependentValues.js';
 
@@ -114,14 +114,11 @@ for (const viewport of ['desktop', 'phone'] as const satisfies readonly SweepVie
           const startedCalculated = start.some(r => r.key.startsWith(`${item.screen.name}|${item.key}`) && r.value === original && r.calculated);
           const steps = await stepsFor(sweepInput, original, page);
 
-          let accepted: BoxReadings = start;
           for (const [step, text] of steps) {
             await openScreen(page, viewport, item.screen);
             await enterText(sweepInput.locate(page), text);
             const typed = await freshProjectReadings(browser, baseUrl(), viewport, group.type, screens, sweepInput, text);
-            const expected = expectedAfterEntry(typed, accepted);
-            accepted = acceptedAfterEntry(typed, accepted);
-            await expect.poll(async () => differences(expected, await readAllBoxes(page, viewport, screens), 'exact', true),
+            await expect.poll(async () => differences(typed, await readAllBoxes(page, viewport, screens), 'exact', true),
               {message: `${item.label} typed ${step} (${text}): every box must show what a clean project shows`, timeout: 20_000}).toEqual([]);
           }
 

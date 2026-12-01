@@ -179,6 +179,13 @@ It states: `Fs_hz`, `Qms`, `Cms_m_per_N`, `Mms_kg`, `Rms_kg_per_s`, `Sd_m2`, `Va
 `Depth_m`, `Basket_m`, `Outer_m`, `OuterX_m`, `OuterY_m`, `weight_kg` — and `brand` / `model`,
 because a radiator is a product you buy. Each means exactly what the driver table above says.
 
+## Nominal size
+
+`nominal_size_cm`, on a driver or radiator record (not in `specs`): the nominal size the maker prints, in cm. Absent
+where none is printed. The driver library's size chips use it; only where it is absent do they use a size class worked out
+from `Sd`. A list row shows the printed size ("maker's size") and the class from `Sd` ("from Sd"), in inches or
+millimetres as the size heading is set. Not written to a `.wdr`.
+
 ## Box losses
 
 Every one is a Q factor, so **smaller means more loss**. BX

@@ -486,6 +486,7 @@ export function errorsForChart(chartId: ChartId, errors: DriverError[]): DriverE
   const maxChart = chartId === 'MaxSPL' || chartId === 'MaxPwr';
   const maxOutput = chartId === 'MaxSPL' ? 'maxspl' : 'maxpwr';
   return errors.filter(error => {
+    if (error.field.startsWith('plot-window:')) return error.field === `plot-window:${chartId}`;
     if (error.field.startsWith('maxCurves:')) return maxChart;
     if (error.field === 'maxspl' || error.field === 'maxpwr') return maxChart && error.field === maxOutput;
     return !error.field.startsWith('sweep:') || error.field === `sweep:${output}`;

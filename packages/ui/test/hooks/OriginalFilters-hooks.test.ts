@@ -52,7 +52,8 @@ describe('OriginalFilters', () => {
     api.editPass(fa0, {fc: 120, order: 2.6});
     api.setEnabled(fb0, false);
     const [fa, fb] = project.filters.value;
-    expect(fa).toMatchObject({id: a, fc: 120, order: 3, enabled: true, Q: 0.707});
+    expect(fa).toMatchObject({id: a, fc: 120, order: 2.6, enabled: true, Q: 0.707});
+    expect(api.issueText(fa!)).toContain('uses 3');
     expect(fb).toMatchObject({id: b, fc: 20, enabled: false});
   });
 

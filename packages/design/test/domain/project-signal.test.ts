@@ -98,6 +98,34 @@ describe('OpenISDProject signal', () => {
       expect(p.powerDrive_W.calculated).toBe(true);
     });
 
+    it('pre: Re 8, P 5 E | trigger: type Re 10000 then Re 0 | post: P 5 E stays, V 1 C; then trigger: Re 8 | post: P 5 E, V 6.32 C', () => {
+      const engine = createEngine();
+      const p = projectOf(engine, withRe(engine));
+      p.powerDrive_W.set(5);
+      p.driver.specs.Re_ohm.set(10000);
+      p.driver.specs.Re_ohm.set(0);
+      expect(p.powerDrive_W.value).toBe(5);
+      expect(p.powerDrive_W.entered).toBe(true);
+      expect(p.driveVoltage_V.value).toBe(1);
+      expect(p.driveVoltage_V.calculated).toBe(true);
+
+      p.driver.specs.Re_ohm.set(8);
+      expect(p.powerDrive_W.value).toBe(5);
+      expect(p.powerDrive_W.entered).toBe(true);
+      expect(p.driveVoltage_V.value).toBeCloseTo(Math.sqrt(40.5), 12);
+      expect(p.driveVoltage_V.calculated).toBe(true);
+    });
+
+    it('pre: Re 8, P C, V 4 E | trigger: type Re 0 | post: V 4 E stays, P N', () => {
+      const engine = createEngine();
+      const p = projectOf(engine, withRe(engine));
+      p.driveVoltage_V.set(4);
+      p.driver.specs.Re_ohm.set(0);
+      expect(p.driveVoltage_V.value).toBe(4);
+      expect(p.driveVoltage_V.entered).toBe(true);
+      expect(p.powerDrive_W.value).toBe(null);
+    });
+
     it('scenario 7 — pre: Re 8, P 2 C, V 4 E | trigger: remove Re | post: P N, V 4 E', () => {
       const engine = createEngine();
       const p = projectOf(engine, withRe(engine));
@@ -138,27 +166,24 @@ describe('OpenISDProject signal', () => {
       expect(p.driveVoltage_V.value).toBeCloseTo(Math.sqrt(8.1), 12);
     });
 
-    // QO953.c26: a repair is automatic — a typed drive level
-    // below 10 mV is refused with a note and the previous value stays; it no longer throws.
-    it('pre: Re 8, P 1 E, V 2.83 C | trigger: type V 0.005, 0 or -6, or a P of 0, -6 or one driving below 10 mV | post: refused with a note naming 10 mV, unchanged, no throw', () => {
+    it('stores low and impossible drive levels, identifies the entered field, and reports the chart voltage', () => {
       const engine = createEngine();
       const p = projectOf(engine, withRe(engine));
       for (const v of [0.005, 0, -6]) {
-        expect(p.signal.driveVoltageRefusal(v)).toMatch(/10 mV/);
         expect(() => p.driveVoltage_V.set(v)).not.toThrow();
-        expect(p.driveVoltage_V.value).toBeCloseTo(Math.sqrt(8.1), 12);
-        expect(p.driveVoltage_V.calculated).toBe(true);
+        expect(p.driveVoltage_V.value).toBe(v);
+        expect(p.driveVoltage_V.entered).toBe(true);
+        expect(p.signal.sweepNotes[0]).toContain(`charts use ${v > 0 ? v : 0.01} V`);
       }
       for (const w of [0, 0.00001, -6]) {
-        expect(p.signal.powerDriveRefusal(w)).toMatch(/10 mV/);
         expect(() => p.powerDrive_W.set(w)).not.toThrow();
-        expect(p.powerDrive_W.value).toBe(1);
+        expect(p.powerDrive_W.value).toBe(w);
         expect(p.powerDrive_W.entered).toBe(true);
+        expect(p.signal.sweepNotes[0]).toContain(`charts use ${p.signal.sweepVoltage_V} V`);
       }
-      expect(p.driveVoltage_V.value).toBeCloseTo(Math.sqrt(8.1), 12);
-      expect(p.signal.driveVoltageRefusal(0.01)).toBe('');
       p.driveVoltage_V.set(0.01);
       expect(p.driveVoltage_V.value).toBe(0.01);
+      expect(p.signal.sweepNotes).toEqual([]);
     });
 
     it('pre: Re 6.4, P 1 E, V 2.53 C | trigger: clear P | post: P 1 C, V 2.53 E, sweep draws', () => {

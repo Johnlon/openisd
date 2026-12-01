@@ -18,7 +18,27 @@ export class ChartInputs {
     NumberField.PR_SD_CM2, NumberField.MMS_KG, NumberField.CMS_M_PER_N, NumberField.RMS_KG_PER_S,
   ]);
 
-  /** The mark on such a box (QO532): a blue dot this wide, this far right of
+  /** What the charts read with "Chart with Fs, Vas, Qms (WinISD)" ticked: Mms, Cms, Rms and Bl are then worked out from these. */
+  static readonly DRIVER_WINISD: readonly NumberField[] = Object.freeze([
+    NumberField.SD_M2, NumberField.FS_HZ, NumberField.VAS_M3, NumberField.QMS, NumberField.QES, NumberField.RE_OHM, NumberField.LE_H,
+  ]);
+
+  /** A passive radiator's, with the same switch ticked. */
+  static readonly RADIATOR_WINISD: readonly NumberField[] = Object.freeze([
+    NumberField.PR_SD_CM2, NumberField.PR_FS_HZ, NumberField.PR_VAS_L, NumberField.PR_QMS,
+  ]);
+
+  /** The driver boxes to mark, by whether the WinISD chart switch is ticked. */
+  static driver(winisdWay: boolean): readonly NumberField[] {
+    return winisdWay ? ChartInputs.DRIVER_WINISD : ChartInputs.DRIVER;
+  }
+
+  /** The radiator boxes to mark, by whether the WinISD chart switch is ticked. */
+  static radiator(winisdWay: boolean): readonly NumberField[] {
+    return winisdWay ? ChartInputs.RADIATOR_WINISD : ChartInputs.RADIATOR;
+  }
+
+  /** The mark on such a box (QO532): a red dot this wide, this far right of
    *  the label text, (8 CSS px; 16 pixels in a 2x rendering). It is drawn over the row, so no box
    *  changes size, padding or font. */
   static readonly DOT_PX = 8;
@@ -45,10 +65,13 @@ export class ChartInputs {
     return ChartInputs.dotRoomPx(labelMarginRightPx - warning + PhoneRowColumns.LABEL_PAD_PX);
   }
 
-  /** The app's accent blue (`--acc`). */
-  static readonly DOT_COLOUR = '#1868d1';
+  /** Red, so the mark is not read as the blue of a calculated value. */
+  static readonly DOT_COLOUR = '#d32f2f';
   /** The same colour as the browser reports it. */
-  static readonly DOT_COLOUR_RGB = 'rgb(24, 104, 209)';
+  static readonly DOT_COLOUR_RGB = 'rgb(211, 47, 47)';
+
+  /** The dot's entry in the colour key. */
+  static readonly KEY_TEXT = 'Used by charts';
 
   /** The CSS variables an accented field row reads to draw the dot. */
   static dotCssVars(): ReadonlyMap<string, string> {

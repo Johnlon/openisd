@@ -7,6 +7,7 @@ import {
     type OpenISDBoxJson,
     type OpenISDProjectJson,
 } from './openisdSchema.js';
+import {storedVolume} from './box/volumeEntry.js';
 import {emptyBoxJson} from './boxDefaults.js';
 import {enteredEntry} from './specEntry.js';
 import {displayedHalfWidth} from './precision.js';
@@ -232,7 +233,7 @@ class SealedProjectBuilder extends BoxProjectBuilder {
             boxType: 'sealed',
             sealed: {
                 ...box.sealed,
-                volume_m3: fromQtc ? null : this.#volume ?? 0,
+                ...storedVolume(this.#volume, fromQtc ? null : 0),
                 ...(fromQtc && this.#qtc !== null ? {Qtc: enteredEntry(this.#qtc)} : {}),
             },
         };
@@ -287,7 +288,7 @@ class VentedProjectBuilder extends TunedBoxProjectBuilder {
                 ...box.vented,
                 chamber: {
                     ...box.vented.chamber,
-                    volume_m3: this.volume ?? 0,
+                    ...storedVolume(this.volume, 0),
                     ...(this.tuning === null ? {} : {tuning_goal_hz: enteredEntry(this.tuning)}),
                 },
             },
@@ -328,10 +329,10 @@ class Bandpass4ProjectBuilder extends BoxProjectBuilder {
             boxType: 'bandpass4',
             bandpass4: {
                 ...box.bandpass4,
-                rear: {...box.bandpass4.rear, volume_m3: this.#rearVolume ?? 0},
+                rear: {...box.bandpass4.rear, ...storedVolume(this.#rearVolume, 0)},
                 front: {
                     ...box.bandpass4.front,
-                    volume_m3: this.#frontVolume ?? 0,
+                    ...storedVolume(this.#frontVolume, 0),
                     ...(this.#frontTuning === null ? {} : {tuning_goal_hz: enteredEntry(this.#frontTuning)}),
                 },
             },
@@ -380,12 +381,12 @@ class TwoChamberProjectBuilder extends BoxProjectBuilder {
         const chambers = {
             rear: {
                 ...box[k].rear,
-                volume_m3: this.#rearVolume ?? 0,
+                ...storedVolume(this.#rearVolume, 0),
                 ...(this.#rearTuning === null ? {} : {tuning_goal_hz: enteredEntry(this.#rearTuning)}),
             },
             front: {
                 ...box[k].front,
-                volume_m3: this.#frontVolume ?? 0,
+                ...storedVolume(this.#frontVolume, 0),
                 ...(this.#frontTuning === null ? {} : {tuning_goal_hz: enteredEntry(this.#frontTuning)}),
             },
         };
@@ -410,7 +411,7 @@ class PassiveRadiatorProjectBuilder extends TunedBoxProjectBuilder {
             boxType: 'box-passive-radiator',
             passiveRadiator: {
                 ...box.passiveRadiator,
-                volume_m3: this.volume ?? 0,
+                ...storedVolume(this.volume, 0),
                 ...(this.tuning === null ? {} : {tuning_goal_hz: enteredEntry(this.tuning)}),
                 count: this.#count,
             },

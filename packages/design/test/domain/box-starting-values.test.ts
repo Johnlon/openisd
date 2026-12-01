@@ -164,6 +164,20 @@ describe('box starting values on a type switch', () => {
     expect(p.box.vented.volume_m3.value).toBe(0.05);
   });
 
+  it('keeps an entered zero volume when the design is saved in a different box type', () => {
+    const p = sealedProject();
+    p.box.sealed.volume_m3.set(0);
+    p.box.boxType.set('vented');
+    p.box.vented.volume_m3.set(0);
+    p.save();
+    const reopened = OpenISDProject.fromOwprText(p.toOwprText(), createEngine());
+    if (Array.isArray(reopened)) throw new Error(reopened.join('\n'));
+    reopened.box.boxType.set('sealed');
+    expect(reopened.box.sealed.volume_m3.value).toBe(0);
+    reopened.box.boxType.set('vented');
+    expect(reopened.box.vented.volume_m3.value).toBe(0);
+  });
+
   it('a driver without Qts/Vas gives no sealed or vented starting value', () => {
     const p = ProjectBuilder.empty(createEngine());
     p.box.boxType.set('vented');

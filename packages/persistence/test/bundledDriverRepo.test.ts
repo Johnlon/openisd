@@ -92,6 +92,16 @@ describe('readBundledDriverIndex', () => {
     assert.deepEqual(out.rows, [driverRow]);
   });
 
+  it('carries a printed nominal size when the row states one; a row without the key states none', () => {
+    const out = readBundledDriverIndex([{ ...driverRow, nominalSize_cm: 20.32 }, driverRow]);
+    assert.ok('rows' in out);
+    assert.equal(out.rows[0].nominalSize_cm, 20.32);
+    assert.equal('nominalSize_cm' in out.rows[1], false);
+    const bad = readBundledDriverIndex([{ ...driverRow, nominalSize_cm: 'eight' }]);
+    assert.ok('problems' in bad);
+    assert.ok(bad.problems.some(p => p.includes('[0].nominalSize_cm')));
+  });
+
   it('refuses a payload that is not an array', () => {
     const out = readBundledDriverIndex({ files: [] });
     assert.ok('problems' in out);

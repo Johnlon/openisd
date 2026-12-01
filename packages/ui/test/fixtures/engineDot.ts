@@ -1,5 +1,6 @@
 /**
- * A chart input draws a blue dot after its label. These read the screen only: the dot as drawn, what covers or clips it, and each box's size and type.
+ * A box the charts read carries a red dot just right of its label text. These read the screen only: the dot as drawn,
+ * what covers or clips it, and each box's size and type.
  */
 import type {Locator, Page} from '@playwright/test';
 

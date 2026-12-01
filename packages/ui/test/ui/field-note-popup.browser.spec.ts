@@ -84,7 +84,8 @@ test('Vented tab: the popup closes on the glyph, on Esc and on a click outside, 
   const fb = page.locator('.ui-field', {has: page.locator('#og-fb-target')});
   const note = fb.locator('.ui-field-note');
   const glyph = fb.locator('.ui-field-dq-btn');
-  await fb.locator('input').fill('-');
+  // A lone "." is not a number, so the entry is refused (the minus key is blocked in this box and leaves it valid).
+  await fb.locator('input').fill('.');
   await expect(note).toBeVisible();
 
   await glyph.click();

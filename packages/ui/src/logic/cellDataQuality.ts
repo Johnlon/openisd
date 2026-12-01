@@ -1,6 +1,6 @@
 /** A field's data-quality readout: what `NumInput` binds for a cell's dq flags. Shared by every
  *  shell — the field's own `.dq`/`.provenance` carry the whole answer. */
-import type {ProvenanceLetter, Readable} from '@openisd/design';
+import {dqProblemSeverity, PROBLEM_SEVERITY_ORDER, type ProblemSeverity, type ProvenanceLetter, type Readable} from '@openisd/design';
 
 export interface DqReadout {
   readonly dq: readonly string[];
@@ -12,6 +12,7 @@ export interface DqReadout {
  *  is never said as a conflict and never drawn red (QO953.c14). */
 export interface FieldMarks extends DqReadout {
   readonly warnings: readonly string[];
+  readonly severity?: ProblemSeverity;
 }
 
 /** The field's flags, without its warnings (`warningsOfCell`). */
@@ -26,7 +27,7 @@ export function warningsOfCell(field: Readable<unknown>): readonly string[] {
 
 /** `dqOfCell` and `warningsOfCell` in one readout. */
 export function marksOfCell(field: Readable<unknown>): FieldMarks {
-  return { ...dqOfCell(field), warnings: warningsOfCell(field) };
+  return { ...dqOfCell(field), warnings: warningsOfCell(field), severity: fieldMarkSeverity(field) };
 }
 
 /** The sentence a field's ⚠ shows for its flags and warnings together: the flags as `dqReason`
@@ -44,4 +45,12 @@ export function dqReason(readout: DqReadout): string {
   if (readout.dqState === 'E') return `Conflicts with other values: ${dq}`;
   if (readout.dqState === 'C') return `Calculated from flagged values: ${dq}`;
   return dq;
+}
+
+/** Highest severity of the cell's domain diagnostics and supplementary field messages. */
+export function fieldMarkSeverity(cell: Readable<unknown>, additionalDq: readonly string[] = [], hasAdditionalWarnings = false): ProblemSeverity | undefined {
+  const severities = cell.dq.map(dqProblemSeverity);
+  if (additionalDq.some(text => !cell.dq.some(issue => issue.text === text))) severities.push('error');
+  if (hasAdditionalWarnings) severities.push('caution');
+  return PROBLEM_SEVERITY_ORDER.find(level => severities.includes(level));
 }

@@ -123,6 +123,11 @@ export const SCREENS = [
       }
       await page.waitForTimeout(2500);
     } },
+  { key: 'project-problems', label: 'Project problems', vp: BOTH, covers: ['ProjectProblemsPanel'], act: async (page) => {
+    await page.getByRole('button', {name: /\b\d+ problems?$/}).click(T);
+    const panel = page.getByRole('dialog', {name: 'Project problems', exact: true});
+    await panel.waitFor(T);
+  } },
   // desktop
   { key: 'tab-driver', label: 'Driver tab', vp: [DESKTOP], covers: ['OriginalShell'], act: (p) => clickText(p, 'Driver') },
   { key: 'tab-filters', label: 'Filters tab', vp: [DESKTOP], covers: ['OriginalFilters'], act: (p) => clickText(p, 'Filters') },
@@ -255,6 +260,8 @@ export const EXCLUDED = {
 
 // Returns the app to its base screen between screens.
 export async function reset(page) {
+  const closeProblems = page.getByRole('button', {name: 'Close project problems', exact: true});
+  if (await closeProblems.isVisible()) await closeProblems.click(T);
   for (let i = 0; i < 2; i++) { await page.keyboard.press('Escape'); await page.waitForTimeout(200); }
   // Menus close only on an outside click, as a user does it.
   if (page.viewportSize().width > 800 && await page.getByText('About OpenISD', { exact: true }).first().isVisible().catch(() => false)) { await page.mouse.click(870, 19); await page.waitForTimeout(200); }

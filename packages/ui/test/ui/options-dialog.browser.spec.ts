@@ -361,14 +361,20 @@ test.describe('Options dialog', () => {
         await expect(okButton(page)).toBeEnabled();
       });
 
-      test('OK refuses an inverted frequency range', async ({ page }) => {
+      test('OK keeps an inverted frequency range and reports the working range', async ({ page }) => {
         await openPlotWindow(page);
 
         await fillAndBlur(freqRow(page).nth(0), '20000');
         await fillAndBlur(freqRow(page).nth(1), '20');
 
-        await expect(okButton(page)).toBeDisabled();
+        await expect(okButton(page)).toBeEnabled();
         await expect(page.getByTestId('settings-error')).toBeVisible();
+        await okButton(page).click();
+        await expect(page.locator('.gwarn').first()).toHaveAttribute('title', /charts use 10 to 1000 Hz/);
+        await page.reload();
+        await openPlotWindow(page);
+        expect(Number(await freqRow(page).nth(0).inputValue())).toBe(20000);
+        expect(Number(await freqRow(page).nth(1).inputValue())).toBe(20);
       });
     });
   });
@@ -389,14 +395,19 @@ test.describe('Options dialog', () => {
         await expect(page.locator('#set-max-tuning')).toHaveValue('150.00');
       });
 
-      test('an inside-out band is refused, and OK stays dead until it is a band', async ({ page }) => {
+      test('an inside-out band is flagged and saved, and correcting it clears the flag', async ({ page }) => {
         await openOptions(page);
 
         await fillAndBlur(page.locator('#set-min-volume'), '900');
         await fillAndBlur(page.locator('#set-max-volume'), '5');
         await expect(page.locator('[data-testid="settings-error"]'))
           .toContainText('Minimum volume must be below maximum volume');
-        await expect(page.locator('[data-testid="settings-apply"]')).toBeDisabled();
+        await expect(page.getByTestId('settings-apply')).toBeEnabled();
+        await page.getByTestId('settings-apply').click();
+        await page.reload();
+        await openOptions(page);
+        expect(Number(await page.locator('#set-min-volume').inputValue())).toBe(900);
+        expect(Number(await page.locator('#set-max-volume').inputValue())).toBe(5);
 
         await fillAndBlur(page.locator('#set-max-volume'), '1200');
         await expect(page.locator('[data-testid="settings-error"]')).toHaveCount(0);
