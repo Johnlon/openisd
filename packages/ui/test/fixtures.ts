@@ -331,15 +331,15 @@ async function clearHash(page: Page): Promise<void> {
   });
 }
 
-/** Where a test's browser starts with the feedback question. The question is offered from the 3rd launch of the app, and one
+/** Where a test's browser starts with the feedback question. New visitors are asked on launch 3; returning users on launch 1, and one
  *  browser tab (the worker's shared page, or a spec that reloads) launches the app again at each reload, so without this the
- *  question would land over whichever test is the 3rd launch and take its clicks. A user who has answered it once is not asked for
+ *  question would land over whichever test launches the app and take its clicks. A user who has answered it once is not asked for
  *  90 days: the tab starts as that user's (the same way it starts with the welcome screen seen). feedback.browser.spec.ts is the
  *  spec about the question and starts with a fresh browser (`feedbackQuestionQuiet: false`). */
 const FEEDBACK_ASK_ANSWERED_ALREADY = JSON.stringify({shownAtMs: null, quietUntilMs: 4102444800000, launches: 0});
 
 export const test = base.extend<
-  { browserLog: BrowserLog; context: BrowserContext; page: Page; appPage: Page; feedbackQuestionQuiet: boolean },
+  { browserLog: BrowserLog; context: BrowserContext; page: Page; appPage: Page; feedbackQuestionQuiet: boolean; feedbackQuestionExistingUser: boolean },
   { workerAppPage: Page; testAdditions: TestAdditions }
 >({
   workerAppPage: [async ({ browser }, use) => {
@@ -387,15 +387,19 @@ export const test = base.extend<
   },
 
   feedbackQuestionQuiet: [true, { option: true }],
+  feedbackQuestionExistingUser: [true, { option: true }],
 
-  page: async ({ page, browserLog, feedbackQuestionQuiet }, use) => {
+  page: async ({ page, browserLog, feedbackQuestionQuiet, feedbackQuestionExistingUser }, use) => {
     await stubAnnouncements(page);
-    await page.addInitScript(({ANSWERED, quiet}) => {
+    await page.addInitScript(({ANSWERED, quiet, existingUser}) => {
       if (quiet) {
         try { if (localStorage.getItem('openisd_feedback_ask_v1') === null) localStorage.setItem('openisd_feedback_ask_v1', ANSWERED); }
         catch { /* storage disabled */ }
+      } else {
+        try { if (localStorage.getItem('openisd_feedback_ask_v1') === ANSWERED) localStorage.removeItem('openisd_feedback_ask_v1'); }
+        catch { /* storage disabled */ }
       }
-      try { if (!localStorage.getItem('openisd_view')) localStorage.setItem('openisd_view', JSON.stringify({ ui: { splashSeen: true } })); }
+      try { if (!localStorage.getItem('openisd_view')) localStorage.setItem('openisd_view', JSON.stringify({ ui: { splashSeen: existingUser } })); }
       catch { /* storage disabled */ }
       try { if (localStorage.getItem('openisd_persist_warning_dismissed') === null) localStorage.setItem('openisd_persist_warning_dismissed', '1'); }
       catch { /* storage disabled */ }
@@ -403,7 +407,11 @@ export const test = base.extend<
       // persist warning dismissed; storage-notice.browser.spec.ts opens a fresh tab to see it.
       try { if (sessionStorage.getItem('openisd_usage_notice_shown') === null) sessionStorage.setItem('openisd_usage_notice_shown', '1'); }
       catch { /* storage disabled */ }
-    }, {ANSWERED: FEEDBACK_ASK_ANSWERED_ALREADY, quiet: feedbackQuestionQuiet});
+    }, {
+      ANSWERED: FEEDBACK_ASK_ANSWERED_ALREADY,
+      quiet: feedbackQuestionQuiet && !feedbackQuestionExistingUser,
+      existingUser: feedbackQuestionExistingUser,
+    });
     const detach = browserLog._attach?.(page);
     try {
       await use(page);

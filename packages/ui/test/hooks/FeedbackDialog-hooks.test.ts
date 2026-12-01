@@ -29,9 +29,10 @@ class Online {
 
 /** `launches` is how many times the app has been started, this start included: each start builds a new dialog on the
  *  same storage, as a real start does. `splashSeen` false means the welcome screen is up at start. */
-function setup(busy: () => boolean = () => false, launches = 3, splashSeen = true) {
+function setup(busy: () => boolean = () => false, launches = 3, splashSeen = true, existingUser = true) {
   const net = new Net();
   const storage = createMemoryStorage();
+  storage.set('openisd_view', JSON.stringify({ui: {splashSeen: existingUser}}));
   const clock = {now: Date.UTC(2026, 10, 17, 12)};
   const splashOpen = ref(!splashSeen);
   const online = new Online();
@@ -201,9 +202,9 @@ describe('the occasional prompt at app start, after the splash closes', () => {
     expect(dialog.open.value).toBe(true);
   });
 
-  it('is not asked on the 1st or 2nd launch', async () => {
+  it('a new visitor is not asked on the 1st or 2nd launch', async () => {
     for (const launches of [1, 2]) {
-      const {dialog, splashOpen, runDeferred} = setup(() => false, launches, false);
+      const {dialog, splashOpen, runDeferred} = setup(() => false, launches, false, false);
       splashOpen.value = false;
       await nextTick();
       runDeferred();
@@ -211,8 +212,14 @@ describe('the occasional prompt at app start, after the splash closes', () => {
     }
   });
 
+  it('an existing user is asked on this build\'s first launch', () => {
+    const {dialog, runDeferred} = setup(() => false, 1, true, true);
+    runDeferred();
+    expect(dialog.open.value).toBe(true);
+  });
+
   it('is not asked on a save: there is no save trigger any more (QO946.c238)', () => {
-    const {dialog, runDeferred, storage} = setup(() => false, 1);
+    const {dialog, runDeferred, storage} = setup(() => false, 1, true, false);
     runDeferred();
     expect(dialog.open.value).toBe(false);
     expect(storage.get(FEEDBACK_ASK_KEY)).toContain('"launches":1');
@@ -236,12 +243,12 @@ describe('the occasional prompt at app start, after the splash closes', () => {
     expect(dialog.open.value).toBe(false);
   });
 
-  it('asks at most once every 60 days, Not now keeps it quiet', () => {
+  it('asks at most once every 30 days, Not now keeps it quiet', () => {
     const {dialog, runDeferred, clock, restart} = setup();
     runDeferred();
     dialog.dismiss();
     expect(dialog.open.value).toBe(false);
-    clock.now += 59 * FEEDBACK_DAY_MS;
+    clock.now += 29 * FEEDBACK_DAY_MS;
     const second = restart();
     expect(second.open.value).toBe(false);
     clock.now += 2 * FEEDBACK_DAY_MS;
@@ -296,7 +303,7 @@ describe('the prompt reports what became of it, and nothing else', () => {
     runDeferred();
     dialog.dismiss();
     expect(outcomes).toEqual(['shown', 'closed']);
-    clock.now += 59 * FEEDBACK_DAY_MS;
+    clock.now += 29 * FEEDBACK_DAY_MS;
     expect(restart().open.value).toBe(false);
   });
 

@@ -66,12 +66,28 @@ export const FEEDBACK_TEXTS: FeedbackTexts = {
 };
 
 export const FEEDBACK_DAY_MS = 24 * 60 * 60 * 1000;
-const MIN_GAP_DAYS = 60;
+/** The shortest time between two showings of the question (QO946.c287). */
+const MIN_GAP_DAYS = 30;
 const NOT_NOW_DAYS = 30;
 const ANSWERED_DAYS = 90;
 
-/** The first launch on which a user may be asked: a new visitor is not asked on the 1st or 2nd. */
+/** A new visitor waits until their 3rd launch; a returning user is asked on this build's 1st launch (QO946.c238, QO946.c285). */
 const FIRST_ASK_LAUNCH = 3;
+
+/** A splash mark written by builds before 30 Nov proves this browser had already used OpenISD. */
+export function feedbackBrowserWasUsedBefore(storedView: string | null): boolean {
+  if (storedView === null) return false;
+  let raw: unknown;
+  try { raw = JSON.parse(storedView); } catch { return false; }
+  if (!isRecord(raw) || !isRecord(raw['ui'])) return false;
+  return raw['ui']['splashSeen'] === true;
+}
+
+/** On a build's first launch, retain the legacy marker's value before this build can create it. */
+export function feedbackExistingUserOnBuild(storedUserMark: string | null, storedView: string | null): boolean {
+  if (storedUserMark !== null) return storedUserMark === '1';
+  return feedbackBrowserWasUsedBefore(storedView);
+}
 
 /** What the app remembers about asking: when it last showed the prompt, the earliest time it may
  *  show it again after the user's last reply, and how many times the app has been started. */
@@ -85,11 +101,12 @@ export type FeedbackAskEvent = 'launched' | 'shown' | 'not_now' | 'answered';
 
 export const FEEDBACK_ASK_NEVER: FeedbackAskState = {shownAtMs: null, quietUntilMs: 0, launches: 0};
 
-/** May the app show the prompt now? Not before the 3rd launch, at most once every 60 days from the last
+/** May the app show the prompt now? Existing users qualify on this build's 1st launch; new visitors on their 3rd.
+ *  At most once every 30 days from the last
  *  showing, and not before the quiet time the user's last reply set (Not now 30 days, an answer 90 days). */
-export function feedbackAskDue(state: FeedbackAskState, nowMs: number): boolean {
+export function feedbackAskDue(state: FeedbackAskState, nowMs: number, existingUser: boolean): boolean {
   const gapEnds = state.shownAtMs === null ? 0 : state.shownAtMs + MIN_GAP_DAYS * FEEDBACK_DAY_MS;
-  return state.launches >= FIRST_ASK_LAUNCH && nowMs >= gapEnds && nowMs >= state.quietUntilMs;
+  return state.launches >= (existingUser ? 1 : FIRST_ASK_LAUNCH) && nowMs >= gapEnds && nowMs >= state.quietUntilMs;
 }
 
 export function feedbackAskAfter(state: FeedbackAskState, event: FeedbackAskEvent, nowMs: number): FeedbackAskState {

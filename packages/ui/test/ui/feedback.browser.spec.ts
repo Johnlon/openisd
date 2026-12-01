@@ -25,7 +25,7 @@ async function standInCollector(page: Page): Promise<string[]> {
 }
 
 // This spec is about the question itself, so its browser starts as a new visitor's, not as one who has answered it.
-test.use({feedbackQuestionQuiet: false});
+test.use({feedbackQuestionQuiet: false, feedbackQuestionExistingUser: false});
 
 const feedbackBodies = (bodies: readonly string[]): string[] => bodies.filter(b => b.includes('"name":"feedback"'));
 
@@ -33,6 +33,11 @@ async function openFromDesktopInfoMenu(page: Page): Promise<void> {
   await page.getByTitle('Info', {exact: true}).first().click();
   await expect(page.getByText('Announcements', {exact: true}).first()).toBeVisible();
   await page.getByTestId('menu-send-feedback').click();
+}
+
+async function closeFirstVisitSplash(page: Page): Promise<void> {
+  const close = page.locator('.sp-x');
+  if (await close.count()) await close.click();
 }
 
 async function expectDialogFits(page: Page): Promise<void> {
@@ -66,6 +71,7 @@ test.describe('desktop skin', () => {
   test('Info > Send feedback: one tap sends; a comment follows; offline is saved, then sent when online', async ({page, context}) => {
     const bodies = await standInCollector(page);
     await page.goto('/');
+    await closeFirstVisitSplash(page);
     await expect(page.locator('.original-root')).toBeVisible();
 
     await openFromDesktopInfoMenu(page);
@@ -105,6 +111,7 @@ test.describe('desktop skin', () => {
   test('Not now, Escape and a tap outside each close it and send nothing', async ({page}) => {
     const bodies = await standInCollector(page);
     await page.goto('/');
+    await closeFirstVisitSplash(page);
     await expect(page.locator('.original-root')).toBeVisible();
     await openFromDesktopInfoMenu(page);
     await page.getByTestId('feedback-not-now').click();
@@ -122,6 +129,7 @@ test.describe('desktop skin', () => {
     await standInCollector(page);
     await page.clock.install();
     await page.goto('/');
+    await closeFirstVisitSplash(page);
     await openAProject(page);
     await page.clock.runFor(3000);
     await expect(page.getByTestId('feedback-dialog')).toBeHidden();
@@ -146,6 +154,7 @@ test.describe('desktop skin', () => {
     await standInCollector(page);
     await page.clock.install();
     await page.goto('/');
+    await closeFirstVisitSplash(page);
     await openAProject(page);
     await page.getByRole('button', {name: 'Save', exact: true}).first().click();
     await page.clock.runFor(3000);
@@ -160,6 +169,7 @@ test.describe('phone skin', () => {
     const bodies = await standInCollector(page);
     await forceMobileSkin(page);
     await page.goto('/');
+    await closeFirstVisitSplash(page);
     await openAMobileProject(page);
 
     await tapMobileMenuItem(page, 'Send feedback');
@@ -189,6 +199,7 @@ test.describe('phone skin', () => {
     await standInCollector(page);
     await forceMobileSkin(page);
     await page.goto('/');
+    await closeFirstVisitSplash(page);
     await openAMobileProject(page);
     await expect(page.getByTestId('feedback-dialog')).toBeHidden();
     await page.reload();
@@ -198,5 +209,23 @@ test.describe('phone skin', () => {
     await openAMobileProject(page);
     await expect(page.getByTestId('feedback-dialog')).toBeVisible();
     await expectDialogFits(page);
+  });
+});
+
+test.describe('an existing user on the new build', () => {
+  test.use({feedbackQuestionQuiet: false, feedbackQuestionExistingUser: true});
+
+  test('gets the question on the first load after the saved welcome-screen mark', async ({page}) => {
+    await standInCollector(page);
+    await page.clock.install();
+    await page.addInitScript(() => {
+      localStorage.setItem('openisd_view', JSON.stringify({ui: {splashSeen: true}}));
+      localStorage.removeItem('openisd_feedback_ask_v1');
+    });
+    await page.goto('/');
+    await closeFirstVisitSplash(page);
+    await openAProject(page);
+    await page.clock.runFor(3000);
+    await expect(page.getByTestId('feedback-dialog')).toBeVisible();
   });
 });
