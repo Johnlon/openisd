@@ -12,5 +12,11 @@ test('desktop: a cold start, then every nav tab and toolbar menu, reads no focus
   const menus = page.locator('.toolbar .menu-btn, .toolbar [aria-haspopup]');
   const m = await menus.count();
   for (let i = 0; i < m; i++) { await menus.nth(i).click(); await page.keyboard.press('Escape'); }
+  await page.locator('.nudge-btn', {hasText: '►'}).click();
+  const hz = page.locator('.ro-hz-input');
+  await hz.fill('120');
+  await hz.blur();
+  await hz.dispatchEvent('wheel', {deltaY: -1});
+  await expect(page.locator('.graph-empty-h')).toBeVisible();
   expect(browserLog.consoleErrors.filter(e => e.includes('uncaught') || e.includes('no project is focused'))).toEqual([]);
 });

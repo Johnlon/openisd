@@ -476,6 +476,7 @@ export function useOriginalShell(options?: { sealedReadouts?: typeof createSeale
   }
 
   function commitHzInput() {
+    if (!focusedProject()) return;
     const f = new FrequencyAxis(fmin.value, fmax.value).clampTyped(parseFloat(hzInputText.value));
     const p = project.value;
     p.pinnedF.set(f);
@@ -484,6 +485,7 @@ export function useOriginalShell(options?: { sealedReadouts?: typeof createSeale
   }
 
   function spinHz(dir: number, factor = 1.02) {
+    if (!focusedProject()) return;
     const f = new FrequencyAxis(fmin.value, fmax.value).step({ current: cursorHz.value, dir, factor });
     const p = project.value;
     p.pinnedF.set(f);
