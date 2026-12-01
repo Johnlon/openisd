@@ -1,7 +1,6 @@
 # Testing strategy
 
 How OpenISD is tested: the rules, the tiers, the patterns, and what runs when.
-`.claude/rules/testing.md` points here.
 
 ## Principles
 
@@ -112,7 +111,7 @@ the tracked tree.
 - **What-if? is its own feature.** Never open the What-if? panel to enter driver parameters for
   a Box test. `what-if-panel` specs own the panel's contract: live edits that never change the
   project, Close/✕/Reset, the Q-group completion and two-way sync with the project.
-- **Lowest layer that proves it** (`.claude/rules/tdd.md`). A browser spec proves a seam is wired;
+- **Lowest layer that proves it**. A browser spec proves a seam is wired;
   it does not re-check maths a unit test already pins.
 - **WinISD bug and option switches:** the `domain/winisd-*` file tests the switch (default, saved); the `engine/` file tests what the switch does to the numbers. Not both in both.
 - **Generated fixtures.** `sample-project.owpr` is generated at test time by
@@ -160,13 +159,11 @@ tests are named after the module or domain object (`ventGroup.test.ts`, `project
 
 | When       | Runs                                                                                          |
 |------------|-----------------------------------------------------------------------------------------------|
-| Pre-commit | Lint and typecheck on the staged files (fast gates only; docs/DEV_PROCESS.md).                |
-| Pull request | `pr-gate` (via `scripts/ship.sh`): lint on the changed files, typecheck, the task's `done_test`, the full suite. |
-| Merge queue | `pr-gate` again on the merged result: every Vitest test, then every browser spec, once.        |
-| `npm test` | Every Vitest test, then every browser spec (`OPENISD_FULL_GATE=1`; `pr-gate` uses it). |
+| Pull request | Lint, typecheck and unit tests. |
+| Integration | Lint, typecheck, unit tests, shell tests and sharded browser tests. |
+| `npm test` | Every Vitest test, then every browser spec, with `OPENISD_FULL_GATE=1`. |
 
-There is no rerun: a flaky spec is a red. Heavy jobs take the machine's one slot (`scripts/admit.sh`);
-targeted runs (`bash scripts/test.sh <spec>`) never queue.
+Browser tests run once. To run a specific test, pass its path to `npm test --`.
 
 Guards: Playwright workers are memory-capped; `maxFailures` stops a collapsed run early; the
 no-skips reporter turns a skip into a failure; the json reporter records durations on every run.

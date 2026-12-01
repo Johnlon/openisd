@@ -2,7 +2,7 @@
 
 Deterministic screenshots of every screen, desktop (1440x900) and Pixel 9 phone (374x705, x2.566: the measured Chrome page area of a phone), before vs after. No AI, starts no server.
 
-Run (after side defaults to the newest snapshot; for a local build start `bash scripts/preview-4000.sh` and pass `--after http://localhost:4000`):
+Run (after side defaults to the newest snapshot; for a local build start `make start` and pass `--after http://localhost:4000`):
 
     node scripts/ui-gallery/capture.mjs
 

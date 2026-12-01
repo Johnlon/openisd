@@ -40,7 +40,7 @@ ts_run_id() {
 
 _ts_start_dir() {
   local id; id="$(ts_run_id)"
-  echo "${OPENISD_RUNTIME_DIR:-${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/openisd}/ts-${id}"  # the runtime root (scripts/paths.sh)
+  echo "${OPENISD_RUNTIME_DIR:-${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/openisd}/ts-${id}"
 }
 
 declare -A _TS_STARTS 2>/dev/null || true

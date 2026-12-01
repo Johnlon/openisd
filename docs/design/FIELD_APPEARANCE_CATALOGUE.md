@@ -475,7 +475,7 @@ behavioural coverage of96 forms and does not approve the DRAFT examples.
 records154 value/action/semantic/readout declarations and265 value-component uses across92
 Vue templates, with5 opaque spreads,1 dynamic element and1 dynamic semantics binding.
 The original152-declaration report is preserved in source-inventory-snapshots/initial-152.json. It does not infer loop cardinality, runtime visibility, contextual
-capability or approval. Reproduce with node scripts/audit-field-control-sources.mjs. The
+capability or approval. The
 trackedApplicationDiffSha256 fingerprint covers packages/ui/src and the entire packages/design
 tree, including design tests; it is nonempty here because the cardinality test changed.
 Only test/reporting infrastructure changed in this inventory slice, not app rendering code. Source declarations are discovery evidence, not an allowlist

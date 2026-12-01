@@ -15,7 +15,7 @@ import {expect, openAProject, test} from '../../packages/ui/test/fixtures.js';
 import {typeInto} from '../../packages/ui/test/fixtures/numField.js';
 
 test('record Driver Editor typing frames', async ({ page }) => {
-  // Repo-local build/, never an OS temp path — AGENTS.md §"Scratch files".
+  // Store frames under the checkout’s build directory.
   const framesDir = fileURLToPath(new URL('../../build/ui_frames', import.meta.url));
   fs.mkdirSync(framesDir, { recursive: true });  // recursive:true already tolerates an existing dir
 

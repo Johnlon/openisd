@@ -10,11 +10,9 @@
 | [OPENISD_WINISD_GAPS_AND_BUGS.md](OPENISD_WINISD_GAPS_AND_BUGS.md) | Open behaviour differences from WinISD                                           |
 | [FEATURES.md](FEATURES.md)                                         | What ships, and what is planned                                                  |
 | [BACKLOG.md](BACKLOG.md)                                           | Agreed work not yet started                                                      |
-| [bugs/](bugs/)                                                     | Known open bugs                                                                  |
 | [TESTING_STRATEGY.md](TESTING_STRATEGY.md)                         | How the app is tested                                                            |
 | [CONTRIBUTING.md](CONTRIBUTING.md)                                 | How to contribute                                                                |
 | [RELEASES.md](RELEASES.md)                                         | Every release: stamp, date, commit, links, notes                                 |
-| [RELEASING.md](RELEASING.md)                                       | How a snapshot build, a release and a rollback happen                            |
 
 The decision ledger is the one inbox, `/home/john/work/winisd/questions.yml` (openisd's items are the QO ones),
 outside every repo. `inbox.py` reads and writes it.
@@ -86,7 +84,6 @@ Plans are in [docs/plans/](docs/plans/). Finished or superseded plans are delete
 
 ## Records
 
-- [bugs/](bugs/): one file per defect, with symptom, evidence, cause, fix and verification.
   Closed records are in [bugs/archive/](bugs/archive/).
 - [docs/LOG.md](docs/LOG.md): change log.
 - [docs/handover/](docs/handover/): session handovers. Superseded ones are in

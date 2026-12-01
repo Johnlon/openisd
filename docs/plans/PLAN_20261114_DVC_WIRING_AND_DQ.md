@@ -257,7 +257,7 @@ So any gap the printed rounding can't explain is a warning. In Phase 5 the per-r
 ## Phase 6: Sync, release, close
 Steps:
 1. `sync-driver-snapshot.sh` (passes Gate A) only after Phase 1 is on main.
-2. Release through `scripts/release.sh` with an announcement (multi-coil drivers now match their datasheets; new My wiring setting; saved projects upgraded).
+2. Release with an announcement (multi-coil drivers now match their datasheets; new My wiring setting; saved projects upgraded).
 3. Update and close #512 when the app shows the MX6-22 with no warnings and rewiring works. Close #513 when Phase 5's scan shows zero unexplained warnings.
 
 **Verify:**

@@ -14,10 +14,9 @@ set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 1
 
-# Port 4000 is the openisd-preview systemd unit (Restart=always): killing its server only makes systemd
-# restart it. Restart it with scripts/preview-4000.sh instead.
+# Port 4000 is reserved for development servers.
 for p in "$@"; do
-  [ "$p" != 4000 ] || { echo "ERROR: port 4000 is the openisd-preview unit; use bash scripts/preview-4000.sh" >&2; exit 1; }
+  [ "$p" != 4000 ] || { echo "ERROR: port 4000 is reserved for development servers" >&2; exit 1; }
 done
 
 if [ $# -eq 0 ]; then

@@ -854,23 +854,9 @@ the staircase in its curve. OpenISD takes the slope at f·(1 ± 1e-6), which agr
 
 ## 6. Reproducing
 
-The WinISD side is a debugger capture and does not change when OpenISD does. A refresh after a
-calculation change is the OpenISD side plus the compare — no wine, about a minute:
-
-```
-cd /home/john/work/winisd/openisd
-D=build/tmp/chartrefresh; mkdir -p $D; R=/home/john/work/winisd/winisd_research/runs
-npx tsx scripts/research/w5-openisd-dump.ts $R/sweep-w5-sealed-baseline-charts/w5.wpr build/tmp/fs_1_20k.json $D/oid_base.json winisdDriverModel=true rgAtDriverSide=false
-npx tsx scripts/research/w5-openisd-dump.ts $R/sweep-w5-sealed-vcind1-charts/w5.wpr build/tmp/fs_1_20k.json $D/oid_vcind1.json winisdDriverModel=true circuitModel=winisdGyrator rgAtDriverSide=false Rs_ohm=0.1
-for rg in 0 10; do for side in off on; do
-  s=false; [ $side = on ] && s=true
-  npx tsx scripts/research/w5-openisd-dump.ts $R/sweep-w5-sealed-impedance-rg$rg-vcind1/w5.wpr build/tmp/fs_1_20k.json $D/oid_rg$rg-vcind1_$side.json winisdDriverModel=true circuitModel=winisdGyrator rgAtDriverSide=$s Rs_ohm=$rg.0
-done; done
-bash /home/john/work/winisd/winisd_research/toys/chart_refresh_records.sh $PWD/$D <scratch dir>
-```
-
-That rewrites every `runs/sweep-w5-sealed-*.json` record and its `.md`, validates each one, and
-leaves the per-chart tables in `<scratch dir>/cmp*.md` — §3's body is `cmp.md` verbatim.
+The WinISD side is a debugger capture. For the OpenISD side, import the same project,
+apply the recorded comparison settings, save and reopen it, then evaluate each chart on
+the captured frequency grid.
 
 Capturing the WinISD side again (only needed when the WinISD-side settings change) is four wine
 runs:

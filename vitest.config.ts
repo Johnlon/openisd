@@ -1,12 +1,7 @@
 import {fileURLToPath} from 'node:url';
 import {configDefaults, defineConfig} from 'vitest/config';
 
-// Worker count for a run started outside the pre-commit hook (the hook passes --maxWorkers from
-// scripts/hooks-local/heavy-gate-concurrency.sh, which overrides this). Fixed, and the same for every
-// project: it used to be sized from the 1-minute load average, so two projects evaluated a moment apart on
-// a busy box got different numbers and vitest refused to start ("Projects design and design-architecture
-// have different maxWorkers but same sequence.groupOrder": F2, F21, F38, F39). Memory is admitted by
-// scripts/budget.sh, costed at this count (scripts/budget.conf, VITEST_FULL_WORKERS).
+// Fixed worker count shared by all projects in the same sequence group.
 const WORKERS = 4;
 
 // Architecture tests are synchronous AST scans of the source tree: nothing in them awaits, so a

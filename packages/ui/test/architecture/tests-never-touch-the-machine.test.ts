@@ -49,7 +49,7 @@ function named(text: string, names: ReadonlySet<string>): string[] {
 
 describe('tests never touch the machine through a repo script', () => {
   it('finds the machine scripts and port killers from their text', () => {
-    for (const s of ['kill-http.sh', 'test-browser.sh', 'test-concurrency.sh', 'paths.sh', 'housekeeping.sh']) {
+    for (const s of ['kill-http.sh', 'test-browser.sh', 'test-concurrency.sh']) {
       assert.ok(machineScripts.has(s), `${s} should count as a machine script`);
     }
     assert.ok(portKillers.has('kill-http.sh'));

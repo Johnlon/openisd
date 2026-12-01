@@ -33,7 +33,6 @@ describe('scripts/test.sh full gate', () => {
     const events = join(dir, 'events');
     mkdirSync(join(dir, 'scripts'), {recursive: true});
     copyFileSync(join(ROOT, 'scripts', 'test.sh'), join(dir, 'scripts', 'test.sh'));
-    copyFileSync(join(ROOT, 'scripts', 'paths.sh'), join(dir, 'scripts', 'paths.sh'));
     writeFileSync(join(dir, 'scripts', 'quiet-test.sh'), `#!/usr/bin/env bash\necho "quiet $*" >> '${events}'\n`);
     writeFileSync(join(dir, 'scripts', 'test-browser.sh'), `#!/usr/bin/env bash\necho "browser" >> '${events}'\nexit 3\n`);
     const done = spawnSync('bash', [join(dir, 'scripts', 'test.sh')], {
@@ -49,14 +48,10 @@ describe('scripts/test-browser.sh', () => {
     const dir = tempDir();
     const events = join(dir, 'events');
     const bin = join(dir, 'bin');
-    mkdirSync(join(dir, 'scripts', 'admit'), {recursive: true});
     mkdirSync(join(dir, 'scripts', 'lib'), {recursive: true});
     mkdirSync(bin);
-    copyFileSync(join(ROOT, 'scripts', 'admit', 'record.sh'), join(dir, 'scripts', 'admit', 'record.sh'));
     copyFileSync(join(ROOT, 'scripts', 'lib', 'ts-log.sh'), join(dir, 'scripts', 'lib', 'ts-log.sh'));
-    // admit/record.sh sources lib/main-checkout.sh since the submodule-layout fix (16 Nov 2026).
-    copyFileSync(join(ROOT, 'scripts', 'lib', 'main-checkout.sh'), join(dir, 'scripts', 'lib', 'main-checkout.sh'));
-    for (const name of ['test-browser.sh', 'test-concurrency.sh', 'browser-runs.sh', 'paths.sh']) {
+    for (const name of ['test-browser.sh', 'test-concurrency.sh']) {
       copyFileSync(join(ROOT, 'scripts', name), join(dir, 'scripts', name));
     }
     // Never the real kill-http.sh: this copy's port reservation is a scratch one, so the port it is given
