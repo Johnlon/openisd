@@ -149,7 +149,8 @@ useEscToClose(() => presentationState.editDriver, close);
 /* It sits 16px off the window's top and bottom: with the four What-if inputs (QO535) the ABC panel is 682px tall,
    which fits a 1280 x 720 window (688px) without scrolling. */
 .what-if-panel {
-  position: fixed; right: 24px; bottom: 16px; z-index: 60;
+  /* Keep the active editor above transient flash notices so their dismiss button cannot cover a field. */
+  position: fixed; right: 24px; bottom: 16px; z-index: 90;
   width: max-content; max-width: calc(100vw - 32px); max-height: calc(100vh - 32px); overflow-y: auto;
   background: #f7f7f7; border: 1px solid #888; border-radius: 8px;
   box-shadow: 0 6px 24px rgba(0,0,0,.35); padding: 10px 14px 14px; font-size: 13px;
