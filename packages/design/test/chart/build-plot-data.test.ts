@@ -50,6 +50,15 @@ describe('buildPlotData — the axes it draws on', () => {
     const out = buildPlotData(engine, 'Zmag', 0, 0, design('a', '#4fb0ff'), []).value!;
     assert.deepEqual([out.freqAxis.fmin, out.freqAxis.fmax], [10, 1000]);
   });
+
+  it('draws a large sweep without spreading every point into a function call', () => {
+    const values = Array.from({length: 200_000}, (_, i) => i + 1);
+    const curves = {...SW, zmag: values};
+    const out = buildPlotData(engine, 'Zmag', 10, 2000, {...design('large', '#4fb0ff'), curves}, []).value;
+    assert.ok(out);
+    assert.equal(out.ymin, 0.9);
+    assert.equal(out.ymax, 200_000 * 1.15);
+  });
 });
 
 describe('buildPlotData — comparing two or more designs', () => {

@@ -206,7 +206,21 @@ function portVelocityBuild({ meta, sw, pick, P, lines }: CurveCtx, vel: number[]
   if (limit !== undefined) {
     series.push({ xs: sw.fs, ys: sw.fs.map(() => limit), color: lines.airSpeedLimit, name:`${limit} m/s`, lineLabel: `limit ${limit} m/s`, dash: true, reference: true });
   }
-  return { series, ymin: 0, ymax: Math.max(20, Math.max(...vel) * 1.1, (limit ?? 0) * 1.1) };
+  return { series, ymin: 0, ymax: Math.max(20, maxOf(vel) * 1.1, (limit ?? 0) * 1.1) };
+}
+
+/** Avoid passing an entire sweep to Math.min/max: large user-selected sweeps can exceed the
+ *  JavaScript argument limit when any chart is drawn or exported. */
+function minOf(values: readonly number[]): number {
+  let result = Infinity;
+  for (const value of values) result = Math.min(result, value);
+  return result;
+}
+
+function maxOf(values: readonly number[]): number {
+  let result = -Infinity;
+  for (const value of values) result = Math.max(result, value);
+  return result;
 }
 
 /** Port gain — shared by `RearPortGain` (vented) and `FrontPortGain` (bandpass4): same
@@ -217,7 +231,7 @@ function portGainBuild(engine: ChartEngineAreas, rel: number[] | null, name: str
   const ys = rel ?? engine.simulation.silentCurve(sw.fs.length);
   const series: Series[] = [{ xs: sw.fs, ys, color: meta.color, name }, ...referenceLines(sw, lines)];
   const relReal = engine.simulation.realLevels(ys);
-  const loRel = relReal.length ? Math.min(...relReal) : -45;
+  const loRel = relReal.length ? minOf(relReal) : -45;
   const ymax = 5;
   return { series, ymin: Math.min(ymax - 45, Math.floor((loRel - 3) / 5) * 5), ymax };
 }
@@ -236,7 +250,7 @@ const CURVE_BUILDERS: Record<ChartId, (c: CurveCtx) => CurveBuild> = {
     // can't drag the scale to nonsense; fit to the real visible curve.
     const real = engine.simulation.realLevels(ys);
     const mx2 = engine.simulation.passbandRef(ys);
-    const lo  = real.length ? Math.min(...real) : mx2 - 45;
+    const lo  = real.length ? minOf(real) : mx2 - 45;
     const ymax = Math.ceil((mx2 + 3) / 5) * 5;
     // Bring the bottom of the visible curve fully into frame, keeping at least a 45 dB window.
     const ymin = Math.min(ymax - 45, Math.floor((lo - 3) / 5) * 5);
@@ -258,7 +272,7 @@ const CURVE_BUILDERS: Record<ChartId, (c: CurveCtx) => CurveBuild> = {
     const rel = sw.tfMag;
     const series: Series[] = [{ xs: sw.fs, ys: rel, color: meta.color, name: 'Transfer function' }, ...referenceLines(sw, lines)];
     const relReal = engine.simulation.realLevels(rel);
-    const loRel = relReal.length ? Math.min(...relReal) : -45;
+    const loRel = relReal.length ? minOf(relReal) : -45;
     const ymax = 5;
     return { series, ymin: Math.min(ymax - 45, Math.floor((loRel - 3) / 5) * 5), ymax };
   },
@@ -271,7 +285,7 @@ const CURVE_BUILDERS: Record<ChartId, (c: CurveCtx) => CurveBuild> = {
     const rel = sw.prTfMag ?? engine.simulation.silentCurve(sw.fs.length);
     const series: Series[] = [{ xs: sw.fs, ys: rel, color: meta.color, name: 'Transfer function (PR)' }, ...referenceLines(sw, lines)];
     const relReal = engine.simulation.realLevels(rel);
-    const loRel = relReal.length ? Math.min(...relReal) : -45;
+    const loRel = relReal.length ? minOf(relReal) : -45;
     const ymax = 5;
     return { series, ymin: Math.min(ymax - 45, Math.floor((loRel - 3) / 5) * 5), ymax };
   },
@@ -280,8 +294,8 @@ const CURVE_BUILDERS: Record<ChartId, (c: CurveCtx) => CurveBuild> = {
     const ys = (sw.prTfPhase ?? sw.fs.map(() => 0)).map(p => p * 180 / Math.PI);
     return {
       series: [{ xs: sw.fs, ys, color: meta.color, name: 'Transfer phase (PR)' }],
-      ymin: Math.floor(Math.min(...ys) / 90) * 90,
-      ymax: Math.ceil(Math.max(...ys) / 90) * 90,
+      ymin: Math.floor(minOf(ys) / 90) * 90,
+      ymax: Math.ceil(maxOf(ys) / 90) * 90,
     };
   },
 
@@ -292,7 +306,7 @@ const CURVE_BUILDERS: Record<ChartId, (c: CurveCtx) => CurveBuild> = {
     const drvXmax_m = drv.values.Xmax_m;
     const xm = drvXmax_m != null && drvXmax_m > 0 ? NumberField.XMAX_M.toDisplay(drvXmax_m, 'mm') : null;
     if (xm != null) series.push({ xs: sw.fs, ys: sw.fs.map(() => xm), color: REDLINE, name:'Xmax', dash: true, reference: true });
-    const top = Math.max((xm || 0) * 1.4, Math.max(...sw.exc.slice(0, 20)) * 1.1);
+    const top = Math.max((xm || 0) * 1.4, maxOf(sw.exc.slice(0, 20)) * 1.1);
     return { series, ymin: 0, ymax: top };
   },
 
@@ -303,8 +317,8 @@ const CURVE_BUILDERS: Record<ChartId, (c: CurveCtx) => CurveBuild> = {
     const series: Series[] = [{ xs: sw.fs, ys: sw.excPR, color: meta.color, name: 'PR' }];
     if (xmp != null) series.push({ xs: sw.fs, ys: sw.fs.map(() => xmp), color: REDLINE, name: 'PR Xmax', dash: true, reference: true });
     const top = xmp == null
-      ? Math.max(0, ...sw.excPR) * 1.1
-      : Math.max(xmp * 1.3, Math.max(...sw.excPR.slice(0, 30)) * 1.1);
+      ? Math.max(0, maxOf(sw.excPR)) * 1.1
+      : Math.max(xmp * 1.3, maxOf(sw.excPR.slice(0, 30)) * 1.1);
     return { series, ymin: 0, ymax: top };
   },
 
@@ -325,7 +339,7 @@ const CURVE_BUILDERS: Record<ChartId, (c: CurveCtx) => CurveBuild> = {
 
   GD: ({ meta, sw, pick }) => {
     const series: Series[] = [{ ...pick(sw.gd), color: meta.color, name: 'Group delay' }];
-    const mx2 = Math.max(...sw.gd.filter(isFinite));
+    const mx2 = maxOf(sw.gd.filter(isFinite));
     return { series, ymin: 0, ymax: Math.max(mx2 * 1.1, 5) };
   },
 
@@ -335,9 +349,9 @@ const CURVE_BUILDERS: Record<ChartId, (c: CurveCtx) => CurveBuild> = {
     // 10 % below the lowest point, wherever that is: an array of drivers wired in parallel
     // falls well under 1 ohm, and a floor of 1 ohm cut that curve off (T903).
     // FIXME - Magic number
-    ymin: Math.min(...sw.zmag) * 0.9,
+    ymin: minOf(sw.zmag) * 0.9,
     // FIXME - Magic number
-    ymax: Math.max(...sw.zmag) * 1.15,
+    ymax: maxOf(sw.zmag) * 1.15,
   }),
 
   Zph: ({ meta, sw, pick }) => ({
@@ -348,8 +362,8 @@ const CURVE_BUILDERS: Record<ChartId, (c: CurveCtx) => CurveBuild> = {
     const ys = sw.phase.map(p => p * 180 / Math.PI);
     return {
       series: [{ xs: sw.fs, ys, color: meta.color, name: 'Phase' }],
-      ymin: Math.floor(Math.min(...ys) / 90) * 90,
-      ymax: Math.ceil(Math.max(...ys) / 90) * 90,
+      ymin: Math.floor(minOf(ys) / 90) * 90,
+      ymax: Math.ceil(maxOf(ys) / 90) * 90,
     };
   },
 
@@ -359,8 +373,8 @@ const CURVE_BUILDERS: Record<ChartId, (c: CurveCtx) => CurveBuild> = {
     if (!mx) return { series: [], ymin: 0, ymax: 0 };
     const series: Series[] = [{ xs: mx.fs, ys: mx.maxspl, color: meta.color, name: 'Max SPL', xlim: mx.xlim }];
     const real = engine.simulation.realLevels(mx.maxspl);
-    const mx2 = real.length ? Math.max(...real) : 0;
-    const lo  = real.length ? Math.min(...real) : mx2 - 40;
+    const mx2 = real.length ? maxOf(real) : 0;
+    const lo  = real.length ? minOf(real) : mx2 - 40;
     // FIXME - Magic number
     const ymax = Math.ceil(mx2 / 5) * 5;
     // Fit the bottom of the curve fully into frame, keeping at least a 40 dB window.
@@ -383,15 +397,15 @@ const CURVE_BUILDERS: Record<ChartId, (c: CurveCtx) => CurveBuild> = {
       // The excursion-limited floor drops well below 1 W at the low-frequency end — let the
       // axis follow it down so the curve stays inside the frame instead of running off the
       // bottom (QO: "Max power chart, left side below 10Hz missing").
-      ymin: Math.min(1, Math.min(...mx.maxpwr) * 0.9),
-      ymax: Math.max(...mx.maxpwr) * 1.2,
+      ymin: Math.min(1, minOf(mx.maxpwr) * 0.9),
+      ymax: maxOf(mx.maxpwr) * 1.2,
     },
 
   // WinISD's P·Re·|Hf|²/|Z + Rg| (engine `va`, docs/CHARTS.md) — linear, from 0 like WinISD's axis.
   VA: ({ meta, sw, pick }) => ({
     series: [{ ...pick(sw.va), color: meta.color, name: 'VA' }],
     ymin: 0,
-    ymax: Math.max(...sw.va.filter(Number.isFinite)) * 1.2,
+    ymax: maxOf(sw.va.filter(Number.isFinite)) * 1.2,
   }),
 
   // ---- The EQ/filter chain's own response (WinISD's three "(EQ/Filter)" charts) --------
@@ -407,16 +421,16 @@ const CURVE_BUILDERS: Record<ChartId, (c: CurveCtx) => CurveBuild> = {
     // TFMag's 0 dB line.
     series.push({ xs: sw.fs, ys: sw.fs.map(() => 0), color: lines.zeroDb, name: '0 dB', dash: true, reference: true });
     const real = engine.simulation.realLevels(sw.fltMag);
-    const hi = real.length ? Math.max(...real, 0) : 0;
-    const lo = real.length ? Math.min(...real, 0) : 0;
+    const hi = real.length ? Math.max(maxOf(real), 0) : 0;
+    const lo = real.length ? Math.min(minOf(real), 0) : 0;
     return { series, ymin: Math.floor((lo - 3) / 5) * 5, ymax: Math.ceil((hi + 3) / 5) * 5 };
   },
 
   FltPhase: ({ meta, sw }) => {
     const ys = sw.fltPhase.map(p => p * 180 / Math.PI);
     const real = ys.filter(Number.isFinite);
-    let ymin = real.length ? Math.floor(Math.min(...real) / 90) * 90 : -90;
-    let ymax = real.length ? Math.ceil(Math.max(...real) / 90) * 90 : 90;
+    let ymin = real.length ? Math.floor(minOf(real) / 90) * 90 : -90;
+    let ymax = real.length ? Math.ceil(maxOf(real) / 90) * 90 : 90;
     // An empty (or all-pass-flat) chain sits at exactly 0° everywhere, which would collapse
     // the axis to zero height — keep one 90° division either side so the flat line is visible.
     if (ymax - ymin < 90) { ymin -= 90; ymax += 90; }
@@ -427,8 +441,8 @@ const CURVE_BUILDERS: Record<ChartId, (c: CurveCtx) => CurveBuild> = {
     const real = sw.fltGd.filter(Number.isFinite);
     // Unlike the system curve, filter group delay goes NEGATIVE (a cut in a parametric EQ
     // is a phase lead), so the floor is taken from the data rather than pinned at 0.
-    const lo = real.length ? Math.min(...real, 0) : 0;
-    const hi = real.length ? Math.max(...real) : 0;
+    const lo = real.length ? Math.min(minOf(real), 0) : 0;
+    const hi = real.length ? maxOf(real) : 0;
     // The floor stays strictly below zero: the default project has no filters, so the
     // curve is flat at 0 ms, and a floor OF zero would draw it along the frame where it
     // reads as the axis rather than as data.
