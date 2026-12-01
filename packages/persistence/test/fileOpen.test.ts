@@ -27,6 +27,11 @@ describe('createFileOpen().pickFile', () => {
     assert.deepEqual(await createFileOpen().pickFile(FILTER), { kind: 'cancelled' });
   });
 
+  it('answers unsupported when the browser blocks the dialog outside an allowed context', async () => {
+    vi.stubGlobal('showOpenFilePicker', async () => { throw new DOMException('blocked', 'SecurityError'); });
+    assert.deepEqual(await createFileOpen().pickFile(FILTER), { kind: 'unsupported' });
+  });
+
   it('answers unsupported where the browser has no open dialog API', async () => {
     assert.deepEqual(await createFileOpen().pickFile(FILTER), { kind: 'unsupported' });
   });

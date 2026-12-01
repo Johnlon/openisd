@@ -40,6 +40,7 @@ export function createFileOpen(): FileOpen {
       return { kind: 'picked', file: await handle.getFile() };
     } catch (err) {
       if (err instanceof Error && err.name === 'AbortError') return { kind: 'cancelled' };
+      if (err instanceof Error && err.name === 'SecurityError') return { kind: 'unsupported' };
       throw err;
     }
   }
