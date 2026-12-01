@@ -387,7 +387,7 @@ export const test = base.extend<
   },
 
   feedbackQuestionQuiet: [true, { option: true }],
-  feedbackQuestionExistingUser: [true, { option: true }],
+  feedbackQuestionExistingUser: [false, { option: true }],
 
   page: async ({ page, browserLog, feedbackQuestionQuiet, feedbackQuestionExistingUser }, use) => {
     await stubAnnouncements(page);
@@ -399,8 +399,14 @@ export const test = base.extend<
         try { if (localStorage.getItem('openisd_feedback_ask_v1') === ANSWERED) localStorage.removeItem('openisd_feedback_ask_v1'); }
         catch { /* storage disabled */ }
       }
-      try { if (!localStorage.getItem('openisd_view')) localStorage.setItem('openisd_view', JSON.stringify({ ui: { splashSeen: existingUser } })); }
+      try { if (!localStorage.getItem('openisd_view')) localStorage.setItem('openisd_view', JSON.stringify({ ui: { splashSeen: true } })); }
       catch { /* storage disabled */ }
+      // The tab starts with the welcome screen seen, which the app reads as a returning user. A new visitor is
+      // marked as one before the app's first start; an existing user is left for the app to recognise itself.
+      if (!existingUser) {
+        try { if (localStorage.getItem('openisd_feedback_existing_user_v1') === null) localStorage.setItem('openisd_feedback_existing_user_v1', '0'); }
+        catch { /* storage disabled */ }
+      }
       try { if (localStorage.getItem('openisd_persist_warning_dismissed') === null) localStorage.setItem('openisd_persist_warning_dismissed', '1'); }
       catch { /* storage disabled */ }
       // The suite starts each tab with the startup storage notice already shown, as it does the
@@ -409,7 +415,7 @@ export const test = base.extend<
       catch { /* storage disabled */ }
     }, {
       ANSWERED: FEEDBACK_ASK_ANSWERED_ALREADY,
-      quiet: feedbackQuestionQuiet && !feedbackQuestionExistingUser,
+      quiet: feedbackQuestionQuiet,
       existingUser: feedbackQuestionExistingUser,
     });
     const detach = browserLog._attach?.(page);
