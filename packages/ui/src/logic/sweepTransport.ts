@@ -4,7 +4,7 @@
  * answered asynchronously as the worker would.
  */
 import type {SweepComputer, SweepReply, SweepRequest} from './sweepRequest.js';
-import {placeOf} from './telemetry/browserListeners.js';
+import {locationOf, placeOf} from './telemetry/browserListeners.js';
 
 /** @param onWorkerFault told once when the worker fails to load or throws, with its message and place;
  *  the event stops at the worker, so the window never sees it as a masked "Script error.". */
@@ -24,7 +24,14 @@ export function sweepTransport(
   });
   worker.addEventListener('error', e => {
     e.preventDefault();
-    onWorkerFault(new Error(`sweep worker failed: ${placeOf(e.message, e.filename, e.lineno, e.colno)}`));
+    const fault = e.error instanceof Error
+      ? e.error
+      : new Error(`sweep worker failed: ${placeOf(e.message, e.filename, e.lineno, e.colno)}`);
+    const workerLocation = locationOf(e.filename, e.lineno, e.colno);
+    if (!(e.error instanceof Error) && workerLocation !== '') {
+      fault.stack = `${fault.name}: ${fault.message}\n    at ${workerLocation}`;
+    }
+    onWorkerFault(fault);
     worker?.terminate();
     worker = null;
     if (sent !== null) inThread(sent);

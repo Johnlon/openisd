@@ -8,6 +8,7 @@ import {createEngine} from '@openisd/design/engine';
 import {ProjectBuilder, type FrequencyGrid, type SweepJob} from '@openisd/design';
 import {sweepTransport} from '../../src/logic/sweepTransport.js';
 import {SweepComputer, type SweepReply, type SweepRequest} from '../../src/logic/sweepRequest.js';
+import {errorEventOf} from '../../src/logic/telemetry/events.js';
 
 interface WorkerErrorEvent {
   readonly message: string;
@@ -75,6 +76,10 @@ describe('sweepTransport — the worker fails', () => {
     expect(preventDefault).toHaveBeenCalled();
     expect(worker?.terminated).toBe(true);
     expect(faultMessage(onFault)).toBe('sweep worker failed: ReferenceError: x is not defined at https://openisd.app/assets/sweepWorker-1.js:3:9');
+    const fault = onFault.mock.calls[0]?.[0];
+    expect(fault === undefined ? '' : errorEventOf(fault, {
+      box: 'none', screen: 'none', dialog: 'none', projects: 0, actions: '', device: 'other',
+    }).frames).toContain('https://openisd.app/assets/sweepWorker-1.js:3:9');
     await Promise.resolve();
     expect(replies.map(r => r.id)).toEqual([7]);
   });
