@@ -24,7 +24,7 @@ export function uncaughtOf(e: MaskableErrorEvent): unknown {
   if (e.error !== undefined && e.error !== null) return e.error;
   const error = new Error(e.message);
   const location = locationOf(e.filename, e.lineno, e.colno);
-  if (location !== '') error.stack = `${error.name}: ${error.message}\n    at ${location}`;
+  error.stack = `${error.name}: ${error.message}${location === '' ? '' : `\n    at ${location}`}`;
   return error;
 }
 

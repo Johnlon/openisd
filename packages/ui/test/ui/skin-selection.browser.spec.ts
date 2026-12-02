@@ -7,7 +7,7 @@
  * at setup time, before its first render, so the skin is decided from whatever viewport the
  * page already has at load — not from a later resize.
  */
-import {expect, openAMobileProject, test} from '../fixtures.js';
+import {expect, openAMobileProject, seedNewVisitorFeedback, test} from '../fixtures.js';
 
 test('the default (wide) viewport renders the desktop shell, with no mobile root in the DOM', async ({ page }) => {
   await page.goto('/');
@@ -131,8 +131,19 @@ test.describe('tablets and mouse windows stay desktop', () => {
     test(`${w}x${h} touch tablet`, async ({ browser }) => {
       const ctx = await browser.newContext({ hasTouch: true, viewport: { width: w, height: h } });
       const page = await ctx.newPage();
+      await seedNewVisitorFeedback(page);
+      await page.addInitScript(() => {
+        localStorage.setItem('openisd_view', JSON.stringify({ui: {splashSeen: true}}));
+      });
       await page.goto('/');
       await expect(page.locator('.original-root')).toBeVisible();
+      const feedback = await page.evaluate(() => ({
+        visitor: localStorage.getItem('openisd_feedback_existing_user_v1'),
+        answer: localStorage.getItem('openisd_feedback_ask_v1'),
+      }));
+      expect(feedback.visitor).toBe('0');
+      expect(feedback.answer).toContain('"quietUntilMs":4102444800000');
+      await expect(page.locator('.sp')).toBeHidden();
       await ctx.close();
     });
   }

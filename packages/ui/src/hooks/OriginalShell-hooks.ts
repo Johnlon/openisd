@@ -326,25 +326,26 @@ export function useOriginalShell(options?: { sealedReadouts?: typeof createSeale
     openDialogOpen.value = false;
     void designIO.openFromDisk(() => fileInput.value?.click()).then(() => binView.refresh());
   }
-  function openStoredProject(id: string) {
+  function openStoredProject(id: string): boolean {
     const result = openStoredProjectFromStore(appState, projectRepo, id);
     if (result.kind === 'refused') {
       alert('Could not open the saved project: ' + result.errors.join('; '));
-      return;
+      return false;
     }
     openDialogOpen.value = false;
+    return true;
   }
   /** A saved project opens (or, when open, becomes active); an open one never saved becomes active. */
-  function chooseProject(row: ProjectListRow): void {
+  function chooseProject(row: ProjectListRow): boolean {
     recentActions.record('open-project');
-    openStoredProject(row.handle.id);
+    return openStoredProject(row.handle.id);
   }
   function duplicateProject(row: ProjectListRow): void {
-    chooseProject(row);
+    if (!chooseProject(row)) return;
     copyCurrentProject();
   }
   function exportProject(row: ProjectListRow): void {
-    chooseProject(row);
+    if (!chooseProject(row)) return;
     void saveProjectAs();
   }
   // Chart view changes are not acoustic edits. Persist them into the stored copy without

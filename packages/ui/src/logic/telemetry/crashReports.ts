@@ -18,7 +18,7 @@ export interface PendingCrash {
 
 /** Records an uncaught error and, when the user chooses, their report of it. */
 export class CrashReports {
-  /** Messages already sent this page session: one report per message. */
+  /** Errors already sent this page session: one report per message and stack. */
   private readonly sent = new Set<string>();
   readonly pending: ShallowRef<PendingCrash | null> = shallowRef(null);
 
@@ -37,8 +37,9 @@ export class CrashReports {
   logOnly(thrown: unknown): PendingCrash {
     const context = this.contextProvider.snapshot();
     const event = errorEventOf(thrown, context);
-    if (!this.sent.has(event.message)) {
-      this.sent.add(event.message);
+    const key = JSON.stringify([event.message, event.frames]);
+    if (!this.sent.has(key)) {
+      this.sent.add(key);
       this.telemetry.record(event);
       this.telemetry.flush();
     }

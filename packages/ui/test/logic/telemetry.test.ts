@@ -230,6 +230,24 @@ describe('CrashReports', () => {
 });
 
 describe('CrashReports.logOnly', () => {
+  it('reports equal messages from different stack frames separately', async () => {
+    const r = rig();
+    const context = new ErrorContext({screen: () => 'none', dialog: () => 'none', projects: () => 0,
+      box: () => 'none', actions: new RecentActions(), device: () => 'other'});
+    const crashes = new CrashReports(r.telemetry, context, async () => '');
+    const first = new Error('same');
+    first.stack = 'Error: same\n    at first (one.ts:1:1)';
+    const second = new Error('same');
+    second.stack = 'Error: same\n    at second (two.ts:2:2)';
+    crashes.logOnly(first);
+    crashes.logOnly(second);
+    crashes.logOnly(first);
+    expect(r.beacon).toHaveBeenCalledTimes(2);
+    const bodies = await r.bodies();
+    expect(bodies[0]?.[0]).toMatchObject({fields: {frames: 'at first (one.ts:1:1)'}});
+    expect(bodies[1]?.[0]).toMatchObject({fields: {frames: 'at second (two.ts:2:2)'}});
+  });
+
   it('sends the error with its context but offers no report box', async () => {
     const r = rig();
     const actions = new RecentActions();
@@ -400,7 +418,7 @@ describe('service worker registration', () => {
 });
 
 describe('crash dedupe', () => {
-  it('sends one error per message in a session, and still offers the report box', () => {
+  it('sends one error per message and stack in a session, and still offers the report box', () => {
     const record = vi.fn<(event: TelemetryEvent) => void>();
     const crashes = new CrashReports(
       {record, flush: vi.fn()},
@@ -414,8 +432,9 @@ describe('crash dedupe', () => {
       }),
       () => Promise.resolve('h'),
     );
-    crashes.capture(new Error('boom'));
-    crashes.capture(new Error('boom'));
+    const boom = new Error('boom');
+    crashes.capture(boom);
+    crashes.capture(boom);
     crashes.capture(new Error('other'));
     expect(record.mock.calls.map(c => fieldsOf(c[0]).message)).toEqual(['boom', 'other']);
     expect(crashes.pending.value?.message).toBe('other');

@@ -340,7 +340,9 @@ describe('OriginalShell-hooks', () => {
   describe('frequency nudge buttons (startNudge)', () => {
     function shellOn(project: OpenISDProject) {
       const app = createApp({render: () => null});
-      app.provide(APP_LOGIC, testAppLogic());
+      const logic = testAppLogic();
+      logic.appState.addProject(project);
+      app.provide(APP_LOGIC, logic);
       app.provide(FOCUSED_PROJECT, computed(() => project));
       app.provide(SplashModalKey, {
         open: computed(() => false), driverCount: ref(null), passiveRadiatorCount: ref(null), versions: ref(null), bannerVersion: computed(() => ''), aboutLabel: computed(() => 'About OpenISD'),

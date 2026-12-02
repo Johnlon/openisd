@@ -251,10 +251,11 @@ export const MAX_ACTIONS = 10;
 export const MAX_ACTIONS_TEXT = 300;
 const TOP_FRAMES = 3;
 
-/** The first `TOP_FRAMES` stack frames, one per line, without the leading message line. */
+/** The first `TOP_FRAMES` stack frames, or the plain stack when no location is available. */
 export function topFrames(stack: string | undefined): string {
   if (!stack) return '';
   const lines = stack.split('\n').map(l => l.trim()).filter(l => l !== '');
+  if (lines.length === 1) return lines[0].slice(0, MAX_FRAMES);
   const v8 = lines.filter(l => l.startsWith('at '));
   const frames = v8.length > 0 ? v8 : lines.slice(1);
   return frames.slice(0, TOP_FRAMES).join('\n').slice(0, MAX_FRAMES);

@@ -133,7 +133,7 @@ export function createApplicationIO(deps: {
   const featureUse = deps.featureUse ?? new FeatureUse(telemetry, deps.actions);
   const recordSave = (format: SaveFormat, project: OpenISDProject | null): void =>
     telemetry.record({kind: 'project_save', format, box: project?.box.boxType.value ?? '', ...(project ? projectDriverTelemetry(project.driver) : {})});
-  const { currentViewSnapshot, driverName, focusedProject, isModified, markProjectSaved, openProjectOnce, openProjects, newProjectDriver, requireFocusedProject } = deps.appState;
+  const { currentViewSnapshot, driverName, focusedProject, markProjectSaved, openProjectOnce, openProjects, newProjectDriver, requireFocusedProject } = deps.appState;
   const presentationState = deps.presentation;
   // Save/export/share operate on committed project state. An open What-if? is transient, so
   // these boundaries cancel it before reading or promoting anything.
@@ -158,11 +158,6 @@ export function createApplicationIO(deps: {
 
   function owprNaming(suggestedName: string): FileNaming {
     return { suggestedName, mime: ProjectFileFormat.Owpr.mime, label: ProjectFileFormat.Owpr.label, ext: '.' + ProjectFileFormat.Owpr.value };
-  }
-
-  /** Adopt the picked file's name as the project name — the file names the project. */
-  function adoptFileName(fileName: string | null, fallbackFilename: string): void {
-    requireFocusedProject().name.set(projectNameFromFilename(fileName || fallbackFilename));
   }
 
   function exportProjectsArchive(): void {
@@ -266,19 +261,21 @@ export function createApplicationIO(deps: {
     featureUse.feature('save_file');
     endWhatIfBeforeIO();
     const hadOpenFile = deps.fileStorage.openFileName() != null;
-    const currentName = requireFocusedProject().name.value;
+    const project = requireFocusedProject();
+    const currentName = project.name.value;
     const suggested = projectFilename(hadOpenFile ? copyOfName(currentName) : currentName);
-    const result = await deps.projectRepo.saveToNewFile(requireFocusedProject(), owprNaming(suggested));
+    const result = await deps.projectRepo.saveToNewFile(project, owprNaming(suggested));
     if (result.cancelled) return;
-    adoptFileName(result.name, suggested);
     const fileName = result.name ?? suggested;
+    project.name.set(projectNameFromFilename(fileName));
     if (!result.written) {
-      recordSave('owpr', requireFocusedProject());
-      flash(isModified.value ? `Project downloaded as ${fileName}. It stays marked unsaved.` : `Project downloaded as ${fileName}`);
+      recordSave('owpr', project);
+      flash(project.isModified() ? `Project downloaded as ${fileName}. It stays marked unsaved.` : `Project downloaded as ${fileName}`);
       return;
     }
-    markProjectSaved();
-    recordSave('owpr', requireFocusedProject());
+    project.save();
+    if (project !== focusedProject()) deps.fileStorage.forget();
+    recordSave('owpr', project);
     flash(`Project saved as ${fileName}`);
   }
 

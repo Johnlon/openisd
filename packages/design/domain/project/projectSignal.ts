@@ -67,8 +67,8 @@ export class ProjectSignal {
             },
             {
                 entered: (v: number) => {
-                    // Refused, the previous value kept: the refusal names why (no usable Re, or below the box's bounds).
-                    if (this.powerDriveRefusal(v) !== '') return;
+                    // Without a usable Re the power cannot be entered: refused, the previous value kept.
+                    if (this.#usableRe() === null) return;
                     signal.set({...signal.value, power_W: enteredEntry(v), voltage_V: undefined});
                 },
                 // With Re known, the voltage stays as it reads and becomes the entered one.

@@ -338,6 +338,16 @@ async function clearHash(page: Page): Promise<void> {
  *  spec about the question and starts with a fresh browser (`feedbackQuestionQuiet: false`). */
 const FEEDBACK_ASK_ANSWERED_ALREADY = JSON.stringify({shownAtMs: null, quietUntilMs: 4102444800000, launches: 0});
 
+/** Give a page created outside the shared fixtures the same quiet, new-visitor feedback state. */
+export async function seedNewVisitorFeedback(page: Page): Promise<void> {
+  await page.addInitScript(answered => {
+    try {
+      if (localStorage.getItem('openisd_feedback_ask_v1') === null) localStorage.setItem('openisd_feedback_ask_v1', answered);
+      if (localStorage.getItem('openisd_feedback_existing_user_v1') === null) localStorage.setItem('openisd_feedback_existing_user_v1', '0');
+    } catch { /* storage disabled */ }
+  }, FEEDBACK_ASK_ANSWERED_ALREADY);
+}
+
 export const test = base.extend<
   { browserLog: BrowserLog; context: BrowserContext; page: Page; appPage: Page; feedbackQuestionQuiet: boolean; feedbackQuestionExistingUser: boolean },
   { workerAppPage: Page; testAdditions: TestAdditions }

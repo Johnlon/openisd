@@ -1,5 +1,5 @@
 import {beforeAll, describe, expect, it, vi, beforeEach} from 'vitest';
-import {ref} from 'vue';
+import {nextTick, ref} from 'vue';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
@@ -638,5 +638,43 @@ describe('every import and export says what it did', () => {
     const cancelled = ioWith(fakeFileStorage({ name: null, cancelled: true, written: false }));
     await cancelled.io.saveProjectAs();
     expect(cancelled.flash).not.toHaveBeenCalled();
+  });
+
+  it('Save As renames and saves the original project after focus changes', async () => {
+    appState.newProject();
+    const other = appState.requireFocusedProject();
+    other.name.set('Other project');
+    appState.newProject();
+    const original = appState.requireFocusedProject();
+    original.name.set('Original project');
+    const result = {name: 'Picked name.owpr', cancelled: false, written: true};
+    let finishPicking: () => void = () => { throw new Error('The save picker has not opened'); };
+    let retainedName: string | null = null;
+    const saveAs = vi.fn(() => new Promise<typeof result>(resolve => {
+      finishPicking = () => {
+        retainedName = result.name;
+        resolve(result);
+      };
+    }));
+    const {io, flash} = ioWith({
+      ...fakeFileStorage(result), saveAs,
+      openFileName: () => retainedName,
+      forget: () => { retainedName = null; },
+    });
+
+    const saving = io.saveProjectAs();
+    expect(saveAs).toHaveBeenCalledWith(expect.any(String), 'Original project.owpr', expect.any(String), expect.any(String), '.owpr');
+    appState.focusProject(appState.openProjects().indexOf(other));
+    await nextTick();
+    finishPicking();
+    await saving;
+
+    expect(appState.focusedProject()).toBe(other);
+    expect(other.name.value).toBe('Other project');
+    expect(other.isModified()).toBe(true);
+    expect(original.name.value).toBe('Picked name');
+    expect(original.isModified()).toBe(false);
+    expect(retainedName).toBeNull();
+    expect(flash).toHaveBeenCalledWith('Project saved as Picked name.owpr');
   });
 });
