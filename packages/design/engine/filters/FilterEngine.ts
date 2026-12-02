@@ -230,6 +230,8 @@ export class FilterEngineImpl implements FilterEngine {
 }
 
 function workingPassOrder(f: PassFilter): number {
+  // User SOS never reads its order: nothing is adjusted, so nothing is reported as adjusted.
+  if (f.family === 'sos') return f.order;
   const order = roundClamp(f.order, FILTER_ORDER_LIMITS);
   return f.family === 'linkwitzRiley' ? LinkwitzRileyFamily.evenOrder(order) : order;
 }

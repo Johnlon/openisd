@@ -59,6 +59,8 @@ export class PassFilterModel implements FilterModel {
   }
 
   static supportsOrder(family: PassFamily, order: number): boolean {
+    // A user second-order section is order 2 by definition: its stored order is never read.
+    if (family === 'sos') return true;
     const {min, max} = PassFilterModel.orderLimits(family);
     return Number.isInteger(order) && order >= min && order <= max && (family !== 'linkwitzRiley' || order % 2 === 0);
   }

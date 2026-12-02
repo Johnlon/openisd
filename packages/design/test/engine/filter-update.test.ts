@@ -62,6 +62,14 @@ describe('Engine.updatePassFilter', () => {
     expect(engine.filters.issue(entered)?.text).toMatch(/^Can't plot: /);
   });
 
+  it('User SOS never reads its order, so an order outside 1..20 blocks nothing', () => {
+    for (const order of [0, 25, 2.6]) {
+      const sos: PassFilter = {...base, family: 'sos', order};
+      expect(engine.filters.issue(sos), `order ${order}`).toBeNull();
+      expect(engine.filters.orderIssues([sos]), `order ${order}`).toEqual([]);
+    }
+  });
+
   it('leaves every other field untouched and keeps the variant', () => {
     const next = engine.filters.editPass(base, {fc: 100});
     expect(next.type).toBe('lowpass');
