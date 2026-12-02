@@ -83,6 +83,21 @@ describe('passive-radiator figures in project files', () => {
     expect(sentences.filter(text => text.startsWith('This value'))).toEqual([]);
   });
 
+  it('a radiator box with neither added mass nor target tuning is refused once, in plain words, with no undefined number', () => {
+    const first = opened(owprWithZero('Mms_kg')).project.cloneSession();
+    const {box} = first.saved;
+    // The file states neither an added mass nor a tuning goal for the radiator box.
+    const {addedMass_kg: _mass, tuning_goal_hz: _goal, ...pr} = box.passiveRadiator;
+    const saved = {...first.saved, box: {...box, passiveRadiator: pr}};
+    const {project} = opened(JSON.stringify({...first, saved}));
+    expect(project.box.passiveRadiator.addedMass_kg.value).toBeNull();
+    const sweep = project.sweep(DEFAULT_GRID);
+    expect(sweep.values).toBeNull();
+    expect(sweep.issues).toHaveLength(1);
+    expect(sweep.issues[0]?.text).toBe("Can't draw: Passive radiator added mass is blank and there is no target tuning to work it out from. Enter an added mass or a target tuning.");
+    expect(sweep.issues.some(issue => issue.text.includes('NaN'))).toBe(false);
+  });
+
   it('keeps an invalid resonance on a radiator held by a sealed project', () => {
     const session = opened(owprWithZero('Fs_hz')).project.cloneSession();
     const saved = {...session.saved, box: {...session.saved.box, boxType: 'sealed'}};

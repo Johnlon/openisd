@@ -571,6 +571,12 @@ export function sweepPlanOf(source: ProjectSweepSource, P: FrequencyGrid): Sweep
     if (radiatorRefusal !== null) return {kind: 'blocked', issues: [source.engine.issues.resultRefused('prMmd_kg', radiatorRefusal)]};
     const boxIssues = boxSweepIssuesOf(source, box);
     if (boxIssues.length) return {kind: 'blocked', issues: boxIssues};
+    // A radiator box with neither an added mass nor a tuning to work one out from has nothing to draw from:
+    // one plain sentence, where every chart would otherwise report an undefined number.
+    if (box === 'box-passive-radiator' && source.box.passiveRadiator.addedMass_kg.value === null) {
+        return {kind: 'blocked', issues: [source.engine.issues.resultRefused('prMadd',
+            "Can't draw: Passive radiator added mass is blank and there is no target tuning to work it out from. Enter an added mass or a target tuning.")]};
+    }
     // A blank or non-positive box volume, front volume, vent area, radiator or intra port: the
     // engine's own precondition names it ("Box volume (Vb) must be greater than zero").
     const paramIssues = boxParamsIssuesOf(source);
