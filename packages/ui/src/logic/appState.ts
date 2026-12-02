@@ -362,9 +362,17 @@ export function createAppState(deps: AppStateDeps): AppState {
     // trigger reactivity — shallowRef only tracks .value replacement, not in-place mutation.
     const next = projects.value.slice();
     next.splice(index, 1);
+    const wasFocused = index === focusedIndex.value;
+    // A project above the focused one went: the focused project moved up one place, and focus follows it.
+    if (index < focusedIndex.value) focusedIndex.value -= 1;
     projects.value = next;
     if (next.length > 0 && focusedIndex.value >= next.length) {
       focusedIndex.value = next.length - 1;
+    }
+    // The focused project itself went: what was open on it (the driver editor, What-if) closes with it.
+    if (wasFocused) {
+      presentation.editDriver = false;
+      presentation.editDriverInfo = false;
     }
   }
 
