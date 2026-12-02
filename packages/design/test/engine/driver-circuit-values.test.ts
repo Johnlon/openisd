@@ -1,8 +1,3 @@
-/**
- * `DriverEngine.circuitValues` — the values the circuit runs on are the boxes as they show (QO534): a stated Cms, Mms, Rms and BL
- * are used as stated, never worked out again from Vas, Fs and the Q's. A driver with only Qts gets WinISD's fallback,
- * Qes = Qms = 2·Qts, and an Rms or BL the boxes leave empty is worked out from those.
- */
 import {describe, expect, it} from 'vitest';
 import {createEngine} from '../../engine/Engine.js';
 import {REFERENCE_AIR, REFERENCE_AIR_VALUES} from '../fixtures/referenceAir.js';
@@ -15,42 +10,6 @@ const STATED: TestSolverQuantities = {
   Fs_hz: 40, Vas_m3: 0.02, Sd_m2: 0.0132, Re_ohm: 6, Re_terminal_ohm: 6, Qes: 0.5, Qms: 4,
   Cms_m_per_N: 0.009, Mms_kg: 0.5, Rms_kg_per_s: 9, BL_Tm: 7.5, BL_terminal_Tm: 7.5,
 };
-const circuitOf = (q: TestSolverQuantities) => engine.driver.circuitValues(sweepDriver(q).values);
-
-describe('DriverEngine.circuitValues', () => {
-  it('uses the stated Cms, Mms, Rms and BL as the boxes show them, though Vas, Fs and the Qs disagree', () => {
-    const v = circuitOf(STATED);
-    expect(v.Cms_m_per_N).toBe(0.009);
-    expect(v.Mms_kg).toBe(0.5);
-    expect(v.Rms_kg_per_s).toBe(9);
-    expect(v.BL_terminal_Tm).toBe(7.5);
-  });
-
-  it('keeps the stated Cms when Vas is absent', () => {
-    const v = circuitOf({...STATED, Vas_m3: undefined});
-    expect(v.Cms_m_per_N).toBe(0.009);
-  });
-
-  it('with only Qts, takes Qes = Qms = 2·Qts', () => {
-    const v = circuitOf({...STATED, Qes: undefined, Qms: undefined, Qts: 0.4});
-    expect(v.Qes).toBeCloseTo(0.8, 12);
-    expect(v.Qms).toBeCloseTo(0.8, 12);
-  });
-
-  it('with only Qts and no Rms or BL in the boxes, works them out from the fallback Qs', () => {
-    const v = circuitOf({...STATED, Qes: undefined, Qms: undefined, Qts: 0.4, Rms_kg_per_s: undefined, BL_terminal_Tm: undefined});
-    expect(v.Rms_kg_per_s).toBeCloseTo(2 * Math.PI * 40 * 0.5 / 0.8, 12);
-    expect(v.BL_terminal_Tm).toBeCloseTo(Math.sqrt(6 / (2 * Math.PI * 40 * 0.8 * 0.009)), 12);
-  });
-
-  it('with Qts and Qes, takes no fallback: Qts feeds nothing else', () => {
-    const v = circuitOf({...STATED, Qms: undefined, Qts: 0.4});
-    expect(v.Qes).toBe(0.5);
-    expect(v.Qms).toBeNull();
-  });
-});
-
-/** `DriverEngine.winisdCircuitValues`: "Chart from Fs, Vas, Qms (WinISD's way)" ticked. */
 describe('DriverEngine.winisdCircuitValues', () => {
   const {c, rho} = REFERENCE_AIR_VALUES;
   const winisdOf = (q: TestSolverQuantities) => engine.driver.winisdCircuitValues(sweepDriver(q).values, REFERENCE_AIR);
@@ -77,9 +36,19 @@ describe('DriverEngine.winisdCircuitValues', () => {
     expect(v.Rms_kg_per_s).toBe(9);
   });
 
-  it('with only Qts, takes Qes = Qms = 2·Qts there too', () => {
-    const v = winisdOf({...STATED, Qes: undefined, Qms: undefined, Qts: 0.4});
+  it('with only Qts, takes Qes = Qms = 2·Qts and derives Rms and BL', () => {
+    const v = winisdOf({...STATED, Qes: undefined, Qms: undefined, Qts: 0.4, Rms_kg_per_s: undefined, BL_terminal_Tm: undefined});
+    const cms = 0.02 / (rho * c * c * 0.0132 ** 2);
+    const mms = 1 / ((2 * Math.PI * 40) ** 2 * cms);
     expect(v.Qes).toBeCloseTo(0.8, 12);
     expect(v.Qms).toBeCloseTo(0.8, 12);
+    expect(v.Rms_kg_per_s).toBeCloseTo(2 * Math.PI * 40 * mms / 0.8, 12);
+    expect(v.BL_terminal_Tm).toBeCloseTo(Math.sqrt(6 / (2 * Math.PI * 40 * 0.8 * cms)), 12);
+  });
+
+  it('with Qts and Qes, leaves Qes intact and applies no even split', () => {
+    const v = winisdOf({...STATED, Qms: undefined, Qts: 0.4});
+    expect(v.Qes).toBe(0.5);
+    expect(v.Qms).toBeNull();
   });
 });

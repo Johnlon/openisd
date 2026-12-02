@@ -4,7 +4,7 @@
  *  validation and reconstruction are entirely `@openisd/design`'s
  *  (`OpenISDProject.fromOwprText()` — QO116: one whole-record `.safeParse()` at the load
  *  boundary). This file supplies no shape of its own and never holds the project's record. */
-import {OpenISDProject, ProjectSummary, withMovedChamberQicl, type FieldPath, type OpenedProject} from '@openisd/design';
+import {OpenISDProject, ProjectSummary, withMovedChamberQicl, type FieldPath} from '@openisd/design';
 import type {Engine} from '@openisd/design/engine';
 import {stringifyWithOverflow} from '@openisd/design/json';
 import type {FileStorage, SaveResult} from '../storage/fileStorage.js';
@@ -66,8 +66,6 @@ export interface ProjectRepo {
   /** A design parsed from opened file TEXT — File → Open's JSON branch. Project only (QO90);
    *  same validator every other door uses, so a payload another door wrote loads identically. */
   readProjectText(text: string): OpenISDProject | string[];
-  /** `readProjectText`, with the note the opening carries (`calculationNote`): File → Open of a project file. */
-  openProjectText(text: string): OpenedProject | string[];
   /** Write to the previously-picked file (first save prompts). `naming` carries the
    *  suggested filename and the picker's format bits. */
   saveToFile(project: OpenISDProject, naming: FileNaming): Promise<SaveResult>;
@@ -160,16 +158,6 @@ export interface ProjectRepairReport {
   readonly repaired: readonly FieldPath[];
   readonly backupKey: string | null;
 }
-
-/** A project opened with something to tell the user (its readouts now calculated from the typed driver values): shown as a toast, one line per note. */
-export interface OpenNoticeReport {
-  readonly projectName: string;
-  readonly lines: readonly string[];
-}
-
-/** Who tells the user what opening a project has to say: this repo ('tell'), the caller that shows it itself
- *  ('caller'), or nobody, for a read that opens nothing ('silent'). */
-type OpenNoticeTelling = 'tell' | 'caller' | 'silent';
 
 /** One project saved in browser storage, as the Open project list shows it. An entry whose text
  *  would not read even after repair is `unreadable`: it has a name but no summary. */
@@ -330,7 +318,6 @@ export function createProjectRepo(
   exportedFiles: ExportedFiles,
   onRepaired: (report: ProjectRepairReport) => void,
   onSaved: () => void,
-  onOpenNotice: (report: OpenNoticeReport) => void,
 ): ProjectRepo {
   const upgrade = createProjectSchemaUpgrade(engine);
   let lastSavedAt = 0;
@@ -338,15 +325,7 @@ export function createProjectRepo(
   /** Upgrade and parse `text`, resetting any field the schema refuses. When a field was reset,
    *  the stored record it came from is backed up (before anything can write over it) and the
    *  repair is reported. `source` is null for a file or a link, which still hold the original. */
-  function readRepairing(text: string, source: StoredSource | null, tell: OpenNoticeTelling): OpenISDProject | string[] {
-    const opened = openRepairing(text, source, tell);
-    return Array.isArray(opened) ? opened : opened.project;
-  }
-
-  /** `readRepairing`, with the opened project's notes. With `tell` 'tell', the notes are reported through
-   *  `onOpenNotice` (a toast); 'caller' leaves them to the caller, which shows them itself; 'silent' is for a read
-   *  that opens nothing (a listing, an id check). */
-  function openRepairing(text: string, source: StoredSource | null, tell: OpenNoticeTelling): OpenedProject | string[] {
+  function readRepairing(text: string, source: StoredSource | null): OpenISDProject | string[] {
     let parsed: unknown;
     try { parsed = JSON.parse(text); } catch { return ['not valid JSON']; }
     // The same upgrade every door applies, so a design saved by an older build opens anywhere.
@@ -363,20 +342,17 @@ export function createProjectRepo(
         backupKey: original === null ? null : source.backupKey,
       });
     }
-    if (tell === 'tell') {
-      if (result.calculationNote !== undefined) onOpenNotice({projectName: result.project.name.value, lines: [result.calculationNote]});
-    }
-    return result;
+    return result.project;
   }
 
   /** A design read from opened file text (a file, a backup being restored, an archive entry). */
-  function openExportedText(text: string, tell: OpenNoticeTelling): OpenedProject | string[] {
+  function openExportedText(text: string): OpenISDProject | string[] {
     const opened = exportedFiles.open(text);
     if (opened.kind === 'newer') {
       return [`this file was saved by a newer OpenISD (its layout ${opened.layout}; this OpenISD reads up to layout ${opened.reads}). The file is unchanged: reload this page to get the latest OpenISD, then open it again`];
     }
-    const result = openRepairing(opened.text, null, tell);
-    if (!Array.isArray(result)) claimId(result.project);
+    const result = readRepairing(opened.text, null);
+    if (!Array.isArray(result)) claimId(result);
     return result;
   }
 
@@ -588,7 +564,7 @@ function migrateEntries<T extends { text: string }>(entries: readonly T[]): { en
   function claimId(project: OpenISDProject): void {
     const held = readStoredEntries().find(entry => entry.id === project.uuid());
     if (held === undefined) return;
-    const stored = readRepairing(held.text, null, 'silent');
+    const stored = readRepairing(held.text, null);
     if (Array.isArray(stored) || designOf(stored) !== designOf(project)) project.assignNewId();
   }
 
@@ -688,19 +664,14 @@ function migrateEntries<T extends { text: string }>(entries: readonly T[]): { en
       const payload = sharePayload(current.payload);
       if (!payload) return ['share link is not a recognised session payload'];
 
-      const result = readRepairing(payload.project, null, 'tell');
+      const result = readRepairing(payload.project, null);
       if (Array.isArray(result)) return result;
       claimId(result);
       return { project: result, view: payload.view };
     },
 
     readProjectText(text: string): OpenISDProject | string[] {
-      const opened = openExportedText(text, 'tell');
-      return Array.isArray(opened) ? opened : opened.project;
-    },
-
-    openProjectText(text: string): OpenedProject | string[] {
-      return openExportedText(text, 'caller');
+      return openExportedText(text);
     },
 
     saveToFile(project: OpenISDProject, naming: FileNaming): Promise<SaveResult> {
@@ -758,13 +729,13 @@ function migrateEntries<T extends { text: string }>(entries: readonly T[]): { en
       const source = storage.get(PROJECT_STORAGE_KEY) !== null ? AUTOSAVE_SOURCE : LEGACY_AUTOSAVE_SOURCE;
       const text = storage.get(source.key);
       if (text === null) return null;
-      const project = readRepairing(text, source, 'tell');
+      const project = readRepairing(text, source);
       if (Array.isArray(project)) return project;
       return project;
     },
     listStoredProjects(): StoredProjectListing[] {
       return readStoredEntries().map((entry): StoredProjectListing => {
-        const project = readRepairing(entry.text, null, 'silent');
+        const project = readRepairing(entry.text, null);
         return Array.isArray(project)
           ? { kind: 'unreadable', id: entry.id, name: 'Unreadable project', modified: entry.modified, bytes: textBytes(entry.text) }
           : { kind: 'readable', id: entry.id, name: project.name.value, modified: entry.modified, bytes: textBytes(entry.text), summary: ProjectSummary.of(project) };
@@ -773,7 +744,7 @@ function migrateEntries<T extends { text: string }>(entries: readonly T[]): { en
     loadStoredProject(id: string): OpenISDProject | string[] {
       const entry = readStoredEntries().find(candidate => candidate.id === id);
       if (entry === undefined) return ['saved project not found'];
-      const project = readRepairing(entry.text, SAVED_PROJECTS_SOURCE, 'tell');
+      const project = readRepairing(entry.text, SAVED_PROJECTS_SOURCE);
       return Array.isArray(project) ? project : asEntry(project, id);
     },
     saveOpenProjects(projects: readonly OpenISDProject[], focused: OpenISDProject | null, traceHidden: ReadonlySet<OpenISDProject>): void {
@@ -803,7 +774,7 @@ function migrateEntries<T extends { text: string }>(entries: readonly T[]): { en
       const traceHidden = new Set<OpenISDProject>();
       let focusedIndex = 0;
       for (const entry of payload.entries) {
-        const project = readRepairing(entry.text, OPEN_SESSION_SOURCE, 'tell');
+        const project = readRepairing(entry.text, OPEN_SESSION_SOURCE);
         if (Array.isArray(project)) {
           refused.push(`entry ${entry.id}: ${project.join('; ')}`);
           refusedEntries.push({ id: entry.id, text: entry.text });

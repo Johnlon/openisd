@@ -153,8 +153,6 @@ export interface OpenISDBoxParts {
     readonly ventTuningExtra: () => DqIssue | null;
     /** The project's own resolved air. */
     readonly air: () => Air;
-    /** Whether "Chart from Fs, Vas, Qms (WinISD's way)" is ticked on the project (QO539). */
-    readonly chartFromFsVasQms: () => boolean;
 }
 
 export class OpenISDBox implements Box {
@@ -179,12 +177,9 @@ export class OpenISDBox implements Box {
     readonly #load: () => DriveLoad;
     /** The project's own resolved air, injected: the starting radiator's Vas is worked out in it. */
     readonly #air: () => Air;
-    /** Whether "Chart from Fs, Vas, Qms (WinISD's way)" is ticked on the project (QO539). */
-    readonly #chartFromFsVasQms: () => boolean;
 
     private constructor(lens: SimpleField<OpenISDBoxJson>, parts: OpenISDBoxParts) {
-        const {driver, engine, load, issues, ventTuningExtra, air, chartFromFsVasQms} = parts;
-        this.#chartFromFsVasQms = chartFromFsVasQms;
+        const {driver, engine, load, issues, ventTuningExtra, air} = parts;
         this.#record = lens;
         this.#driver = driver;
         this.#engine = engine;
@@ -496,8 +491,8 @@ export class OpenISDBox implements Box {
                 const invalid = spec.invalidFigures.map(f => f.label);
                 const ready = air();
                 if (invalid.length === 0) {
-                    const mechanics = this.#chartFromFsVasQms() ? this.#engine.driver.winisdRadiatorMechanics(
-                        {...stated, Fs_hz: spec.Fs_hz.value, Vas_m3: spec.Vas_m3.value, Sd_m2: spec.Sd_m2.value, Qms: spec.Qms.value}, ready) : stated;
+                    const mechanics = this.#engine.driver.winisdRadiatorMechanics(
+                        {...stated, Fs_hz: spec.Fs_hz.value, Vas_m3: spec.Vas_m3.value, Sd_m2: spec.Sd_m2.value, Qms: spec.Qms.value}, ready);
                     return {...mechanics, Sd_m2: spec.Sd_m2.value, warning: null};
                 }
                 // A figure not above zero is left out; the charts use the other figures, and the starting
@@ -516,8 +511,7 @@ export class OpenISDBox implements Box {
                         Sd_m2: figures.Sd_m2 ?? STARTING.radiatorSd_m2,
                     }, ready);
                 }
-                const {Mms_kg, Cms_m_per_N, Rms_kg_per_s} = this.#chartFromFsVasQms()
-                    ? this.#engine.driver.winisdRadiatorMechanics(figures, ready) : figures;
+                const {Mms_kg, Cms_m_per_N, Rms_kg_per_s} = this.#engine.driver.winisdRadiatorMechanics(figures, ready);
                 const basis = reference.length > 0 ? `the placeholder radiator's ${reference.join(' and ')}` : 'the other radiator figures';
                 return {Mms_kg, Cms_m_per_N, Rms_kg_per_s, Sd_m2: figures.Sd_m2,
                     warning: `Passive radiator ${invalid.join(' and ')} must be greater than zero. Charts are calculated using ${basis}.`};
@@ -837,12 +831,11 @@ export class OpenISDBox implements Box {
         }, air).Vas_m3;
     }
 
-    /** What the sealed readout runs on: the driver as the CHART runs it (the same Mms, Cms, Rms and BL, "Chart from Fs, Vas, Qms
-     *  (WinISD's way)" included), with all the project's drivers in the one box. Null while the driver states too little. */
+    /** The chart’s driver figures and the load of all drivers in the box. Null while too few figures are available. */
     #sealedFeed(losses: {Ql: number; Qa: number}): Omit<SealedParams, 'Vb'> | null {
         const checks = this.#engine.issues;
         const working = {Ql: boxLossInput(checks, 'Ql', losses.Ql).value, Qa: boxLossInput(checks, 'Qa', losses.Qa).value};
-        return this.#driver.chartSealedFeed(this.#load(), working, this.#air(), this.#chartFromFsVasQms());
+        return this.#driver.chartSealedFeed(this.#load(), working, this.#air());
     }
 
     /** The selected Qtc and the Box tab use the same circuit and losses. */

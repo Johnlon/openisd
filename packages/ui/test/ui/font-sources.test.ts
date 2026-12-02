@@ -3,14 +3,14 @@
  * face), or a --font variable that holds one, or inherits. No Inter, system-ui, sans-serif, monospace, Arial,
  * Segoe etc.: a glyph must never land on a device's own font.
  */
-import {readFileSync} from 'node:fs';
+import {existsSync, readFileSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import {describe, expect, it} from 'vitest';
 import {SkinFonts} from '../../../design/fields/appFonts.js';
 
 const ROOT = new URL('../../../../', import.meta.url).pathname;
 const FILES = execFileSync('git', ['ls-files', 'packages/ui/src', 'packages/ui/about', 'packages/ui/index.html', 'packages/ui/public/about/refresh/index.html', 'packages/ui/public/logo-wide.svg', 'packages/design/chart/layout.ts'], {cwd: ROOT, encoding: 'utf8'})
-  .split('\n').filter(f => /\.(css|vue|html|ts|svg)$/.test(f));
+  .split('\n').filter(f => /\.(css|vue|html|ts|svg)$/.test(f) && existsSync(ROOT + f));
 const VARIABLES = new Set([...SkinFonts.cssVars().keys(), '--font-ui'].map(name => `var(${name})`));
 const KEYWORDS = new Set(['inherit', 'initial', 'unset', 'revert', ...VARIABLES, ...SkinFonts.all().map(font => font.family)]);
 const FAMILY_DECLARATION = /font-family\s*[:=]\s*"?([^;}"\n]+)/g;

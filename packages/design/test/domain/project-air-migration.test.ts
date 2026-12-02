@@ -22,7 +22,6 @@ import {createEngine} from '../../engine/index.js';
 import {OpenISDProject} from '../../domain/project/openISDProject.js';
 import {WinIsdProjectConverter} from '../../domain/winIsdProjectConverter.js';
 import type {FrequencyGrid} from '../../domain/box/frequencyGrid.js';
-import {useWinisdParts} from '../fixtures/domainBuilders.js';
 import {BL_FROM_QES_CMS_ROUTE} from '../../engine/driver/routes/index.js';
 
 const DIR = join(fileURLToPath(new URL('.', import.meta.url)), '..', 'fixtures', 'air-migration');
@@ -66,9 +65,8 @@ function load(file: string): Loaded {
 }
 
 /** The earlier build's charts worked Mms, Cms and Rms out from Fs, Vas and Qms the way WinISD does, and BL from Re, Fs, Qes and that
- *  Cms. This build charts the boxes as they show (QO534), so for the goldens' chart numbers the boxes are set to those figures. */
+ *  Cms. */
 function useEarlierBuildBoxes(project: OpenISDProject): void {
-  useWinisdParts(project);
   const d = project.driver;
   const Re_ohm = d.specField('Re_ohm').value, Fs_hz = d.specField('Fs_hz').value, Qes = d.specField('Qes').value, Cms_m_per_N = d.specField('Cms_m_per_N').value;
   if (Re_ohm === null || Fs_hz === null || Qes === null || Cms_m_per_N === null) throw new Error('the earlier build\'s BL needs Re, Fs, Qes and Cms');

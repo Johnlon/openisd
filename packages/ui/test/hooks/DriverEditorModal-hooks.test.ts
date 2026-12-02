@@ -27,8 +27,7 @@ describe('DriverEditorModal-hooks', () => {
     const driver = OpenISDDriver.fromOwdrText(text, createEngine());
     if (Array.isArray(driver)) throw new Error(driver.join(', '));
 
-    expect(chartQualityOf(driver, false)).toEqual({qes: '0.5846', qts: '0.5078'});
-    expect(chartQualityOf(driver, true)).toEqual({qes: '0.57', qts: '0.4913'});
+    expect(chartQualityOf(driver, null)).toEqual({qes: '0.57', qts: '0.4913'});
     expect(driver.specs.Qes.value).toBe(0.57);
     expect(driver.specs.Qts.value).toBe(0.49);
     expect(driver.issues().some(issue => issue.kind === 'inconsistent-inputs' && issue.fields.includes('BL_Tm'))).toBe(true);

@@ -9,7 +9,6 @@ import type { Vent } from '../vent.js';
 import { workingVentCount } from '../box/isPortCount.js';
 import type { OpenISDBox } from '../box/openISDBox.js';
 import { driveLoadOf } from './driveLoad.js';
-import { ProjectAdvanced } from './projectAdvanced.js';
 import type { OpenISDDriverEmbedded } from '../driver/openISDDriverEmbedded.js';
 import { resolveAir } from './projectAir.js';
 import type { AirFields } from './projectAir.js';
@@ -158,7 +157,7 @@ export function resolveProject(ctx: ProjectResolveContext): ProjectIssues {
             resonanceWithAddedMass_hz: p.resonanceWithAddedMass_hz,
             systemTuning_hz: p.systemTuning_hz,
             Vb_m3: inputOf(() => p.volume_m3.value || box.vented.volume_m3.value),
-            // The figures the charts use (QO534; QO539 ticked: as WinISD works them out), so no readout contradicts its chart.
+            // Use the same radiator mechanics as the charts.
             prMmd_kg: inputOf(() => p.chartMechanics().Mms_kg),
             prSd_m2: inputOf(() => p.chartMechanics().Sd_m2),
             prCms_m_per_N: inputOf(() => p.chartMechanics().Cms_m_per_N),
@@ -167,12 +166,10 @@ export function resolveProject(ctx: ProjectResolveContext): ProjectIssues {
         return {...NONE, pr, radiator};
     }
     case 'sealed': {
-        // The feed the Box tab's readout uses: the driver as the chart runs it (the chart's Mms, Cms, Rms and BL, "Chart from Fs, Vas,
-        // Qms (WinISD's way)" followed), Rg-loaded and coil-heated, all the project's drivers in the one box.
-        const winisdWay = ProjectAdvanced.wrap(focus(directRoot, 'advanced'), focus(directRoot, 'filters')).winisdChartFromFsVasQms.value;
+        // The Box tab's readout uses the chart's driver mechanics, drive load and box losses.
         const lossQl = boxLossInput(engine.issues, 'Ql', box.sealed.losses.Ql.value).value;
         const lossQa = boxLossInput(engine.issues, 'Qa', box.sealed.losses.Qa.value).value;
-        const feed = driver.chartSealedFeed(driveLoadOf(directRoot, driver), {Ql: lossQl, Qa: lossQa}, air, winisdWay);
+        const feed = driver.chartSealedFeed(driveLoadOf(directRoot, driver), {Ql: lossQl, Qa: lossQa}, air);
         const sealed = engine.sealed.solve({
             Qts: inputOf(() => feed?.Qts ?? null),
             Vas_m3: inputOf(() => feed?.Vas ?? null),

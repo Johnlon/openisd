@@ -198,7 +198,6 @@ export abstract class BoxProjectBuilder {
                 winisdVaModel: false,
                 winisdWrapPhase: true,
                 winisdFlatModel: true,
-                winisdChartFromFsVasQms: false,
             },
             charts: {},
         };

@@ -167,25 +167,17 @@ export interface DriverEngine {
    *  stated `c_m_per_s`/`roo_kg_per_m3`, which come back as `air`'s. The handle solve above runs
    *  this same group. */
   solveValues(stated: DriverWorkingSet, air: Air): DriverWorkingSet;
-  /** `values` as the circuit takes them: the figures the boxes show, Cms, Mms, Rms and BL included, never worked out again
-   *  from Fs, Vas and the Q's (QO534).
-   *  The one exception is WinISD's fallback for a driver with a Qts and neither Qes nor Qms (decompile `fr_45e090`):
-   *  Qes = Qms = 2·Qts, and an Rms or terminal BL the boxes leave empty is worked out from those. */
-  circuitValues(values: DriverValues): DriverValues;
-  /** `values` as WinISD's circuit takes them ("Chart from Fs, Vas, Qms (WinISD's way)" ticked, QO539; decompile `fr_45e090`):
+  /** `values` as WinISD's circuit takes them (decompile `fr_45e090`):
    *  Cms derived from Vas and Sd, then Mms derived from Fs and that Cms, Rms from Fs, that Mms and Qms, and the terminal BL from Re, Fs, Qes and that
    *  Cms. The stated Cms, Mms and Rms are not read. A driver with a Qts but neither Qes nor Qms gets WinISD's fallback,
    *  Qes = Qms = 2·Qts. Each is replaced only where its own inputs are positive and the result is positive; otherwise the
    *  stated value stands. `air` is the project's. */
   winisdCircuitValues(values: DriverValues, air: Air): DriverValues;
-  /** The values the chart's circuit runs on: `winisdCircuitValues` with "Chart from Fs, Vas, Qms (WinISD's way)" ticked
-   *  (`winisdWay`), else `circuitValues`. The one place that chooses; the chart sweep and the sealed Box readout both ask it. */
-  chartValues(values: DriverValues, air: Air, winisdWay: boolean): DriverValues;
+  chartValues(values: DriverValues, air: Air): DriverValues;
   /** The resonance figures `chart` (from `chartValues`) implies, for the sealed readout to run on. Null while Mms, Cms, Rms, Sd,
    *  Re or BL is not positive, which is also when the chart cannot run. `air` is the project's. */
   chartResonanceFigures(chart: DriverValues, air: Air): ChartResonanceFigures | null;
-  /** A passive radiator's Mms, Cms and Rms as WinISD's circuit takes them ("Chart from Fs, Vas, Qms (WinISD's way)" ticked,
-   *  QO539): Cms derived from Vas and Sd, then Mms derived from Fs and that Cms, Rms from Fs, that Mms and Qms, by the same routes as the driver's.
+  /** A passive radiator's Mms, Cms and Rms as WinISD's circuit takes them: Cms derived from Vas and Sd, then Mms derived from Fs and that Cms, Rms from Fs, that Mms and Qms, by the same routes as the driver's.
    *  Each stated value stands where its inputs are missing or give no positive value. `air` is the project's. */
   winisdRadiatorMechanics(radiator: RadiatorFigures, air: Air): RadiatorMechanics;
   /** The figures the What-if panel moves when `figure` is typed as `value`, from the boxes as they show now (QO535), the
@@ -269,19 +261,8 @@ export class DriverEngineImpl implements DriverEngine {
   readonly basketRangeWarning = basketRangeWarning;
   readonly whatIfRangeWarning = whatIfRangeWarning;
 
-  circuitValues(values: DriverValues): DriverValues {
-    const fallback = this.qFallback(values);
-    if (fallback === null) return values;
-    const {Mms_kg, Fs_hz, Cms_m_per_N, Re_terminal_ohm} = values;
-    const Rms = values.Rms_kg_per_s === null && isPositive(Fs_hz) && isPositive(Mms_kg)
-      ? RMS_FROM_FS_MMS_QMS_ROUTE.value({Fs_hz, Mms_kg, Qms: fallback}) : values.Rms_kg_per_s;
-    const BL = values.BL_terminal_Tm === null && isPositive(Re_terminal_ohm) && isPositive(Fs_hz) && isPositive(Cms_m_per_N)
-      ? BL_FROM_QES_CMS_ROUTE.value({Re_ohm: Re_terminal_ohm, Fs_hz, Qes: fallback, Cms_m_per_N}) : values.BL_terminal_Tm;
-    return {...values, Qes: fallback, Qms: fallback, Rms_kg_per_s: Rms, BL_terminal_Tm: BL};
-  }
-
-  chartValues(values: DriverValues, air: Air, winisdWay: boolean): DriverValues {
-    return winisdWay ? this.winisdCircuitValues(values, air) : this.circuitValues(values);
+  chartValues(values: DriverValues, air: Air): DriverValues {
+    return this.winisdCircuitValues(values, air);
   }
 
   chartResonanceFigures(chart: DriverValues, air: Air): ChartResonanceFigures | null {
@@ -339,7 +320,7 @@ export class DriverEngineImpl implements DriverEngine {
   }
 
   circuitFieldIssues(values: DriverValues, air: Air): readonly DriverCircuitFieldIssue[] {
-    const resolved = this.circuitValues(values);
+    const resolved = this.chartValues(values, air);
     return driverCircuitFieldIssues({...resolved, c_m_per_s: air.c(), roo_kg_per_m3: air.rho()});
   }
 

@@ -21,7 +21,6 @@ const SPEC = {Fs_hz: 30, Qes: 0.4, Qms: 4, Qts: 1 / (1 / 4 + 1 / 0.4), Re_ohm: 6
 const sealed = () => {
   const engine = createEngine();
   const p = new ProjectBuilder(driverFromSpec(engine, SPEC), engine).sealed().volume_m3(0.03).build();
-  p.winisdChartFromFsVasQms.set(true);
   return p.box.sealed;
 };
 
@@ -104,7 +103,6 @@ describe('a sealed box built from a target Qtc', () => {
   it('has Qtc E at the target, and the volume and Fsc calculated from it', () => {
     const engine = createEngine();
     const p = new ProjectBuilder(driverFromSpec(engine, SPEC), engine).sealed().qtc(0.8).build();
-    p.winisdChartFromFsVasQms.set(true);
     const s = p.box.sealed;
     expect([letter(s.volume_m3), letter(s.resonance_hz), letter(s.q_tc)]).toEqual(['C', 'C', 'E']);
     expect(s.q_tc.value).toBe(0.8);

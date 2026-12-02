@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import {useChartInputMarks} from '../../hooks/chartInputMarks.js';
-import {ChartInputs, DateField, isoDay, EnumField, NumberField, PhoneEditorText, PhoneHelp, PhoneLabels, TextField, WinisdDeviation} from '@openisd/design/fields';
+import {ChartInputs, DateField, isoDay, EnumField, NumberField, PhoneEditorText, PhoneHelp, PhoneLabels, TextField} from '@openisd/design/fields';
 import DriverDimensionsDiagram from './DriverDimensionsDiagram.vue'
 import {computed, nextTick, onBeforeUnmount, onMounted, provide, ref, watch} from 'vue';
 import {createPhoneLabelColumn, type PhoneLabelColumn} from '../../hooks/phoneLabelColumn.js';
@@ -19,7 +18,6 @@ import type {Calculated, Clearable, Entered, Precise, Readable, Writable} from '
 import UIField from './UIField.vue';
 import UIFixedField from './UIFixedField.vue';
 import UIPickField from './UIPickField.vue';
-import WinisdDeviationCue from './WinisdDeviationCue.vue';
 import type {DriverEditorSkin} from './driverEditorSkin.js';
 import {provideCellScope} from './cellScope.js';
 import {provideEditedDriver} from '../../hooks/refusalSeen.js';
@@ -77,7 +75,7 @@ const requestedProblemField = presentationState.driverProblemField;
 const tab = ref<Tab>(requestedProblemField === null ? 'Parameters' : driverEditorTabFor(requestedProblemField));
 presentationState.driverProblemField = null;
 const project = useFocusedProject();
-const {driverChartInputs} = useChartInputMarks(subject.kind !== 'myDriver');
+const driverChartInputs = ChartInputs.DRIVER;
 
 // The title names WHICH driver is on screen, because this one dialog edits two subjects with
 // different consequences: OK on the project's driver changes the design, OK on a saved driver
@@ -102,8 +100,7 @@ const chartQuality = computed(() => {
   const editingProject = subject.kind !== 'myDriver';
   void appState.projectChanged.value;
   if (editingProject && project.value.winisdDriverModel.value) return null;
-  return chartQualityOf(draftDriver.value, editingProject && project.value.winisdChartFromFsVasQms.value,
-    editingProject ? project.value.air : undefined);
+  return chartQualityOf(draftDriver.value, editingProject ? project.value.air : null);
 });
 
 /** OK on a myDriver subject: save the draft under its uuid — in place, same identity. A save
@@ -821,13 +818,11 @@ const {helpSection, showHelp, closeHelp} = useDriverEditorHelp();
             </div>
 
             <div class="de-group">
-              <PhoneBand v-if="skin" :section="PhoneHelp.EDITOR_ELECTRO_MECHANICAL">
-                <WinisdDeviationCue class="de-phone-model-cue" :deviation="WinisdDeviation.DRIVER_MMS_CMS_TYPING" />
-              </PhoneBand>
+              <PhoneBand v-if="skin" :section="PhoneHelp.EDITOR_ELECTRO_MECHANICAL" />
               <div v-else class="de-hdr">Electro-Mechanical parameters<button type="button" class="de-help-button" aria-label="Help: Electro-Mechanical parameters" @click="showHelp(PhoneHelp.EDITOR_ELECTRO_MECHANICAL)">?</button></div>
               <div class="de-cols">
-                <UIField class="de-fld" :chart-inputs="driverChartInputs" :class="[skin?.field, inspectClass('Mms_kg')]" data-field-key="Mms_kg" :style="getFieldStyle('Mms_kg')" :field="NumberField.MMS_KG" :cell="fieldOf('Mms_kg')" :dq="chartFieldNotes('Mms_kg')" :deviation="skin ? undefined : WinisdDeviation.DRIVER_MMS_CMS_TYPING" />
-                <UIField class="de-fld" :chart-inputs="driverChartInputs" :class="[skin?.field, inspectClass('Cms_m_per_N')]" data-field-key="Cms_m_per_N" :style="getFieldStyle('Cms_m_per_N')" :field="NumberField.CMS_M_PER_N" :cell="fieldOf('Cms_m_per_N')" :dq="chartFieldNotes('Cms_m_per_N')" :deviation="skin ? undefined : WinisdDeviation.DRIVER_MMS_CMS_TYPING" />
+                <UIField class="de-fld" :chart-inputs="driverChartInputs" :class="[skin?.field, inspectClass('Mms_kg')]" data-field-key="Mms_kg" :style="getFieldStyle('Mms_kg')" :field="NumberField.MMS_KG" :cell="fieldOf('Mms_kg')" :dq="chartFieldNotes('Mms_kg')" />
+                <UIField class="de-fld" :chart-inputs="driverChartInputs" :class="[skin?.field, inspectClass('Cms_m_per_N')]" data-field-key="Cms_m_per_N" :style="getFieldStyle('Cms_m_per_N')" :field="NumberField.CMS_M_PER_N" :cell="fieldOf('Cms_m_per_N')" :dq="chartFieldNotes('Cms_m_per_N')" />
                 <UIField class="de-fld" :chart-inputs="driverChartInputs" :class="[skin?.field, inspectClass('Rms_kg_per_s')]" data-field-key="Rms_kg_per_s" :style="getFieldStyle('Rms_kg_per_s')" :field="NumberField.RMS_KG_PER_S" :cell="fieldOf('Rms_kg_per_s')" :dq="chartFieldNotes('Rms_kg_per_s')" />
                 <UIField class="de-fld" :chart-inputs="driverChartInputs" :class="[skin?.field, inspectClass('Re_ohm')]" data-field-key="Re_ohm" :style="getFieldStyle('Re_ohm')" :field="NumberField.RE_OHM" :cell="fieldOf('Re_ohm')" :dq="chartFieldNotes('Re_ohm')" required />
                 <UIField class="de-fld" :chart-inputs="driverChartInputs" :class="[skin?.field, inspectClass('BL_Tm')]" data-field-key="BL_Tm" :style="getFieldStyle('BL_Tm')" :field="NumberField.BL_TM" :cell="fieldOf('BL_Tm')" :dq="chartFieldNotes('BL_Tm')" />
@@ -1458,12 +1453,6 @@ input.value-n, .de-fld.value-n input, .de-modal select.value-n { color: var(--mu
 .de-phone .de-provenance-chk { flex: 1 1 0; min-width: 0; min-height: var(--mob-input-h); box-sizing: border-box; font-size: 12px; }
 .de-phone .de-provenance-chk input { width: 18px; height: 18px; }
 .de-phone .de-incomplete { overflow-wrap: anywhere; }
-/* The band that carries the model cue is as tall as the cue's tap target, so the cue stays inside it. It takes the room of
-   an ordinary band and its gap (28 + 12 px): the rest of the height lies in the blank above and below the neighbouring boxes.
-   The band is a child component's element, reached by what it holds. */
-.de-phone :deep(.mob-band:has(.de-phone-model-cue)) { min-height: var(--mob-touch-min); margin-block: calc((40px - var(--mob-touch-min)) / 2); }
-.de-phone-model-cue { margin-inline-start: 8px; }
-.de-phone-model-cue :deep(.winisd-deviation-cue) { min-height: var(--mob-touch-min); min-width: var(--mob-touch-min); }
 .de-phone .de-footer { padding-left: 10px; padding-right: 10px; }
 .de-phone .de-legend2 { flex-wrap: wrap; gap: 4px 12px; }
 .de-phone .de-btns { min-width: 0; flex-direction: column; align-items: stretch; gap: 6px; }

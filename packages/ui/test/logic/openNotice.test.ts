@@ -4,7 +4,6 @@
  */
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {createLogging, visibleMsOf} from '../../src/logging/flash.js';
-import {createOpenNotice} from '../../src/logic/openNotice.js';
 
 const LINE = 'Driver input voltage (each) -6 V in the file: set to the 10 mV minimum';
 
@@ -44,19 +43,5 @@ describe('the toast for values repaired on opening', () => {
     logging.flash('Project opened: second');
     vi.advanceTimersByTime(501);
     expect(logging.message.value).toBe('Project opened: second');
-  });
-
-  it('projects restored together give one toast naming each project and its repairs', () => {
-    const shown: string[] = [];
-    const turnEnds: (() => void)[] = [];
-    const notice = createOpenNotice(m => shown.push(m), show => turnEnds.push(show));
-    notice({projectName: 'first', lines: [LINE]});
-    notice({projectName: 'second', lines: [LINE]});
-    expect(shown).toEqual([]);
-    turnEnds.forEach(show => show());
-    expect(shown).toEqual([`Project opened: first\n${LINE}\nProject opened: second\n${LINE}`]);
-    notice({projectName: 'later', lines: [LINE]});
-    turnEnds.slice(1).forEach(show => show());
-    expect(shown[1]).toBe(`Project opened: later\n${LINE}`);
   });
 });

@@ -1,8 +1,7 @@
 <script setup lang="ts">
 // The mobile Driver tab — identity, driver count, voice-coil wiring and the driver's key figures.
 // Thin: all state and domain reads/writes live in useMobileDriverTab() (src/hooks/MobileDriverTab-hooks.ts).
-import {useChartInputMarks} from '../../../hooks/chartInputMarks.js';
-import {EnumField, NumberField, PhoneHelp, PhoneLabels} from '@openisd/design/fields';
+import {ChartInputs, EnumField, NumberField, PhoneHelp, PhoneLabels} from '@openisd/design/fields';
 import DriverConsistencyList from '../../components/DriverConsistencyList.vue';
 import UIFixedField from '../../components/UIFixedField.vue';
 import DriverCoilWiring from '../../components/DriverCoilWiring.vue';
@@ -13,7 +12,7 @@ import PhoneClassicPage from './PhoneClassicPage.vue';
 import { useMobileDriverTab } from '../../../hooks/MobileDriverTab-hooks.js';
 
 const { project, fullName, driverHelp, keyFigures, consistencyReasons, browseDrivers, editDriver, showDisagreements, showDriverInfo } = useMobileDriverTab();
-const {driverChartInputs} = useChartInputMarks();
+const driverChartInputs = ChartInputs.DRIVER;
 </script>
 
 <template>

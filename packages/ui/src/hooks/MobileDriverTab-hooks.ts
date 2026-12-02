@@ -34,7 +34,7 @@ export function useMobileDriverTab() {
     const spec = driver.specs;
     const statedQts = spec.Qts.value;
     const chart = spec.BL_Tm.entered && !p.winisdDriverModel.value
-      ? driver.chartResonanceFigures(p.winisdChartFromFsVasQms.value, p.air) : null;
+      ? driver.chartResonanceFigures(p.air) : null;
     const showChartQts = chart !== null && (statedQts === null || NumberField.QTS.format(chart.Qts) !== NumberField.QTS.format(statedQts));
     return {Fs: spec.Fs_hz.value, Qts: chart?.Qts ?? statedQts, showChartQts, Vas: spec.Vas_m3.value, Re: spec.Re_ohm.value, Xmax: spec.Xmax_m.value};
   });

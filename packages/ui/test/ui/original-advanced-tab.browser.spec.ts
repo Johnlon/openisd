@@ -345,7 +345,6 @@ test.describe('Original Advanced tab', () => {
         /Phase wrapping/,
         /Uncapped flat response/,
         /Simplified ABC intra-port velocity/,
-        /Chart with Fs, Vas, Qms \(WinISD\)/,
         /Impedance of one driver/,
         /Two-BL driver/,
         /Re without Rg/,
@@ -516,7 +515,7 @@ test.describe('Original Advanced tab', () => {
         await page.setViewportSize({width, height});
         await showAdvancedOn(page, 'abc');
         const labels = page.locator('.sim-switches label[data-field-key]');
-        await expect(labels).toHaveCount(14);
+        await expect(labels).toHaveCount(13);
         for (const label of await labels.all()) {
           const m = await label.evaluate(el => {
             const r = document.createRange(); r.selectNodeContents(el);
@@ -529,7 +528,7 @@ test.describe('Original Advanced tab', () => {
           });
           const name = await label.innerText();
           // eslint-disable-next-line playwright/no-conditional-in-test
-          const lines = ['winisdAbcIntraPortVelocity', 'winisdChartFromFsVasQms'].includes(await label.getAttribute('data-field-key') ?? '') ? 2 : 1;
+          const lines = await label.getAttribute('data-field-key') === 'winisdAbcIntraPortVelocity' ? 2 : 1;
           expect(m.textHeight, `${name}: ${lines} line(s)`).toBeLessThan((lines + 0.5) * 1.3 * m.fontPx);
           expect(m.textRight, `${name}: text inside its label`).toBeLessThanOrEqual(m.labelRight + 1);
           expect(m.labelRight, `${name}: label inside its group`).toBeLessThanOrEqual(m.groupRight + 1);

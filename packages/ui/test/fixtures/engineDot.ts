@@ -84,18 +84,32 @@ export interface BoxLook {
 
 /** Every box under `root`: an accented box must look exactly like a plain box in its column. */
 export async function boxLooks(boxes: Locator): Promise<BoxLook[]> {
-  return boxes.evaluateAll(els => els.map(el => {
+  return boxes.evaluateAll(readLooks, false);
+}
+
+/** Whether the same box changes position, size, ring or typography when its dot is removed. */
+export async function boxLooksWithoutDots(boxes: Locator): Promise<BoxLook[]> {
+  return boxes.evaluateAll(readLooks, true);
+}
+
+function readLooks(els: readonly Element[], removeDots: boolean): BoxLook[] {
+  return els.map(el => {
+    const row = el.closest('.ui-field');
+    const accented = row?.classList.contains('ui-field-drives-charts') === true;
+    if (accented && removeDots) row?.classList.remove('ui-field-drives-charts');
     const r = el.getBoundingClientRect();
     const view = el.ownerDocument.defaultView;
     if (view === null) throw new Error('a box is not in a live document');
     const s = view.getComputedStyle(el);
-    return {
-      accented: el.closest('.ui-field-drives-charts') !== null, x: Math.round(r.x), width: Math.round(r.width * 10) / 10, height: Math.round(r.height * 10) / 10,
+    const result = {
+      accented, x: Math.round(r.x), width: Math.round(r.width * 10) / 10, height: Math.round(r.height * 10) / 10,
       // The right padding holds the unit chip, and a warning paints its own ring: neither is the accent's, so neither is compared.
       look: [s.paddingTop, s.paddingBottom, s.paddingLeft, s.fontFamily, s.fontSize, s.fontWeight, s.fontStyle, s.letterSpacing, s.lineHeight].join(' | '),
       ring: el.closest('.ui-field')?.querySelector('.ui-field-dq-btn') == null ? `${s.borderWidth} ${s.boxShadow}` : 'warning',
     };
-  }));
+    if (accented && removeDots) row?.classList.add('ui-field-drives-charts');
+    return result;
+  });
 }
 
 /** The accented boxes that differ from every plain box in their column (same x): none, when the accent leaves boxes alone. */

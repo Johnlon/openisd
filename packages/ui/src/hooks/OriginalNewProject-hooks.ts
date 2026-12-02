@@ -1,7 +1,7 @@
 import { computed, type ComputedRef, ref, type Ref, shallowRef, triggerRef, watch } from 'vue';
 // Type-only: the store constructs projects (`newProject()`) and owns the engine instance; this
 // hook only names their shapes, so neither import is a layering edge (QO80).
-import { CompatSwitch, type OpenISDDriver, type OpenISDProject, OpenISDPassiveRadiatorStandalone, defaultProjectName, startingChambersOf, takesChamberTunings, WizardPlan, WizardStep } from '@openisd/design';
+import { type OpenISDDriver, type OpenISDProject, OpenISDPassiveRadiatorStandalone, defaultProjectName, startingChambersOf, takesChamberTunings, WizardPlan, WizardStep } from '@openisd/design';
 import type { BundledPassiveRadiatorRepo, MyPassiveRadiatorRepo } from '@openisd/persistence';
 import { type BoxType, type DriveLoad, type EbpSuitability, type EnvironmentEngine, FixedAir, type PrEngine, type SealedEngine, type VentedAlignment, type VentedEngine } from '@openisd/design/engine';
 import {DEFAULT_ALFAVC_PER_K, DEFAULT_NEW_PROJECT_QA, DEFAULT_NEW_PROJECT_VENTED_QL, DEFAULT_SEALED_QTC, DEFAULT_SEALED_VOLUME_L, DEFAULT_SOURCE_RESISTANCE_OHM, DEFAULT_VC_TEMP_RISE_K, DEFAULT_VENTED_ALIGNMENT, NumberField, SEALED_ALIGNMENT_OPTIONS, VENTED_ALIGNMENT_OPTIONS, type SelectorOption} from '@openisd/design/fields';
@@ -323,7 +323,7 @@ export function useOgNewProject(deps?: OriginalNewProjectDeps): OriginalNewProje
 
   const newProjectAir = () => new FixedAir(eng.environment.solve(eng.environment.defaults()).values);
   const sealedFeed = (driver: OpenISDDriver) => driver.chartSealedFeed(newProjectLoad(), NEW_PROJECT_SEALED_LOSSES,
-    newProjectAir(), CompatSwitch.CHART_FROM_FS_VAS_QMS.winisdValue);
+    newProjectAir());
   const sealedResonance = computed(() => {
     const driver = selectedDriver.value;
     const Vb = sealedVolume_m3.value;

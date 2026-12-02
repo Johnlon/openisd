@@ -22,7 +22,7 @@ describe('MobileDriverTab-hooks usage counts', () => {
   });
 });
 
-it('shows the W5-1138SMF chart Qts for the selected single-BL mode', () => {
+it('shows the W5-1138SMF chart Qts for the single-BL circuit', () => {
   const logic = testAppLogic();
   const text = readFileSync('packages/ui/public/drivers/tang-band/w5-1138smf.json', 'utf8');
   const driver = OpenISDDriver.fromOwdrText(text, logic.appState.engine);
@@ -32,9 +32,7 @@ it('shows the W5-1138SMF chart Qts for the selected single-BL mode', () => {
   const {telemetryUi} = recordingTelemetryUi();
   const tab = runHook(computed(() => project), () => useMobileDriverTab(), logic, telemetryUi);
 
-  expect(tab.keyFigures.value.Qts).toBeCloseTo(0.507766, 6);
   expect(tab.keyFigures.value.showChartQts).toBe(true);
-  project.winisdChartFromFsVasQms.set(true);
   expect(tab.keyFigures.value.Qts).toBeCloseTo(0.491332, 6);
   project.winisdDriverModel.set(true);
   expect(tab.keyFigures.value.Qts).toBe(driver.specs.Qts.value);

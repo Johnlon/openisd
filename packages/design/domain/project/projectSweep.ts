@@ -40,7 +40,6 @@ export interface ProjectSweepSource {
     readonly winisdVaModel: SimpleField<boolean>;
     readonly winisdWrapPhase: SimpleField<boolean>;
     readonly winisdFlatModel: SimpleField<boolean>;
-    readonly winisdChartFromFsVasQms: SimpleField<boolean>;
     readonly winisdAbcIntraPortVelocity: SimpleField<boolean>;
     readonly winisdPrNprResonance: SimpleField<boolean>;
     readonly winisdBesselHighpass: SimpleField<boolean>;
@@ -119,7 +118,6 @@ function sweepParamsOf(source: ProjectSweepSource, P: FrequencyGrid, eg: number,
         winisdVaModel: source.winisdVaModel.value,
         winisdWrapPhase: source.winisdWrapPhase.value,
         winisdFlatModel: source.winisdFlatModel.value,
-        winisdChartFromFsVasQms: source.winisdChartFromFsVasQms.value,
         winisdAbcIntraPortVelocity: source.winisdAbcIntraPortVelocity.value,
         winisdPrNprResonance: source.winisdPrNprResonance.value,
         winisdBesselHighpass: source.winisdBesselHighpass.value,
@@ -191,7 +189,7 @@ function boxSpecificParamsOf(source: ProjectSweepSource, boxType: SimulatableBox
             // per-frequency). Null only when the volume/radiator/tuning-pair is itself unsolved,
             // which prSweepIssuesOf already refuses the sweep over before this is read.
             const Fr = box.passiveRadiator.systemTuning_hz.value;
-            // The radiator's Mms, Cms and Rms as the charts take them (QO534; QO539 ticked: as WinISD works them out).
+            // The radiator mechanics used for the charts and tuning readouts.
             const mech = box.passiveRadiator.chartMechanics();
             return {
                 prSd: undefinedIfNull(mech.Sd_m2),
@@ -540,7 +538,7 @@ export type SweepPlan =
     | { readonly kind: 'blocked'; readonly issues: readonly SweepIssue[] };
 
 /** The driver as the sweep reads it. "Two-BL driver" ticked is WinISD's bug: the typed BL sets the motor's
- *  push while Qes sets the damping. Unticked there is one BL, the Bl box's (QO534). */
+ *  push while Qes sets the damping. Unticked there is one BL derived from Qes. */
 function sweepDriverOf(source: ProjectSweepSource, air: Air): SweepDriver {
     const entered = source.driver.specs.sweepDriverIn(air);
     return source.winisdDriverModel.value ? entered : {...entered, winisdBL_Tm: null};

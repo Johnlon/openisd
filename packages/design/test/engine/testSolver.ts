@@ -114,7 +114,7 @@ export function sweepDriver(d: TestSolverQuantities): SweepDriver {
 
 /** `sweepDriver` in `air`. The boxes a WinISD-style driver leaves empty (Cms, Mms, Rms, terminal BL) are filled the way the
  *  domain's solve fills them for such a driver: Cms derived from Vas and Sd, then Mms derived from Fs and that Cms, Rms from Qms, BL from Qes.
- *  A stated figure is kept: the charts use the boxes as they show (QO534). */
+ *  A stated figure is kept in the solver output. */
 export function sweepDriverIn(d: TestSolverQuantities, air: Air): SweepDriver {
   const stated = sweepValues(d);
   const ok = (x: number | null | undefined): x is number => typeof x === 'number' && Number.isFinite(x) && x > 0;

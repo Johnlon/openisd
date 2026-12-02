@@ -2,41 +2,17 @@ import {DesktopSizes} from './desktopSizes.js';
 import {NumberField} from './field.js';
 import {PhoneRowColumns} from './phoneRowSizes.js';
 
-/**
- * The boxes the charts read as they show (QO534). These are the ones the screens accent (QO532). Every other box is
- * worked out from them, or is a datasheet figure the charts do not read.
- */
+/** The starting figures marked with a red dot. */
 export class ChartInputs {
-  /** A driver's circuit: Sd, Mms, Cms, Rms, Bl, Re and Le. */
+  /** The driver starting figures. */
   static readonly DRIVER: readonly NumberField[] = Object.freeze([
-    NumberField.SD_M2, NumberField.MMS_KG, NumberField.CMS_M_PER_N, NumberField.RMS_KG_PER_S,
-    NumberField.BL_TM, NumberField.RE_OHM, NumberField.LE_H,
-  ]);
-
-  /** A passive radiator's: Sd, Mms, Cms and Rms. */
-  static readonly RADIATOR: readonly NumberField[] = Object.freeze([
-    NumberField.PR_SD_CM2, NumberField.MMS_KG, NumberField.CMS_M_PER_N, NumberField.RMS_KG_PER_S,
-  ]);
-
-  /** What the charts read with "Chart with Fs, Vas, Qms (WinISD)" ticked: Mms, Cms, Rms and Bl are then worked out from these. */
-  static readonly DRIVER_WINISD: readonly NumberField[] = Object.freeze([
     NumberField.SD_M2, NumberField.FS_HZ, NumberField.VAS_M3, NumberField.QMS, NumberField.QES, NumberField.RE_OHM, NumberField.LE_H,
   ]);
 
-  /** A passive radiator's, with the same switch ticked. */
-  static readonly RADIATOR_WINISD: readonly NumberField[] = Object.freeze([
+  /** The passive radiator starting figures. */
+  static readonly RADIATOR: readonly NumberField[] = Object.freeze([
     NumberField.PR_SD_CM2, NumberField.PR_FS_HZ, NumberField.PR_VAS_L, NumberField.PR_QMS,
   ]);
-
-  /** The driver boxes to mark, by whether the WinISD chart switch is ticked. */
-  static driver(winisdWay: boolean): readonly NumberField[] {
-    return winisdWay ? ChartInputs.DRIVER_WINISD : ChartInputs.DRIVER;
-  }
-
-  /** The radiator boxes to mark, by whether the WinISD chart switch is ticked. */
-  static radiator(winisdWay: boolean): readonly NumberField[] {
-    return winisdWay ? ChartInputs.RADIATOR_WINISD : ChartInputs.RADIATOR;
-  }
 
   /** The mark on such a box (QO532): a red dot this wide, this far right of
    *  the label text, (8 CSS px; 16 pixels in a 2x rendering). It is drawn over the row, so no box

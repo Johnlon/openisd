@@ -43,7 +43,6 @@ import { enteredEntry } from '../specEntry.js';
 import { TuneLimits } from './tuneLimits.js';
 import { tuneViewOf } from './tuneView.js';
 import type { TuneView } from './tuneView.js';
-import { calculationOpenNote } from './calculationOpenNote.js';
 
 // The domain declares its state here. JSON shapes live in `openisdSchema.ts`.
 // Internal JSON types are never re-exported from `domain/index.ts`.
@@ -67,7 +66,6 @@ import { calculationOpenNote } from './calculationOpenNote.js';
 /** A project as it opened. */
 export interface OpenedProject {
     readonly project: OpenISDProject;
-    readonly calculationNote?: string;
 }
 
 /** The port-velocity limit line where a project does not state one. */
@@ -176,7 +174,6 @@ export class OpenISDProject {
             issues: () => this.#issues,
             ventTuningExtra: () => this.#issues.ventTuningExtra,
             air: () => this.#airOver(root),
-            chartFromFsVasQms: () => ProjectAdvanced.wrap(focus(root, 'advanced'), focus(root, 'filters')).winisdChartFromFsVasQms.value,
         });
     }
 
@@ -471,11 +468,6 @@ export class OpenISDProject {
         return ProjectAdvanced.wrap(this.#slot('advanced'), this.#slot('filters')).winisdFlatModel;
     }
 
-    /** WinISD Compatibility "Chart from Fs, Vas, Qms (WinISD's way)" — see `ProjectAdvanced.winisdChartFromFsVasQms`. */
-    get winisdChartFromFsVasQms(): SimpleField<boolean> {
-        return ProjectAdvanced.wrap(this.#slot('advanced'), this.#slot('filters')).winisdChartFromFsVasQms;
-    }
-
     /** Which charts are open (S10/QO130) — PROJECT-scoped, reversing QO90 for this field.
      *  Empty when absent (a project saved before S10, or a fresh one). Plain strings, not
      *  `ChartId`: this is PERSISTED project data (`.owpr`), so it must stay readable across a
@@ -580,18 +572,6 @@ export class OpenISDProject {
     /** Wrap a stored session (saved and edited states) under an adopted identity. */
     static wrapSession(session: OpenISDProjectSessionJson, engine: Engine, appContext: AppServices = realAppContext): OpenISDProject {
         return OpenISDProject.#restoreSession(session, engine, appContext).project;
-    }
-
-    /** `wrapSession`, with the note the opening carries (`calculationNote`). */
-    static openSession(session: OpenISDProjectSessionJson, engine: Engine, appContext: AppServices): OpenedProject {
-        const opened = OpenISDProject.#restoreSession(session, engine, appContext);
-        const record = opened.project.#current();
-        // Compare legacy saves against the previous chart calculation.
-        if (record.advanced.winisdChartFromFsVasQms !== undefined) return opened;
-        const oldRecord = {...record, advanced: {...record.advanced, winisdChartFromFsVasQms: true}};
-        const oldCalculation = new OpenISDProject(oldRecord, session.id, engine, appContext);
-        const calculationNote = calculationOpenNote(oldCalculation, opened.project);
-        return calculationNote === undefined ? opened : {...opened, calculationNote};
     }
 
     static #restoreSession(session: OpenISDProjectSessionJson, engine: Engine, appContext: AppServices): OpenedProject {
@@ -795,7 +775,7 @@ export class OpenISDProject {
     static fromOwprTextRepairing(text: string, engine: Engine, appContext: AppServices = realAppContext): OpenedProject & { repaired: readonly FieldPath[] } | string[] {
         const parsed = parseOwprSessionRepairing(text, () => appContext.newId());
         if (Array.isArray(parsed)) return parsed;
-        return { ...OpenISDProject.openSession(parsed.value, engine, appContext), repaired: parsed.repaired };
+        return { ...OpenISDProject.#restoreSession(parsed.value, engine, appContext), repaired: parsed.repaired };
     }
 
     /** Serialises saved and ordinary edited states for persistence. The transient what-if is absent. */
@@ -950,7 +930,6 @@ export class OpenISDProject {
             winisdVaModel: this.winisdVaModel,
             winisdWrapPhase: this.winisdWrapPhase,
             winisdFlatModel: this.winisdFlatModel,
-            winisdChartFromFsVasQms: this.winisdChartFromFsVasQms,
             winisdAbcIntraPortVelocity: this.winisdAbcIntraPortVelocity,
             winisdPrNprResonance: this.winisdPrNprResonance,
             winisdBesselHighpass: this.winisdBesselHighpass,

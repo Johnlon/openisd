@@ -5,7 +5,6 @@
 // phone keeps the last four behind More, as the driver editor). Opened by Edit, and by the Select popup's "+ Define new
 // passive radiator" on a blank radiator. The project's choices (count, added mass, tuning) are not here (QO946.c38).
 // Thin: the editor object (hooks/passiveRadiatorEditor.ts) holds the copy and does the work.
-import {useChartInputMarks} from '../../hooks/chartInputMarks.js';
 import {onMounted, ref} from 'vue';
 import type {PassiveRadiatorEditorView, PassiveRadiatorFigure} from '../../hooks/passiveRadiatorEditor.js';
 import type {PassiveRadiatorStepCells} from '../../hooks/OriginalNewProject-hooks.js';
@@ -38,7 +37,6 @@ onMounted(() => {
 const more = ref(false);
 function fromMore(action: () => void): void { more.value = false; action(); }
 useEscToClose(() => true, cancel);
-const {radiatorChartInputs} = useChartInputMarks();
 
 const fileEl = ref<HTMLInputElement | null>(null);
 function pickImport(): void { fileEl.value?.click(); }
@@ -71,6 +69,7 @@ const ROWS: readonly FigureRow[] = [
   {key: 'Rms_kg_per_s', id: 'pr-editor-rms', field: NumberField.RMS_KG_PER_S},
   {key: 'Xmax_m', id: 'pr-editor-xmax', field: NumberField.PR_XMAX_MM},
 ];
+const radiatorChartInputs = ChartInputs.RADIATOR;
 </script>
 
 <template>

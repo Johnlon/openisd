@@ -4,9 +4,8 @@
  *
  * WinISD 0.7.0.950, probed under wine 2026-09-26 (`winisd_research/archive/PROBE_FINDINGS.md`), keeps all
  * three entered values untouched and simulates from `Fs`, `Vas`, `Qes`, `Qms`, `Sd` and `Re`
- * alone, except that the motor's push and `CLe` read the entered BL. OpenISD charts the boxes as they
- * show (QO534). With the flag set, the damping runs on the BL Qes implies and the push on the Bl box;
- * with it clear there is one BL, the Bl box's.
+ * alone, except that the motor's push and `CLe` read the entered BL. With Two-BL enabled the damping
+ * runs on the BL Qes implies and the push on the BL box. With it disabled both use the Qes-derived BL.
  */
 import {describe, expect, it} from 'vitest';
 import type {FrequencyGrid} from '../../domain/box/frequencyGrid.js';
@@ -14,10 +13,9 @@ import {ProjectBuilder} from '../../domain/openisdTransforms.js';
 import {OpenISDProject} from '../../domain/project/openISDProject.js';
 import {type Engine, createEngine} from '../../engine/Engine.js';
 import {driverFromSpec} from '../fixtures/recordBuilders.js';
-import {reproduceWinisdBugs, useWinisdParts, winisdParts} from '../fixtures/domainBuilders.js';
-import {CompatSwitch} from '../../domain/project/compatSwitch.js';
+import {reproduceWinisdBugs, winisdParts} from '../fixtures/domainBuilders.js';
 
-describe('winisdDriverModel — the whole WinISD parameter set, not Mms alone', () => {
+describe('winisdDriverModel — changing the motor and inductance models', () => {
   // The probe driver. Fs/Cms imply Mms = 0.04346 kg, not the 0.060 entered; Fs/Qms/Mms imply
   // Rms = 2.399 kg/s, not 1.5; Re/Fs/Qes/Cms imply BL = 6.62 Tm, not 8.0.
   const SHARED = {
@@ -28,13 +26,11 @@ describe('winisdDriverModel — the whole WinISD parameter set, not Mms alone', 
 
   const P: FrequencyGrid = {fmin: 10, fmax: 1000, N: 120};
 
-  /** A sealed 21 L project at 1 W on the given spec, set to reproduce WinISD exactly, but charting the Bl, Mms, Cms and Rms boxes
-   *  ("Chart from Fs, Vas, Qms" unticked, QO539): the boxes are what these cases are about. */
+  /** A sealed 21 L project at 1 W on the given spec, set to reproduce WinISD's bugs. */
   const projectOn = (engine: Engine, spec: Record<string, number>): OpenISDProject => {
     const project = new ProjectBuilder(driverFromSpec(engine, spec), engine)
       .sealed().volume_m3(0.021).build();
     reproduceWinisdBugs(project);
-    CompatSwitch.CHART_FROM_FS_VAS_QMS.of(project).set(false);
     project.powerDrive_W.set(1);
     return project;
   };
@@ -45,16 +41,12 @@ describe('winisdDriverModel — the whole WinISD parameter set, not Mms alone', 
     return {re: zmag * Math.cos(ph) - Re, im: zmag * Math.sin(ph)};
   };
 
-  it.each([
-    {chart: 'chart from boxes with a conflicting BL', fromFsVasQms: false, spec: {...SHARED, BL_Tm: CONTRADICTORY.BL_Tm}},
-    {chart: 'chart from Fs, Vas, Qms with conflicting Mms, BL and Rms', fromFsVasQms: true, spec: {...SHARED, ...CONTRADICTORY}},
-  ])('Two-BL on, $chart: entered BL changes the SPL level and motional impedance scale across the sweep', ({fromFsVasQms, spec}) => {
+  it('Two-BL on: entered BL changes the SPL level and motional impedance scale across the sweep', () => {
     const engine = createEngine();
-    const entered = projectOn(engine, spec);
+    const entered = projectOn(engine, {...SHARED, ...CONTRADICTORY});
     const winisd = projectOn(engine, {...SHARED});
     for (const project of [entered, winisd]) {
       project.winisdDriverModel.set(true);
-      CompatSwitch.CHART_FROM_FS_VAS_QMS.of(project).set(fromFsVasQms);
     }
 
     const mine = entered.sweep(P).values;
@@ -93,41 +85,14 @@ describe('winisdDriverModel — the whole WinISD parameter set, not Mms alone', 
     });
   });
 
-  it('clear: one BL, the Bl box\'s — a typed BL moves push and damping alike, so the SPL shape changes', () => {
+  it('clear: the Qes-derived BL sets push and damping, so changing the stated BL leaves SPL unchanged', () => {
     const engine = createEngine();
     const a = projectOn(engine, {...SHARED, BL_Tm: 7.17});
     const b = projectOn(engine, {...SHARED, BL_Tm: 5.0});
     a.winisdDriverModel.set(false);
     b.winisdDriverModel.set(false);
     const sa = a.sweep(P).values!, sb = b.sweep(P).values!;
-    const shift = sa.spl.map((db, i) => sb.spl[i] - db);
-    expect(Math.max(...shift) - Math.min(...shift)).toBeGreaterThan(0.5);
-  });
-
-  it('clear: the entered Mms, BL and Rms are read — the contradictory driver sweeps as its boxes say, not as the consistent one', () => {
-    const engine = createEngine();
-    const entered = projectOn(engine, {...SHARED, ...CONTRADICTORY});
-    entered.winisdDriverModel.set(false);
-    const winisd = projectOn(engine, {...SHARED});
-    winisd.winisdDriverModel.set(false);
-
-    const mine = entered.sweep(P).values!;
-    const theirs = winisd.sweep(P).values!;
-    expect(Math.max(...mine.spl.map((db, i) => Math.abs(db - theirs.spl[i])))).toBeGreaterThan(1);
-  });
-
-  it('the Cms box, not Vas, is what the compliance comes from, whichever way the switch is', () => {
-    // WinISD takes Cms from Vas (debugger capture, winisd_research 4d818e2); OpenISD charts the Cms box (QO534).
-    // Driver B states a Vas 20% larger beside the same Cms: the two disagree, and the stated Cms drives the sweep.
-    const engine = createEngine();
-    const byCms = projectOn(engine, {...SHARED});
-    const withBigVas = projectOn(engine, {...SHARED, Vas_m3: SHARED.Vas_m3 * 1.2});
-    for (const on of [true, false]) {
-      byCms.winisdDriverModel.set(on);
-      withBigVas.winisdDriverModel.set(on);
-      const a = byCms.sweep(P).values!, b = withBigVas.sweep(P).values!;
-      a.spl.forEach((db, i) => expect(b.spl[i]).toBeCloseTo(db, 6));
-    }
+    expect(sa.spl).toEqual(sb.spl);
   });
 
   it.each([true, false])('chart from Fs, Vas, Qms: different stated Cms values give equal SPL with Two-BL set to %s', twoBl => {
@@ -136,7 +101,6 @@ describe('winisdDriverModel — the whole WinISD parameter set, not Mms alone', 
     const conflicting = projectOn(engine, {...SHARED, Vas_m3});
     const matching = projectOn(engine, {...SHARED, Vas_m3, Cms_m_per_N: winisdParts(conflicting).Cms_m_per_N});
     for (const project of [conflicting, matching]) {
-      CompatSwitch.CHART_FROM_FS_VAS_QMS.of(project).set(true);
       project.winisdDriverModel.set(twoBl);
     }
 
@@ -170,14 +134,12 @@ describe('winisdDriverModel — the whole WinISD parameter set, not Mms alone', 
     const W5 = {
       Fs_hz: 45, Qes: 0.57, Qms: 3.56, Qts: 0.49, Vas_m3: 0.00485, Sd_m2: 0.0094, Re_ohm: 3.4,
       // WinISD's charts never read the datasheet's Cms 0.00036872, Mms 0.02881 or Rms 2.288: they work them out from Fs, Vas and Qms.
-      // OpenISD charts the boxes as they show (QO534), so they are set to WinISD's own figures (`useWinisdParts`).
       BL_Tm: 7.17, Le_H: 0.00034, Xmax_m: 0.00925, Pe_W: 40,
     };
     const w5 = (engine: Engine): OpenISDProject => {
       const project = new ProjectBuilder(driverFromSpec(engine, W5), engine)
         .sealed().volume_m3(0.00448).build();
       reproduceWinisdBugs(project);
-      useWinisdParts(project);
       project.powerDrive_W.set(1);
       project.Rs_ohm.set(0.1);
       project.rgAtDriverSide.set(false);

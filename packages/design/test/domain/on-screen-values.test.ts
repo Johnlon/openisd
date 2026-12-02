@@ -32,16 +32,16 @@ describe('QO534 driver editor: E150HE-44, all entered from the datasheet', () =>
     expect(marked(project().driver.specs)).toEqual([]);
   });
 
-  it('row 1: type Mms 34.6 g: the charts use Mms 34.6 and Cms 0.60; Fs, Mms and Cms are marked', () => {
+  it('row 1: type Mms 34.6 g: the editor keeps it and marks Fs, Mms and Cms; the sweep follows Fs and Vas', () => {
     const p = project();
     const before = p.sweep(GRID).values!.spl;
     p.driver.specField('Mms_kg').set(0.0346);
     const {specs} = p.driver;
     for (const f of ['Fs_hz', 'Vas_m3', 'Cms_m_per_N', 'Qms'] as const) expect(specs[f].value, f).toBe(E150HE_44[f]);
-    const charted = specs.sweepDriver().values;
-    expect(charted.Mms_kg).toBe(0.0346);
-    expect(charted.Cms_m_per_N).toBe(0.0006);
-    expect(Math.max(...p.sweep(GRID).values!.spl.map((v, i) => Math.abs(v - before[i]!)))).toBeGreaterThan(0.01);
+    const readings = specs.sweepDriver().values;
+    expect(readings.Mms_kg).toBe(0.0346);
+    expect(readings.Cms_m_per_N).toBe(0.0006);
+    expect(p.sweep(GRID).values?.spl).toEqual(before);
     expect(marked(specs)).toEqual(expect.arrayContaining(['Mms_kg', 'Fs_hz', 'Cms_m_per_N']));
     expect(marked(specs)).not.toContain('Vas_m3');
   });
@@ -53,33 +53,33 @@ describe('QO534 driver editor: E150HE-44, all entered from the datasheet', () =>
     expect(text).toContain('Fs differs by 12.7%. Using Mms and Cms gives 34.93 Hz. The box shows 40.00 Hz.');
   });
 
-  it('row 2: type Cms 0.80 mm/N: the charts use Mms 26.6 and Cms 0.80; Vas, Cms, Fs and Mms are marked', () => {
+  it('row 2: type Cms 0.80 mm/N: the editor keeps it and marks Vas, Cms, Fs and Mms', () => {
     const p = project();
     p.driver.specField('Cms_m_per_N').set(0.0008);
     const {specs} = p.driver;
     expect(specs.Vas_m3.value).toBe(0.00765);
     expect(specs.Vas_m3.entered).toBe(true);
-    const charted = specs.sweepDriver().values;
-    expect(charted.Mms_kg).toBe(0.0266);
-    expect(charted.Cms_m_per_N).toBe(0.0008);
+    const readings = specs.sweepDriver().values;
+    expect(readings.Mms_kg).toBe(0.0266);
+    expect(readings.Cms_m_per_N).toBe(0.0008);
     expect(marked(specs)).toEqual(expect.arrayContaining(['Vas_m3', 'Cms_m_per_N', 'Fs_hz', 'Mms_kg']));
   });
 
-  it('row 3: type Vas 10 L: the charts use Mms 26.6 and Cms 0.60; Vas and Cms are marked, Fs and Mms are not', () => {
+  it('row 3: type Vas 10 L: the editor keeps Mms and Cms and marks the Vas disagreement', () => {
     const p = project();
     p.driver.specField('Vas_m3').set(0.010, 0.00005);
     const {specs} = p.driver;
     expect(specs.Cms_m_per_N.value).toBe(0.0006);
     expect(specs.Cms_m_per_N.entered).toBe(true);
-    const charted = specs.sweepDriver().values;
-    expect(charted.Mms_kg).toBe(0.0266);
-    expect(charted.Cms_m_per_N).toBe(0.0006);
+    const readings = specs.sweepDriver().values;
+    expect(readings.Mms_kg).toBe(0.0266);
+    expect(readings.Cms_m_per_N).toBe(0.0006);
     expect(marked(specs)).toEqual(expect.arrayContaining(['Vas_m3', 'Cms_m_per_N']));
     expect(marked(specs)).not.toContain('Fs_hz');
     expect(marked(specs)).not.toContain('Mms_kg');
   });
 
-  it('row 4: type Rms 3.0: the charts use Rms 3.0; Qms and Rms are marked', () => {
+  it('row 4: type Rms 3.0: the editor keeps it and marks Qms and Rms', () => {
     const p = project();
     p.driver.specField('Rms_kg_per_s').set(3.0);
     const {specs} = p.driver;
@@ -144,12 +144,12 @@ describe('QO534 radiator settings: the same rule', () => {
     expect(markedPr(p)).toEqual(expect.arrayContaining(['Mms_kg', 'Fs_hz', 'Cms_m_per_N']));
   });
 
-  it('a typed Mms is what the charts use', () => {
+  it('a typed Mms stays in the editor while the radiator sweep follows Fs and Vas', () => {
     const p = pick();
     const before = p.sweep(GRID).values!.spl;
     spec(p).Mms_kg.set(0.02);
     expect(spec(p).Mms_kg.value).toBe(0.02);
     expect(spec(p).Fs_hz.value).toBe(41);
-    expect(Math.max(...p.sweep(GRID).values!.spl.map((v, i) => Math.abs(v - before[i]!)))).toBeGreaterThan(0.01);
+    expect(p.sweep(GRID).values?.spl).toEqual(before);
   });
 });

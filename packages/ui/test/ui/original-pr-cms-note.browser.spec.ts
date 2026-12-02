@@ -5,7 +5,7 @@
  */
 import {expect, openTab, test} from '../fixtures.js';
 import {boxLooks, boxesChangedByAccent, drawnDots} from '../fixtures/engineDot.js';
-import {ChartInputs, ToggleField} from '@openisd/design/fields';
+import {ChartInputs} from '@openisd/design/fields';
 
 test('P173 keeps its stated Cms; a typed Vas that disagrees marks Vas and Cms in plain names; the four chart boxes are accented', async ({appPage: page}) => {
   await page.locator('.tb-btn[title*="New project"]').click();
@@ -44,7 +44,7 @@ test('P173 keeps its stated Cms; a typed Vas that disagrees marks Vas and Cms in
   await expect(page.locator('.ui-field', {has: vas}).locator('.ui-field-dq-btn')).toHaveCount(1);
 
   const dots = await drawnDots(page, '.pr-controls');
-  expect(dots.map(d => d.label).sort()).toEqual(['Cms', 'Mms', 'Rms', 'Sd']);
+  expect(dots.map(d => d.label).sort()).toEqual(['Fpr', 'Qms', 'Sd', 'Vas']);
   for (const dot of dots) {
     expect(dot.round, JSON.stringify(dot)).toBe(true);
     expect([dot.width, dot.height, dot.colour], JSON.stringify(dot)).toEqual([ChartInputs.DOT_PX, ChartInputs.DOT_PX, ChartInputs.DOT_COLOUR_RGB]);
@@ -54,9 +54,4 @@ test('P173 keeps its stated Cms; a typed Vas that disagrees marks Vas and Cms in
   const looks = await boxLooks(page.locator('.pr-controls .ui-field input'));
   expect(looks.filter(l => l.accented)).toHaveLength(4);
   expect(boxesChangedByAccent(looks)).toEqual([]);
-
-  await openTab(page, 'Advanced');
-  await page.getByLabel(ToggleField.ADV_WINISDCHARTFROMFSVASQMS.label).check();
-  await openTab(page, 'Passive Radiator');
-  await expect.poll(async () => (await drawnDots(page, '.pr-controls')).map(d => d.label).sort()).toEqual(['Fpr', 'Qms', 'Sd', 'Vas']);
 });

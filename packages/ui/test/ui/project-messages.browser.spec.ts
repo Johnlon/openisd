@@ -5,7 +5,7 @@ import {expect, test} from '../fixtures.js';
 import {forceMobileSkin} from '../fixtures/mobileSkin.js';
 import {PIXEL_9} from '../fixtures/phoneSizes.js';
 
-async function restoreTwoOlderProjects(page: Page): Promise<void> {
+async function restoreProjectsWithUnreadableEntries(page: Page): Promise<void> {
   const dumpSchema = z.object({openisd_state: z.string()});
   const savedProject = z.object({
     saved: z.object({meta: z.object({name: z.string()}).passthrough()}).passthrough(),
@@ -19,21 +19,23 @@ async function restoreTwoOlderProjects(page: Page): Promise<void> {
     const text = JSON.stringify({...project, id, label, saved});
     return {id, text, modified: '2026-01-01T00:00:00Z', traceHidden: false};
   });
+  const refused = Array.from({length: 5}, (_, i) => ({
+    id: `00000000-0000-4000-8000-00000000001${i}`, text: '{}', modified: '', traceHidden: false,
+  }));
   await page.addInitScript(record => {
     localStorage.setItem('openisd_open_sessions', record);
-  }, JSON.stringify({entries, focusedId: entries[1]?.id}));
+  }, JSON.stringify({entries: [...entries, ...refused], focusedId: entries[1]?.id}));
   await page.goto('/');
 }
 
 test('restored project messages fit above the phone tabs and can be read or dismissed', async ({page}) => {
   await page.setViewportSize(PIXEL_9);
   await forceMobileSkin(page);
-  await restoreTwoOlderProjects(page);
+  await restoreProjectsWithUnreadableEntries(page);
 
   const banner = page.getByTestId('flash-strip');
-  await expect(banner).toContainText('Project opened: Sealed box 5');
-  await expect(banner).toContainText('Project opened: Sealed box 6');
-  await expect(banner).toContainText('Calculated with your typed Mms, Cms and Rms');
+  await expect(banner).toContainText('Could not restore 5 of your open projects');
+  await expect(banner).toContainText('They are kept in Options › Your data › Backups.');
   expect(await banner.evaluate(el => el.getBoundingClientRect().height)).toBeLessThan(65);
 
   const message = banner.getByRole('status');
@@ -53,10 +55,10 @@ test('restored project messages fit above the phone tabs and can be read or dism
 });
 
 test('restored project messages can be dismissed on desktop', async ({page}) => {
-  await restoreTwoOlderProjects(page);
+  await restoreProjectsWithUnreadableEntries(page);
 
   const banner = page.locator('.flash');
-  await expect(banner).toContainText('Project opened: Sealed box 6');
+  await expect(banner).toContainText('Could not restore 5 of your open projects');
   expect(await banner.evaluate(el => el.getBoundingClientRect().height)).toBeLessThan(72);
   await banner.getByRole('button', {name: 'Dismiss message'}).click();
   await expect(banner).toBeHidden();

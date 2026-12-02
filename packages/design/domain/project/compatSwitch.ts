@@ -3,7 +3,7 @@ import type {SimpleField} from '../cell.js';
 import type {OpenISDProject} from './openISDProject.js';
 
 /** `bug`: ticked brings a WinISD calculation bug back; a new project has it unticked. `option`: ticked is WinISD's way of a
- *  calculation that has another valid form; a new project has it ticked, but for "Chart from Fs, Vas, Qms" (QO539) and "Impedance of one driver" (QO946.c131). */
+ *  calculation that has another valid form; a new project has it ticked, but for "Impedance of one driver" (QO946.c131). */
 export type CompatSwitchKind = 'bug' | 'option';
 
 /**
@@ -46,8 +46,6 @@ export class CompatSwitch {
     static readonly WRAP_PHASE = new CompatSwitch(ToggleField.ADV_WINISDWRAPPHASE, 'option', true, p => p.winisdWrapPhase);
     static readonly FLAT_MODEL = new CompatSwitch(ToggleField.ADV_WINISDFLATMODEL, 'option', true, p => p.winisdFlatModel);
     static readonly ABC_INTRA_PORT_VELOCITY = new CompatSwitch(ToggleField.ADV_WINISDABCINTRAPORTVELOCITY, 'option', true, p => p.winisdAbcIntraPortVelocity);
-    /** Unticked in a new project: charts read the Mms, Cms and Rms boxes. */
-    static readonly CHART_FROM_FS_VAS_QMS = new CompatSwitch(ToggleField.ADV_WINISDCHARTFROMFSVASQMS, 'option', false, p => p.winisdChartFromFsVasQms);
 
     /** "Impedance of one driver" (QO946.c131): the first option OFF by default, so a new project shows the amplifier's load.
      *  Exception to "every option ticked" (CLAUDE.md, which carries the allowance line). */

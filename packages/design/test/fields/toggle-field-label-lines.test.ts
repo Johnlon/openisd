@@ -13,12 +13,8 @@ describe('ToggleField.labelLines', () => {
     expect(ToggleField.ADV_WINISDABCINTRAPORTVELOCITY.labelLines).toEqual(['Simplified ABC intra-port', ' velocity']);
   });
 
-  it('breaks the chart-from-Fs-Vas-Qms label after "Qms"', () => {
-    expect(ToggleField.ADV_WINISDCHARTFROMFSVASQMS.labelLines).toEqual(['Chart with Fs, Vas, Qms', ' (WinISD)']);
-  });
-
   it('every other toggle is one line, and every label is its lines joined', () => {
-    const broken: readonly ToggleField[] = [ToggleField.ADV_TLPORTMODEL, ToggleField.ADV_WINISDABCINTRAPORTVELOCITY, ToggleField.ADV_WINISDCHARTFROMFSVASQMS];
+    const broken: readonly ToggleField[] = [ToggleField.ADV_TLPORTMODEL, ToggleField.ADV_WINISDABCINTRAPORTVELOCITY];
     for (const f of ToggleField.ALL) {
       expect(f.labelLines.join(''), f.value).toBe(f.label);
       if (!broken.includes(f)) expect(f.labelLines, f.value).toEqual([f.label]);

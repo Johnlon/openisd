@@ -97,7 +97,7 @@ describe('SealedAlignmentEditor', () => {
     project.driver.specs.Mms_kg.set(0.033);
     project.driver.specs.Cms_m_per_N.set(0.0004);
     project.driver.specs.BL_Tm.set(7.17);
-    expect(project.driver.chartResonanceFigures(false)?.Fs_hz).not.toBeCloseTo(40, 0);
+    expect(project.driver.chartResonanceFigures(project.air)?.Fs_hz).toBeCloseTo(40, 10);
 
     const editor = new SealedAlignmentEditor(computed(() => project), ref(0), engine.sealed, engine.driver,
       recordingTelemetryUi().telemetryUi.featureUse);

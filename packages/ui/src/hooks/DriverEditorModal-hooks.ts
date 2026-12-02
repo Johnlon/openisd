@@ -20,10 +20,10 @@ export function ebpVal(driver: OpenISDDriver): number | null {
 }
 
 /** Show the chart's damping figures when they differ from the editable driver data. */
-export function chartQualityOf(driver: OpenISDDriver, winisdWay: boolean, air?: Air): {qes: string; qts: string} | null {
+export function chartQualityOf(driver: OpenISDDriver, air: Air | null): {qes: string; qts: string} | null {
   const {BL_Tm, Qes, Qts} = driver.specs;
   if (!BL_Tm.entered) return null;
-  const figures = driver.chartResonanceFigures(winisdWay, air);
+  const figures = driver.chartResonanceFigures(air);
   if (figures === null) return null;
   const qes = NumberField.QES.format(figures.Qes);
   const qts = NumberField.QTS.format(figures.Qts);

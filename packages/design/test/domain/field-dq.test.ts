@@ -99,10 +99,11 @@ describe('structural DQ on ReadonlyField<T>', () => {
     expect(tuningCell.dq).not.toEqual([]);
     expect(massCell.dq).toEqual(tuningCell.dq);
 
-    // Reset to reachable tuning
+    // The exact tuning ceiling is reachable at zero added mass.
     p.box.passiveRadiator.tuning_goal_hz.set(ceiling);
     p.recalc();
 
+    expect(p.box.passiveRadiator.addedMass_kg.value).toBe(0);
     expect(p.box.passiveRadiator.addedMass_kg.dq).toEqual([]);
     expect(p.box.passiveRadiator.tuning_goal_hz.dq).toEqual([]);
   });

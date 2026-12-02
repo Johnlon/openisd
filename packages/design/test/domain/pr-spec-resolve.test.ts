@@ -52,7 +52,7 @@ describe('radiator Mms, Cms and Rms are calculated', () => {
 
   // A change to Vas flags the inconsistency with the catalogue Cms. When Cms is cleared,
   // the solver derives it from Vas and the charts use that value.
-  it('a project built with a radiator stating Mms and Cms: a typed Vas marks Vas and Cms, and clearing Cms lets Vas drive', () => {
+  it('a project built with a radiator stating Mms and Cms: a typed Vas drives the chart and marks Vas and Cms until Cms is cleared', () => {
     const engine = createEngine();
     const driver = driverFromSpec(engine, {
       Fs_hz: 30, Qes: 0.4, Qms: 4, Qts: 1 / (1 / 4 + 1 / 0.4), Re_ohm: 6.4,
@@ -65,15 +65,18 @@ describe('radiator Mms, Cms and Rms are calculated', () => {
     const pr = project.box.passiveRadiator;
     const grid = {fmin: 10, fmax: 1000, N: 50};
     const cms = pr.radiator.spec.Cms_m_per_N.value;
-    const plan = JSON.stringify(project.sweepPlan(grid));
+    const before = project.sweep(grid).values;
+    expect(before).not.toBeNull();
     pr.radiator.spec.Vas_m3.set(0.02);
     expect(pr.radiator.spec.Cms_m_per_N.value).toBe(cms);
     expect(pr.radiator.spec.Vas_m3.dq.length).toBeGreaterThan(0);
     expect(pr.radiator.spec.Cms_m_per_N.dq.length).toBeGreaterThan(0);
-    expect(JSON.stringify(project.sweepPlan(grid))).toBe(plan);
+    const afterVas = project.sweep(grid).values;
+    expect(afterVas).not.toBeNull();
+    expect(afterVas).not.toEqual(before);
     pr.radiator.spec.Cms_m_per_N.clear();
     expect(pr.radiator.spec.Cms_m_per_N.value).not.toBe(cms);
-    expect(JSON.stringify(project.sweepPlan(grid))).not.toBe(plan);
+    expect(project.sweep(grid).values).toEqual(afterVas);
   });
 
   it('a record stating only Mms, Cms and Rms keeps them entered and derives Fs', () => {
@@ -83,7 +86,7 @@ describe('radiator Mms, Cms and Rms are calculated', () => {
     expect(spec.Fs_hz.calculated).toBe(true);
   });
 
-  it('a typed Mms wins (QO530): the box and the charts use it and the stated Fs stays', () => {
+  it('a typed Mms stays in the editor with the stated Fs', () => {
     const spec = prProject(createEngine(), four).box.passiveRadiator.radiator.spec;
     spec.Mms_kg.set(0.123);
     expect(spec.Mms_kg.value).toBe(0.123);

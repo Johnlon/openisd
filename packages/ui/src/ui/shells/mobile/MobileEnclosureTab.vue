@@ -3,8 +3,7 @@
 // vent the box draws, the passive radiator (by name: its figures are in the passive-radiator editor, QO946.c115), and the Chart section holding the velocity limit.
 // Thin: all state and domain reads/writes live in useMobileEnclosureTab()
 // (src/hooks/MobileEnclosureTab-hooks.ts). PRBrowser is the app's existing overlay, reused unchanged.
-import {useChartInputMarks} from '../../../hooks/chartInputMarks.js';
-import {NumberField, PhoneBoxText, PhoneHelp, PhoneLabels, WinisdDeviation} from '@openisd/design/fields';
+import {ChartInputs, NumberField, PhoneBoxText, PhoneHelp, PhoneLabels, WinisdDeviation} from '@openisd/design/fields';
 import {selectedOption} from '../../../logic/domEvents.js';
 import {endCorrectionChoices} from '../../../logic/statedOption.js';
 import UIField from '../../components/UIField.vue';
@@ -25,7 +24,7 @@ const {
   FB_TARGET_TIP, VENT_GEOMETRY_TIP,
 } = useMobileEnclosureTab();
 const {presentation: presentationState} = useApp();
-const {radiatorChartInputs} = useChartInputMarks();
+const radiatorChartInputs = ChartInputs.RADIATOR;
 </script>
 
 <template>

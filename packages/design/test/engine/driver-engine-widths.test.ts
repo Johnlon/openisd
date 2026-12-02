@@ -5,7 +5,7 @@ import {driverParams, sweepDriver} from './testSolver.js';
 
 const engine = createEngine();
 
-describe('DriverEngine.winisdCircuitValues with figures too extreme to compute from ("Chart from Fs, Vas, Qms" ticked, QO539)', () => {
+describe('DriverEngine.winisdCircuitValues with figures too extreme to compute from', () => {
   it('keeps the stated Cms when Vas and Sd give a compliance that overflows', () => {
     // Sd² underflows to 0, so Vas / (rho·c²·Sd²) is Infinity: not a usable compliance.
     const values = sweepDriver({Vas_m3: 1, Sd_m2: 1e-200, Cms_m_per_N: 0.009}).values;

@@ -7,9 +7,9 @@
 import {COMPLETE_DRIVER_PROJECT_OWPR, editorTab, expect, openAMobileProject, openAProject, test} from '../fixtures.js';
 import {forceMobileSkin} from '../fixtures/mobileSkin.js';
 import {ensureSampleProject} from '../fixtures/sampleProject.js';
-import {boxLooks, boxesChangedByAccent, drawnDots} from '../fixtures/engineDot.js';
+import {boxLooks, boxLooksWithoutDots, boxesChangedByAccent, drawnDots} from '../fixtures/engineDot.js';
 import type {DrawnDot} from '../fixtures/engineDot.js';
-import {ChartInputs, ToggleField} from '@openisd/design/fields';
+import {ChartInputs} from '@openisd/design/fields';
 
 ensureSampleProject();
 
@@ -62,7 +62,7 @@ test('a typed Mms is kept; Fs, Mms and Cms all carry the mark, and the popup say
 });
 
 // QO532.
-const SEVEN = ['BL', 'Cms', 'Le', 'Mms', 'Re', 'Rms', 'Sd'].sort();
+const SEVEN = ['Fs', 'Le', 'Qes', 'Qms', 'Re', 'Sd', 'Vas'];
 
 function expectDotsDrawn(dots: readonly DrawnDot[], labels: readonly string[]): void {
   expect(dots.map(d => d.label).sort()).toEqual([...labels].sort());
@@ -87,33 +87,21 @@ test('the boxes the charts read carry the red dot by their label, the others do 
   expect(plainLabels).toEqual(['none']);
 });
 
-test('on the phone the seven editor boxes and the Driver tab\'s Re carry the red dot, and no box changes size or type', async ({page}) => {
+test('on the phone the seven editor boxes and the Driver tab\'s Fs, Re and Vas carry the red dot, and no box changes size or type', async ({page}) => {
   await page.setViewportSize({width: 374, height: 705});
   await forceMobileSkin(page);
   await page.goto('/');
   await openAMobileProject(page, COMPLETE_DRIVER_PROJECT_OWPR);
   await page.locator('.mob-tab', {hasText: 'Driver'}).click();
-  expectDotsDrawn(await drawnDots(page, '.mob-content'), ['Re']);
+  expectDotsDrawn(await drawnDots(page, '.mob-content'), ['Fs', 'Re', 'Vas']);
   expect(boxesChangedByAccent(await boxLooks(page.locator('.mob-content .ui-field .ui-field-value > :first-child')))).toEqual([]);
   await page.getByText('Edit', {exact: true}).click();
   await editorTab(page, 'Parameters');
   expectDotsDrawn(await drawnDots(page, '.de-modal'), SEVEN);
-  const looks = await boxLooks(page.locator('.de-modal .de-fld input'));
+  const boxes = page.locator('.de-modal .de-fld input');
+  const looks = await boxLooks(boxes);
   expect(looks.filter(l => l.accented)).toHaveLength(7);
-  expect(boxesChangedByAccent(looks)).toEqual([]);
+  expect(await boxLooksWithoutDots(boxes)).toEqual(looks);
   const spacing = await page.locator('.de-modal input, .de-modal label').evaluateAll(els => [...new Set(els.map(el => getComputedStyle(el).letterSpacing))]);
   expect(spacing).toEqual(['normal']);
-});
-
-test('with the WinISD chart switch ticked the dots move to the boxes the charts then read', async ({page}) => {
-  await page.goto('/');
-  await openAProject(page, COMPLETE_DRIVER_PROJECT_OWPR);
-  await page.locator('.project-nav li', {hasText: 'Advanced'}).click();
-  await page.getByLabel(ToggleField.ADV_WINISDCHARTFROMFSVASQMS.label).check();
-  await page.locator('.project-nav li', {hasText: 'Driver'}).click();
-  await page.locator('.edit-btn', {hasText: 'Edit'}).click();
-  await page.getByRole('button', {name: 'Parameters', exact: true}).click();
-  const dots = await drawnDots(page, '.de-modal');
-  expect(dots.map(d => d.label).sort()).toEqual(['Fs', 'Le', 'Qes', 'Qms', 'Re', 'Sd', 'Vas']);
-  expectDotsDrawn(dots, ['Fs', 'Le', 'Qes', 'Qms', 'Re', 'Sd', 'Vas']);
 });

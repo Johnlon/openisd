@@ -212,6 +212,8 @@ export class PrEngineImpl implements PrEngine {
   readonly isPositiveGeometry = isPositiveGeometry;
 
   massForFp(p: PrParams, fp: number, air: Air): number {
+    // Preserve the exact mass when inverting the current tuning, including at zero added mass.
+    if (fp === this.tuning(p, air)) return p.prMmd + p.prMadd;
     const Cab  = airCompliance(p.Vb, air.rho(), air.c());
     const Cap  = p.prNum * p.prCms * p.prSd * p.prSd;
     const Cpar = (Cab * Cap) / (Cab + Cap);
