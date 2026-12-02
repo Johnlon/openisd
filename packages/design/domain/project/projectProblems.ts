@@ -190,7 +190,7 @@ export function projectProblemsOf(project: OpenISDProject, issues: IssueEngine, 
   if (!project.driver.model.value.trim()) problems.push({kind: 'driver-identity', severity: 'note', text: 'Driver model is not set.', destinations: [{area: 'driver', field: 'model'}]});
   for (const [field, value] of Object.entries(project.driver.specs)) cell(value, 'driver', field);
   const driverCount = issues.positiveValueIssue(project.nDrivers.value,
-    {label: NumberField.DRIVER_NDRIVERS.fullLabel, shown: String(project.nDrivers.value), least: '1', standIn: 'The dashed curve is for 1 driver.'});
+    {label: NumberField.DRIVER_NDRIVERS.fullLabel, shown: String(project.nDrivers.value), least: '1'});
   if (driverCount !== null) add(driverCount, 'driver', 'project.nDrivers');
   const rs = NumberField.SIGNAL_RS_OHM;
   const resistance = issues.nonNegativeValueIssue(project.Rs_ohm.value,

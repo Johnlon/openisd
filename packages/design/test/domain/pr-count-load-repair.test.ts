@@ -1,7 +1,7 @@
 /**
  * A passive-radiator count below 1 in a file (an OpenISD project, a WinISD `.wpr`) opens as the file
- * states it, with the data-quality warning on the count; the charts draw with 1 radiator and say so
- * as an approximate-charts issue (QO972).
+ * states it, with the data-quality warning on the count; the charts are refused with one sentence and no
+ * radiator count stands in for it (QO972).
  */
 import {describe, expect, it} from 'vitest';
 import {createEngine} from '../../engine/Engine.js';
@@ -43,26 +43,25 @@ describe('a passive-radiator count below 1 in a file opens as saved (QO972)', ()
   });
 
   for (const count of [0, -2]) {
-    it(`a project file with ${count} radiators opens with ${count}, the warning on the count, and charts drawn with 1`, () => {
+    it(`a project file with ${count} radiators opens with ${count}, the warning on the count, and the charts refused`, () => {
       const {project} = opened(owprWithCount(count));
       expect(project.box.passiveRadiator.count.value).toBe(count);
       expect(project.box.passiveRadiator.workingCount()).toBe(1);
       expect(project.box.passiveRadiator.countDq).toEqual([expect.stringContaining(PRS)]);
-      const result = projectFindings(project, DEFAULT_GRID);
-      expect(result.findings).toEqual([]);
-      expect(result.refused).toBe(false);
       const plan = project.sweepPlan(DEFAULT_GRID);
-      expect(plan.kind === 'ready' && plan.job.sweep.prNum).toBe(1);
-      expect(project.sweep(DEFAULT_GRID).issues).toContainEqual(expect.objectContaining({kind: 'approximate-charts', target: 'prNum'}));
+      expect(plan.kind).toBe('blocked');
+      const swept = project.sweep(DEFAULT_GRID);
+      expect(swept.values).toBeNull();
+      expect(swept.issues.map(issue => issue.text)).toEqual([`Can't draw: Num. of PRs is ${count}. It must be at least 1. Pick 1 or more.`]);
     });
   }
 
-  it('a WinISD file with Npr=0 opens with 0 radiators, no repair named, and charts drawn with 1', () => {
+  it('a WinISD file with Npr=0 opens with 0 radiators, no repair named, and the charts refused', () => {
     const {project} = wprWithNpr('0');
     expect(project.box.passiveRadiator.count.value).toBe(0);
     const result = projectFindings(project, DEFAULT_GRID);
     expect(result.findings).toEqual([]);
-    expect(result.refused).toBe(false);
+    expect(result.refused).toBe(true);
   });
 
   it('a project file with 2 radiators opens unchanged with no warning', () => {

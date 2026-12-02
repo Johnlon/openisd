@@ -444,11 +444,6 @@ function workingBoxInputs(checks: Engine['issues'], source: ProjectSweepSource, 
         }
         case 'box-passive-radiator': {
             const pr = box.passiveRadiator;
-            const count = pr.count.value;
-            if (!(count >= 1)) {
-                sweep.prNum = pr.workingCount();
-                issues.push(checks.approximateCharts('prNum', ['prNum'], `${NumberField.PR_NUM.label} must be at least 1. Charts are calculated using 1.`));
-            }
             const mass = pr.addedMass_kg.value;
             if (pr.addedMass_kg.entered && mass !== null && !(mass >= 0)) {
                 sweep.prMadd = 0;
@@ -499,11 +494,6 @@ function workingLosses(checks: Engine['issues'], sweep: SweepJobParams): readonl
 /** Keep invalid saved values in the project, using named working values only for charts. */
 function workingDriverInputs(checks: Engine['issues'], sweep: SweepJobParams): readonly SweepIssue[] {
     const issues: SweepIssue[] = [];
-    if (sweep.nDrivers !== undefined && !(Number.isFinite(sweep.nDrivers) && sweep.nDrivers >= 1)) {
-        const reason = Number.isFinite(sweep.nDrivers) ? 'must be at least 1' : 'must be finite';
-        sweep.nDrivers = 1;
-        issues.push(checks.approximateCharts('nDrivers', ['nDrivers'], `Num. of drivers ${reason}. Charts are calculated using 1.`));
-    }
     if (sweep.Rs !== undefined && !(Number.isFinite(sweep.Rs) && sweep.Rs >= 0)) {
         const reason = Number.isFinite(sweep.Rs) ? 'must not be negative' : 'must be finite';
         sweep.Rs = 0;
@@ -565,12 +555,30 @@ export function sweepPlanOf(source: ProjectSweepSource, P: FrequencyGrid): Sweep
     if (filterIssues.length) return {kind: 'blocked', issues: filterIssues};
     const box = engineBoxTypeOf(source);
     if (source.airIssues.length) return {kind: 'blocked', issues: source.airIssues};
+    // A driver count below 1 has no design to draw: no stand-in, the charts are refused and the box keeps what was stated.
+    const driverCount = source.nDrivers.value;
+    if (!(Number.isFinite(driverCount) && driverCount >= 1)) {
+        const field = NumberField.DRIVER_NDRIVERS;
+        const issue = source.engine.issues.positiveValueIssue(Number.isFinite(driverCount) && driverCount > 0 ? 0 : driverCount,
+            {label: field.fullLabel, shown: String(driverCount), least: '1'});
+        return {kind: 'blocked', issues: [source.engine.issues.resultRefused('nDrivers', `Can't draw: ${issue?.text ?? 'Num. of drivers must be at least 1.'}`)]};
+    }
     const air = source.air;
     // Radiator figures of zero or less that the radiator's other figures cannot replace: the charts are not drawn.
     const radiatorRefusal = box === 'box-passive-radiator' ? source.box.passiveRadiator.chartMechanics().refusal : null;
     if (radiatorRefusal !== null) return {kind: 'blocked', issues: [source.engine.issues.resultRefused('prMmd_kg', radiatorRefusal)]};
     const boxIssues = boxSweepIssuesOf(source, box);
     if (boxIssues.length) return {kind: 'blocked', issues: boxIssues};
+    // A radiator count below 1 has no design to draw, like a driver count below 1: refused, nothing stands in for it.
+    if (box === 'box-passive-radiator') {
+        const count = source.box.passiveRadiator.count.value;
+        if (!(Number.isFinite(count) && count >= 1)) {
+            const field = NumberField.PR_NUM;
+            const issue = source.engine.issues.positiveValueIssue(Number.isFinite(count) && count > 0 ? 0 : count,
+                {label: field.fullLabel, shown: String(count), least: '1'});
+            return {kind: 'blocked', issues: [source.engine.issues.resultRefused('prNum', `Can't draw: ${issue?.text ?? 'Num. of PRs must be at least 1.'}`)]};
+        }
+    }
     // A radiator box with neither an added mass nor a tuning to work one out from has nothing to draw from:
     // one plain sentence, where every chart would otherwise report an undefined number.
     if (box === 'box-passive-radiator' && source.box.passiveRadiator.addedMass_kg.value === null) {

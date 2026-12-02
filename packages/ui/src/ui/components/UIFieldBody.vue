@@ -111,6 +111,9 @@ const countChoices = computed(() => {
   return withStatedOption(props.field.countOptions(), view.value.value, stated => ({value: stated, label: String(stated)}));
 });
 
+/** The counts the list really offers: a stated count outside them is shown as the current value but cannot be picked. */
+const legalCounts = computed(() => new Set(props.field.countOptions().map(option => option.value)));
+
 const countProblem = computed(() => {
   const value = view.value.value;
   if (props.field.editor !== NumberEditor.CountSelect || value === null) return '';
@@ -212,7 +215,7 @@ function write(v: number | null, precision?: number): void {
         <NumReadout v-if="readonly" :id="id" :class="['calculated', 'greyed', view.dqClasses]" :value="view.value" :field="field" :format="format" />
         <select v-else-if="field.editor === NumberEditor.CountSelect" :id="id" :value="view.value" :class="{'dq-root': countProblem}" :aria-invalid="countProblem !== ''"
           @change="event => { const value = selectedOption(event, field.countOptions()); if (value !== null) write(value); }">
-          <option v-for="option in countChoices" :key="option.value" :value="option.value">{{ option.label }}</option>
+          <option v-for="option in countChoices" :key="option.value" :value="option.value" :disabled="!legalCounts.has(option.value)">{{ option.label }}</option>
         </select>
         <NumInput v-else :id="id" :class="[view.provenanceClass, view.dqClasses]" :data-dq-severity="view.severity" :model-value="view.value" :field="field"
           :validate-stored="binding.kind !== 'clearable' || binding.cell.entered" :half-width="view.precision" :mandatory="view.mandatory" :min="min" :max="max" :allow-out-of-range="allowOutOfRange" :stepper="stepper" :spin="spin" :blank-refused="binding.kind === 'fixed'"

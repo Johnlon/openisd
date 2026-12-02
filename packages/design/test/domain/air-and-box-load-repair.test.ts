@@ -127,19 +127,20 @@ describe('the air boxes warn outside their normal band, keeping and using the va
 });
 
 describe('the driver count, series resistance, box tunings, port lengths, losses and radiator count and added mass stay as the file states them (QO972)', () => {
-  it('driver count 0 and series resistance -2 Ω stay as saved while charts use named working values', () => {
+  it('driver count 0 stays as saved and the charts are refused; series resistance -2 Ω stays as saved and the charts use 0 Ω', () => {
     const {project} = opened(owprWith('sealed', r => ({...r, driverEmbedding: {...r.driverEmbedding, nDrivers: 0, Rs_ohm: -2}})));
     expect(project.nDrivers.value).toBe(0);
     expect(project.Rs_ohm.value).toBe(-2);
+    // No design has no drivers: nothing stands in for the count, the sweep is refused with one sentence.
     const swept = project.sweep(DEFAULT_GRID);
-    expectCharts(project);
-    expect(swept.values).not.toBeNull();
-    expect(swept.issues.map(i => [i.kind, i.text])).toEqual(expect.arrayContaining([
-      ['approximate-charts', 'Num. of drivers must be at least 1. Charts are calculated using 1.'],
+    expect(swept.values).toBeNull();
+    expect(swept.issues.map(i => i.text)).toEqual(["Can't draw: Num. of drivers is 0. It must be at least 1. Pick 1 or more."]);
+    // With a legal count the series resistance is the one stand-in left.
+    const legal = opened(owprWith('sealed', r => ({...r, driverEmbedding: {...r.driverEmbedding, nDrivers: 1, Rs_ohm: -2}}))).project;
+    expectCharts(legal);
+    expect(legal.sweep(DEFAULT_GRID).issues.map(i => [i.kind, i.text])).toEqual(expect.arrayContaining([
       ['approximate-charts', 'Series resistance must not be negative. Charts are calculated using 0 Ω.'],
     ]));
-    const result = projectFindings(project, DEFAULT_GRID);
-    expect(result.refused).toBe(false);
   });
 
   it('each invalid input independently produces a chart and its own note', () => {
@@ -153,17 +154,14 @@ describe('the driver count, series resistance, box tunings, port lengths, losses
     ]);
     const n = opened(owprWith('sealed', r => ({...r, driverEmbedding: {...r.driverEmbedding, nDrivers: 0}}))).project;
     expect(n.nDrivers.value).toBe(0);
-    expectCharts(n);
-    expect(n.sweep(DEFAULT_GRID).issues.map(i => i.text)).toEqual([
-      'Num. of drivers must be at least 1. Charts are calculated using 1.',
-      'Num. of drivers is 0. Num. of drivers is below its minimum — enter a value between 1 and 64.',
-    ]);
+    expect(n.sweep(DEFAULT_GRID).values).toBeNull();
+    expect(n.sweep(DEFAULT_GRID).issues.map(i => i.text)).toEqual(["Can't draw: Num. of drivers is 0. It must be at least 1. Pick 1 or more."]);
   });
 
-  it('invalid saved driver inputs also leave charts usable with a power signal', () => {
+  it('an invalid saved series resistance also leaves charts usable with a power signal', () => {
     const {project} = opened(owprWith('sealed', r => ({...r, signal: {power_W: {state: 'E', value: 10}},
-      driverEmbedding: {...r.driverEmbedding, nDrivers: 0, Rs_ohm: -2}})));
-    expect(project.nDrivers.value).toBe(0);
+      driverEmbedding: {...r.driverEmbedding, nDrivers: 1, Rs_ohm: -2}})));
+    expect(project.nDrivers.value).toBe(1);
     expect(project.Rs_ohm.value).toBe(-2);
     expectCharts(project);
     const comparison = opened(owprWith('sealed', r => ({...r, signal: {power_W: {state: 'E', value: 10}},
@@ -281,20 +279,26 @@ describe('the driver count, series resistance, box tunings, port lengths, losses
     expectCharts(project);
   });
 
-  it('a passive radiator count of 0 and an added mass of -0.01 kg open as saved and chart with 1 radiator and 0 g', () => {
+  it('a passive radiator count of 0 is refused, and an added mass of -0.01 kg opens as saved and charts with 0 g', () => {
     const pr = opened(owprWith('passive radiator', r => ({...r, box: {...r.box, passiveRadiator: {...r.box.passiveRadiator,
       count: 0, addedMass_kg: {state: 'E', value: -0.01}}}})));
     expect(pr.project.box.passiveRadiator.count.value).toBe(0);
     expect(pr.project.box.passiveRadiator.addedMass_kg.value).toBe(-0.01);
     expect(pr.project.box.passiveRadiator.countDq.length).toBe(1);
     expect(pr.project.box.passiveRadiator.addedMass_kg.dq).toContainEqual(expect.objectContaining({kind: 'negative-value'}));
-    const plan = pr.project.sweepPlan(DEFAULT_GRID);
-    expect(plan.kind === 'ready' && [plan.job.sweep.prNum, plan.job.sweep.prMadd]).toEqual([1, 0]);
-    expect(pr.project.sweep(DEFAULT_GRID).issues).toEqual(expect.arrayContaining([
-      expect.objectContaining({kind: 'approximate-charts', target: 'prNum'}),
+    // No design has no radiators: the sweep is refused with one sentence and nothing stands in for the count.
+    const refused = pr.project.sweep(DEFAULT_GRID);
+    expect(refused.values).toBeNull();
+    expect(refused.issues.map(i => i.text)).toEqual(["Can't draw: Num. of PRs is 0. It must be at least 1. Pick 1 or more."]);
+    // With a legal count the negative added mass is the one stand-in left.
+    const legal = opened(owprWith('passive radiator', r => ({...r, box: {...r.box, passiveRadiator: {...r.box.passiveRadiator,
+      count: 1, addedMass_kg: {state: 'E', value: -0.01}}}}))).project;
+    const plan = legal.sweepPlan(DEFAULT_GRID);
+    expect(plan.kind === 'ready' && plan.job.sweep.prMadd).toBe(0);
+    expect(legal.sweep(DEFAULT_GRID).issues).toEqual(expect.arrayContaining([
       expect.objectContaining({kind: 'approximate-charts', target: 'prMadd'}),
     ]));
-    expectCharts(pr.project);
+    expectCharts(legal);
   });
 
   it('an ABC connecting port length of -0.01 m opens as saved and charts with the 5 cm starting length', () => {
