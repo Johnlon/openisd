@@ -41,8 +41,11 @@ export class AbcBox implements BoxModel {
         const Vf = cMul(V, cDiv(Zf, ZiPlusZf));
         const UP = cDiv(Vf, RapBranchF);
         const UPr = cDiv(V, RapBranchR);
+        // The intra port's flow: the lossy branch's circuit with the leak Ricl removed, where all
+        // of (V - Vf) drives the port mass, so V/(jωMai + Zf) with no dropped term to choose.
+        const UPi = cDiv(V, ZiPlusZf);
         const U0 = cAdd(cDiv(Vf, Zcf), cDiv(V, Zcr));
-        return {Zbox, UD, UP, U0, UPr};
+        return {Zbox, UD, UP, U0, UPr, UPi};
       }
       case 'winisd-lossy': {
         // WinISD's ABC box (winisd_research/archive/GHIDRA_FINDINGS.md "ABC (Aperiodic Bi-Chamber) —
