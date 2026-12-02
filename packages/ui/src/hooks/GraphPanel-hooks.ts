@@ -27,6 +27,10 @@ export interface GraphPanelAPI {
   readonly currentDesign: Readonly<Ref<Design>>;
   readonly plotData: Readonly<Ref<PlotData | null>>;
   readonly blocked: Readonly<Ref<boolean>>;
+  /** The sentences of the errors that stop this chart, for when the shell's bar is not there to list them. */
+  readonly blockSentences: Readonly<Ref<readonly string[]>>;
+  /** Why an unblocked chart has nothing to draw; '' when it draws. */
+  readonly emptyReason: Readonly<Ref<string>>;
   readonly blockText: Readonly<Ref<ReturnType<typeof blockedChartText>>>;
   readonly warnings: Readonly<Ref<DriverError[]>>;
   readonly warningsDismissed: Readonly<Ref<boolean>>;
@@ -107,6 +111,14 @@ export function useGraphPanel(props: GraphPanelProps, chartEngine: ChartEngineAr
   const chartData = computed(() => plotData.value ? ChartData.of(meta.value.name, plotData.value) : null);
   const blockErrors = computed(() => plot.value.errors.filter(e => e.level === 'error'));
   const blocked = computed(() => blockErrors.value.length > 0);
+  const blockSentences = computed(() => blockErrors.value.map(e => /[.!?]$/.test(e.message.trim()) ? e.message.trim() : `${e.message.trim()}.`));
+  const emptyReason = computed(() => {
+    if (blocked.value || plotData.value !== null) return '';
+    const name = meta.value.name;
+    if (!currentDesign.value.driver || !currentDesign.value.curves) return `There is nothing to draw on ${name} yet: the curves are still being calculated.`;
+    if ((props.chartId === 'MaxSPL' || props.chartId === 'MaxPwr') && currentDesign.value.maxCurves === undefined) return `There are no maximum-level curves to draw on ${name} yet.`;
+    return `This enclosure type has no ${name} chart.`;
+  });
   const warnings = computed(() =>
     blocked.value ? [] : plot.value.errors.filter(e => e.level === 'warn')
   );
@@ -183,6 +195,7 @@ export function useGraphPanel(props: GraphPanelProps, chartEngine: ChartEngineAr
     currentDesign,
     plotData,
     blocked,
+    blockSentences, emptyReason,
     blockText: computed(() => blockedChartText(blockErrors.value, props.classic === true)),
     warnings,
     warningsDismissed,

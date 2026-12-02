@@ -19,7 +19,7 @@ import {goToBarProblem, problemBar, problemBarText} from '../fixtures/problemBar
 
 const shotDir = process.env['SHOT_DIR'];
 
-/** The chart that cannot be drawn: a grey, empty area. */
+/** The chart that cannot be drawn: a grey area listing what stops it. */
 function panel(page: Page): Locator {
   return page.locator('.gblocked').first();
 }
@@ -30,11 +30,11 @@ async function capture(page: Page, name: string): Promise<void> {
   await page.screenshot({path: `${shotDir}/${name}.png`, animations: 'disabled'});
 }
 
-/** The bar's sentence for the tuning the port cannot reach, once the chart is grey and empty and the bar carries no "listed"; saves a picture when asked. */
+/** The bar's sentence for the tuning the port cannot reach, once the chart lists the reason and the bar carries no "listed"; saves a picture when asked. */
 async function fixLine(page: Page, shot: string): Promise<Locator> {
   const p = panel(page);
   await expect(p).toBeVisible();
-  await expect(p).toHaveText('');
+  await expect(p.getByRole('button', {name: /can't reach that tuning/})).toBeVisible();
   await goToBarProblem(page, /can't reach that tuning/);
   await expect(problemBar(page)).not.toContainText(/listed/);
   await capture(page, shot);
@@ -132,7 +132,7 @@ for (const [skin, , step] of blockedSteps) {
   test(`importing a driver with no figures shows how to restore SPL on ${skin}`, async ({page}) => {
     await importBlankDriver(page, skin, step);
     await expect(panel(page)).toBeVisible();
-    await expect(panel(page)).toHaveText('');
+    await expect(panel(page).getByRole('button', {name: /^Missing driver figures are cone area/})).toBeVisible();
     const bar = problemBar(page);
     const sentence = problemBarText(page);
     // One sentence: what is missing, then how to put it right, in the words the chart used to carry.

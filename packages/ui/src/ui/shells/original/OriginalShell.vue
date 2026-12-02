@@ -19,6 +19,7 @@ import UISettlingField from '../../components/UISettlingField.vue';
 import {provideCellScope} from '../../components/cellScope.js';
 import {useApp} from '../../../logic/app.js';
 import GraphPanel from '../../components/GraphPanel.vue';
+import RefusedChart from '../../components/RefusedChart.vue';
 import ExportMenu from '../../components/ExportMenu.vue';
 import ToolbarIcon from '../../components/ToolbarIcon.vue';
 import OriginalFilters from './OriginalFilters.vue';
@@ -318,8 +319,8 @@ const radiatorChartInputs = ChartInputs.RADIATOR;
               <button v-if="openCharts.length > 1" class="chart-close" title="Remove this chart from the stack" @click="toggleChart(id)">✕</button>
             </div>
           </div>
-          <!-- An enclosure type the engine does not model: the chart area is grey and empty, and the bottom bar says why. -->
-          <div v-else-if="projectOpen" class="graph-refused"></div>
+          <!-- An enclosure type the engine does not model: the chart area says so, with every problem the bottom bar lists. -->
+          <div v-else-if="projectOpen" class="graph-refused"><RefusedChart reason="The engine does not model this enclosure type yet, so there is no chart to draw." /></div>
           <div v-else class="graph-empty">
             <div class="graph-empty-brand">
               <img src="/icon.svg" alt="" aria-hidden="true">
@@ -870,7 +871,7 @@ button.bar-note { cursor: pointer; text-decoration: underline; }
 /* A tab holding notes: a small amber dot after its name, never a number. */
 .nav-note-dot { display: inline-block; width: 7px; height: 7px; margin-left: 5px; border-radius: 50%; background: #d68a00; vertical-align: middle; }
 /* A chart that cannot be drawn: grey and empty. The bottom bar says why. */
-.graph-refused { flex: 1; min-width: 0; background: #eef0f2; }
+.graph-refused { flex: 1; min-width: 0; position: relative; background: #eef0f2; }
 /* Class names, layout and chrome follow WinISD's own window. The WinISD-light palette and
    the --chart-* custom properties keep the shared GraphPanel/canvas rendering light without
    a fork, and the `:deep(input)` rules give the shared NumInput's inner <input> the same

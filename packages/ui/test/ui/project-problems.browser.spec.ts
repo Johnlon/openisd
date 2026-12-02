@@ -89,9 +89,9 @@ for (const skin of skins) {
     await expect(problemBar(page)).toHaveAttribute('data-count', '1');
     await expect(problemBarText(page)).toHaveText(/^Can’t draw: Negative port length/);
     await skin.showChart?.(page);
-    // The chart that cannot be drawn is grey and empty: the reason is in the bar, not on the chart.
+    // The chart that cannot be drawn lists the reason in its own area as well as in the bar.
     await expect(page.locator('.gblocked').first()).toBeVisible();
-    await expect(page.locator('.gblocked').first()).toHaveText('');
+    await expect(page.locator('.gblocked').first().getByRole('button', {name: /^Negative port length/})).toBeVisible();
     await expect(problemBarText(page)).toContainText(/negative port length/i);
     const screenshot = testInfo.outputPath('negtyped.png');
     await page.screenshot({path: screenshot, fullPage: true});

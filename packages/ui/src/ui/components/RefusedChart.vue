@@ -1,0 +1,46 @@
+<script setup lang="ts">
+// What a chart that cannot be drawn says in its own area: every problem that stops it, one row each, in the
+// bottom bar's own sentences and order. A row is a button that does what a click on that sentence in the bar
+// does. With no bar around (or no sentence in it), `sentences` are listed as plain rows; with no problem at all,
+// `reason` says why the chart is empty.
+import {useRefusedChart, type RefusedChartProps} from '../../hooks/RefusedChart-hooks.js';
+
+const props = defineProps<RefusedChartProps>();
+const { rows, plain, listed, open } = useRefusedChart(props);
+</script>
+
+<template>
+  <div class="refused" :class="{ phone }" aria-live="polite">
+    <div class="refused-box">
+      <p v-if="listed" class="refused-head">Can’t draw this chart</p>
+      <ul v-if="listed" class="refused-list">
+        <li v-for="row in rows" :key="row.text">
+          <button type="button" class="refused-row" @click="open(row)"><span class="refused-mark" aria-hidden="true"></span><span class="refused-text">{{ row.text }}</span></button>
+        </li>
+        <li v-for="text in plain" :key="text" class="refused-row refused-plain"><span class="refused-mark" aria-hidden="true"></span><span class="refused-text">{{ text }}</span></li>
+      </ul>
+      <p v-else class="refused-reason">{{ reason }}</p>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.refused { position: absolute; inset: 0; display: flex; overflow: auto; background: #eef0f2; color: #222; font-size: 14px; line-height: 1.4; }
+.refused.phone { font-size: 16px; }
+/* margin:auto centres the column and still lets a long list scroll from its top. */
+.refused-box { margin: auto; box-sizing: border-box; width: 100%; max-width: 560px; padding: 16px; }
+.refused-head { margin: 0 0 8px; font-size: 1.15em; font-weight: 700; text-align: center; }
+.refused-reason { margin: 0; text-align: center; }
+.refused-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+.refused-row {
+  display: flex; align-items: flex-start; gap: 10px; width: 100%; box-sizing: border-box; margin: 0; padding: 8px 10px;
+  border: 1px solid #d5d9dd; border-radius: 5px; background: #fff; color: inherit; font: inherit; text-align: left;
+}
+button.refused-row { cursor: pointer; }
+button.refused-row:hover { border-color: #b3261e; }
+button.refused-row:focus-visible { outline: 2px solid #b3261e; outline-offset: 1px; }
+.phone .refused-row { min-height: 44px; align-items: center; }
+.refused-mark { flex: none; width: 10px; height: 10px; margin-top: 0.35em; border-radius: 50%; background: #b3261e; }
+.phone .refused-mark { margin-top: 0; }
+.refused-text { min-width: 0; overflow-wrap: anywhere; }
+</style>

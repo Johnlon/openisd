@@ -1,6 +1,6 @@
 import {describe, expect, it, vi} from 'vitest';
 import type {DriverError} from '@openisd/design/engine';
-import {chartRefusals, noteAreas, problemBarEntries, problemBarNote, problemBoxIds} from '../../src/logic/problemBar.js';
+import {chartRefusals, noteAreas, problemBarEntries, refusedChartRows, problemBarNote, problemBoxIds} from '../../src/logic/problemBar.js';
 import type {ProjectProblemAction} from '../../src/logic/projectProblemSummary.js';
 
 const problem = (over: Partial<ProjectProblemAction>): ProjectProblemAction => ({severity: 'error', text: 'A is wrong.', go: () => {}, ...over});
@@ -146,5 +146,34 @@ describe('noteAreas', () => {
     expect([...noteAreas([
       problem({severity: 'note', area: 'driver'}), problem({severity: 'caution', area: 'signal'}), problem({severity: 'error', area: 'box'}),
     ])]).toEqual(['driver', 'signal']);
+  });
+});
+
+describe('refusedChartRows', () => {
+  it('lists one row per bar sentence, in the bar order, without its Can’t draw lead-in, and never a note', () => {
+    const goDriver = vi.fn();
+    const entries = problemBarEntries([
+      problem({text: 'Num. of drivers is 0.', boxId: 'og-ndrivers'}),
+      problem({severity: 'note', text: 'Driver brand is not set.'}),
+      problem({severity: 'caution', text: 'Outside the usual range.'}),
+      problem({text: 'Air pressure is 0 Pa.', boxId: 'og-air-pressure'}),
+    ], [
+      {reason: 'The missing driver figure is Re. Enter Re in Driver > Edit.', message: 'The missing driver figure is Re.', charts: [], place: 'DriverEditor', field: '', fix: ''},
+      {reason: 'No usable values.', message: 'No usable values', charts: ['GD'], place: null, field: '', fix: ''},
+    ], goDriver);
+    const rows = refusedChartRows(entries);
+    expect(entries.map(entry => entry.text)).toEqual([
+      'Can’t draw: The missing driver figure is Re. Enter Re in Driver > Edit.', 'Can’t draw Group delay: No usable values.',
+      'Num. of drivers is 0.', 'Air pressure is 0 Pa.']);
+    expect(rows.map(row => row.text)).toEqual([
+      'The missing driver figure is Re. Enter Re in Driver > Edit.', 'No usable values.', 'Num. of drivers is 0.', 'Air pressure is 0 Pa.']);
+    expect(rows.map(row => row.entry)).toEqual(entries);
+    expect(rows.some(row => /brand|usual range/.test(row.text))).toBe(false);
+    rows[0]!.entry.go();
+    expect(goDriver).toHaveBeenCalledWith('DriverEditor');
+  });
+
+  it('lists nothing for a project with no error', () => {
+    expect(refusedChartRows(problemBarEntries([problem({severity: 'note'})], [], () => {}))).toEqual([]);
   });
 });

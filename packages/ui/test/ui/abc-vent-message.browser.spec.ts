@@ -24,11 +24,11 @@ async function saveShot(page: Page, skin: string): Promise<void> {
   if (shotDir !== undefined) await page.screenshot({path: `${shotDir}/${skin}-${shotName}.png`});
 }
 
-/** The chart that cannot be drawn is grey and empty, and the bar on the chart's page gives the reason. */
+/** The chart that cannot be drawn lists the reason in its own area, and the bar on the chart's page gives it too. */
 async function checkChartShowsReason(page: Page, skin: string): Promise<void> {
   const refused = page.locator('.gblocked').first();
   await expect(refused).toBeVisible();
-  await expect(refused).toHaveText('');
+  await expect(refused.getByRole('button', {name: UNREACHABLE})).toBeVisible();
   await expect(problemBar(page)).toBeInViewport({ratio: 1});
   await goToBarSentence(page);
   if (shotDir !== undefined) await page.screenshot({path: `${shotDir}/${skin}-${shotName}-chart.png`});

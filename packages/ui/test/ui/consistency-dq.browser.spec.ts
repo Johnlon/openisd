@@ -153,8 +153,9 @@ test('chart failure lists the missing circuit values returned by the sweep', asy
   await page.locator('.de-footer button.pri', { hasText: 'OK' }).click();
   await page.locator('.de-body').waitFor({ state: 'hidden' });
 
-  // The chart that cannot be drawn is grey and empty; the bottom bar lists what is missing.
+  // The chart that cannot be drawn lists what is missing in its own area, and the bottom bar says it too.
   await expect(page.locator('.gblocked').first()).toBeVisible();
+  await expect(page.locator('.gblocked').first().getByRole('button', {name: /cone area \(Sd\)/})).toBeVisible();
   const chartMessage = page.locator('.problem-bar .problem-bar-text');
   await expect(chartMessage).toBeVisible();
   await expect(chartMessage).toContainText('cone area (Sd)');

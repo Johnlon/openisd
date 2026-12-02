@@ -14,10 +14,10 @@ const fixture = (name: string): string => fileURLToPath(new URL(`../fixtures/loa
 
 const chartBlocked = (page: Page) => page.locator('.gblocked').first();
 
-/** The chart is refused: its area is empty and grey, and the bar says why. */
-async function expectChartRefused(page: Page): Promise<void> {
+/** The chart is refused: its area lists what stops it, one row per problem; the bar says it too. */
+async function expectChartRefused(page: Page, row: RegExp): Promise<void> {
   await expect(chartBlocked(page)).toBeVisible();
-  await expect(chartBlocked(page)).toHaveText('');
+  await expect(chartBlocked(page).getByRole('button', {name: row})).toBeVisible();
 }
 
 async function expectChartDrawn(page: Page): Promise<void> {
@@ -45,7 +45,7 @@ test.describe('loaded values no design can use', () => {
     const path = testInfo.outputPath('invalid-driver-count.wpr');
     writeFileSync(path, source);
     await openAProject(page, path);
-    await expectChartRefused(page);
+    await expectChartRefused(page, /^Num\. of drivers is 0\. It must be at least 1\. Pick 1 or more\.$/);
     await expect(problemBarText(page)).toHaveText(/^Can.t draw: Num\. of drivers is 0\. It must be at least 1\. Pick 1 or more\.$/);
     await goToBarProblem(page, /Num\. of drivers is 0/);
     const drivers = page.locator('#og-ndrivers');
@@ -70,7 +70,7 @@ test.describe('loaded values no design can use', () => {
 
   test('passive-radiator count 0 refuses the chart and reports the project error', async ({page}) => {
     await openAProject(page, fixture('p2_pr_count0.wpr'));
-    await expectChartRefused(page);
+    await expectChartRefused(page, /^Num\. of PRs is 0\. It must be at least 1\. Pick 1 or more\.$/);
     await expect(problemBarText(page)).toHaveText(/^Can.t draw: Num\. of PRs is 0\. It must be at least 1\. Pick 1 or more\.$/);
     await goToBarProblem(page, /Num\. of PRs is 0/);
     const count = page.locator('#og-pr-count');
@@ -80,12 +80,12 @@ test.describe('loaded values no design can use', () => {
 
   test('passive-radiator Fs 0 refuses the chart and reports the exact correction', async ({page}) => {
     await openAProject(page, fixture('p3_pr_Fs0.wpr'));
-    await expect(chartBlocked(page)).toBeVisible();
-    await expect(chartBlocked(page)).toHaveText('');
+    const fsRow = chartBlocked(page).getByRole('button', {name: /^Passive radiator Fs is 0 or less\. It must be greater than 0\. Change it to a number above 0\.$/});
+    await expect(fsRow).toBeVisible();
     await expect(problemBarText(page)).toHaveText(/^Can.t draw: Passive radiator Fs is 0 or less\. It must be greater than 0\. Change it to a number above 0\.$/);
     await page.locator('.project-nav li', {hasText: 'Passive Radiator'}).click();
     const fs = page.locator('#og-pr-fs');
-    await goToBarProblem(page, /Passive radiator Fs is 0 or less/);
+    await fsRow.click();
     await expectProblemBox(fs);
     await expect(fs).toBeFocused();
   });
@@ -128,7 +128,8 @@ test.describe('loaded values no design can use, phone width', () => {
     await page.locator('.mob-tab', {hasText: 'Box'}).click();
     await expect(problemBarText(page)).toHaveText(/^Can.t draw: Passive radiator Fs is 0 or less\. It must be greater than 0\. Change it to a number above 0\.$/);
     await expect(mobileFieldRow(page, 'Mms').locator('.ui-field-dq-btn').first()).toBeVisible();
-    await goToBarProblem(page, /Passive radiator Fs is 0 or less/);
+    await page.locator('.mob-tab', {hasText: 'Graph'}).click();
+    await chartBlocked(page).getByRole('button', {name: /^Passive radiator Fs is 0 or less/}).click();
     await expectProblemBox(page.locator('#pr-editor-fs'));
     await expect(page.locator('#pr-editor-fs')).toBeFocused();
   });

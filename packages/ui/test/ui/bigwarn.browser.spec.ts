@@ -61,10 +61,11 @@ for (const layout of ['desktop', 'phone', 'phone-desktop'] as const) {
       const barRect = (await bar.boundingBox())!;
       expect(barRect.y + barRect.height <= fieldRect.y || fieldRect.y + fieldRect.height <= barRect.y).toBe(true);
       await showChart(page);
-      // The chart that cannot be drawn is grey and empty; the one sentence is the bar, still in view on the chart's page.
+      // The chart that cannot be drawn lists the one sentence in its own area; the bar says it too, still in view on the chart's page.
       const refused = page.locator('.gblocked').first();
       await expect(refused).toBeVisible();
-      await expect(refused).toHaveText('');
+      await expect(refused.getByRole('button')).toHaveCount(1);
+      await expect(refused.getByRole('button')).toHaveText(/^Negative port length: -0\.01 m\. Enter a port length greater than zero\./);
       await expect(page.locator('.gwarn, .gmsg')).toHaveCount(0);
       await expect(bar).toBeInViewport({ratio: 1});
       await expect(problemBarText(page)).toContainText(/negative port length/i);

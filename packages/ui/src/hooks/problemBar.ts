@@ -31,6 +31,8 @@ export interface ProblemBarApi {
   readonly radiatorCautions: ComputedRef<readonly string[]>;
   /** The rules that outline each problem box and light the one just gone to. */
   readonly boxCss: ComputedRef<string>;
+  /** Goes to one sentence's box and lights it, as a click on the bar does for the one showing. */
+  open(entry: BarEntry): void;
   /** A click on the bar: go to the sentence showing; a second click steps to the next one. */
   activate(): void;
 }
@@ -45,6 +47,13 @@ export interface ProblemBarSources {
   goToPlace(place: RefusalPlace | null): void;
   /** Where a refusal that no project problem states goes, when it names a field of its own. */
   refusalTarget?(refusal: ChartRefusal): RefusalTarget | null;
+}
+
+const PROBLEM_BAR: InjectionKey<ProblemBarApi> = Symbol('openisd.problemBar');
+
+/** The bar a chart refused inside a shell lists its problems from; null outside a shell. */
+export function useProblemBarApi(): ProblemBarApi | null {
+  return inject(PROBLEM_BAR, null);
 }
 
 const PROBLEM_BOXES: InjectionKey<ComputedRef<ReadonlySet<string>>> = Symbol('openisd.problemBoxes');
@@ -85,6 +94,10 @@ export function useProblemBar(sources: ProblemBarSources): ProblemBarApi {
     const entry = shown.value;
     if (entry === null) return;
     visited.value = entry.text;
+    open(entry);
+  }
+
+  function open(entry: BarEntry): void {
     entry.go();
     lit.value = null;
     if (litTimer !== undefined) clearTimeout(litTimer);
@@ -108,12 +121,14 @@ ${cssId(lit.value)} { animation: ${BOX_LIT_ANIMATION}; }
     return `:is(${outlined}) { outline: 2px solid ${PROBLEM_RED}; outline-offset: 0; }${flash}`;
   });
 
-  return {
+  const api: ProblemBarApi = {
     entries, shown,
     more: computed(() => Math.max(0, entries.value.length - 1)),
     note: computed(() => entries.value.length > 0 ? null
       : problemBarNote(sources.problems.value, sources.openCharts.value, sources.issues.value, sources.hasCurves.value, sources.hasMaxCurves.value)),
     noteAreas: computed(() => noteAreas(sources.problems.value)),
-    boxIds, boxCss, radiatorCautions, activate,
+    boxIds, boxCss, radiatorCautions, activate, open,
   };
+  provide(PROBLEM_BAR, api);
+  return api;
 }

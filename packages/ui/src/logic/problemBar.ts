@@ -133,6 +133,20 @@ export function problemBarEntries(problems: readonly ProjectProblemAction[], ref
   return [...refused, ...others];
 }
 
+/** One row of a refused chart's list: a bar sentence without its "Can't draw" lead-in, and the entry a click on it goes to. */
+export interface RefusedRow {
+  readonly text: string;
+  readonly entry: BarEntry;
+}
+
+/**
+ * The rows a chart that cannot be drawn lists in its own area: one per bar entry, in the bar's order, each the
+ * bar's sentence without its "Can't draw ...:" lead-in. Built from the bar's entries so the two never disagree.
+ */
+export function refusedChartRows(entries: readonly BarEntry[]): RefusedRow[] {
+  return entries.map(entry => ({text: entry.text.replace(/^Can[’']t draw[^:]*:\s*/, ''), entry}));
+}
+
 /**
  * The one quiet line for something worth knowing that has no box to mark: a setting the charts work around
  * (the Options dialog holds it) or a chart's own caveat (a gap in the curve). Never an error, never counted.

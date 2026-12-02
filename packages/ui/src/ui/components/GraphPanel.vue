@@ -9,6 +9,7 @@ import {DESKTOP_DRAW_STYLE, drawOne, PHONE_DRAW_STYLE} from '../canvas.js';
 import {useGraphPanel} from '../../hooks/GraphPanel-hooks.js';
 import {useApp} from '../../logic/app.js';
 import {inputChecked} from '../../logic/domEvents.js';
+import RefusedChart from './RefusedChart.vue';
 import ChartDataDialog from './ChartDataDialog.vue';
 
 // `bare`/`primaryColor` are the WinISD chart mode: a clean single trace with no
@@ -377,8 +378,9 @@ watch([viewPlot, effectiveF, localDragRange, blocked, canvasStyles], redraw, { f
     </div>
     <ChartDataDialog v-if="dataOpen && chartData" :data="chartData" :phone="classic === true" @close="dataOpen = false" />
     <div ref="readEl" class="gread"></div>
-    <!-- A chart that cannot be drawn is grey and empty: the bottom bar says why (problem display v2). -->
-    <div v-if="blocked" class="gblocked" :aria-label="`${meta.name} can’t be drawn`"></div>
+    <!-- A chart that cannot be drawn lists every problem that stops it, in the bottom bar's own sentences. -->
+    <RefusedChart v-if="blocked" class="gblocked" :sentences="graph.blockSentences.value" :phone="classic === true" />
+    <RefusedChart v-else-if="graph.emptyReason.value" class="gblocked" :reason="graph.emptyReason.value" :phone="classic === true" />
   </div>
 
   <Teleport to="body">
@@ -454,9 +456,9 @@ canvas { touch-action: none; }
 .gautoy:hover { color: var(--fg); }
 .gautoy input { margin: 0; width: 11px; height: 11px; cursor: pointer; }
 
-/* In place of a chart that cannot be drawn: grey and empty, covering any stale curve. The title row
-   stays above it. */
-.gblocked { position: absolute; inset: 0; background: #eef0f2; }
+/* In place of a chart that cannot be drawn: grey, covering any stale curve, with the problems listed in it
+   (RefusedChart.vue). The title row stays above it. */
+.gblocked { position: absolute; inset: 0; }
 
 .ctx-menu {
   position: fixed;
