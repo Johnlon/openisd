@@ -4,7 +4,7 @@ import {expect, openAMobileProject, openAProject, test} from '../fixtures.js';
 import {forceMobileSkin} from '../fixtures/mobileSkin.js';
 import {PIXEL_9} from '../fixtures/phoneSizes.js';
 import {COMPLETE_DRIVER_PROJECT_OWPR, ensureSampleProject} from '../fixtures/sampleProject.js';
-import {goToBarProblem, problemBarText} from '../fixtures/problemBar.js';
+import {dialogProblemBar, goToBarProblem, PROBLEM_RED, problemBarText} from '../fixtures/problemBar.js';
 
 ensureSampleProject();
 
@@ -44,18 +44,20 @@ for (const viewport of ['desktop', 'phone'] as const) {
     test('a numeric problem keeps its text and red mark when another tab is opened and the Parameters tab is shown again', async ({page}) => {
       await typeInto(page, 'Qts', '0');
       await expect(box(page, 'Qts')).toHaveClass(/inp-bad/);
+      await expect(dialogProblemBar(page).locator('.problem-bar-text')).toHaveText('Qts is 0. It must be greater than 0. Change it to a number above 0.');
 
       await tabButton(page, 'Advanced').click();
       await expect(box(page, 'Qts'), 'the other tab is really hidden, not drawn over this one').toBeHidden();
       await expect(box(page, 'Gloss')).toBeVisible();
-      await expect(tabButton(page, 'Parameters'), 'the tab holding the flagged entry says so while it is out of sight').toHaveClass(/de-tab-refused/);
-      await expect(page.getByRole('button', {name: 'Parameters', exact: true}), 'the warning sign does not change the tab name').toBeVisible();
-      await expect(tabButton(page, 'Parameters')).toHaveAccessibleDescription('holds a value that needs checking');
+      await expect(page.getByRole('button', {name: 'Parameters', exact: true}), 'the sentence is the bar\'s alone: the tab name carries no warning sign').toBeVisible();
+      await expect(tabButton(page, 'Parameters')).not.toHaveClass(/de-tab-refused/);
+      await expect(dialogProblemBar(page).locator('.problem-bar-text'), 'the bar still says it on another tab').toHaveText(/^Qts is 0\./);
       await tabButton(page, 'Parameters').click();
 
       await expect(box(page, 'Qts')).toHaveValue(/^0(?:\.0+)?$/);
       await expect(box(page, 'Qts')).toHaveClass(/inp-bad/);
-      await expect(page.locator('.de-modal .ui-field[data-field-key="Qts"] .ui-field-dq-btn')).toHaveAttribute('title', /Qts must be greater than 0/);
+      await expect(box(page, 'Qts'), 'one red outline on the box').toHaveCSS('outline-color', PROBLEM_RED);
+      await expect(page.locator('.de-modal .ui-field[data-field-key="Qts"] .ui-field-dq-btn'), 'no triangle on an error box').toHaveCount(0);
     });
 
     test('OK applies zero Qts and shows the resulting project problem', async ({page}) => {

@@ -88,10 +88,10 @@ const graphContextMenu = (skin: WalkSkin): OpenStep => ({root: '.ctx-menu', open
   await page.locator('.ctx-menu').waitFor({state: 'visible'});
 }});
 
-/** A driver with no values: the editor's strip lists why the charts stay blank. */
-const driverEditorIncomplete = (skin: WalkSkin): OpenStep => ({root: '.de-incomplete', open: async page => {
+/** A driver with no values: the editor's red bar says why the charts stay blank, and an amber strip says it cannot be filed. */
+const driverEditorIncomplete = (skin: WalkSkin): OpenStep => ({root: '.de-modal .problem-bar', open: async page => {
   await swapDriverFile(page, skin, {});
-  await page.locator('.de-incomplete').first().waitFor({state: 'visible'});
+  await page.locator('.de-modal .problem-bar').first().waitFor({state: 'visible'});
 }});
 
 /** The Driver library's ? by the types. */

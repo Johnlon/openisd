@@ -146,9 +146,12 @@ function setInputProblem(text: string, open: boolean): void {
   inputProblem.value = text;
   preferInputProblem.value = open;
   reasonOpen.value = open && text !== '';
-  ledger?.flag(ledgerOwner, tabOf(root.value), text);
+  flagTab();
 }
-onMounted(() => ledger?.flag(ledgerOwner, tabOf(root.value), inputProblem.value));
+/** The tab holding this box is marked for its entry's problem, unless the bar states it (then the box's red outline is the only mark). */
+function flagTab(): void { ledger?.flag(ledgerOwner, tabOf(root.value), barred.value ? '' : inputProblem.value); }
+onMounted(flagTab);
+watch(barred, flagTab);
 watch(refusal, text => {
   reasonOpen.value = text !== '';
   ledger?.report(ledgerOwner, tabOf(root.value), text);

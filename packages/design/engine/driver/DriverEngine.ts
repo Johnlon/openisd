@@ -39,7 +39,9 @@ import {
   QTS_FROM_QES_QMS_ROUTE, RMS_FROM_FS_MMS_QMS_ROUTE, RouteGroup, VAS_FROM_CMS_SD_ROUTE, withQuantity,
 } from './routes/index.js';
 import {driverCircuitFieldIssues} from './circuitDiagnostics.js';
-import type {DriverCircuitFieldIssue} from './circuitDiagnostics.js';
+import {driverBlankFigures} from './circuitDiagnostics.js';
+import type {RouteQuantity} from './routes/SolveRoute.js';
+import type {DriverBlankFigure, DriverCircuitFieldIssue} from './circuitDiagnostics.js';
 import type {DriverRoute, RouteFormulas} from './routes/index.js';
 
 /** The small-signal figures the sealed Box readout runs on: what the chart's circuit values (`winisdCircuitValues`) imply, so the readout and the
@@ -186,6 +188,9 @@ export interface DriverEngine {
   readonly whatIfFigures: readonly WhatIfFigure[];
   /** Missing circuit values that have a box in the driver editor. */
   circuitFieldIssues(values: DriverValues, air: Air): readonly DriverCircuitFieldIssue[];
+  /** The blank figures to fill so the charts can be drawn, one sentence each: only the boxes typed into, not the figures that
+   *  follow from them; `alsoBlank` names figures the charts always need. */
+  blankChartFigures(values: DriverValues, air: Air, alsoBlank: readonly RouteQuantity[]): readonly DriverBlankFigure[];
   /** Efficiency bandwidth product — Fs/Qes, the sealed-vs-vented indicator. */
   ebp(Fs_hz: number, Qes: number): number;
   /** The enclosure type an EBP points at: below 50 sealed, above 100 vented, else either. */
@@ -312,6 +317,11 @@ export class DriverEngineImpl implements DriverEngine {
   private qFallback(values: DriverValues): number | null {
     const {Qts} = values;
     return !isPositive(values.Qes) && !isPositive(values.Qms) && isPositive(Qts) ? WINISD_Q_FALLBACK_FACTOR * Qts : null;
+  }
+
+  blankChartFigures(values: DriverValues, air: Air, alsoBlank: readonly RouteQuantity[]): readonly DriverBlankFigure[] {
+    const resolved = this.winisdCircuitValues(values, air);
+    return driverBlankFigures({...resolved, c_m_per_s: air.c(), roo_kg_per_m3: air.rho()}, alsoBlank);
   }
 
   circuitFieldIssues(values: DriverValues, air: Air): readonly DriverCircuitFieldIssue[] {

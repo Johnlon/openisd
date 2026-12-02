@@ -394,8 +394,8 @@ describe('driver editor — DQ strips are a scrollable bullet list with the subj
   // Static source checks, same convention as `boundFields()` above: no mount, no browser.
   const stripBlocks = src.match(/<div v-if="(?:!skin && )?\w+Reasons\.length"[\s\S]*?<\/div>\n/g) ?? [];
 
-  it('finds all three DQ strips (identity, chart-blocking, inconsistent-input)', () => {
-    assert.equal(stripBlocks.length, 3, 'expected exactly the identity/chartBlocking/inconsistentInput strips');
+  it('finds the two DQ strips that remain (identity, inconsistent-input): what blanks a chart is the red bar, not a strip', () => {
+    assert.equal(stripBlocks.length, 2, 'expected exactly the identity/inconsistentInput strips');
   });
 
   it('each strip renders its reasons as a <ul><li> list, not a joined string', () => {

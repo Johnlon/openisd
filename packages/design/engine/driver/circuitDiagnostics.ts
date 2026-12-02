@@ -209,3 +209,26 @@ export function driverCircuitIssues(values: DriverValues, missing: readonly Circ
   };
   return fieldIssues(missing, known, routes).map(issue => ({...issue, chartFix}));
 }
+
+/** A blank figure the charts need, as the sentence that asks for it. */
+export interface DriverBlankFigure {
+  readonly field: RouteQuantity;
+  readonly text: string;
+}
+
+/** The sentence for a blank figure the charts need: its name, and the boxes that would do instead. */
+function blankFigureText(label: string, alternatives: readonly string[]): string {
+  return `${label} is blank. Enter ${label}${alternatives.length === 0 ? '' : ` (or ${alternatives.join(' or ')})`} to draw the charts.`;
+}
+
+/**
+ * The blank figures a person types to let the charts draw, one sentence each: the smallest set of boxes that unblocks the
+ * circuit, never the figures that then follow from them, plus any of `alsoBlank` (figures the charts always need) not in it.
+ */
+export function driverBlankFigures(values: DriverValues, alsoBlank: readonly RouteQuantity[]): readonly DriverBlankFigure[] {
+  const missing = missingCircuitFields(values);
+  const known = knownValues(values, missing);
+  const inputs = missing.length === 0 ? [] : smallestInputs(missing, known, repairRoutes(known)).filter(({field}) => editable(field));
+  const wanted = [...inputs, ...alsoBlank.filter(field => !inputs.some(input => input.field === field)).map(field => ({field, alternative: undefined}))];
+  return wanted.map(({field, alternative}) => ({field, text: blankFigureText(label(field), alternative === undefined ? [] : [label(alternative)])}));
+}

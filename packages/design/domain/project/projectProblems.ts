@@ -1,5 +1,6 @@
 import type {DqIssue, FilterEngine, IssueEngine} from '../../engine/index.js';
 import type {OpenISDProject} from './openISDProject.js';
+import type {OpenISDDriver} from '../driver/openISDDriver.js';
 import {NumberEditor, NumberField} from '../../fields/field.js';
 import {entryRefusal} from '../../fields/entryRefusal.js';
 import {relativeGap} from '../../fields/disagreementText.js';
@@ -63,32 +64,38 @@ function isNumericCell(cell: unknown): cell is NumericCell {
     && (cell.value === null || typeof cell.value === 'number');
 }
 
+/** The problem a numeric box's value raises on its own band, or null: the sentence and whether it stops the charts. */
+function numericEntryProblem(area: ProjectProblemArea, key: string, field: NumberField, cell: NumericCell | null, calculation = ''): ProjectProblem | null {
+  if (cell === null || cell.value === null || cell.entered === false) return null;
+  const {value} = cell;
+  const text = entryRefusal({
+    label: field.fullLabel, unit: field.unitLabel(), floor: field.floor, ...field.limits,
+    minimumReason: field.minimumReason, show: v => field.format(v),
+  }, {kind: 'number', si: value});
+  const order = field.spin.kind === 'integer' && !Number.isInteger(value)
+    ? `${field.fullLabel} must be a whole number.` : '';
+  const expected = field.plausible;
+  const outsideNormalBand = value < expected.min || value > expected.max
+    ? `The usual range is ${field.format(expected.min)} to ${field.format(expected.max)} ${field.unitLabel()}.` : '';
+  // A count is picked from a list: out of range it says the least it can be and to pick again, like the driver count.
+  const countText = field.editor === NumberEditor.CountSelect && (text !== '' || order !== '')
+    ? `It must be at least ${field.limits.min}. Pick ${field.limits.min} or more.` : '';
+  const reason = countText || text || order || outsideNormalBand;
+  if (reason === '') return null;
+  return {
+    kind: 'numeric-entry',
+    severity: text || order ? 'error' : 'caution',
+    text: `${field.fullLabel} is ${`${field.toDisplay(value)} ${field.unitLabel()}`.trim()}. ${reason}${calculation}`,
+    destinations: [{area, field: key}],
+  };
+}
+
 /** The editable values whose numeric bands also need checking at the project boundary. */
 export function numericProjectProblems(project: OpenISDProject): ProjectProblem[] {
   const problems: ProjectProblem[] = [];
   function check(area: ProjectProblemArea, key: string, field: NumberField, cell: NumericCell | null, calculation = ''): void {
-    if (cell === null || cell.value === null || cell.entered === false) return;
-    const {value} = cell;
-    const text = entryRefusal({
-      label: field.fullLabel, unit: field.unitLabel(), floor: field.floor, ...field.limits,
-      minimumReason: field.minimumReason, show: v => field.format(v),
-    }, {kind: 'number', si: value});
-    const order = field.spin.kind === 'integer' && !Number.isInteger(value)
-      ? `${field.fullLabel} must be a whole number.` : '';
-    const expected = field.plausible;
-    const outsideNormalBand = value < expected.min || value > expected.max
-      ? `The usual range is ${field.format(expected.min)} to ${field.format(expected.max)} ${field.unitLabel()}.` : '';
-    // A count is picked from a list: out of range it says the least it can be and to pick again, like the driver count.
-    const countText = field.editor === NumberEditor.CountSelect && (text !== '' || order !== '')
-      ? `It must be at least ${field.limits.min}. Pick ${field.limits.min} or more.` : '';
-    const reason = countText || text || order || outsideNormalBand;
-    if (reason === '') return;
-    problems.push({
-      kind: 'numeric-entry',
-      severity: text || order ? 'error' : 'caution',
-      text: `${field.fullLabel} is ${`${field.toDisplay(value)} ${field.unitLabel()}`.trim()}. ${reason}${calculation}`,
-      destinations: [{area, field: key}],
-    });
+    const problem = numericEntryProblem(area, key, field, cell, calculation);
+    if (problem !== null) problems.push(problem);
   }
 
   const box = project.box;
@@ -154,8 +161,9 @@ export function numericProjectProblems(project: OpenISDProject): ProjectProblem[
   return problems;
 }
 
-/** Field data-quality marks from the active project, without chart-only diagnostics. */
-export function projectProblemsOf(project: OpenISDProject, issues: IssueEngine, filters: FilterEngine): ProjectProblem[] {
+/** Collects the problems that cells' data-quality issues raise: one problem per issue, the issue shared by several boxes listing each as a destination. */
+function problemCollector(): {problems: ProjectProblem[]; add: (issue: DqIssue, area: ProjectProblemArea, field: string) => void;
+  cell: (value: unknown, area: ProjectProblemArea, field: string) => void} {
   const problems: ProjectProblem[] = [];
   const shared = new Map<DqIssue, ProjectProblem>();
   const add = (issue: DqIssue, area: ProjectProblemArea, field: string): void => {
@@ -187,6 +195,24 @@ export function projectProblemsOf(project: OpenISDProject, issues: IssueEngine, 
       if (isIssue(issue) && issue.kind !== 'approximate-charts') add(issue, area, field);
     }
   };
+  return {problems, add, cell};
+}
+
+/** The numeric check of a box either raises or upgrades the first problem that already speaks about it. A note that two or more values
+ *  differ ("Fs differs by 7.8 %") is about the group: it never takes this box's severity, and this box's own sentence is listed. */
+function mergeNumericProblem(problems: ProjectProblem[], problem: ProjectProblem): void {
+  const destination = problem.destinations[0]!;
+  const covering = problems.findIndex(p => p.destinations.some(d => d.area === destination.area && d.field === destination.field)
+    && !(p.kind === 'inconsistent-inputs' && p.destinations.length > 1 && / differs by /.test(p.text)));
+  if (covering < 0) problems.push(problem);
+  else if (compareProblemSeverity(problem, problems[covering]!) < 0) {
+    problems[covering] = {...problems[covering]!, severity: problem.severity};
+  }
+}
+
+/** Field data-quality marks from the active project, without chart-only diagnostics. */
+export function projectProblemsOf(project: OpenISDProject, issues: IssueEngine, filters: FilterEngine): ProjectProblem[] {
+  const {problems, add, cell} = problemCollector();
   if (!project.driver.brand.value.trim()) problems.push({kind: 'driver-identity', severity: 'note', text: 'Driver brand is not set.', destinations: [{area: 'driver', field: 'brand'}]});
   if (!project.driver.model.value.trim()) problems.push({kind: 'driver-identity', severity: 'note', text: 'Driver model is not set.', destinations: [{area: 'driver', field: 'model'}]});
   // The driver's c and density are copies of the project's air: the Advanced boxes carry that one problem.
@@ -248,16 +274,26 @@ export function projectProblemsOf(project: OpenISDProject, issues: IssueEngine, 
     const issue = filters.issue(filter);
     if (issue !== null) problems.push({kind: 'filter', severity: 'error', text: issue.text, destinations: [{area: 'filters', field: filter.id ?? ''}]});
   }
-  for (const problem of numericProjectProblems(project)) {
-    const destination = problem.destinations[0]!;
-    // The first problem that already speaks about this box is the one this numeric check raises or upgrades. A note that two or more values
-    // differ ("Fs differs by 7.8 %") is about the group: it never takes this box's severity, and this box's own sentence is listed.
-    const covering = problems.findIndex(p => p.destinations.some(d => d.area === destination.area && d.field === destination.field)
-      && !(p.kind === 'inconsistent-inputs' && p.destinations.length > 1 && / differs by /.test(p.text)));
-    if (covering < 0) problems.push(problem);
-    else if (compareProblemSeverity(problem, problems[covering]!) < 0) {
-      problems[covering] = {...problems[covering]!, severity: problem.severity};
-    }
-  }
+  for (const problem of numericProjectProblems(project)) mergeNumericProblem(problems, problem);
   return problems.sort(compareProblemSeverity);
+}
+
+/**
+ * The errors in a driver's own figures, as the project's problem list words them: the same sentence for the same
+ * problem, each with the key of the box it is about. Used by the Driver Editor, whose bar sits inside the dialog.
+ */
+export function driverFigureErrors(driver: Pick<OpenISDDriver, 'specs'>): readonly {readonly field: string; readonly text: string}[] {
+  const {problems, cell} = problemCollector();
+  const numeric: ProjectProblem[] = [];
+  for (const [key, value] of Object.entries(driver.specs)) {
+    if (key === 'c_m_per_s' || key === 'roo_kg_per_m3') continue;
+    cell(value, 'driver', key);
+    const field = NumberField.named(key);
+    if (field === undefined || !isNumericCell(value)) continue;
+    const problem = numericEntryProblem('driver', key, field, value);
+    if (problem !== null) numeric.push(problem);
+  }
+  for (const problem of numeric) mergeNumericProblem(problems, problem);
+  return problems.filter(problem => problem.severity === 'error')
+    .flatMap(problem => problem.destinations.slice(0, 1).map(destination => ({field: destination.field, text: problem.text})));
 }

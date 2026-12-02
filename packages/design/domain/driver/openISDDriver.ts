@@ -11,6 +11,7 @@ import { OpenISDDeviceJson } from '../openIsdDeviceJsonIo.js';
 import { blankDeviceRecord } from './blankDeviceRecord.js';
 import { OpenISDDevice } from './openISDDevice.js';
 import { CURRENT_SCHEMA_VERSION } from '../schemaVersion.js';
+import { DRIVER_SPEC_FIELD_NAMES } from './driverSpecFieldName.js';
 import type { NumericDriverSpecFieldName } from './driverSpecFieldName.js';
 import { NumberField } from '../../fields/field.js';
 import { formatSignificant } from '../../fields/format.js';
@@ -211,6 +212,18 @@ export abstract class OpenISDDriver extends OpenISDDevice {
             if (this.specs[field].value === null) reasons.push({subject: this.engine.issues.plainNames(field), text: 'is not set'});
         }
         return reasons;
+    }
+
+    /** The blank figures a person types to let the charts draw, one sentence each ("Vas is blank. Enter Vas to
+     *  draw the charts."): only the boxes that clear the problem, never the figures that then follow from them
+     *  (Mms, Cms, Rms and BL are calculated once Vas is there). `field` is the spec's key. */
+    chartFiguresToEnter(): readonly {readonly field: NumericDriverSpecFieldName; readonly text: string}[] {
+        const air = this.context.air();
+        const blankMandatory = (['Fs_hz', 'Vas_m3', 'Re_ohm', 'Sd_m2'] as const).filter(field => this.specs[field].value === null);
+        return this.engine.driver.blankChartFigures(this.specs.sweepDriverIn(air).values, air, blankMandatory).flatMap(figure => {
+            const field = DRIVER_SPEC_FIELD_NAMES.find((name): name is NumericDriverSpecFieldName => name !== 'VCCon' && name === figure.field);
+            return field === undefined ? [] : [{field, text: figure.text}];
+        });
     }
 
     /** The missing circuit figures and their guidance, for the editor's field notes. */

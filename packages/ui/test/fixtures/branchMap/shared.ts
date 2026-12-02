@@ -137,8 +137,7 @@ export const SHARED_BRANCH_MAP:BranchMap={
   'conditional-branch-63d5e9a0ebc63177':{kind:'partOf',view:'editor-dimensions'}, // components/DriverEditorModal.vue:848
   'conditional-branch-7586f29f27db56aa':{kind:'partOf',view:'editor-dimensions'}, // components/DriverEditorModal.vue:849
   'native-ui-46e960b79f5500b3':{kind:'partOf',view:'editor-dimensions'}, // components/DriverEditorModal.vue:902
-  'conditional-branch-dc8f2246e4d66ee2':{kind:'view',view:'shared/driver-editor-incomplete-warning'}, // components/DriverEditorModal.vue:875
-  'conditional-branch-67bd860bb45131c3':{kind:'partOf',view:'shared/driver-editor-incomplete-warning'}, // components/DriverEditorModal.vue:882
+  'conditional-branch-36998c990724113c':{kind:'view',view:'shared/driver-editor-incomplete-warning'}, // components/DriverEditorModal.vue:875
   'conditional-branch-ac7c251470b91f7c':{kind:'partOf',view:'shared/driver-editor-incomplete-warning'}, // components/DriverEditorModal.vue:889
   'surface-root-eb28b7ecda38e68d':{kind:'partOf',view:'equations'}, // components/DriverEditorModal.vue:900
   'conditional-branch-d5a7560ed8af1d7c':{kind:'partOf',view:'driver-dq'}, // components/DriverEditorModal.vue:911
@@ -165,8 +164,6 @@ export const SHARED_BRANCH_MAP:BranchMap={
   'native-ui-c9d9a666a0443462':{kind:'partOf',view:'driver-more'}, // components/DriverEditorModal.vue:964
   'native-ui-15ad7e793ed54ff2':{kind:'partOf',view:'driver-more'}, // components/DriverEditorModal.vue:965
   'native-ui-74fe0fc78ffed1f3':{kind:'partOf',view:'driver-more'}, // components/DriverEditorModal.vue:966
-  'surface-root-2acc53c9551d7d95':{kind:'view',view:'driver-identity'}, // components/DriverEditorModal.vue:977
-  'surface-root-1a4ac795f8c64261':{kind:'partOf',view:'driver-identity'}, // components/DriverEditorModal.vue:978
   'surface-root-76369fb842b7166d':{kind:'view',view:'driver-export'}, // components/DriverEditorModal.vue:993
   'surface-root-cfcd786a07c7249c':{kind:'partOf',view:'driver-export'}, // components/DriverEditorModal.vue:994
   'surface-root-2737b640fdbf5253':{kind:'view',view:'driver-rename'}, // components/DriverEditorModal.vue:1011

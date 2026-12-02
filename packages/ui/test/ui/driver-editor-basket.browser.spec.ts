@@ -2,6 +2,7 @@ import type {Page} from '@playwright/test';
 import {readFileSync} from 'node:fs';
 import {driverEditorField, expect, expectChartDrawn, openAProject, openDriverEditor, test} from '../fixtures.js';
 import {fillAndBlur, typeInto} from '../fixtures/numField.js';
+import {dialogProblemBar, PROBLEM_RED} from '../fixtures/problemBar.js';
 import {ensureSampleProject, OLD_BASKET_PROJECT_OWPR} from '../fixtures/sampleProject.js';
 
 async function openDimensions(page: Page): Promise<void> {
@@ -24,13 +25,19 @@ test('Basket Diameter stores 2380 mm and saves 750 mm with a warning', async ({p
   await expect(input).toHaveValue('165.00');
   await typeInto(input, '2380');
   await expect(input).toHaveValue('2380');
-  await expect(basket.getByRole('note')).toHaveText(/above its maximum.*between 10\.00 and 1000\.00 mm/);
+  // An impossible value is one sentence in the dialog's bar and a red outline on its box: no note, no triangle.
+  await expect(dialogProblemBar(page).locator('.problem-bar-text')).toHaveText(/Basket diameter 2380\.00 mm is outside the normal range/);
+  await expect(input).toHaveCSS('outline-color', PROBLEM_RED);
+  await expect(basket.getByRole('note')).toHaveCount(0);
   await ok.click();
 
   await openDimensions(page);
   expect(Number(await input.inputValue())).toBe(2380);
-  await expect(basket.getByRole('button', {name: 'Why this value is flagged'})).toBeVisible();
+  await expect(dialogProblemBar(page).locator('.problem-bar-text')).toHaveText(/Basket diameter 2380\.00 mm is outside the normal range/);
+  await expect(input).toHaveCSS('outline-color', PROBLEM_RED);
+  await expect(basket.getByRole('button', {name: 'Why this value is flagged'})).toHaveCount(0);
   await fillAndBlur(input, '750');
+  await expect(dialogProblemBar(page)).toHaveCount(0);
   const warning = basket.getByRole('button', {name: 'Why this value is flagged'});
   await warning.click();
   const note = basket.getByRole('note');
@@ -58,9 +65,9 @@ test('an old Dayton project displays its loaded basket with a warning and draws 
   const input = basket.getByRole('textbox');
   await expect(input).toHaveValue('2377.44');
   await input.focus();
-  await basket.getByRole('button', {name: 'Why this value is flagged'}).click();
-  await expect(basket.getByRole('note')).toHaveText(/2377\.44 mm is outside the normal range.*610\.00 mm/);
-  await expect(basket.getByRole('note')).toHaveClass(/ui-field-note-warning/);
+  await expect(dialogProblemBar(page).locator('.problem-bar-text')).toHaveText(/2377\.44 mm is outside the normal range.*610\.00 mm/);
+  await expect(input).toHaveCSS('outline-color', PROBLEM_RED);
+  await expect(basket.getByRole('button', {name: 'Why this value is flagged'})).toHaveCount(0);
   await expect(input).toHaveValue('2377.44');
 });
 
@@ -83,8 +90,9 @@ test('a project with a zero basket shows the zero and its warning, and draws a c
   const input = basket.getByRole('textbox');
   await expect(input).toHaveValue('0.00');
   await expect(input).toHaveClass(/\bdq-root\b/);
-  await basket.getByRole('button', {name: 'Why this value is flagged'}).click();
-  await expect(basket.getByRole('note')).toHaveText(/Basket Diameter is 0.* It must be greater than 0\. Change it to a number above 0\./);
+  await expect(input).toHaveCSS('outline-color', PROBLEM_RED);
+  await expect(basket.getByRole('button', {name: 'Why this value is flagged'})).toHaveCount(0);
+  await expect(dialogProblemBar(page).locator('.problem-bar-text')).toHaveText(/Basket Diameter is 0.* It must be greater than 0\. Change it to a number above 0\./);
 });
 
 test('opening a WinISD driver displays the file’s dimensions and range marks', async ({page}) => {
@@ -117,6 +125,8 @@ test('opening a WinISD driver displays the file’s dimensions and range marks',
     const input = field.getByRole('textbox');
     await expect(input).toHaveValue(`${mm}.00`);
     await expect(input).toHaveClass(/\bvalue-e\b/);
-    await expect(field.getByRole('button', {name: 'Why this value is flagged'})).toBeVisible();
+    await expect(field).toHaveAttribute('data-problem', 'error');
+    await expect(input).toHaveCSS('outline-color', PROBLEM_RED);
+    await expect(field.getByRole('button', {name: 'Why this value is flagged'})).toHaveCount(0);
   }
 });

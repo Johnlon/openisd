@@ -307,7 +307,7 @@ const FADING_STRIP = '.flash:visible, [data-testid="flash-strip"]:visible';
 const SCROLL_TO_MESSAGE: ReadonlyMap<string, string> = new Map([
   ['phone/wizard-passive-radiator-pick-error', '.np-pr-error'],
   ['phone/tuning-unreachable-warning', '.mob-chint-warn'],
-  ['shared/driver-editor-incomplete-warning', '.de-incomplete'],
+  ['shared/driver-editor-incomplete-warning', '.de-modal .problem-bar'],
   ['about-version', '.sp-versions'],
 ]);
 

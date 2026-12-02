@@ -69,4 +69,4 @@ export type { PrSolverParams } from './solverTypes.js';
 export type { SealedAlignmentSolverParams } from './solverTypes.js';
 export type { PresentSolverField, SignalSolverParams } from './solverTypes.js';
 export type { DriverSolverParams, DriverValues, SweepDriver } from './solverTypes.js';
-export type {DriverCircuitFieldIssue} from './driver/circuitDiagnostics.js';
+export type {DriverBlankFigure, DriverCircuitFieldIssue} from './driver/circuitDiagnostics.js';

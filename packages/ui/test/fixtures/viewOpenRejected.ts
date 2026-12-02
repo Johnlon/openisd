@@ -130,14 +130,14 @@ const tuningUnreachable = (skin: WalkSkin): OpenStep => ({root: skin === P ? '.m
   }
 }});
 
-/** A saved driver with its brand emptied: pressing OK says Brand and Model are required. */
-const driverIdentity = (skin: WalkSkin): OpenStep => ({root: '.de-id-panel', open: async page => {
+/** A saved driver with its brand emptied: pressing OK puts "Brand and Model are both required" in the dialog's red bar. */
+const driverIdentity = (skin: WalkSkin): OpenStep => ({root: '.de-modal .problem-bar', open: async page => {
   if (skin === P) { await phoneTab(page, 'Driver'); await page.getByRole('button', {name: 'Edit', exact: true}).click(); }
   else { await page.locator('.project-nav li').filter({hasText: /^Driver$/}).click(); await page.locator('.driver-id-row').getByRole('button', {name: /^(✎ )?Edit$/}).click(); }
   await page.getByRole('button', {name: 'General', exact: true}).click();
   await fillAndBlur(page.locator('.de-fld', {has: page.locator('label', {hasText: 'Brand'})}).locator('input'), '');
   await page.locator('.de-modal button, .mob-dlg button', {hasText: /^OK$/}).first().click();
-  await page.locator('.de-id-panel').waitFor({state: 'visible'});
+  await page.locator('.de-modal .problem-bar', {hasText: 'Brand and Model are both required'}).waitFor({state: 'visible'});
 }});
 
 /** The saved driver text is damaged: Manage Drivers says it cannot be read, and Delete is pressed once without exporting. */

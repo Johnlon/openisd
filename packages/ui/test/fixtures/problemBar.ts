@@ -5,7 +5,9 @@ import type {Locator, Page} from '@playwright/test';
  * The bottom bar while the project holds an error (problem display v2): the whole bar is red and is the first
  * error's sentence. A click goes to that problem's box; with several errors a second click steps to the next.
  */
-export const problemBar = (page: Page): Locator => page.locator('.problem-bar:visible');
+export const problemBar = (page: Page): Locator => page.locator('.problem-bar:visible:not(.de-modal .problem-bar)');
+/** The red bar inside the Driver Editor dialog: the project's bar is behind the dialog, so the dialog says its own errors. */
+export const dialogProblemBar = (page: Page): Locator => page.locator('.de-modal .problem-bar:visible');
 /** The sentence the bar is showing. */
 export const problemBarText = (page: Page): Locator => problemBar(page).locator('.problem-bar-text');
 /** The red of the bar and of a problem box's outline. */

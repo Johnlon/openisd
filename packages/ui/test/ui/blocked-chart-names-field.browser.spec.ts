@@ -15,7 +15,7 @@ import {SHARED_STEPS} from '../fixtures/viewOpenShared.js';
 import {driverEditor} from '../fixtures/viewOpenNavigation.js';
 import type {OpenStep} from '../fixtures/viewOpenTypes.js';
 import {WalkSkin, WALK_VIEWPORT} from '../fixtures/viewOpenTypes.js';
-import {goToBarProblem, problemBar, problemBarText} from '../fixtures/problemBar.js';
+import {goToBarProblem, PROBLEM_RED, problemBar, problemBarText} from '../fixtures/problemBar.js';
 
 const shotDir = process.env['SHOT_DIR'];
 
@@ -151,15 +151,23 @@ for (const [skin, , step] of blockedSteps) {
     const editor = page.locator('.de-modal');
     await expect(editor).toBeVisible();
     await expect(editor.locator('[data-de-tab="Parameters"]')).toBeVisible();
-    const fields = ['Sd_m2', 'Re_ohm', 'BL_Tm', 'Cms_m_per_N', 'Mms_kg', 'Rms_kg_per_s'];
-    for (const [i, label] of ['Sd', 'Re', 'BL', 'Cms', 'Mms', 'Rms'].entries()) {
-      await expect(page.locator(`[data-field-key="${fields[i]}"] .ui-field-dq-btn`)).toHaveAttribute('title', new RegExp('^Type ' + label + ' .* if you know it, otherwise enter '));
+    // The dialog states it in its own red bar: the first blank figure the person types, "and 5 more", one red box each; the
+    // figures that follow from them (BL, Cms, Mms, Rms) are outlined nowhere and carry no triangle.
+    const dialogBar = editor.locator('.problem-bar');
+    await expect(dialogBar.locator('.problem-bar-text')).toHaveText('Fs is blank. Enter Fs to draw the charts.');
+    await expect(dialogBar.locator('.problem-bar-more')).toHaveText('and 5 more');
+    for (const key of ['Fs_hz', 'Qes', 'Qms', 'Vas_m3', 'Re_ohm', 'Sd_m2']) {
+      await expect(editor.locator(`[data-field-key="${key}"] input`).first()).toHaveCSS('outline-color', PROBLEM_RED);
     }
-    await expect(page.locator('[data-field-key="Sd_m2"] .ui-field-dq-btn')).toHaveAttribute('title', 'Type Sd (cone area) if you know it, otherwise enter Dd (cone diameter).');
-    await expect(page.locator('[data-field-key="Re_ohm"] .ui-field-dq-btn')).toHaveAttribute('title', 'Type Re (coil resistance) if you know it, otherwise enter USPL (voltage sensitivity) and SPL (1 W sensitivity).');
-    const sd = page.locator('[data-field-key="Sd_m2"]');
-    await sd.locator('.ui-field-dq-btn').click();
-    await expect(sd.getByRole('note')).toHaveText('Type Sd (cone area) if you know it, otherwise enter Dd (cone diameter).');
+    for (const key of ['BL_Tm', 'Cms_m_per_N', 'Mms_kg', 'Rms_kg_per_s']) {
+      await expect(editor.locator(`[data-field-key="${key}"] input`).first()).not.toHaveCSS('outline-color', PROBLEM_RED);
+    }
+    for (const key of ['Fs_hz', 'Qes', 'Qms', 'Vas_m3', 'Re_ohm', 'Sd_m2', 'BL_Tm', 'Cms_m_per_N', 'Mms_kg', 'Rms_kg_per_s']) {
+      await expect(editor.locator(`[data-field-key="${key}"] .ui-field-dq-btn`)).toHaveCount(0);
+    }
+    // The first click goes to Fs, each next one to the next box: five more reach Sd.
+    for (let step = 0; step < 6; step++) await dialogBar.click();
+    await expect(dialogBar.locator('.problem-bar-text')).toHaveText('Sd is blank. Enter Sd (or Dd) to draw the charts.');
   });
 }
 

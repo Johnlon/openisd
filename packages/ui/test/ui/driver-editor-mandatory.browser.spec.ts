@@ -120,7 +120,7 @@ test('a sku-bearing driver: clearing Model empties it and sku is untouched', asy
 // ── Incomplete drivers are SAVEABLE; only Brand+Model gate ────────────────────────────
 // Every button on the driver editor works regardless of the driver. Only brand and model are
 // required, as they are the index key: the save, copy to my drivers and OK buttons are gated on
-// those two fields, and a click shows a popup saying Brand and Model are both required.
+// those two fields, and a click puts the sentence "Brand and Model are both required" in the dialog's red bar.
 //
 // So: nothing is ever DISABLED. OK/Save/Copy answer the click — either they act, or they
 // say why not. Missing T/S is a data-quality state that only stops the CHARTS.
@@ -155,18 +155,20 @@ test('OK, Export and Copy stay live on an incomplete driver, and it commits', as
 // Brand + Model is the index key — the pair My Drivers, the project and the saved filename
 // all look the driver up by — so it is the ONE thing the filing actions insist on.
 const brandInputOf = (page: import('@playwright/test').Page) => page.locator('.de-modal .de-brand');
+/** The dialog's own red bar, which carries the sentence for each error. */
+const dialogBar = (page: import('@playwright/test').Page) => page.locator('.de-modal .problem-bar');
 
-test('a missing Brand pops a message instead of a dead button, and lands the caret on it', async ({ page }) => {
+test('a missing Brand says so in the dialog bar instead of a dead button, and a click on it lands the caret on the box', async ({ page }) => {
   await openParameters(page);
   await editorTab(page, 'General');          // Brand only exists on this pane
   await clearWithKeyboard(brandInputOf(page));
 
   await expect(okBtn(page)).toBeEnabled();          // never disabled — it answers the click
   await okBtn(page).click();
-  await expect(page.getByText('Brand and Model are both required')).toBeVisible();
+  await expect(dialogBar(page)).toContainText('Brand and Model are both required');
   await expect(page.locator('.de-modal')).toBeVisible();   // nothing was committed
 
-  await page.getByRole('button', { name: 'Fill them in' }).click();
+  await dialogBar(page).click();
   await expect(brandInputOf(page)).toBeFocused();
 
   await brandInputOf(page).fill('Acme');
@@ -180,22 +182,24 @@ test('Copy to My Drivers and Export are gated the same way', async ({ page }) =>
   await clearWithKeyboard(brandInputOf(page));
 
   await copyBtn(page).click();
-  await expect(page.getByText('Brand and Model are both required')).toBeVisible();
-  await page.getByRole('button', { name: 'Fill them in' }).click();
+  await expect(dialogBar(page)).toContainText('Brand and Model are both required');
+  await dialogBar(page).click();
+  await expect(brandInputOf(page)).toBeFocused();
 
   await exportBtn(page).click();
-  await expect(page.getByText('Brand and Model are both required')).toBeVisible();
+  await expect(dialogBar(page)).toContainText('Brand and Model are both required');
 });
 
 /**
- * The incompleteness panel is THREE strips, and the separation is the point: a missing Brand
- * stops the driver being FILED under a name and changes no curve; a missing Fs blanks every
- * chart and has nothing to do with filing; stated values that disagree with each other do
- * neither, because all of them are present and every chart plots from them as stated.
- * Collapsing them into one list would tell the user their charts are blank because they have
- * not typed a brand name, or because two stated numbers disagree.
+ * The incompleteness panel keeps the separation: a missing Brand stops the driver being FILED
+ * under a name and changes no curve (an amber strip); a missing Fs blanks every chart and has
+ * nothing to do with filing (one sentence in the dialog's red bar and a red box, no strip);
+ * stated values that disagree with each other do neither, because all of them are present and
+ * every chart plots from them as stated (an amber strip).
+ * Collapsing them would tell the user their charts are blank because they have not typed a
+ * brand name, or because two stated numbers disagree.
  *
- * No strip blocks anything — the driver still saves, which is what "Saves fine…" promises.
+ * Nothing blocks anything — the driver still saves.
  */
 test('a missing Brand raises the IDENTITY strip only, and blanks no chart', async ({ page }) => {
   await openParameters(page);
@@ -216,14 +220,14 @@ test('a missing Brand raises the IDENTITY strip only, and blanks no chart', asyn
   await expect(exportBtn(page)).toBeEnabled();
 });
 
-test('a missing Fs raises the CHART strip only, and the driver can still be filed', async ({ page }) => {
+test('a missing Fs raises the red bar only, and the driver can still be filed', async ({ page }) => {
   await openParameters(page);
   await clearWithKeyboard(field(page, 'Fs'));
   await field(page, 'Fs').blur();
 
-  const charts = page.locator('.de-incomplete', { hasText: 'charts stay blank' });
-  await expect(charts).toBeVisible();
-  await expect(charts).toContainText('Fs');
+  await expect(dialogBar(page)).toBeVisible();
+  await expect(dialogBar(page)).toContainText('Fs is blank. Enter Fs');
+  await expect(page.locator('.de-incomplete', { hasText: 'charts stay blank' })).toHaveCount(0);
 
   // Brand and Model are untouched, so the driver still has a name to be filed under.
   await expect(page.locator('.de-incomplete', { hasText: 'filed under a name' })).toHaveCount(0);
@@ -269,7 +273,7 @@ test('each strip says BECAUSE, matching the present-tense facts it lists', async
 
 test('an incomplete driver is flagged in the editor, naming what is missing', async ({ page }) => {
   await openParameters(page);
-  const warn = page.locator('.de-incomplete');
+  const warn = dialogBar(page);
   await expect(warn).toHaveCount(0);                        // the clean fixture driver is complete
 
   await clearWithKeyboard(field(page, 'Fs'));
@@ -278,13 +282,14 @@ test('an incomplete driver is flagged in the editor, naming what is missing', as
   await expect(warn).toContainText('Fs');
 });
 
-test('two of Qts/Qes/Qms are needed to simulate — the trio is flagged as a GROUP', async ({ page }) => {
+test('two of Qts/Qes/Qms are needed to simulate — the bar asks for the one the circuit needs', async ({ page }) => {
   await openParameters(page);
   await clearWithKeyboard(field(page, 'Qts'));
   await clearWithKeyboard(field(page, 'Qes'));
   await field(page, 'Qms').blur();
-  // No single Q is mandatory, so the warning names the trio, not one field.
-  await expect(page.locator('.de-incomplete')).toContainText('Qts');
+  // No single Q is mandatory: the bar asks for the one the circuit needs (Qes), not for Qts, which then follows.
+  await expect(dialogBar(page)).toContainText('Qes is blank. Enter Qes');
+  await expect(dialogBar(page)).not.toContainText('Qts');
   await expect(okBtn(page)).toBeEnabled();
 });
 
