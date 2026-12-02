@@ -18,6 +18,7 @@
  * numeric fields, so this is a REGRESSION LOCK — nothing here changed the filter shapes or the
  * filter math, only proved the existing schema already guards the boundary the bug named.
  */
+import type {FrequencyGrid} from '../../domain/box/frequencyGrid.js';
 import {describe, expect, it} from 'vitest';
 import {buildPlotData} from '@openisd/design/chart';
 import {createEngine} from '@openisd/design/engine';
@@ -60,7 +61,8 @@ it('preserves an excessive filter order and blocks chart calculations promptly',
   const message = "Can't plot: high-pass filter order is 1000000; the most this filter supports is 20. Lower Order to 20 or less.";
   expect(engine.filters.issue(filter)?.text).toMatch(/1000000.*20/);
 
-  const grid = {fmin: 10, fmax: 1000, N: 100};
+  const fmin = 10, fmax = 1000;
+  const grid: FrequencyGrid = {fmin, fmax, N: 100};
   const start = performance.now();
   const sweep = loaded.sweep(grid);
   expect(performance.now() - start).toBeLessThan(1000);
@@ -75,12 +77,12 @@ it('preserves an excessive filter order and blocks chart calculations promptly',
   const design = {
     driver: loaded.driver.specs.sweepDriver(),
     box: loaded.box.boxType.value,
-    P: grid,
+    P: {fmin, fmax, N: 100},
     curves: sweep.values,
     maxCurves: undefined,
   };
   for (const chart of engine.box.chartsFor(design.box)) {
-    expect(buildPlotData(engine, chart, grid.fmin, grid.fmax, design, [], [diagnostic]))
+    expect(buildPlotData(engine, chart, fmin, fmax, design, [], [diagnostic]))
       .toEqual({value: null, errors: [diagnostic]});
   }
 

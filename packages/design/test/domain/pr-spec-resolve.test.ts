@@ -2,6 +2,7 @@
  * A radiator's Mms, Cms and Rms, when not stated, are calculated: the project's resolve fills them from the radiator's Fs, Qms,
  * Vas and Sd through the consistency relations. The chart uses the stored values, and the editor marks each field in an inconsistent group.
  */
+import type {FrequencyGrid} from '../../domain/box/frequencyGrid.js';
 import {describe, expect, it} from 'vitest';
 import {type Engine, createEngine} from '@openisd/design/engine';
 import {ProjectBuilder} from '../../domain/openisdTransforms.js';
@@ -63,7 +64,7 @@ describe('radiator Mms, Cms and Rms are calculated', () => {
     });
     const project = new ProjectBuilder(driver, engine).passiveRadiator().volume_m3(0.01).radiator(nd140).build();
     const pr = project.box.passiveRadiator;
-    const grid = {fmin: 10, fmax: 1000, N: 50};
+    const grid: FrequencyGrid = {fmin: 10, fmax: 1000, N: 50};
     const cms = pr.radiator.spec.Cms_m_per_N.value;
     const before = project.sweep(grid).values;
     expect(before).not.toBeNull();

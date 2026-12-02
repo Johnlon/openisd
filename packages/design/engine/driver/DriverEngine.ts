@@ -42,7 +42,7 @@ import {driverCircuitFieldIssues} from './circuitDiagnostics.js';
 import type {DriverCircuitFieldIssue} from './circuitDiagnostics.js';
 import type {DriverRoute, RouteFormulas} from './routes/index.js';
 
-/** The small-signal figures the sealed Box readout runs on: what the chart's circuit values (`chartValues`) imply, so the readout and the
+/** The small-signal figures the sealed Box readout runs on: what the chart's circuit values (`winisdCircuitValues`) imply, so the readout and the
  *  chart's impedance peak are the same resonance. Fs from Mms and Cms, Vas from Cms and Sd, Qms from Fs, Mms and Rms, Qes from Fs, Mms, Re
  *  and BL, Qts from those two. */
 export interface ChartResonanceFigures {
@@ -173,8 +173,7 @@ export interface DriverEngine {
    *  Qes = Qms = 2·Qts. Each is replaced only where its own inputs are positive and the result is positive; otherwise the
    *  stated value stands. `air` is the project's. */
   winisdCircuitValues(values: DriverValues, air: Air): DriverValues;
-  chartValues(values: DriverValues, air: Air): DriverValues;
-  /** The resonance figures `chart` (from `chartValues`) implies, for the sealed readout to run on. Null while Mms, Cms, Rms, Sd,
+  /** The resonance figures `chart` (from `winisdCircuitValues`) implies, for the sealed readout to run on. Null while Mms, Cms, Rms, Sd,
    *  Re or BL is not positive, which is also when the chart cannot run. `air` is the project's. */
   chartResonanceFigures(chart: DriverValues, air: Air): ChartResonanceFigures | null;
   /** A passive radiator's Mms, Cms and Rms as WinISD's circuit takes them: Cms derived from Vas and Sd, then Mms derived from Fs and that Cms, Rms from Fs, that Mms and Qms, by the same routes as the driver's.
@@ -261,10 +260,6 @@ export class DriverEngineImpl implements DriverEngine {
   readonly basketRangeWarning = basketRangeWarning;
   readonly whatIfRangeWarning = whatIfRangeWarning;
 
-  chartValues(values: DriverValues, air: Air): DriverValues {
-    return this.winisdCircuitValues(values, air);
-  }
-
   chartResonanceFigures(chart: DriverValues, air: Air): ChartResonanceFigures | null {
     const {Sd_m2, Mms_kg, Re_terminal_ohm, Cms_m_per_N, Rms_kg_per_s, BL_terminal_Tm} = chart;
     if (!isPositive(Mms_kg) || !isPositive(Cms_m_per_N) || !isPositive(Rms_kg_per_s) || !isPositive(Sd_m2)
@@ -320,7 +315,7 @@ export class DriverEngineImpl implements DriverEngine {
   }
 
   circuitFieldIssues(values: DriverValues, air: Air): readonly DriverCircuitFieldIssue[] {
-    const resolved = this.chartValues(values, air);
+    const resolved = this.winisdCircuitValues(values, air);
     return driverCircuitFieldIssues({...resolved, c_m_per_s: air.c(), roo_kg_per_m3: air.rho()});
   }
 

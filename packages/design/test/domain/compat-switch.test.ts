@@ -5,6 +5,7 @@
  * A new project, and a file that does not say, has every bug unticked and every option ticked, except
  * "Impedance of one driver" (off: QO946.c131).
  */
+import type {FrequencyGrid} from '../../domain/box/frequencyGrid.js';
 import {describe, expect, it} from 'vitest';
 import {CompatSwitch} from '../../domain/project/compatSwitch.js';
 import {OpenISDProject} from '../../domain/project/openISDProject.js';
@@ -89,7 +90,7 @@ it('opens and draws identically with either saved value of the retired chart opt
   project.save();
   const saved = project.cloneSession();
   const engine = createEngine();
-  const grid = {fmin: 10, fmax: 500, N: 60};
+  const grid: FrequencyGrid = {fmin: 10, fmax: 500, N: 60};
   const open = (enabled: boolean) => {
     const text = JSON.stringify({...saved, saved: {
       ...saved.saved, advanced: {...saved.saved.advanced, winisdChartFromFsVasQms: enabled},

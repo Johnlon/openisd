@@ -537,7 +537,7 @@ export class SimulationEngineImpl implements SimulationEngine {
     // Driver-side added mass (docs/research/WINISD_PARITY.md) shifts Mms/Fs/Q's before the circuit sees it.
     // 0/absent → withAddedMass returns the driver unchanged, so goldens are byte-identical.
     // Resolve the circuit from the WinISD starting figures.
-    const resolved = this.driver.chartValues(drv.values, P.air);
+    const resolved = this.driver.winisdCircuitValues(drv.values, P.air);
     const single = withAddedMass(driverValues(resolved), P.driverAddedMass ?? 0);
     const wiring = physicalPairWiring(P);
     const d = wiring !== null ? wiredIsobarikPair(single, wiring) : P.loading === 'isobaric' ? isobarikPair(single) : single;

@@ -268,12 +268,12 @@ export abstract class OpenISDDriver extends OpenISDDevice {
     /** Resonance figures implied by the chart's single-BL circuit, including its Qes and Qts. */
     chartResonanceFigures(projectAir: Air | null): ChartResonanceFigures | null {
         const air = projectAir ?? this.context.air();
-        const chart = this.engine.driver.chartValues(this.specs.sweepDriverIn(air).values, air);
+        const chart = this.engine.driver.winisdCircuitValues(this.specs.sweepDriverIn(air).values, air);
         return this.engine.driver.chartResonanceFigures(chart, air);
     }
 
     /** What the sealed-box engine takes of this driver as the CHART runs it, so the Box tab's Fsc and Qtc are the chart's impedance
-     *  peak and Q: the circuit's Mms, Cms, Rms and BL (`chartValues` in the project air) give Fs, Vas and the Q's, the source resistance and coil heating of `load` fold into Qes, and the drivers
+     *  peak and Q: the circuit's Mms, Cms, Rms and BL (`winisdCircuitValues` in the project air) give Fs, Vas and the Q's, the source resistance and coil heating of `load` fold into Qes, and the drivers
      *  scale Vas. The stated Fs, Vas and Qts (`#sealedFeed`) while the chart's figures cannot be formed; null while those are not
      *  stated either. `air` is the project's. */
     chartSealedFeed(load: DriveLoad, losses: SealedBoxLosses, air: Air): Omit<SealedParams, 'Vb'> | null {
