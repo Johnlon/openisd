@@ -90,16 +90,18 @@ describe('a loaded impossible air value is shown as the file states it, with its
 });
 
 describe('an impossible loaded air value is an error whatever else is wrong with the air (a shared note never takes its place)', () => {
-  it('humidity 150 %, pressure 0 and sound velocity 0 each have their own error, naming one box', () => {
+  it('humidity 150 %, pressure 0 and sound velocity 0 each have an error problem that names the box', () => {
     const {project} = opened(owprWith('sealed', r => ({...r, environment: {...r.environment,
       pressure_Pa: {state: 'E', value: 0}, humidity_pct: {state: 'E', value: 150}, c_m_per_s: {state: 'E', value: 0}}})));
-    const advanced = (field: string) => project.problems().filter(problem => problem.destinations.length === 1
-      && problem.destinations[0]?.area === 'advanced' && problem.destinations[0].field === field);
     for (const field of ['humidity', 'pressure', 'soundSpeed']) {
-      const own = advanced(field);
-      expect(own.length, `${field} has a problem about it alone`).toBeGreaterThan(0);
-      expect(own.every(problem => problem.severity === 'error'), `${field}: ${own.map(problem => problem.severity).join(',')}`).toBe(true);
+      const naming = project.problems().filter(problem => problem.destinations.some(d => d.area === 'advanced' && d.field === field)
+        && !(problem.kind === 'inconsistent-inputs' && / differs by /.test(problem.text)));
+      expect(naming.length, `${field} has a problem naming it`).toBeGreaterThan(0);
+      expect(naming.some(problem => problem.severity === 'error'), `${field}: ${naming.map(problem => problem.severity).join(',')}`).toBe(true);
     }
+    // The driver's copies of the air values add no second problem of their own.
+    expect(project.problems().filter(problem => problem.destinations.some(d => d.area === 'driver' && /^(c_m_per_s|roo_kg_per_m3)$/.test(d.field))
+      && problem.severity === 'error')).toEqual([]);
   });
 
   it('humidity 150 % alone is an error like a typed 101 %', () => {

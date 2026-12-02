@@ -137,6 +137,7 @@ export function numericProjectProblems(project: OpenISDProject): ProjectProblem[
   }
   for (const [key, cell] of Object.entries(project.driver.specs)) {
     const field = NumberField.named(key);
+    if (key === 'c_m_per_s' || key === 'roo_kg_per_m3') continue;
     if (field !== undefined && isNumericCell(cell)) check('driver', key, field, cell);
   }
   check('driver', 'project.nDrivers', NumberField.DRIVER_NDRIVERS, project.nDrivers);
@@ -188,7 +189,10 @@ export function projectProblemsOf(project: OpenISDProject, issues: IssueEngine, 
   };
   if (!project.driver.brand.value.trim()) problems.push({kind: 'driver-identity', severity: 'note', text: 'Driver brand is not set.', destinations: [{area: 'driver', field: 'brand'}]});
   if (!project.driver.model.value.trim()) problems.push({kind: 'driver-identity', severity: 'note', text: 'Driver model is not set.', destinations: [{area: 'driver', field: 'model'}]});
-  for (const [field, value] of Object.entries(project.driver.specs)) cell(value, 'driver', field);
+  // The driver's c and density are copies of the project's air: the Advanced boxes carry that one problem.
+  for (const [field, value] of Object.entries(project.driver.specs)) {
+    if (field !== 'c_m_per_s' && field !== 'roo_kg_per_m3') cell(value, 'driver', field);
+  }
   const driverCount = issues.positiveValueIssue(project.nDrivers.value,
     {label: NumberField.DRIVER_NDRIVERS.fullLabel, shown: String(project.nDrivers.value), least: '1'});
   if (driverCount !== null) add(driverCount, 'driver', 'project.nDrivers');
@@ -246,13 +250,10 @@ export function projectProblemsOf(project: OpenISDProject, issues: IssueEngine, 
   }
   for (const problem of numericProjectProblems(project)) {
     const destination = problem.destinations[0]!;
-    // Among the problems that already speak about this box, the one that is about the fewest boxes is its own: this numeric check
-    // raises or upgrades that one. A note about a group of boxes (differing values) never takes this box's severity while the box has a problem of its own.
-    let covering = -1;
-    for (const [index, p] of problems.entries()) {
-      if (!p.destinations.some(d => d.area === destination.area && d.field === destination.field)) continue;
-      if (covering < 0 || p.destinations.length < problems[covering]!.destinations.length) covering = index;
-    }
+    // The first problem that already speaks about this box is the one this numeric check raises or upgrades. A note that two or more values
+    // differ ("Fs differs by 7.8 %") is about the group: it never takes this box's severity, and this box's own sentence is listed.
+    const covering = problems.findIndex(p => p.destinations.some(d => d.area === destination.area && d.field === destination.field)
+      && !(p.kind === 'inconsistent-inputs' && p.destinations.length > 1 && / differs by /.test(p.text)));
     if (covering < 0) problems.push(problem);
     else if (compareProblemSeverity(problem, problems[covering]!) < 0) {
       problems[covering] = {...problems[covering]!, severity: problem.severity};
