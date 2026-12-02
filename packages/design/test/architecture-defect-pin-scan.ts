@@ -8,19 +8,19 @@ export interface TestFile {
 }
 
 const BUG_FILE = /BUG_/;
-const FAILS_CALL = /\b(?:it|test)\.fails\s*\(/;
 const PIN_PHRASES: readonly RegExp[] = [
   /known defect/i, /known bug/i, /documents the bug/i, /pins the bug/i, /current \(wrong\)/i, /asserts the throw/i,
 ];
+const COMMENT_LINE = /^\s*(\/\/|\*|\/\*)/;
 
-/** Each `it.fails` / `test.fails` needs `BUG_` on its line, or on the line before or after (a comment). */
-export function failsWithoutBugFile(file: TestFile): readonly string[] {
-  const lines = file.text.split('\n');
+/** `it.fails`, `test.fails` (also chained, as in `it.concurrent.fails`) and the `{fails: true}` test option. */
+const FAILS_CALL = /\b(?:it|test)(?:\.\w+)*\.fails\b|\bfails\s*:\s*true\b/;
+
+/** No test is an expected fail, whatever it names: it only says two things disagree. A test asserts what is right and passes. */
+export function expectedFailTests(file: TestFile): readonly string[] {
   const found: string[] = [];
-  lines.forEach((line, i) => {
-    if (!FAILS_CALL.test(line) || /^\s*(\/\/|\*|\/\*)/.test(line)) return;
-    const near = [lines[i - 1], line, lines[i + 1]].filter((l): l is string => l !== undefined);
-    if (!near.some((l) => BUG_FILE.test(l))) found.push(`${file.path}:${i + 1}: it.fails without a BUG_ file named`);
+  file.text.split('\n').forEach((line, i) => {
+    if (FAILS_CALL.test(line) && !COMMENT_LINE.test(line)) found.push(`${file.path}:${i + 1}: expected-fail test (assert the right behaviour in a passing test)`);
   });
   return found;
 }
@@ -34,17 +34,17 @@ export function pinPhrasesWithoutBugFile(file: TestFile): readonly string[] {
   return found;
 }
 
-/** A skip is a fail (TESTING_STRATEGY): a skipped, todo or fixme test is deleted, fixed, or made an `it.fails` naming its bug. */
+/** A skip is a fail (TESTING_STRATEGY): a skipped, todo or fixme test is deleted or fixed. */
 const SKIP_CALL = /\b(?:it|test|describe)\.(?:skip|todo|fixme)\b|\b(?:xit|xtest|xdescribe)\s*\(/;
 
 export function skippedTests(file: TestFile): readonly string[] {
   const found: string[] = [];
   file.text.split('\n').forEach((line, i) => {
-    if (SKIP_CALL.test(line) && !/^\s*(\/\/|\*|\/\*)/.test(line)) found.push(`${file.path}:${i + 1}: skipped test (a skip is a fail)`);
+    if (SKIP_CALL.test(line) && !COMMENT_LINE.test(line)) found.push(`${file.path}:${i + 1}: skipped test (a skip is a fail)`);
   });
   return found;
 }
 
 export function defectPinFindings(files: readonly TestFile[]): readonly string[] {
-  return files.flatMap((f) => [...failsWithoutBugFile(f), ...pinPhrasesWithoutBugFile(f), ...skippedTests(f)]);
+  return files.flatMap((f) => [...expectedFailTests(f), ...pinPhrasesWithoutBugFile(f), ...skippedTests(f)]);
 }
