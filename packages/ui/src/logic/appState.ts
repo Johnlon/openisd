@@ -620,6 +620,15 @@ export function createAppState(deps: AppStateDeps): AppState {
 
   /** The worker's answer for the focused project. A step without max curves keeps the last ones. */
   function showSweep(reply: SweepReply): void {
+    if (reply.failed !== undefined) {
+      // The calculation threw: no curves, and the reason shown. The runner is left alone, so the next edit's
+      // sweep runs.
+      lastMax.value = null;
+      curves.value = null;
+      max.value = null;
+      sweepErrors.value = [{level: 'error', field: '', message: `The charts could not be calculated: ${reply.failed}`}];
+      return;
+    }
     const mx = reply.max ?? lastMax.value;
     lastMax.value = mx;
     curves.value = reply.sweep.values;

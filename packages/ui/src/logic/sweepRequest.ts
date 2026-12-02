@@ -17,6 +17,13 @@ export interface SweepReply {
   readonly sweep: SweepSolveResult;
   /** null when the request did not ask for max curves. */
   readonly max: MaxCurvesSolveResult | null;
+  /** Set when the calculation threw instead of answering: what it said. There are no curves. */
+  readonly failed?: string;
+}
+
+/** The answer to request `id` when its calculation threw `message`: every request is answered, so the next can run. */
+export function failedSweepReply(id: number, message: string): SweepReply {
+  return {id, sweep: {values: null, issues: []}, max: null, failed: message};
 }
 
 export class SweepComputer {
