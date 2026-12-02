@@ -7,7 +7,8 @@
 import type {Air, AirWorkingName} from '../air.js';
 import {END_CORRECTION, airCompliance} from '../air.js';
 import type {VentSolverParams} from '../solverTypes.js';
-import {isPositiveGeometry, missingDependencies, resultRefused, targetUnreachable, tuningGoalIssue} from '../consistency.js';
+import type {NumberField} from '../../fields/field.js';
+import {isPositiveGeometry, missingInputs, resultRefused, targetUnreachable, tuningGoalIssue} from '../consistency.js';
 import type {CalculationIssue, TargetUnreachableIssue} from '../consistency.js';
 
 export type VentQuantityName = keyof VentSolverParams | AirWorkingName;
@@ -48,8 +49,9 @@ export interface VentEngine {
    *  entered, write it onto its `SolverField` via `setCalculated`, and return the issues the
    *  stated values carry. An entered value is never overwritten; an underivable member becomes
    *  `not-available`. With `air` not available, a value that needs it stays `not-available` and
-   *  its issue names `c_m_per_s` and `roo_kg_per_m3`; an entered value is kept. */
-  solve(params: VentSolverParams, air: Air): VentIssue[];
+   *  its issue names `c_m_per_s` and `roo_kg_per_m3`; an entered value is kept.
+   *  `params.tuningField` is the box the tuning is typed in: a tuning at or below 0 is named by its label. */
+  solve(params: VentSolverParams & {readonly tuningField?: NumberField}, air: Air): VentIssue[];
   /** The vent tube's own first (organ-pipe) resonance — the open-open duct fundamental
    *  `c/(2·L)`. Uses the PHYSICAL length, NOT the end-corrected `Leff` (`effectiveLength`), to
    *  match WinISD's own "1st port resonance" readout exactly. `null` for a non-positive length —
@@ -86,7 +88,7 @@ export class VentEngineImpl implements VentEngine {
     return length_m > 0 ? air.c() / (2 * length_m) : null;
   }
 
-  solve(params: VentSolverParams, air: Air): VentIssue[] {
+  solve(params: VentSolverParams & {readonly tuningField?: NumberField}, air: Air): VentIssue[] {
     const tuning = params.tuning_goal_hz.value;
     const length = params.length_m.value;
     const Vb = params.Vb_m3.value;
@@ -96,7 +98,7 @@ export class VentEngineImpl implements VentEngine {
 
     const issues: VentIssue[] = [];
 
-    const goalIssue = tuningGoalIssue(tuning);
+    const goalIssue = tuningGoalIssue(tuning, params.tuningField);
     if (goalIssue !== null) issues.push(goalIssue);
 
     const geometryComplete = isPositiveGeometry(Vb) && isPositiveGeometry(area);
@@ -126,7 +128,7 @@ export class VentEngineImpl implements VentEngine {
         // zero already has its own note (`goalIssue`), and one that is not a number is named here.
         const missing: (keyof VentSolverParams)[] = missingGeometry.length > 0 || goalIssue !== null ? missingGeometry : ['tuning_goal_hz'];
         if (missing.length > 0) {
-          issues.push(missingDependencies('length_m',
+          issues.push(missingInputs('length_m',
             [{ formula: 'length_m from tuning_goal_hz + Vb_m3 + area_m2 (Helmholtz)',
               required: ['tuning_goal_hz', ...VENT_GEOMETRY], missing }]));
         }
@@ -152,7 +154,7 @@ export class VentEngineImpl implements VentEngine {
         params.tuning_goal_hz.setCalculated(tuningFromLength);
       } else {
         params.tuning_goal_hz.setNotAvailable();
-        issues.push(missingDependencies('tuning_goal_hz',
+        issues.push(missingInputs('tuning_goal_hz',
           [{ formula: 'tuning_goal_hz from length_m + Vb_m3 + area_m2 (Helmholtz)',
             required: ['length_m', ...VENT_GEOMETRY], missing: missingGeometry }]));
       }

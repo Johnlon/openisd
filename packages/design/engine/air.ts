@@ -39,7 +39,7 @@
  */
 
 import {NumberField} from '../fields/field.js';
-import {missingDependencies} from './consistency.js';
+import {invalidValue, missingDependencies} from './consistency.js';
 import type {CalculationIssue} from './consistency.js';
 
 /** Ratio of specific heats for air — DPC `air.htm`: "For dry air gamma = 1.40 is a good estimate". */
@@ -165,10 +165,13 @@ export type EnvironmentIssue = CalculationIssue<EnvironmentQuantityName>;
  */
 export function temperatureIssues(tempK: number): readonly EnvironmentIssue[] {
   if (tempK > MIN_SUPPORTED_TEMP_K && tempK <= MAX_SUPPORTED_TEMP_K) return [];
-  return [missingDependencies('tempK', [{
-    formula: `tempK must be above ${MIN_SUPPORTED_TEMP_K} K and at most ${MAX_SUPPORTED_TEMP_K} K`,
-    required: ['tempK'], missing: ['tempK'],
-  }])];
+  const field = NumberField.ADV_TEMP_K;
+  const shown = `${field.toDisplay(tempK)} ${field.unitLabel()}`.trim();
+  const sentence = Number.isFinite(tempK) && tempK > MAX_SUPPORTED_TEMP_K
+    ? `${field.label} is ${shown}. It can't be above ${field.toDisplay(MAX_SUPPORTED_TEMP_K)} ${field.unitLabel()}. Change it to ${field.toDisplay(MAX_SUPPORTED_TEMP_K)} ${field.unitLabel()} or less.`
+    : invalidValue(tempK, {label: field.label, shown}).text;
+  const issue = missingDependencies('tempK', [{formula: sentence, required: ['tempK'], missing: ['tempK']}]);
+  return [{...issue, text: sentence}];
 }
 
 export interface EnvironmentSolveResult {

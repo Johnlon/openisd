@@ -33,8 +33,8 @@ test.describe('loaded values no design can use', () => {
   test('sealed leakage Ql 0 keeps the chart drawn and reports the project error', async ({page}) => {
     await openAProject(page, fixture('p1_sealed_Ql0.wpr'));
     await expectChartDrawn(page);
-    await expect(problemBarText(page)).toContainText(/Leakage Ql is 0\. It must be greater than 0\./);
-    await goToBarProblem(page, /Leakage Ql is 0\. It must be greater than 0\./);
+    await expect(problemBarText(page)).toContainText(/Leakage Ql is 0\. The dashed curve is for 10\. Change it to a number above 0\./);
+    await goToBarProblem(page, /Leakage Ql is 0\. The dashed curve is for 10\. Change it to a number above 0\./);
     await expect(page.locator('#og-losses-whole-ql')).toBeFocused();
   });
 
@@ -103,8 +103,8 @@ test.describe('loaded values no design can use', () => {
     await expect(page.locator('#og-fb-target')).toHaveValue(/^0(\.0+)?$/);
     await expect(page.locator('#og-fb-target-field .ui-field-dq-btn')).toHaveCount(1);
     await expectChartDrawn(page);
-    await expect(problemBarText(page)).toContainText(/Tuning frequency must be greater than zero/i);
-    await goToBarProblem(page, /Tuning frequency must be greater than zero/i);
+    await expect(problemBarText(page)).toContainText(/Tuning freq \(Fb\) is 0 Hz\. It must be greater than 0\. Change it to a number above 0\./);
+    await goToBarProblem(page, /Tuning freq \(Fb\) is 0 Hz\. It must be greater than 0\. Change it to a number above 0\./);
     // The sentence goes to the Vented tab's tuning box, the one the file's saved port length belongs to.
     await expect(page.locator('#og-vent-fb-target')).toBeFocused();
     await expectProblemBox(page.locator('#og-vent-fb-target'));

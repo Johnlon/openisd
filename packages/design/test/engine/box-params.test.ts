@@ -32,17 +32,16 @@ describe('Engine.solveBoxParams', () => {
       assert.equal(result.issues.length, 1, 'exactly the one broken field should be reported');
       assert.equal(result.issues[0].kind, 'missing-dependencies');
       assert.equal(result.issues[0].target, 'Vb', 'the issue must name the field the user has to change');
-      if (result.issues[0].kind === 'missing-dependencies') {
-        assert.match(result.issues[0].routes[0].formula, /Box volume \(Vb\)/, 'the route must use the UI label for the field');
-      }
+      assert.equal(result.issues[0].text, 'Box volume is 0 L. It must be greater than 0. Change it to a number above 0.', 'the one sentence names the box, its value and what to do');
     });
 
-    it('the route formula explains the consequence, so the user is not told merely that a number is wrong', () => {
-      const [issue] = engine.simulation.solveBoxParams('sealed', { ...P_SEALED, Vb: 0 }).issues;
-      assert.equal(issue.kind, 'missing-dependencies');
-      if (issue.kind === 'missing-dependencies') {
-        assert.match(issue.routes[0].formula, /compliance/i, 'the message must say what breaks in the model');
+    it('the sentence is plain: no formula and no internal name, whatever the box and the value', () => {
+      for (const Vb of [0, -0.001, undefined]) {
+        const [issue] = engine.simulation.solveBoxParams('box-passive-radiator', { ...P_PR, Vb }).issues;
+        assert.doesNotMatch(issue.text, /Cab|collapses|ρ|Vb\b|\(needs|state /, `Vb = ${Vb}: ${issue.text}`);
       }
+      assert.equal(engine.simulation.solveBoxParams('sealed', { ...P_SEALED, Vb: -0.001 }).issues[0].text,
+        'Box volume is -1 L. It must be greater than 0. Change it to a number above 0.');
     });
 
     it('Vb absent and Vb negative are rejected the same as zero', () => {

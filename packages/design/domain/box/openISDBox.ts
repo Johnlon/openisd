@@ -9,6 +9,7 @@ import { OpenISDDriverEmbedded } from '../driver/openISDDriverEmbedded.js';
 import { OpenISDPassiveRadiatorEmbedded } from '../passiveRadiator/openISDPassiveRadiatorEmbedded.js';
 import { OpenISDPassiveRadiatorStandalone } from '../passiveRadiator/openISDPassiveRadiatorStandalone.js';
 import { NumberField } from '../../fields/field.js';
+import { shownVolume } from './shownVolume.js';
 import { DEFAULT_SEALED_QTC } from '../../fields/defaults.js';
 import { DEFAULT_VENTED_ALIGNMENT } from '../../fields/options.js';
 import { displayedHalfWidth } from '../precision.js';
@@ -203,7 +204,7 @@ export class OpenISDBox implements Box {
         };
 
         const sealedLens = focus(lens, 'sealed');
-        const sealedVolumeStored = volumeField(sealedLens, () => null, (v) => engine.issues.requiredPositiveIssue('Box volume', v, 'alignment'));
+        const sealedVolumeStored = volumeField(sealedLens, () => null, (v) => engine.issues.requiredPositiveIssue('Box volume', v, 'alignment', shownVolume(v)));
         const sealedLosses = new SealedLossesWindow(focus(sealedLens, 'losses'));
         const sealedQtcEntry = entryField(focus(sealedLens, 'Qtc'), 'q_tc', () => groupDq(issues().sealed));
         const sealedFscEntry = entryField(focus(sealedLens, 'Fsc'), 'resonance_hz');
@@ -219,7 +220,7 @@ export class OpenISDBox implements Box {
                     const calc = this.#sealedVolumeFromQtcOrFsc(sealedQtcEntry, sealedFscEntry, sealedLosses);
                     if (calc !== null) return calculatedCell<number | null>('volume_m3', calc);
                 }
-                const issue = engine.issues.requiredPositiveIssue('Box volume', stated, 'alignment');
+                const issue = engine.issues.requiredPositiveIssue('Box volume', stated, 'alignment', shownVolume(stated));
                 const marks = issue ? [issue] : undefined;
                 return stated === null
                     ? absentCell<number>('volume_m3', marks)
@@ -312,7 +313,7 @@ export class OpenISDBox implements Box {
                 // not an implausible design — it is no design. The resolve cascade draws the
                 // same line, solving the vent only for the box type in play.
                 if (lens.value.boxType !== 'vented') return null;
-                if (v === null) return engine.issues.requiredPositiveIssue('Box volume', v, 'alignment');
+                if (v === null) return engine.issues.requiredPositiveIssue('Box volume', v, 'alignment', shownVolume(v));
                 return engine.vented.volumeIssue(v);
             }),
             tuning_goal_hz: ventedTuningField,
@@ -342,7 +343,7 @@ export class OpenISDBox implements Box {
                 // rear is SEALED — no port, so no `vents.rear`, and a read-only calculated
                 // `resonance_hz()` (WinISD's "Frc") stands in for the tuning it cannot be given.
                 rear: {
-                    volume_m3: volumeField(bp4Rear, () => startingChambersOf('bandpass4').rearVolume_m3, (v) => engine.issues.requiredPositiveIssue('Rear chamber volume', v)),
+                    volume_m3: volumeField(bp4Rear, () => startingChambersOf('bandpass4').rearVolume_m3, (v) => engine.issues.requiredPositiveIssue('Rear chamber volume', v, 'none', shownVolume(v))),
                     // LOSSLESS here, unlike the plain sealed box above, because that is what
                     // WinISD itself writes for a bandpass4 rear chamber. Two goldens written by
                     // the same winisd.exe 89 seconds apart with the identical driver, identical
@@ -369,7 +370,7 @@ export class OpenISDBox implements Box {
                 },
                 // front's volume is a Field, consistent with the rear chamber.
                 front: {
-                    volume_m3: volumeField(bp4Front, () => startingChambersOf('bandpass4').frontVolume_m3, (v) => engine.issues.requiredPositiveIssue('Front chamber volume', v)),
+                    volume_m3: volumeField(bp4Front, () => startingChambersOf('bandpass4').frontVolume_m3, (v) => engine.issues.requiredPositiveIssue('Front chamber volume', v, 'none', shownVolume(v))),
                     tuning_goal_hz: bp4FrontPair.tuning,
                     losses: new VentedLossesWindow(focus(bp4Front, 'losses')),
                 },
@@ -438,7 +439,7 @@ export class OpenISDBox implements Box {
         const getRadiator = (): OpenISDPassiveRadiatorEmbedded => {
             return new OpenISDPassiveRadiatorEmbedded(prSlot, () => issues().radiator, engine.issues.positiveValueIssue);
         };
-        const prVolume = volumeField(pr, () => STARTING_SHARED_VOLUME_M3, (v) => engine.issues.requiredPositiveIssue('Box volume', v));
+        const prVolume = volumeField(pr, () => STARTING_SHARED_VOLUME_M3, (v) => engine.issues.requiredPositiveIssue('Box volume', v, 'none', shownVolume(v)));
         const prFieldDq = (target: string): readonly DqIssue[] => groupDq(issues().pr.filter(
             issue => !('cause' in issue) || issue.target === target,
         ));
@@ -506,7 +507,12 @@ export class OpenISDBox implements Box {
                 }
                 const {Mms_kg, Cms_m_per_N, Rms_kg_per_s} = this.#engine.driver.winisdRadiatorMechanics(figures, ready);
                 return {Mms_kg, Cms_m_per_N, Rms_kg_per_s, Sd_m2: figures.Sd_m2, refusal: null,
-                    warning: `Passive radiator ${named} must be greater than zero. Charts are calculated using the other radiator figures.`};
+                    warning: spec.invalidFigures.map(f => {
+                        const value = spec[f.key].value ?? 0;
+                        const field = NumberField.named(f.key);
+                        const shown = field === undefined ? String(value) : `${field.toDisplay(value)} ${field.unitLabel()}`.trim();
+                        return this.#engine.issues.positiveValueIssue(value, {label: `Passive radiator ${f.label}`, shown, standIn: "The dashed curve is for the radiator's other figures."})?.text ?? '';
+                    }).join(' ')};
             },
             // OUTPUTS of the solved pair (S2-7d2): plain entry-backed slots the `solvePr` cascade
             // in `OpenISDProject#resolve()` writes as 'C' entries — never entered by a user, never

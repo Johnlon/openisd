@@ -22,6 +22,7 @@
 
 import type {BoxType, EnclosureParams, SweepParams} from './types.js';
 import type {CalculationIssue} from './consistency.js';
+import {invalidValue, negativeValue, requiredValue} from './consistency.js';
 import {NumberField} from '../fields/field.js';
 
 export type BoxParamsQuantityName = keyof EnclosureParams;
@@ -40,13 +41,21 @@ interface RequiredParam {
   readonly field: keyof EnclosureParams;
   /** How the field is named to a human, matching the UI's own label. */
   readonly label: string;
-  /** What goes wrong in the circuit when it is absent or non-positive. */
-  readonly consequence: string;
+  /** The box the value is typed in, which says it in the unit the person sees. */
+  readonly box: NumberField;
+}
+
+/** The sentence the person reads for one enclosure parameter that is blank or not above 0: its label, its value as
+ *  the box shows it, and what to do. Why the circuit needs it is not part of the sentence. */
+export function requiredParamSentence(p: RequiredParam, value: number | undefined): string {
+  if (value === undefined) return requiredValue(p.label, 'none').text;
+  const shown = `${p.box.toDisplay(value)} ${p.box.unitLabel()}`.trim();
+  return invalidValue(value, {label: p.label, shown}).text;
 }
 
 
 /**
- * Which parameters `box`'s circuit actually divides by, and why — the one table `solveBoxParams()`
+ * Which parameters `box`'s circuit actually divides by — the one table `solveBoxParams()`
  * reads. Lives INSIDE the function that
  * builds it, not at module scope: a module-scoped `const` object is shared mutable state
  * however it is declared, because `const` freezes the binding and not the contents
@@ -56,43 +65,17 @@ interface RequiredParam {
  * circuit a new topology is a compile error here rather than a silent hole in the precondition.
  * `Sp` is required for `bandpass4` as well as `vented` — the bandpass front chamber calls the
  * same `portImpedance()` (circuit.ts), so it divides by `Sp` identically.
+ *
+ * Why each is needed: Vb and Vf give the chamber compliances (zero makes the impedance infinite at every
+ * frequency); Sp gives the port mass; prSd, prCms and prMmd give the radiator branch.
  */
 export function requiredParamsFor(box: BoxType): readonly RequiredParam[] {
-  const VB: RequiredParam = {
-    field: 'Vb',
-    label: 'Box volume (Vb)',
-    consequence: 'the box compliance Cab = Vb/(ρc²) collapses to zero, which makes the enclosure impedance infinite at every frequency',
-  };
-
-  const VF: RequiredParam = {
-    field: 'Vf',
-    label: 'Front chamber volume (Vf)',
-    consequence: 'this box has two chambers, and the front one needs a volume before the response can be drawn',
-  };
-
-  const SP: RequiredParam = {
-    field: 'Sp',
-    label: 'Vent area (Sp)',
-    consequence: 'the port mass Map = ρ·Leff/Sp is infinite — enter a vent diameter',
-  };
-
-  const PR_SD: RequiredParam = {
-    field: 'prSd',
-    label: 'Passive-radiator piston area (prSd)',
-    consequence: 'every PR element is referred to the acoustic domain through prSd², so the whole PR branch is undefined',
-  };
-
-  const PR_CMS: RequiredParam = {
-    field: 'prCms',
-    label: 'Passive-radiator compliance (prCms)',
-    consequence: 'the PR acoustic compliance Cap = prCms·prSd² collapses to zero, giving it infinite impedance',
-  };
-
-  const PR_MMD: RequiredParam = {
-    field: 'prMmd',
-    label: 'Passive-radiator moving mass (prMmd)',
-    consequence: 'a massless radiator has no resonance, so there is nothing for the box to tune against',
-  };
+  const VB: RequiredParam = {field: 'Vb', label: 'Box volume', box: NumberField.BOX_VB_L};
+  const VF: RequiredParam = {field: 'Vf', label: 'Front chamber volume', box: NumberField.BOX_VF_L};
+  const SP: RequiredParam = {field: 'Sp', label: 'Vent area', box: NumberField.VENT_CROSSAREA_M2};
+  const PR_SD: RequiredParam = {field: 'prSd', label: 'Passive radiator piston area', box: NumberField.PR_SD_CM2};
+  const PR_CMS: RequiredParam = {field: 'prCms', label: 'Passive radiator compliance', box: NumberField.CMS_M_PER_N};
+  const PR_MMD: RequiredParam = {field: 'prMmd', label: 'Passive radiator moving mass', box: NumberField.MMS_KG};
 
   const REQUIRED_BY_BOX: Record<BoxType, readonly RequiredParam[]> = {
     sealed:                 [VB],
@@ -109,6 +92,7 @@ export function requiredParamsFor(box: BoxType): readonly RequiredParam[] {
 
   return REQUIRED_BY_BOX[box];
 }
+
 
 
 /** A sweep setting the circuit cannot run with: the air, the drive level, the counts, the series
@@ -135,7 +119,8 @@ export interface SweepSettingRule {
   readonly read: (P: SweepParams) => number | null;
   readonly required: boolean;
   readonly usable: (v: number) => boolean;
-  readonly text: string;
+  /** The one plain sentence for the value: its label, the value as shown, and what to do. `null` is a blank value. */
+  readonly text: (v: number | null) => string;
 }
 
 /** Every rule `SimulationEngine.solveSweepSettings` checks. Each is a value no design can use: one
@@ -149,36 +134,44 @@ export function sweepSettingRules(): readonly SweepSettingRule[] {
   const atLeast = (min: number) => (v: number) => Number.isFinite(v) && v >= min;
   const given = (v: number | undefined): number | null => v ?? null;
   const fGrid = NumberField.PLOT_FMIN_HZ.limits.min;
+  const shownIn = (v: number, field?: NumberField): string => field === undefined ? String(v) : `${field.toDisplay(v)} ${field.unitLabel()}`.trim();
+  const mustBeAbove = (label: string, field?: NumberField) => (v: number | null): string =>
+    v === null ? requiredValue(label, 'none').text : invalidValue(v, {label, shown: shownIn(v, field)}).text;
+  const mustBeAtLeastCount = (label: string, min: number) => (v: number | null): string =>
+    v === null ? requiredValue(label, 'none').text : invalidValue(v, {label, shown: String(v), least: String(min)}).text;
+  const mustNotBeNegative = (label: string, field: NumberField) => (v: number | null): string =>
+    v === null ? requiredValue(label, 'none').text : negativeValue(v, {label, shown: shownIn(v, field)}).text;
+  const mustBeAtLeastHz = (field: NumberField, min: number) => (v: number | null): string =>
+    v === null ? requiredValue(field.label, 'none').text
+      : `${field.label} is ${shownIn(v, field)}. It must be at least ${min} Hz. Change it to ${min} Hz or more.`;
   const loss = (field: SweepSettingName, read: (P: SweepParams) => number | undefined, boxes: readonly BoxType[], label: string): SweepSettingRule => ({
-    field, boxes, read: P => given(read(P)), required: false, usable: positive,
-    text: `${label} must be greater than zero: a zero or negative Q makes a zero or infinite resistance inside the box.`,
+    field, boxes, read: P => given(read(P)), required: false, usable: positive, text: mustBeAbove(label),
   });
-  const tuning = (field: SweepSettingName, read: (P: SweepParams) => number | undefined, boxes: readonly BoxType[], label: string): SweepSettingRule => ({
-    field, boxes, read: P => given(read(P)), required: false, usable: positive,
-    text: `${label} must be greater than zero: a port tuned to 0 Hz or below has no finite length, so the box has no response.`,
+  const tuning = (field: SweepSettingName, read: (P: SweepParams) => number | undefined, boxes: readonly BoxType[], label: string, box: NumberField): SweepSettingRule => ({
+    field, boxes, read: P => given(read(P)), required: false, usable: positive, text: mustBeAbove(label, box),
   });
   return [
     {field: 'rho', boxes: ALL, read: P => P.air.rho(), required: false, usable: positive,
-      text: 'Air density must be greater than zero: air with no density carries no sound.'},
+      text: mustBeAbove(NumberField.ADV_AIRDENSITY_KG_PER_M3.label, NumberField.ADV_AIRDENSITY_KG_PER_M3)},
     {field: 'c', boxes: ALL, read: P => P.air.c(), required: false, usable: positive,
-      text: 'Sound velocity must be greater than zero: the box compliance Vb/(ρc²) is infinite without it.'},
+      text: mustBeAbove(NumberField.ADV_SOUNDVELOCITY_M_PER_S.label, NumberField.ADV_SOUNDVELOCITY_M_PER_S)},
     {field: 'eg', boxes: ALL, read: P => P.eg, required: false, usable: positive,
-      text: 'Drive voltage must be greater than zero: the driver is not driven.'},
+      text: mustBeAbove('Drive voltage', NumberField.SIGNAL_DRIVEV_V)},
     {field: 'nDrivers', boxes: ALL, read: P => given(P.nDrivers), required: false, usable: atLeast(1),
-      text: `${NumberField.DRIVER_NDRIVERS.label} must be at least 1.`},
+      text: mustBeAtLeastCount(NumberField.DRIVER_NDRIVERS.label, 1)},
     {field: 'Rs', boxes: ALL, read: P => given(P.Rs), required: false, usable: atLeast(0),
-      text: `${NumberField.SIGNAL_RS_OHM.label} must not be negative: a negative resistance is not a wire.`},
+      text: mustNotBeNegative(NumberField.SIGNAL_RS_OHM.label, NumberField.SIGNAL_RS_OHM)},
     {field: 'fmin', boxes: ALL, read: P => given(P.fmin), required: false, usable: atLeast(fGrid),
-      text: `${NumberField.PLOT_FMIN_HZ.label} must be at least ${fGrid} Hz.`},
+      text: mustBeAtLeastHz(NumberField.PLOT_FMIN_HZ, fGrid)},
     {field: 'fmax', boxes: ALL, read: P => given(P.fmax), required: false, usable: atLeast(fGrid),
-      text: `${NumberField.PLOT_FMAX_HZ.label} must be at least ${fGrid} Hz.`},
+      text: mustBeAtLeastHz(NumberField.PLOT_FMAX_HZ, fGrid)},
     {field: 'prNum', boxes: PR, read: P => given(P.prNum), required: false, usable: atLeast(1),
-      text: `${NumberField.PR_NUM.label} must be at least 1.`},
+      text: mustBeAtLeastCount(NumberField.PR_NUM.label, 1)},
     {field: 'prMadd', boxes: PR, read: P => given(P.prMadd), required: false, usable: atLeast(0),
-      text: `${NumberField.PR_MADD_G.label} must not be negative: a negative mass makes the radiator's mass negative.`},
-    tuning('Fb', P => P.Fb, ['vented'], 'Vent tuning (Fb)'),
-    tuning('Ff', P => P.Ff, TWO_CHAMBER, 'Front chamber tuning (Ffc)'),
-    tuning('Fr', P => P.Fr, VENTED_REAR, 'Rear chamber tuning (Frc)'),
+      text: mustNotBeNegative(NumberField.PR_MADD_G.label, NumberField.PR_MADD_G)},
+    tuning('Fb', P => P.Fb, ['vented'], NumberField.BOX_FB_HZ.label, NumberField.BOX_FB_HZ),
+    tuning('Ff', P => P.Ff, TWO_CHAMBER, NumberField.BOX_FFC_HZ.label, NumberField.BOX_FFC_HZ),
+    tuning('Fr', P => P.Fr, VENTED_REAR, NumberField.BOX_FRC_HZ.label, NumberField.BOX_FRC_HZ),
     loss('Qlr', P => P.Qlr, TWO_CHAMBER, 'Leakage Ql (rear chamber)'),
     loss('Qar', P => P.Qar, TWO_CHAMBER, 'Absorption Qa (rear chamber)'),
     loss('Qpr', P => P.Qpr, VENTED_REAR, 'Port Qp (rear chamber)'),
@@ -188,8 +181,8 @@ export function sweepSettingRules(): readonly SweepSettingRule[] {
     loss('Qpf', P => P.Qpf, TWO_CHAMBER, 'Port Qp (front chamber)'),
     // ABC's intra port has no tuning to solve its mass from: Mai = ρ·LeffIntra/SpIntra (`AbcBox`).
     {field: 'SpIntra', boxes: ['abc'], read: P => given(P.SpIntra), required: true, usable: positive,
-      text: 'Intra port cross area must be greater than zero: its mass ρ·Leff/Sp is infinite. Enter its diameter, or its slot width and height.'},
+      text: mustBeAbove('Intra port cross area')},
     {field: 'LeffIntra', boxes: ['abc'], read: P => given(P.LeffIntra), required: true, usable: positive,
-      text: 'Intra port length must be stated: the intra port has no mass ρ·Leff/Sp to sweep with. Enter its length.'},
+      text: mustBeAbove('Intra port length')},
   ];
 }

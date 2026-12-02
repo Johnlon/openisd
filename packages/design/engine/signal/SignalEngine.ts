@@ -9,7 +9,7 @@
  */
 
 import {DEFAULT_DRIVE_VOLTAGE_V} from '../../fields/defaults.js';
-import {invalidValue, missingDependencies, outsideNormalBand} from '../consistency.js';
+import {invalidValue, missingInputs, outsideNormalBand} from '../consistency.js';
 import type {CalculationIssue, DqIssue} from '../consistency.js';
 import {NumberField} from '../../fields/field.js';
 import type {SignalSolverParams} from '../solverTypes.js';
@@ -126,7 +126,7 @@ export class SignalEngineImpl implements SignalEngine {
       }
     }
     if (!p.power_W.entered) p.power_W.setNotAvailable();
-    return [missingDependencies('power_W',
+    return [missingInputs('power_W',
       [{ formula: POWER_FORMULA, required: POWER_INPUTS, missing: usable(Re_ohm) ? ['voltage_V'] : ['Re_ohm'] }])];
   }
 }

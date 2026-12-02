@@ -92,7 +92,7 @@ describe('GraphPanel-hooks', () => {
       const problem = project.problems().find(item => item.kind === 'negative-port-length');
       expect(problem?.text).toMatch(/negative port length/i);
       expect(problem?.destinations).toContainEqual({area: 'enclosure', field: 'Vent.length_m'});
-      expect(api.warnings.value[0]?.message).toMatch(/negative port length/i);
+      expect(api.warnings.value[0]?.message).toMatch(/^Vent length is -\d+(\.\d+)? cm\. The dashed curve is for the port length that gives [\d.]+ Hz\. Change it to 0 or more\.$/);
       expect(api.blocked.value).toBe(false);
       expect(api.viewPlot.value?.series.some(series =>
         !series.reference && !series.phantom && series.ys.some(Number.isFinite))).toBe(true);

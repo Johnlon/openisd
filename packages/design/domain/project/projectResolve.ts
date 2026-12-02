@@ -1,4 +1,5 @@
 import type { Engine } from '../../engine/index.js';
+import {NumberField} from '../../fields/field.js';
 import {boxLossInput} from '../box/boxLossInput.js';
 import type { DqIssue, PrIssue, PrSpecIssue, SealedAlignmentIssue, VentIssue } from '../../engine/index.js';
 import { focus, inputOf } from '../cell.js';
@@ -115,6 +116,7 @@ export function resolveProject(ctx: ProjectResolveContext): ProjectIssues {
             area_m2: inputOf(() => box.vented.vent.area_m2.value),
             count: inputOf(() => workingVentCount(box.vented.vent.count.value)),
             endCorrection_m: inputOf(() => box.vented.vent.endCorrection_m.value),
+            tuningField: NumberField.BOX_FB_HZ,
         }, air);
         // The designed tuning is WinISD's own answer and is not changed — it is marked. Read
         // live off `#issues.ventTuningExtra`, appended to `#issues.vent`'s own mark, never over
@@ -131,19 +133,21 @@ export function resolveProject(ctx: ProjectResolveContext): ProjectIssues {
             area_m2: inputOf(() => box.bandpass4.vents.front.area_m2.value),
             count: inputOf(() => workingVentCount(box.bandpass4.vents.front.count.value)),
             endCorrection_m: inputOf(() => box.bandpass4.vents.front.endCorrection_m.value),
+            tuningField: NumberField.BOX_FFC_HZ,
         }, air)};
     case 'bandpass6':
     case 'abc': {
         const {chambers, vents} = boxType === 'abc' ? box.abc : box.bandpass6;
-        const solvePort = (chamber: typeof chambers.front, port: typeof vents.front): readonly VentIssue[] => engine.vent.solve({
+        const solvePort = (chamber: typeof chambers.front, port: typeof vents.front, tuningField: NumberField): readonly VentIssue[] => engine.vent.solve({
             tuning_goal_hz: chamber.tuning_goal_hz,
             length_m: port.length_m,
             Vb_m3: inputOf(() => chamber.volume_m3.value),
             area_m2: inputOf(() => port.area_m2.value),
             count: inputOf(() => workingVentCount(port.count.value)),
             endCorrection_m: inputOf(() => port.endCorrection_m.value),
+            tuningField,
         }, air);
-        return {...NONE, rearVent: solvePort(chambers.rear, vents.rear), vent: solvePort(chambers.front, vents.front)};
+        return {...NONE, rearVent: solvePort(chambers.rear, vents.rear, NumberField.BOX_FRC_HZ), vent: solvePort(chambers.front, vents.front, NumberField.BOX_FFC_HZ)};
     }
     case 'box-passive-radiator': {
         const p = box.passiveRadiator;
@@ -162,6 +166,7 @@ export function resolveProject(ctx: ProjectResolveContext): ProjectIssues {
             prSd_m2: inputOf(() => p.chartMechanics().Sd_m2),
             prCms_m_per_N: inputOf(() => p.chartMechanics().Cms_m_per_N),
             prNum: inputOf(() => p.count.value),
+            tuningField: NumberField.PR_FP_HZ,
         }, air);
         return {...NONE, pr, radiator};
     }

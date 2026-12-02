@@ -36,7 +36,7 @@ import {arrayPowerHandling, DEFAULT_DRIVER_WIRING, combinedOfN, driverDrive, one
 import type {BoxType, DriverError, EnclosureParams, MaxCurvesResult, SweepParams, SweepPeaks, SweepResult, WinisdFilterErrors} from '../types.js';
 import type {DriverValues, SweepDriver} from '../solverTypes.js';
 import type {BoxParamsIssue, BoxParamsQuantityName, BoxParamsSolveResult, SweepSettingIssue, SweepSettingsSolveResult} from '../params.js';
-import {requiredParamsFor, sweepSettingRules} from '../params.js';
+import {requiredParamSentence, requiredParamsFor, sweepSettingRules} from '../params.js';
 import type {CalculationIssue, SolveRoute} from '../consistency.js';
 import type {SignalIssue} from '../signal/SignalEngine.js';
 import {DEFAULT_SWEEP_POINTS} from '../../fields/defaults.js';
@@ -488,10 +488,10 @@ export class SimulationEngineImpl implements SimulationEngine {
       // value that is itself already the poison this guard exists to stop.
       if (typeof v === 'number' && Number.isFinite(v) && v > 0) continue;
       const route: SolveRoute<BoxParamsQuantityName> = {
-        formula: `${p.label} must be greater than zero — ${p.consequence}.`,
+        formula: requiredParamSentence(p, v),
         required: [p.field], missing: [p.field],
       };
-      issues.push(missingDependencies(p.field, [route]));
+      issues.push({...missingDependencies(p.field, [route]), text: route.formula});
     }
     return { values: issues.length === 0 ? P : null, issues };
   }
@@ -505,7 +505,7 @@ export class SimulationEngineImpl implements SimulationEngine {
       if (!rule.boxes.includes(box)) continue;
       const v = rule.read(P);
       if (v === null ? !rule.required : rule.usable(v)) continue;
-      issues.push({kind: 'result-refused', target: rule.field, fields: [rule.field], text: rule.text});
+      issues.push({kind: 'result-refused', target: rule.field, fields: [rule.field], text: rule.text(v)});
     }
     return {values: issues.length === 0 ? P : null, issues};
   }

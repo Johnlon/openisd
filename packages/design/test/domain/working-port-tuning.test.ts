@@ -94,7 +94,7 @@ describe('invalid tuned port lengths', () => {
     const {values, issues} = project.sweep(DEFAULT_GRID);
     expect(values).not.toBeNull();
     const warning = issues.find(issue => issue.kind === 'approximate-charts' && issue.target === target);
-    expect(warning?.text).toMatch(/negative port length/i);
+    expect(warning?.text).toMatch(/^Vent length is -1 cm\. The dashed curve is for the port length that gives [\d.]+ Hz\. Change it to 0 or more\.$/);
   });
 
   it.each([

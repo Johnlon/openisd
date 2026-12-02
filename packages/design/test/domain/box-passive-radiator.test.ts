@@ -256,7 +256,7 @@ describe('the passive radiator a box holds', () => {
     } else {
       expect(Number.isFinite(answer.value)).toBe(true);
       expect(mechanics.refusal).toBeNull();
-      expect(mechanics.warning).toContain('must be greater than zero');
+      expect(mechanics.warning).toMatch(/^Passive radiator Cms is 0 mm\/N\. The dashed curve is for the radiator's other figures\. Change it to a number above 0\.$/);
     }
   });
 

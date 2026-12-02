@@ -9,7 +9,7 @@ import type {
   TargetUnreachableIssue, WiringInferredIssue, WiringNotStatedIssue, MultiCoilWithoutNumVCIssue,
 } from '../consistency.js';
 import {
-  approximateCharts, inconsistentInputs, issueFormula, missingDependencies, nonNegativeValueIssue, outOfRange,
+  approximateCharts, inconsistentInputs, issueFormula, missingDependencies, missingInputs, nonNegativeValueIssue, outOfRange,
   multiCoilWithoutNumVC, positiveValueIssue, requiredPositiveIssue, resultRefused, targetUnreachable, wiringInferred, wiringNotStated,
 } from '../consistency.js';
 import type {Wiring} from '../types.js';
@@ -28,6 +28,8 @@ export interface IssueEngine {
   resultRefused<Q extends string>(target: Q, text: string): CalculationIssue<Q>;
   /** A target no route can reach yet, naming every blocked route and what it still needs. */
   missingDependencies<Q extends string>(target: Q, routes: readonly SolveRoute<Q>[]): CalculationIssue<Q>;
+  /** `missingDependencies` read as one plain sentence: what cannot be calculated and what to enter, with no formula. */
+  missingInputs<Q extends string>(target: Q, routes: readonly SolveRoute<Q>[]): CalculationIssue<Q>;
   /** Stated values that contradict the formula relating them — every field in the group is marked. */
   inconsistentInputs<Q extends string>(
     target: Q, fields: readonly Q[], formula: string, expected: number, actual: number, relative: number,
@@ -72,6 +74,7 @@ export class IssueEngineImpl implements IssueEngine {
   readonly approximateCharts = approximateCharts;
   readonly resultRefused = resultRefused;
   readonly missingDependencies = missingDependencies;
+  readonly missingInputs = missingInputs;
   readonly inconsistentInputs = inconsistentInputs;
   readonly outOfRange = outOfRange;
   readonly targetUnreachable = targetUnreachable;

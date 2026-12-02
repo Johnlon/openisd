@@ -139,7 +139,7 @@ describe('the driver count, series resistance, box tunings, port lengths, losses
     const legal = opened(owprWith('sealed', r => ({...r, driverEmbedding: {...r.driverEmbedding, nDrivers: 1, Rs_ohm: -2}}))).project;
     expectCharts(legal);
     expect(legal.sweep(DEFAULT_GRID).issues.map(i => [i.kind, i.text])).toEqual(expect.arrayContaining([
-      ['approximate-charts', 'Series resistance must not be negative. Charts are calculated using 0 Ω.'],
+      ['approximate-charts', 'Series resistance is -2 Ω. The dashed curve is for 0 Ω. Change it to 0 or more.'],
     ]));
   });
 
@@ -149,7 +149,7 @@ describe('the driver count, series resistance, box tunings, port lengths, losses
     expectCharts(rs);
     // The entry note for the out-of-range value is listed as well as the chart note.
     expect(rs.sweep(DEFAULT_GRID).issues.map(i => i.text)).toEqual([
-      'Series resistance must not be negative. Charts are calculated using 0 Ω.',
+      'Series resistance is -2 Ω. The dashed curve is for 0 Ω. Change it to 0 or more.',
       'Series resistance is -2 Ω. Series resistance is below its minimum — enter a value between 0.00 and 1000.00 Ω.',
     ]);
     const n = opened(owprWith('sealed', r => ({...r, driverEmbedding: {...r.driverEmbedding, nDrivers: 0}}))).project;

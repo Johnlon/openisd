@@ -3,6 +3,7 @@ import type {MaxCurvesResult, SweepResult, Wiring} from './types.js';
 import type {VentedPlausibilityIssue} from './plausibility.js';
 import type {NonFiniteResultIssue} from '../calculatedResult.js';
 import {disagreementText, relativeGap} from '../fields/disagreementText.js';
+import {NumberField} from '../fields/field.js';
 
 /** One route to a derivable quantity: the formula, everything it needs, and whatever of that
  *  is still absent. `missing` is empty exactly when the route is usable. */
@@ -188,6 +189,16 @@ export function missingDependencies<Q extends string>(
   };
 }
 
+/** A target that cannot be calculated because inputs it is worked out from are blank or not above 0: one plain
+ *  sentence naming the target and what to enter, never the formula. The routes are kept for what names the fields. */
+export function missingInputs<Q extends string>(target: Q, routes: readonly SolveRoute<Q>[]): CalculationIssue<Q> {
+  const issue = missingDependencies(target, routes);
+  const named = plainNames(target);
+  const names = [...new Set(routes.flatMap(r => r.missing))].map(plainNames);
+  const list = names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+  return {...issue, text: `${named.charAt(0).toUpperCase()}${named.slice(1)} can't be calculated yet. Enter ${list}.`};
+}
+
 /** Stated values that contradict the formula relating them — every field in the group is marked.
  *  The sentence states the real gap between the stated and implied values; `relative` is only
  *  the part of it left after rounding uncertainty and tolerance, which decided whether to warn. */
@@ -337,10 +348,11 @@ export function isPositiveGeometry(value: number | null): value is number {
 
 /** The tuning goal's own floor, the one check the vent and passive-radiator solves share: a goal of
  *  0 Hz or below is refused on the goal alone. `null` is the goal passing (or blank). */
-export function tuningGoalIssue(tuning: number | null): CalculationIssue<'tuning_goal_hz'> | null {
-  return tuning !== null && tuning <= 0
-    ? inconsistentInputs('tuning_goal_hz', ['tuning_goal_hz'], 'Tuning frequency must be greater than zero', 0, tuning, 1)
-    : null;
+export function tuningGoalIssue(tuning: number | null, field: NumberField = NumberField.BOX_FB_HZ): CalculationIssue<'tuning_goal_hz'> | null {
+  if (tuning === null || tuning > 0) return null;
+  const issue = inconsistentInputs('tuning_goal_hz', ['tuning_goal_hz'], 'Tuning frequency must be greater than zero', 0, tuning, 1);
+  const shown = `${field.toDisplay(tuning)} ${field.unitLabel()}`.trim();
+  return {...issue, text: invalidValue(tuning, {label: field.label, shown}).text};
 }
 
 /** The positive floor for a value that may also be blank: blank is `requiredValue(label)`. */

@@ -11,8 +11,7 @@ const LOSS_FIELDS = Object.freeze({
 
 /** The working loss and the warning that explains it on the field and on charts. */
 export function boxLossInput(issues: Engine['issues'], key: keyof typeof LOSS_FIELDS, stated: number): {value: number; dq: readonly DqIssue[]} {
-    const issue = issues.positiveValueIssue(stated);
-    if (issue === null) return {value: stated, dq: []};
     const value = WINISD_BOX_LOSSES[key];
-    return {value, dq: [{...issue, text: `${LOSS_FIELDS[key].label} must be greater than zero. Charts are calculated using ${value}.`}]};
+    const issue = issues.positiveValueIssue(stated, {label: LOSS_FIELDS[key].label, shown: String(stated), standIn: `The dashed curve is for ${value}.`});
+    return issue === null ? {value: stated, dq: []} : {value, dq: [issue]};
 }

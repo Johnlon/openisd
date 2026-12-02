@@ -12,7 +12,8 @@ import type {DriverWorkingSet} from '../solvers/driverQuantities.js';
 import type {PrParams} from '../types.js';
 import {combinedOfN} from '../array/driverWiring.js';
 import type {PrSolverParams, SolverField} from '../solverTypes.js';
-import {approximateCharts, isPositiveGeometry, missingDependencies, resultRefused, targetUnreachable, tuningGoalIssue} from '../consistency.js';
+import {NumberField} from '../../fields/field.js';
+import {approximateCharts, isPositiveGeometry, missingDependencies, missingInputs, resultRefused, targetUnreachable, tuningGoalIssue} from '../consistency.js';
 import type {CalculationIssue, TargetUnreachableIssue} from '../consistency.js';
 import {nonFiniteResult} from '../../calculatedResult.js';
 import {decimal, plainNames} from '../issueText.js';
@@ -99,7 +100,7 @@ export interface PrEngine {
    *  entered value is never overwritten; an underivable member becomes `not-available`. With `air`
    *  not available, a value that needs it stays `not-available` and its issue names `c_m_per_s`
    *  and `roo_kg_per_m3`. */
-  solve(params: PrSolverParams & {readonly approximateMechanics?: boolean}, air: Air): PrIssue[];
+  solve(params: PrSolverParams & {readonly approximateMechanics?: boolean; readonly tuningField?: NumberField}, air: Air): PrIssue[];
   /** The formulas `solveSpec` works a radiator's figures out by: one per route among its own figures, with its text and
    *  inputs, in the order it tries them. The radiator editor's formula panel shows these (T902). */
   routeFormulas(): RouteFormulas;
@@ -295,7 +296,7 @@ export class PrEngineImpl implements PrEngine {
     };
   }
 
-  solve(params: PrSolverParams & {readonly approximateMechanics?: boolean}, air: Air): PrIssue[] {
+  solve(params: PrSolverParams & {readonly approximateMechanics?: boolean; readonly tuningField?: NumberField}, air: Air): PrIssue[] {
     // A stated added mass below 0 is kept as stated; the calculation uses 0 g.
     const usable = (mass: number | null): number | null => mass !== null && !(mass >= 0) ? 0 : mass;
     const addedMass = usable(params.addedMass_kg.value);
@@ -318,7 +319,7 @@ export class PrEngineImpl implements PrEngine {
       }
     };
 
-    const goalIssue = tuningGoalIssue(tuning);
+    const goalIssue = tuningGoalIssue(tuning, params.tuningField ?? NumberField.PR_FP_HZ);
     if (goalIssue !== null) issues.push(goalIssue);
 
     // The geometry needs Vb, Mmd, Sd and Cms all above 0 (T930): a zero Sd or Cms is not geometry,
@@ -335,7 +336,7 @@ export class PrEngineImpl implements PrEngine {
         // Either the geometry is incomplete, and every way it can be — Vb null/≤0, or prMmd/prSd/
         // prCms null — is also a way PR_GEOMETRY's own >0 filter counts that same field, or the
         // air is not available.
-        issues.push(missingDependencies('tuning_goal_hz',
+        issues.push(missingInputs('tuning_goal_hz',
           [{ formula: 'tuning_goal_hz from addedMass_kg + Vb_m3 + prMmd_kg + prSd_m2 + prCms_m_per_N',
             required: ['addedMass_kg', ...PR_GEOMETRY], missing: missingGeometry }]));
       }
@@ -361,7 +362,7 @@ export class PrEngineImpl implements PrEngine {
         // zero already has its own note (`goalIssue`), and one that is not a number is named here.
         const missing: (keyof PrSolverParams)[] = missingGeometry.length > 0 || goalIssue !== null ? missingGeometry : ['tuning_goal_hz'];
         if (missing.length > 0) {
-          issues.push(missingDependencies('addedMass_kg',
+          issues.push(missingInputs('addedMass_kg',
             [{ formula: 'addedMass_kg from tuning_goal_hz + Vb_m3 + prMmd_kg + prSd_m2 + prCms_m_per_N',
               required: ['tuning_goal_hz', ...PR_GEOMETRY], missing }]));
         }

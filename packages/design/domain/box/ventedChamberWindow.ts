@@ -1,4 +1,5 @@
 import type {IssueEngine} from '../../engine/index.js';
+import {shownVolume} from './shownVolume.js';
 import { focus } from '../cell.js';
 import type { Clearable, Entered, Precise, Readable, SimpleField, Writable } from '../cell.js';
 import type { TuningField } from './box.js';
@@ -24,7 +25,7 @@ export class VentedChamberWindow {
         /** What a cleared volume settles to — the chamber's starting volume. */
         startVolume: () => number,
     ) {
-        this.volume_m3 = volumeField(lens, startVolume, (v) => issues.requiredPositiveIssue(volumeLabel, v));
+        this.volume_m3 = volumeField(lens, startVolume, (v) => issues.requiredPositiveIssue(volumeLabel, v, 'none', shownVolume(v)));
         this.tuning_goal_hz = tuning;
         this.losses = new VentedLossesWindow(focus(lens, 'losses'));
     }

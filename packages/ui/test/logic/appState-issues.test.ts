@@ -78,7 +78,7 @@ describe('the store unions every hardening layer into one issue list', () => {
 
     const vb = appState.allIssues.value.find(e => e.field === 'Vb' && e.level === 'error');
     assert.ok(vb, `appState.allIssues must carry the Vb error; got: ${appState.allIssues.value.map(e => e.field).join(', ')}`);
-    assert.match(vb.message, /greater than zero/, 'the message must state the requirement');
+    assert.match(vb.message, /^Box volume is 0 L\. It must be greater than 0\. Change it to a number above 0\.$/, 'the message must state the requirement');
     assert.equal(
       appState.allIssues.value.some(e => e.field === 'sweep' && e.level === 'error'),
       false,
@@ -224,7 +224,7 @@ it('an unsized vent port surfaces a tuning_goal_hz/length_m error through appSta
     const vent = appState.allIssues.value.find(e => e.field === 'tuning_goal_hz' || e.field === 'length_m');
     assert.ok(vent, `the unsized vent must surface through appState.allIssues; got: ${appState.allIssues.value.map(e => e.field).join(', ')}`);
     assert.equal(vent.level, 'error');
-    assert.match(vent.message, /cannot be calculated yet/);
+    assert.match(vent.message, /can't be calculated yet\. Enter /);
     assert.equal(appState.allIssues.value.some(e => e.field === 'sweep' && e.level === 'error'), false,
       'the generic downstream no-values consequence must not be the one reporting the cause');
 
