@@ -271,8 +271,12 @@ async function emptyDriverLibrary(page: Page, starred: number): Promise<void> {
     if (/active/.test(await filter.getAttribute('class') ?? '')) await filter.click();
   }
   const rows = library.locator('.my-ditem');
-  for (let guard = 0; guard < 500 && await rows.count() > 0; guard++) {
+  for (let guard = 0; guard < 500; guard++) {
+    const before = await rows.count();
+    if (before === 0) break;
     await rows.first().locator('.my-del').click();
+    // Wait for the removal to show before the next click: on a busy machine a second click on the same row lands before the first has acted.
+    for (let wait = 0; wait < 30 && await rows.count() >= before; wait++) await page.waitForTimeout(100);
   }
   await dismissOverlays(page);
 }
