@@ -16,8 +16,10 @@ import WhatIfBoxField from '../../components/WhatIfBoxField.vue';
 import {provideCellScope} from '../../components/cellScope.js';
 import {useEscToClose} from '../../../logic/useEscToClose.js';
 import {useOriginalWhatIf} from '../../../hooks/OriginalWhatIf-hooks.js';
-const {appState, presentation: presentationState} = useApp();
+const {appState, appVersion, presentation: presentationState} = useApp();
 const {projectChanged} = appState;
+const props = defineProps<{updateStripBottom: number}>();
+const topClearance = computed(() => `${props.updateStripBottom + 16}px`);
 
 provideCellScope({ revision: projectChanged, written: () => {} });
 
@@ -84,6 +86,7 @@ const DERIVED: PanelField[] = [
 ];
 
 const ebpVal = whatIf.ebp;
+const version = computed(() => import.meta.env.MODE === 'test' ? '0.0.0' : appVersion.label.value);
 // Every way out ends the What-if: its values are discarded and the project is as it was.
 function close() { whatIf.close(); presentationState.editDriver = false; }
 async function reset(): Promise<void> {
@@ -95,7 +98,7 @@ useEscToClose(() => presentationState.editDriver, close);
 <template>
   <div class="what-if-panel" :class="{'what-if-panel-collapsed': collapsed}">
     <div class="what-if-titlebar">
-      <span>What-if</span>
+      <span class="what-if-title">What-if <small v-if="version" :title="version" data-testid="what-if-version">{{ version }}</small></span>
       <div class="what-if-title-actions">
         <button type="button" class="collapse-btn" :aria-expanded="!collapsed" :aria-label="collapsed ? 'Expand What-if panel' : 'Collapse What-if panel to reveal the chart'" :title="collapsed ? 'Expand the What-if controls' : 'Collapse the controls; What-if stays active'" @click="collapsed = !collapsed">{{ collapsed ? 'Expand' : 'Collapse' }}</button>
         <button type="button" class="close-btn" aria-label="Close What-if" title="Close. Your project will not be updated." @click="close">✕</button>
@@ -151,12 +154,14 @@ useEscToClose(() => presentationState.editDriver, close);
 .what-if-panel {
   /* Keep the active editor above transient flash notices so their dismiss button cannot cover a field. */
   position: fixed; right: 24px; bottom: 16px; z-index: 90;
-  width: max-content; max-width: calc(100vw - 32px); max-height: calc(100vh - 32px); overflow-y: auto;
+  width: max-content; max-width: calc(100vw - 32px); max-height: calc(100vh - 16px - v-bind(topClearance)); overflow-y: auto;
   background: #f7f7f7; border: 1px solid #888; border-radius: 8px;
   box-shadow: 0 6px 24px rgba(0,0,0,.35); padding: 10px 14px 14px; font-size: 13px;
 }
-.what-if-titlebar { display: flex; align-items: center; justify-content: space-between; font-weight: 600; margin-bottom: 6px; }
-.what-if-title-actions { display:flex; align-items:center; gap:8px; }
+.what-if-titlebar { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-weight: 600; margin-bottom: 6px; }
+.what-if-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.what-if-title small { margin-left: 4px; color: #555; font-weight: 400; }
+.what-if-title-actions { display:flex; flex-shrink:0; align-items:center; gap:8px; }
 .what-if-title-actions button { border:0; background:transparent; color:inherit; font:inherit; cursor:pointer; padding:2px 5px; }
 .what-if-title-actions .collapse-btn { color:#555; font-size:12px; font-weight:500; }
 .what-if-title-actions .close-btn { font-size:16px; line-height:1; }

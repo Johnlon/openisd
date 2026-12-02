@@ -29,28 +29,25 @@ const scenarios = [
 ] as const;
 
 for (const scenario of scenarios) {
-  test(`${scenario.name}: the radiator warning follows a changed Xmax`, async ({appPage: page}, testInfo) => {
+  test(`${scenario.name}: exceeding Xmax is reported in Project problems`, async ({appPage: page}) => {
     await scenario.open(page);
     const editor = page.getByRole('dialog', {name: "Edit Project's Passive Radiator"});
     await editor.getByRole('tab', {name: 'Parameters'}).click();
     await editor.locator('#pr-editor-xmax').fill('4');
     await editor.locator('#pr-editor-xmax').press('Tab');
     await editor.getByRole('button', {name: 'OK', exact: true}).click();
-    const warning = page.locator(scenario.warning);
-    await expect(warning).toContainText('exceeds Xmax');
-    await expect(warning).toContainText('10 W signal and current filters');
-    await expect(warning).toContainText('signal power');
+    await expect(page.locator(scenario.warning)).toHaveCount(0);
     const count = page.locator(scenario.count);
     await expect(count).toBeVisible();
     const countRow = page.locator('.ui-field', {has: count});
-    await expect(countRow.locator('.ui-field-dq-btn')).toBeVisible();
-    await warning.scrollIntoViewIfNeeded();
-    await testInfo.attach('radiator-warning', {body: await page.screenshot(), contentType: 'image/png'});
+    await expect(countRow.locator('.ui-field-dq-btn')).toHaveCount(0);
     await scenario.signal(page);
     await page.locator('button.problems-button:visible').click();
     const list = page.getByRole('dialog', {name: 'Project problems'});
     const problem = list.locator('li').filter({hasText: 'exceeds Xmax'}).first();
     await expect(problem).toBeVisible();
+    await expect(problem).toContainText('10 W signal and current filters');
+    await expect(problem).toContainText('signal power');
     await expect(problem).toHaveAttribute('data-severity', 'caution');
     await problem.getByRole('button', {name: 'Go to'}).click();
     await expect(count).toBeFocused();

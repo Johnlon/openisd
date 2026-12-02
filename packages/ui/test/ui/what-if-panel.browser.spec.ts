@@ -31,6 +31,26 @@ const whatIfField = (page: Page, label: string) =>
   page.locator('.what-if-panel .what-if-fld').filter({ has: page.locator('label', { hasText: new RegExp(`^${label}$`) }) });
 
 test.describe('What-if panel', () => {
+  test('a flash dismiss button cannot intercept the panel', async ({page}) => {
+    await page.setViewportSize({width: 850, height: 720});
+    await openWhatIf(page);
+    const dismiss = page.getByRole('button', {name: 'Dismiss message'});
+    await expect(page.locator('.flash-message')).toContainText('Project imported');
+    await expect(dismiss).toBeVisible();
+    const fs = whatIfField(page, 'Fs').locator('input');
+    const field = (await fs.boundingBox())!;
+    const x = field.x + field.width / 2;
+    const y = field.y + field.height / 2;
+    await dismiss.evaluate((button, target) => {
+      const flash = button.closest<HTMLElement>('.flash')!;
+      const notice = flash.getBoundingClientRect();
+      const {x, y, width, height} = button.getBoundingClientRect();
+      flash.style.left = `${notice.left + notice.width / 2 + target.x - x - width / 2}px`;
+      flash.style.top = `${notice.top + notice.height / 2 + target.y - y - height / 2}px`;
+    }, {x, y});
+    expect(await fs.evaluate((input, point) => document.elementFromPoint(point.x, point.y) === input, {x, y})).toBe(true);
+  });
+
   test('a typed negative port length replaces the What-if length and is reported', async ({page}, testInfo) => {
     await page.goto('/');
     await openAProject(page);
@@ -60,6 +80,11 @@ test.describe('What-if panel', () => {
     await expect(page.locator('.gmsg')).toHaveCount(0);
     await expect(footer).toHaveText('5 notes');
     expect(await focusedIsModified(page)).toBe(false);
+  });
+
+  test('the title shows the fixed test build version', async ({page}) => {
+    const panel = await openWhatIf(page);
+    await expect(panel.getByTestId('what-if-version')).toHaveText('0.0.0');
   });
 
   test.describe('on the sample project', () => {

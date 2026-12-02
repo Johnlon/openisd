@@ -51,7 +51,7 @@ import {injectFeedbackDialog} from '../../../hooks/FeedbackDialog-hooks.js';
 const {
   cloudAvailable, cloudDisplay, cloudDialogOpen, openCloudDialog, closeCloudDialog,
   handleCloudConnect, handleCloudSyncNow, handleCloudReconnect, handleCloudDismissReconnect,
-  updateOffered, reloadForUpdate, dismissUpdate,
+  updateOffered, reloadForUpdate, dismissUpdate, toolbarEl, updateStripEl, updateStripBottom,
   handleCloudDisconnect, handleCloudOpenConflict, handleViewConflicts,
   handleHintTurnOn, handleHintDismiss, CLOUD_SYNC_MENU_LABEL,
   toggleDropdown, openDd, infoMenuRoot, chartMenuRoot, openClick, closeDropdown, presentationState, isModified,
@@ -80,7 +80,7 @@ const {
   model, startEdit, showDriverDisagreements, showDriverInfo, startWhatIf, driverConsistencyReasons,
   ventPorts, END_CORRECTION_OPTIONS, VENT_COUNT_OPTIONS,
   prBrowseOpen, loadPREntry, loadBundledPassiveRadiatorEntry, prEditor, startEditPR, defineNewPREntry, prInfoOpen, prInfo, openPRInfo,
-  prResonanceMassDq, prFsMass_hz, prExcursion, prCountDq, problemsOpen, projectProblems, problemFilterId,
+  prResonanceMassDq, prFsMass_hz, prCountDq, problemsOpen, projectProblems, problemFilterId,
   advTemp, advHumidity, advPressure, advSoundVelocity, advAirDensity,
   envTempStored, envHumidityStored, envPressureStored, envTempDq, envHumidityDq, envPressureDq,
   envSoundVelocityStored, envAirDensityStored, envSoundVelocityDq, envAirDensityDq,
@@ -90,6 +90,7 @@ const {
   lossesOpen, openLossGroups, resetBoxLosses,
   onFile, fileInput,
 } = useOriginalShell();
+defineExpose({updateStripBottom});
 const winisdDifferences = injectWinisdDifferencesModal();
 const diagnostics = injectDiagnosticsModal();
 const announcements = useAnnouncementCenter();
@@ -103,7 +104,7 @@ const radiatorChartInputs = ChartInputs.RADIATOR;
 <template>
   <div class="original-root" :class="{ 'what-if-open': presentationState.editDriver }">
     <!-- ================= Toolbar ================= -->
-    <div class="toolbar">
+    <div ref="toolbarEl" class="toolbar">
       <div class="tb-icons">
         <button type="button" class="tb-btn" aria-label="Open project" title="Open project" @click="openClick">
           <ToolbarIcon name="open" />
@@ -222,7 +223,7 @@ const radiatorChartInputs = ChartInputs.RADIATOR;
     </div>
 
     <!-- Cloud sync strips / notices in flow directly under toolbar -->
-    <div v-if="updateOffered" class="cloud-conflict-notice update-strip" role="status" data-testid="update-strip">
+    <div v-if="updateOffered" ref="updateStripEl" class="cloud-conflict-notice update-strip" role="status" data-testid="update-strip">
       <span class="cloud-strip-label">{{ APP_UPDATE_TEXT.offer }}</span>
       <span class="cloud-strip-actions">
         <button type="button" class="cloud-strip-btn pri" data-testid="update-reload" @click="reloadForUpdate">{{ APP_UPDATE_TEXT.reload }}</button>
@@ -534,7 +535,6 @@ const radiatorChartInputs = ChartInputs.RADIATOR;
                 </div>
               </div>
             </div>
-            <p v-if="prExcursion" id="og-pr-excursion-advice" style="margin: 2px 0; font-size: 0.9em; white-space: normal;">{{ prExcursion.text }}</p>
           </div>
 
 
@@ -952,7 +952,7 @@ const radiatorChartInputs = ChartInputs.RADIATOR;
   border-bottom-color: var(--acc, #1868d1);
   color: color-mix(in srgb, var(--acc, #1868d1) 60%, black);
 }
-.update-strip { position: relative; z-index: 61; }
+.update-strip { position: relative; z-index: 91; }
 .cloud-hint {
   background: var(--panel2, #ececec);
   border-bottom-color: var(--line, #bbb);

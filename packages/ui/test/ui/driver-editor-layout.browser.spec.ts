@@ -387,8 +387,9 @@ test('the colour legend is one row above the buttons: file actions left, OK Rese
   await page.locator('.driver-id-row').getByRole('button', { name: 'Edit' }).click();
   const footer = page.locator('.de-footer');
   await expect(footer).toBeVisible();
-  const items = await Promise.all((await footer.locator('.de-legend-item').all()).map(i => i.boundingBox()));
-  await expect(footer.locator('.de-legend-item')).toHaveCount(3);
+  const legend = footer.locator('.de-legend-item');
+  await expect(legend).toHaveText(['Entered', 'Calculated', 'Not entered', 'Used by charts']);
+  const items = await Promise.all((await legend.all()).map(i => i.boundingBox()));
   for (const b of items) expect(b!.y).toBeCloseTo(items[0]!.y, 0);
   const box = async (name: string) => (await footer.getByRole('button', { name, exact: true }).boundingBox())!;
   const [exp, imp, ok, cancel] = [await box('Export'), await box('Import'), await box('OK'), await box('Cancel')];

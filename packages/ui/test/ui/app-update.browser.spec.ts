@@ -208,6 +208,13 @@ test.describe('original skin: a What-if is an experiment a reload does not keep'
     const fs = page.locator('.what-if-panel .what-if-fld').filter({has: page.locator('label', {hasText: /^Fs$/})}).locator('input').first();
     await fillAndBlur(fs, '77');
     await deliverWaitingBuild(page);
+    const strip = page.getByTestId('update-strip');
+    await expect(strip).toBeVisible();
+    await expect.poll(async () => {
+      const stripBox = (await strip.boundingBox())!;
+      const panelBox = (await page.locator('.what-if-panel').boundingBox())!;
+      return panelBox.y - (stripBox.y + stripBox.height);
+    }).toBeGreaterThanOrEqual(0);
     await page.getByTestId('update-reload').click();
     const ask = page.locator('.confirm-modal').filter({hasText: 'Discard changes?'});
     await expect(ask).toContainText('The values you are trying in What-if are only an experiment, so reloading loses them.');

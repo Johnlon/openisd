@@ -5,7 +5,6 @@
  * Enclosure tab do", asked by both shells.
  */
 import {useFocusedProject} from '../logic/focusedProjectContext.js';
-import {createPrExcursionAdvice} from './prExcursionAdvice.js';
 import {useFeatureUse} from './telemetryContext.js';
 import {useApp} from '../logic/app.js';
 import {appPassiveRadiatorFiles} from './passiveRadiatorEditor.js';
@@ -32,13 +31,12 @@ export function useMobileEnclosureTab() {
   const {boxTypeIsSimulatable, focusedProject, projectChanged} = useApp().appState;
   const project = useFocusedProject();
   const { engine, myPassiveRadiators, bundledPassiveRadiators, presentation } = useApp();
-  const {prExcursion, prCountDq} = createPrExcursionAdvice(project, projectChanged);
 
   const { selectedBox } = createSelectedBox({ focusedProject, projectChanged, isSimulatable: boxTypeIsSimulatable, featureUse: useFeatureUse() });
   const {
     activeVent, activeTuning, ventPorts, portPipeResonance_hz, fbUnreachable, fbUnreachableMsg, tuningField,
   } = createVentReadouts({ project, projectChanged, selectedBox, vent: engine.vent });
-  const { prResonanceMassDq, prFsMass_hz, prNaturalFh } =
+  const { prResonanceMassDq, prCountDq, prFsMass_hz, prNaturalFh } =
     createSealedReadouts({ project, selectedBox, projectChanged });
   const { prBrowseOpen, loadPREntry, loadBundledPassiveRadiatorEntry, prEditor, startEditPR, defineNewPREntry, prInfoOpen, prInfo, openPRInfo } =
     createPassiveRadiatorActions({ project, myPassiveRadiators, bundledPassiveRadiators, radiatorPicks: useRadiatorPicks(), engine,
@@ -84,8 +82,8 @@ export function useMobileEnclosureTab() {
     ventSections, tuningNoteShown,
     project, selectedBox,
     activeVent, activeTuning, ventPorts, portPipeResonance_hz, fbUnreachable, fbUnreachableMsg, tuningField,
-    prResonanceMassDq, prFsMass_hz, prNaturalFh,
-    prBrowseOpen, loadPREntry, loadBundledPassiveRadiatorEntry, prEditor, startEditPR, defineNewPREntry, prInfoOpen, prInfo, openPRInfo, prKeyFigures, prKeyFigureMarks, prTwoTimesRule, prExcursion, prCountDq,
+    prResonanceMassDq, prFsMass_hz, prNaturalFh, prCountDq,
+    prBrowseOpen, loadPREntry, loadBundledPassiveRadiatorEntry, prEditor, startEditPR, defineNewPREntry, prInfoOpen, prInfo, openPRInfo, prKeyFigures, prKeyFigureMarks, prTwoTimesRule,
     VENT_SHAPE_OPTIONS, END_CORRECTION_OPTIONS,
     FB_TARGET_TIP, VENT_GEOMETRY_TIP,
   };

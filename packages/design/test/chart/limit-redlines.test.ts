@@ -41,4 +41,11 @@ describe('chart limit lines', () => {
   ] as const)('the %s chart draws its "%s" line red', (chart, name) => {
     assert.equal(limitLine(chart, name)?.color, REDLINE);
   });
+
+  it.each([undefined, 0])('uses only the radiator curve for the axis when PR Xmax is %s', prXmax => {
+    const sw = {...SW, excPR: SW.fs.map((_, i) => i === SW.fs.length - 1 ? 2 : 1)};
+    const bundle = seriesFor(engine, 'PRExcursion', DRV, 'box-passive-radiator', {...P, prXmax}, sw, undefined);
+    assert.deepEqual(bundle.series.map(s => s.name), ['PR']);
+    assert.equal(bundle.ymax, 2.2);
+  });
 });

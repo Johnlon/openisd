@@ -65,6 +65,7 @@ const activeSkin = computed(() => presentationState.shownSkin());
 
 // On the desktop skin every field group's label column is as wide as its longest label (QO466.c12).
 const appRoot = ref<HTMLElement | null>(null);
+const originalShell = ref<InstanceType<typeof OriginalShell> | null>(null);
 let labelColumns: LabelColumns | null = null;
 watch([appRoot, activeSkin], ([root, skin]) => {
   labelColumns?.stop();
@@ -190,14 +191,14 @@ onUnmounted(() => {
          the manual override when set, else the live viewport. -->
     <FieldCatalogue v-if="fieldCatalogue" />
     <MobileShell v-else-if="activeSkin === 'mobile'" />
-    <OriginalShell v-else />
+    <OriginalShell v-else ref="originalShell" />
     <!-- Global overlays — each self-gates internally and is safe with no project open. -->
     <MobileNewProject v-if="presentationState.newProjectOpen && activeSkin === 'mobile'" @close="presentationState.newProjectOpen = false" />
     <OriginalNewProject v-else-if="presentationState.newProjectOpen" @close="presentationState.newProjectOpen = false" />
     <!-- Saved-driver editing owns a detached library draft and needs no project.
          Project-driver editing and What-if still require an open project. -->
     <DriverEditorModal v-if="presentationState.editDriverInfo && (projectOpen || selection.editSubject().kind === 'myDriver')" :skin="activeSkin === 'mobile' ? PHONE_DRIVER_EDITOR_SKIN : undefined" @close="presentationState.editDriverInfo = false" />
-    <OriginalWhatIf v-if="presentationState.editDriver && projectOpen" />
+    <OriginalWhatIf v-if="presentationState.editDriver && projectOpen" :update-strip-bottom="originalShell?.updateStripBottom ?? 0" />
     <!-- The wizard's step-1 driver picker sits ON TOP of the wizard modal (both z-index 100). -->
     <DriverBrowser :phone="activeSkin === 'mobile'" />
     <!-- The phone shows messages in its own strip above the tab bar (MobileShell). -->

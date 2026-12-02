@@ -50,6 +50,10 @@ export function createSealedReadouts({ project, selectedBox, projectChanged: cha
   const prTuningDq = computed(() => { void changed.value; const f = project.value.box.passiveRadiator?.tuning_goal_hz; return f ? dqOfCell(f) : EMPTY_DQ; });
   const prSystemTuningDq = computed(() => { void changed.value; const f = project.value.box.passiveRadiator?.systemTuning_hz; return f ? dqOfCell(f) : EMPTY_DQ; });
   const prResonanceMassDq = computed<FieldMarks>(() => { void changed.value; const f = project.value.box.passiveRadiator?.resonanceWithAddedMass_hz; return f ? marksOfCell(f) : {...EMPTY_DQ, warnings: []}; });
+  const prCountDq = computed(() => {
+    void changed.value;
+    return project.value.box.passiveRadiator.countDq;
+  });
   // box.sealed.resonance_hz / q_tc are the domain's own readouts under the selected loss mode:
   // engine.sealedResonance returns {Fsc, Qtc} together, fed the driver's SOLVED Vas and Qts as
   // sourceLoadedQts(Rs) loads it (winisd-parity-goldens.test.ts "Box.Fr" pins that feed) —
@@ -77,7 +81,7 @@ export function createSealedReadouts({ project, selectedBox, projectChanged: cha
     return rearResonance.value;
   });
 
-  return { rearResonance, rearQtc, boxResonance, prAddedMassDq, prTuningDq, prSystemTuningDq, prResonanceMassDq, prFsMass_hz, prNaturalFh };
+  return { rearResonance, rearQtc, boxResonance, prAddedMassDq, prTuningDq, prSystemTuningDq, prResonanceMassDq, prCountDq, prFsMass_hz, prNaturalFh };
 }
 
 // ---- Box-type-generic rear-chamber volume (unit-testable, real domain) --------

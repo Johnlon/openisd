@@ -1214,7 +1214,8 @@ export class NumberField extends Field {
   });
   static readonly VCD_M = new NumberField({
     value: "Vcd_m",
-    label: "Voice Coil Diameter",
+    label: "Vcd",
+    fullLabel: "Voice Coil Diameter",
     display: {kind: 'switchable', group: 'length', base: 'mm'},
     limits: {min: 0, max: 1},
     floor: "positive",

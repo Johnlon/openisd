@@ -299,12 +299,12 @@ const CURVE_BUILDERS: Record<ChartId, (c: CurveCtx) => CurveBuild> = {
   // WinISD draws the radiator's own excursion as its own chart, not inside 'Excursion'
   // (BUG_20260927_winisd-charts-missing.md).
   PRExcursion: ({ meta, P, sw }) => {
-    const xmp = NumberField.XMAX_M.toDisplay(P.prXmax || 0.01, 'mm');
-    const series: Series[] = [
-      { xs: sw.fs, ys: sw.excPR, color: meta.color, name: 'PR' },
-      { xs: sw.fs, ys: sw.fs.map(() => xmp), color: REDLINE, name: 'PR Xmax', dash: true, reference: true },
-    ];
-    const top = Math.max(xmp * 1.3, Math.max(...sw.excPR.slice(0, 30)) * 1.1);
+    const xmp = P.prXmax != null && P.prXmax > 0 ? NumberField.XMAX_M.toDisplay(P.prXmax, 'mm') : null;
+    const series: Series[] = [{ xs: sw.fs, ys: sw.excPR, color: meta.color, name: 'PR' }];
+    if (xmp != null) series.push({ xs: sw.fs, ys: sw.fs.map(() => xmp), color: REDLINE, name: 'PR Xmax', dash: true, reference: true });
+    const top = xmp == null
+      ? Math.max(0, ...sw.excPR) * 1.1
+      : Math.max(xmp * 1.3, Math.max(...sw.excPR.slice(0, 30)) * 1.1);
     return { series, ymin: 0, ymax: top };
   },
 
