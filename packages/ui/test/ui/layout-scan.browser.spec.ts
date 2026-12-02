@@ -4,12 +4,11 @@
  * through its own route helper, mobileSurfaceNavigation.ts) is opened at 374 x 705 width and measured with every
  * field layout rule: R2 (nothing cut, including the text inside a number box), R3 to R7, R10 (gap before the
  * buttons), R11 (cut value) and the label gap. A view that cannot be opened is a fault, unless the manifest says
- * it is opened by hand (route Manual). Every result is appended to ui-gallery/T742-phone-clip/scan-result.jsonl.
+ * it is opened by hand (route Manual). Every result is appended to test-results/layout-scan/scan-result.jsonl.
  * Desktop views: waits for T739's desktop opener (BUG_20261110_layout-gate-misses-screens).
  */
 import {appendFileSync, mkdirSync} from 'node:fs';
-import {join} from 'node:path';
-import {galleryRoot} from '../../../../scripts/ui-gallery/galleryRoot.mjs';
+import {fileURLToPath} from 'node:url';
 import {openAMobileProject, test, expect} from '../fixtures.js';
 import {forceMobileSkin} from '../fixtures/mobileSkin.js';
 import {measureFieldLayoutRules, measureLabelGaps} from '../fixtures/fieldLayoutAudit.js';
@@ -18,7 +17,8 @@ import {openMobileSurface} from '../fixtures/mobileSurfaceNavigation.js';
 import {PIXEL_9} from '../fixtures/phoneSizes.js';
 import {PhoneRowColumns} from '@openisd/design/fields';
 
-const RESULTS = join(galleryRoot(), 'T742-phone-clip');
+/** Inside the repo's ignored test-results folder, so a run leaves nothing outside the repo. */
+const RESULTS = fileURLToPath(new URL('../../../../test-results/layout-scan', import.meta.url));
 /** The first line of a failure, so a view that cannot be opened is one fault line. */
 function firstLine(error: unknown): string {
   return error instanceof Error ? error.message.split('\n')[0] : String(error);
