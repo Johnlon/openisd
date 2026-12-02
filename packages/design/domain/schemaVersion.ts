@@ -8,6 +8,7 @@
  * silent drop of what the older app cannot read.
  */
 import {withoutRetiredSpecKeys} from './retiredSpecKeys.js';
+import {withoutRetiredAdvancedKeys} from './retiredAdvancedKeys.js';
 import {withSlimModel} from './slimModel.js';
 import {withMultiCoilAsPublished} from './multiCoilAsPublished.js';
 import {withCoilWiringAsVCCon} from './coilWiringAsVCCon.js';
@@ -85,6 +86,9 @@ export function upgradeToCurrent(value: unknown, current: number = CURRENT_SCHEM
     }
     // A build before the slim model stamped 3 on records that still had the old fields (T668): the
     // slim model is applied again to the current version, which changes nothing in a slim record.
-    const settled = current === CURRENT_SCHEMA_VERSION ? recordOr(withSlimModel(upgraded), upgraded) : upgraded;
+    // Retired advanced settings go at every version: a file already stamped with the current version can
+    // still carry one, and dropping it needs no new version (an older app reads the file without it).
+    const slim = current === CURRENT_SCHEMA_VERSION ? recordOr(withSlimModel(upgraded), upgraded) : upgraded;
+    const settled = recordOr(withoutRetiredAdvancedKeys(slim), slim);
     return {value: {...settled, schemaVersion: current}};
 }

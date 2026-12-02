@@ -105,4 +105,7 @@ it('opens and draws identically with either saved value of the retired chart opt
   expect(disabled.sweep(grid).values).toEqual(drawn);
   expect(disabled.box.sealed.resonance_hz.value).toBe(enabled.box.sealed.resonance_hz.value);
   expect(disabled.box.sealed.q_tc.value).toBe(enabled.box.sealed.q_tc.value);
+  // The retired key is dropped on load, so a save no longer writes it.
+  expect(enabled.toOwprText()).not.toContain('winisdChartFromFsVasQms');
+  expect(disabled.toOwprText()).not.toContain('winisdChartFromFsVasQms');
 });
