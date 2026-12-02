@@ -167,10 +167,12 @@ export function createApplicationIO(deps: {
     // changes too), never both.
     const open = openProjects();
     const all: OpenISDProject[] = [];
+    let unreadable = 0;
     for (const stored of deps.projectRepo.listStoredProjects()) {
       const holder = open.find(p => deps.projectRepo.storedIdOf(p) === stored.id);
       const project = holder ?? deps.projectRepo.loadStoredProject(stored.id);
-      if (!Array.isArray(project)) all.push(project);
+      if (Array.isArray(project)) unreadable++;
+      else all.push(project);
     }
     for (const p of open) {
       if (deps.projectRepo.storedIdOf(p) === null && !all.includes(p)) all.push(p);
@@ -179,6 +181,10 @@ export function createApplicationIO(deps: {
     download(fileName, buildProjectsArchive(all), 'application/json');
     recordSave('archive', null);
     exportNotice.exported({kind: 'projects', count: all.length}, fileName);
+    // A saved project that will not read is not in the file: the count alone would hide that.
+    if (unreadable > 0) {
+      flash(`${unreadable} saved ${unreadable === 1 ? 'project' : 'projects'} could not be read and ${unreadable === 1 ? 'is' : 'are'} not in the exported file`);
+    }
   }
 
   /** A save the store refused: the project keeps its stored version and its unsaved changes,
