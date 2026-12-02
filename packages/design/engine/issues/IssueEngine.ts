@@ -10,7 +10,7 @@ import type {
 } from '../consistency.js';
 import {
   approximateCharts, inconsistentInputs, issueFormula, missingDependencies, nonNegativeValueIssue, outOfRange,
-  multiCoilWithoutNumVC, positiveValueIssue, requiredPositiveIssue, targetUnreachable, wiringInferred, wiringNotStated,
+  multiCoilWithoutNumVC, positiveValueIssue, requiredPositiveIssue, resultRefused, targetUnreachable, wiringInferred, wiringNotStated,
 } from '../consistency.js';
 import type {Wiring} from '../types.js';
 import type {VentedDesignQuantity, VentedPlausibilityIssue} from '../plausibility.js';
@@ -24,6 +24,8 @@ export interface IssueEngine {
   /** How far apart two values are, as the percentage text a sentence quotes (fraction of the larger). */
   percentApart(expected: number, actual: number): string;
   approximateCharts<Q extends string>(target: Q, fields: readonly Q[], text: string): Extract<CalculationIssue<Q>, {kind: 'approximate-charts'}>;
+  /** `target` cannot be worked out, for the reason `text` gives; nothing stands in for it. */
+  resultRefused<Q extends string>(target: Q, text: string): CalculationIssue<Q>;
   /** A target no route can reach yet, naming every blocked route and what it still needs. */
   missingDependencies<Q extends string>(target: Q, routes: readonly SolveRoute<Q>[]): CalculationIssue<Q>;
   /** Stated values that contradict the formula relating them — every field in the group is marked. */
@@ -68,6 +70,7 @@ export class IssueEngineImpl implements IssueEngine {
     return pct(relativeGap(expected, actual));
   }
   readonly approximateCharts = approximateCharts;
+  readonly resultRefused = resultRefused;
   readonly missingDependencies = missingDependencies;
   readonly inconsistentInputs = inconsistentInputs;
   readonly outOfRange = outOfRange;

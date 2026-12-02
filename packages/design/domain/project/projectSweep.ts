@@ -566,6 +566,9 @@ export function sweepPlanOf(source: ProjectSweepSource, P: FrequencyGrid): Sweep
     const box = engineBoxTypeOf(source);
     if (source.airIssues.length) return {kind: 'blocked', issues: source.airIssues};
     const air = source.air;
+    // Radiator figures of zero or less that the radiator's other figures cannot replace: the charts are not drawn.
+    const radiatorRefusal = box === 'box-passive-radiator' ? source.box.passiveRadiator.chartMechanics().refusal : null;
+    if (radiatorRefusal !== null) return {kind: 'blocked', issues: [source.engine.issues.resultRefused('prMmd_kg', radiatorRefusal)]};
     const boxIssues = boxSweepIssuesOf(source, box);
     if (boxIssues.length) return {kind: 'blocked', issues: boxIssues};
     // A blank or non-positive box volume, front volume, vent area, radiator or intra port: the

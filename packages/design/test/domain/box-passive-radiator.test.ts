@@ -244,10 +244,20 @@ describe('the passive radiator a box holds', () => {
     p.box.passiveRadiator.radiator.spec[field].set(0);
 
     const answer = p.box.passiveRadiator.addedMassForTuning_kg(15);
-    expect(Number.isFinite(answer.value)).toBe(true);
     expect(p.box.passiveRadiator.radiator.spec[field].value).toBe(0);
     expect(p.box.passiveRadiator.radiator.spec[field].dq).toContainEqual(expect.objectContaining({kind: 'invalid-value', value: 0}));
-    expect(p.box.passiveRadiator.chartMechanics().warning).toContain('must be greater than zero');
+    const mechanics = p.box.passiveRadiator.chartMechanics();
+    if (field === 'Sd_m2') {
+      // No other figure gives the area, and none is invented: nothing is calculated from it and the charts are refused.
+      expect(answer.value === null || Number.isFinite(answer.value)).toBe(true);
+      expect(mechanics.Sd_m2).toBeNull();
+      expect(mechanics.warning).toBeNull();
+      expect(mechanics.refusal).toBe("Can't draw: Passive radiator Sd is 0 or less. It must be more than 0. Change it to a number above 0.");
+    } else {
+      expect(Number.isFinite(answer.value)).toBe(true);
+      expect(mechanics.refusal).toBeNull();
+      expect(mechanics.warning).toContain('must be greater than zero');
+    }
   });
 
   // Regression for bugs/archive/BUG_20261003*.md

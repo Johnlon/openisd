@@ -35,8 +35,10 @@ export interface PassiveRadiatorBox {
 
     readonly radiator: OpenISDPassiveRadiatorEmbedded;
 
-    /** The radiator's Mms, Cms and Rms derived from Fs, Vas, Sd and Qms for charts and tuning readouts. */
-    chartMechanics(): RadiatorMechanics & {readonly Sd_m2: number | null; readonly warning: string | null};
+    /** The radiator's Mms, Cms and Rms derived from Fs, Vas, Sd and Qms for charts and tuning readouts. `warning`: a figure
+     *  was not above zero and the radiator's other figures were used. `refusal`: the other figures do not give a moving
+     *  mass, compliance and area, so the charts are not drawn; no figure is invented. */
+    chartMechanics(): RadiatorMechanics & {readonly Sd_m2: number | null; readonly warning: string | null; readonly refusal: string | null};
 
     /** WinISD's "Fp" — the tuning this box and this radiator ACTUALLY produce together, which is
      *  a different thing from the `tuning_goal_hz` field above: that is the target the user asked for,

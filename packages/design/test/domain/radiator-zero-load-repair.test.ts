@@ -1,7 +1,7 @@
 /**
  * A passive radiator a project file holds with Fs, Mms, Sd, Cms, Qms, Vas or Rms of 0 opens exactly as the file states it,
- * with the invalid-value warning on that figure and finite charts drawn from the other figures (reference values stand in
- * for a moving mass, compliance or area the others do not give, and the approximate-charts issue says so).
+ * with the invalid-value warning on that figure and finite charts drawn from the radiator's other figures. Where the other
+ * figures do not give a moving mass, compliance or area, nothing is invented: the charts are not drawn and say why.
  */
 import {describe, expect, it} from 'vitest';
 import {createEngine} from '@openisd/design/engine';
@@ -41,6 +41,16 @@ function opened(text: string): OpenedProject {
   return result;
 }
 
+/** The charts are not drawn, the reason names the radiator, and nothing is NaN or Infinity. */
+function expectRefused(project: OpenISDProject): void {
+  expect(projectFindings(project, DEFAULT_GRID)).toMatchObject({findings: [], refused: true});
+  const sweep = project.sweep(DEFAULT_GRID);
+  expect(sweep.values).toBeNull();
+  expect(sweep.issues).toHaveLength(1);
+  expect(sweep.issues[0]?.kind).toBe('result-refused');
+  expect(sweep.issues[0]?.text).toMatch(/^Can't draw: Passive radiator .+ (is|are) 0 or less\. It must be more than 0\. Change (it|them) to a number above 0\.$/);
+}
+
 describe('passive-radiator figures in project files', () => {
   for (const figure of ['Fs_hz', 'Mms_kg', 'Sd_m2', 'Cms_m_per_N', 'Qms', 'Vas_m3', 'Rms_kg_per_s'] as const) {
     it.each(['E', 'C'] as const)(`keeps ${figure} of zero as %s with a warning and finite charts`, state => {
@@ -55,8 +65,11 @@ describe('passive-radiator figures in project files', () => {
       expect(field.value).toBe(0);
       expect(field.entered).toBe(state === 'E');
       expect(field.dq).toContainEqual(expect.objectContaining({kind: 'invalid-value', value: 0}));
-      expect(projectFindings(project, DEFAULT_GRID)).toMatchObject({findings: [], refused: false});
-      expect(project.sweep(DEFAULT_GRID).issues).toContainEqual(expect.objectContaining({kind: 'approximate-charts'}));
+      if (figure === 'Sd_m2') expectRefused(project);
+      else {
+        expect(projectFindings(project, DEFAULT_GRID)).toMatchObject({findings: [], refused: false});
+        expect(project.sweep(DEFAULT_GRID).issues).toContainEqual(expect.objectContaining({kind: 'approximate-charts'}));
+      }
       expect(opened(project.toOwprText()).project.box.passiveRadiator.radiator.spec[figure].value).toBe(0);
     });
   }
@@ -78,7 +91,7 @@ describe('passive-radiator figures in project files', () => {
 });
 
 describe('passive-radiator figures in WinISD files', () => {
-  it('keeps Fs of 0 Hz and labels the reference moving mass on finite charts', () => {
+  it('keeps Fs of 0 Hz and does not draw charts from an invented moving mass', () => {
     const plain = wprText('passive radiator');
     const text = plain.replace(/(\[PassiveRadiator\][^\[]*?\nFs=)[^\r\n]*/, '$10');
     expect(text).not.toBe(plain);
@@ -87,21 +100,17 @@ describe('passive-radiator figures in WinISD files', () => {
     const spec = project.box.passiveRadiator.radiator.spec;
     expect(spec.Fs_hz.value).toBe(0);
     expect(spec.Fs_hz.dq).toContainEqual(expect.objectContaining({kind: 'invalid-value', value: 0}));
-    expect(projectFindings(project, DEFAULT_GRID)).toMatchObject({findings: [], refused: false});
-    expect(project.sweep(DEFAULT_GRID).issues.some(issue =>
-      issue.kind === 'approximate-charts' && issue.text.includes('50 g moving mass'))).toBe(true);
+    expectRefused(project);
   });
 
-  it('keeps a tuning that the reference radiator cannot reach and draws its zero-ballast response', () => {
+  it('keeps a stated tuning beside Fs of 0 Hz and does not draw charts from an invented radiator', () => {
     const text = wprText('passive radiator').replace(/(\[PassiveRadiator\][^\[]*?\nFs=)[^\r\n]*/, '$10')
       .replace(/^Me=.*$/m, '').replace(/^Fr=.*$/m, 'Fr=1000');
     const {value: project, errors} = new WinIsdProjectConverter(engine).winIsdProjectToOpenIsdProject(text);
     if (project === null) throw new Error(errors.map(e => e.message).join(', '));
     expect(project.box.passiveRadiator.radiator.spec.Fs_hz.value).toBe(0);
     expect(project.box.passiveRadiator.tuning_goal_hz.value).toBe(1000);
-    expect(projectFindings(project, DEFAULT_GRID)).toMatchObject({findings: [], refused: false});
-    expect(project.sweep(DEFAULT_GRID).issues.some(issue =>
-      issue.kind === 'approximate-charts' && issue.text.includes('0 g of added mass'))).toBe(true);
+    expectRefused(project);
   });
 
   for (const [key, field] of [['Sd', 'Sd_m2'], ['Vas', 'Vas_m3'], ['Qms', 'Qms']] as const) {
@@ -118,7 +127,8 @@ describe('passive-radiator figures in WinISD files', () => {
       for (const f of [pr.systemTuning_hz, pr.tuning_goal_hz, pr.addedMass_kg]) {
         expect(f.value === null || Number.isFinite(f.value), `${f.value}`).toBe(true);
       }
-      expect(projectFindings(value, DEFAULT_GRID)).toMatchObject({findings: [], refused: false});
+      if (key === 'Qms') expect(projectFindings(value, DEFAULT_GRID)).toMatchObject({findings: [], refused: false});
+      else expectRefused(value);
     });
   }
 });

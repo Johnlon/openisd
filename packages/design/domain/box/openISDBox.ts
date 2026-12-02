@@ -493,28 +493,20 @@ export class OpenISDBox implements Box {
                 if (invalid.length === 0) {
                     const mechanics = this.#engine.driver.winisdRadiatorMechanics(
                         {...stated, Fs_hz: spec.Fs_hz.value, Vas_m3: spec.Vas_m3.value, Sd_m2: spec.Sd_m2.value, Qms: spec.Qms.value}, ready);
-                    return {...mechanics, Sd_m2: spec.Sd_m2.value, warning: null};
+                    return {...mechanics, Sd_m2: spec.Sd_m2.value, warning: null, refusal: null};
                 }
-                // A figure not above zero is left out; the charts use the other figures, and the starting
-                // moving mass, compliance and area stand in for any the others do not give.
-                let figures = spec.solveUsable(this.#engine.pr, ready);
-                const reference = [
-                    ...(figures.Mms_kg === null ? [`${STARTING.radiatorMms_kg * 1000} g moving mass`] : []),
-                    ...(figures.Cms_m_per_N === null ? [`${STARTING.radiatorCms_m_per_N * 1000} mm/N compliance`] : []),
-                    ...(figures.Sd_m2 === null ? [`${STARTING.radiatorSd_m2 * 10000} cm² area`] : []),
-                ];
-                if (reference.length > 0) {
-                    figures = this.#engine.pr.solveSpec({
-                        ...figures,
-                        Mms_kg: figures.Mms_kg ?? STARTING.radiatorMms_kg,
-                        Cms_m_per_N: figures.Cms_m_per_N ?? STARTING.radiatorCms_m_per_N,
-                        Sd_m2: figures.Sd_m2 ?? STARTING.radiatorSd_m2,
-                    }, ready);
+                // A figure not above zero is left out and the charts use the radiator's other figures. Where those
+                // do not give a moving mass, a compliance and an area, nothing is invented: the charts are not drawn.
+                const figures = spec.solveUsable(this.#engine.pr, ready);
+                const named = invalid.join(' and ');
+                if (figures.Mms_kg === null || figures.Cms_m_per_N === null || figures.Sd_m2 === null) {
+                    const [is, it] = invalid.length === 1 ? ['is', 'it'] : ['are', 'them'];
+                    return {Mms_kg: figures.Mms_kg, Cms_m_per_N: figures.Cms_m_per_N, Rms_kg_per_s: null, Sd_m2: figures.Sd_m2, warning: null,
+                        refusal: `Can't draw: Passive radiator ${named} ${is} 0 or less. It must be more than 0. Change ${it} to a number above 0.`};
                 }
                 const {Mms_kg, Cms_m_per_N, Rms_kg_per_s} = this.#engine.driver.winisdRadiatorMechanics(figures, ready);
-                const basis = reference.length > 0 ? `the placeholder radiator's ${reference.join(' and ')}` : 'the other radiator figures';
-                return {Mms_kg, Cms_m_per_N, Rms_kg_per_s, Sd_m2: figures.Sd_m2,
-                    warning: `Passive radiator ${invalid.join(' and ')} must be greater than zero. Charts are calculated using ${basis}.`};
+                return {Mms_kg, Cms_m_per_N, Rms_kg_per_s, Sd_m2: figures.Sd_m2, refusal: null,
+                    warning: `Passive radiator ${named} must be greater than zero. Charts are calculated using the other radiator figures.`};
             },
             // OUTPUTS of the solved pair (S2-7d2): plain entry-backed slots the `solvePr` cascade
             // in `OpenISDProject#resolve()` writes as 'C' entries — never entered by a user, never
