@@ -16,7 +16,8 @@ import {createBackupRepo} from './backupRepo.js';
 import {createLayoutMigrator, type LayoutRules, type StoreData} from './layoutMigration.js';
 import {type BackupInfo, createStorageBackup, type StorageBackup} from './storageBackup.js';
 import {type LostKey, createStorageLog, type StorageLog} from './storageLog.js';
-import {OPENISD_PROJECTS_KEY, OPENISD_STORAGE_LAYOUT_KEY} from './storageKeys.js';
+import {binMarksAfterRewrite} from './projectBinMarks.js';
+import {OPENISD_PROJECT_BIN_KEY, OPENISD_PROJECTS_KEY, OPENISD_STORAGE_LAYOUT_KEY} from './storageKeys.js';
 import type {ProjectRewritten} from './storedTextCompaction.js';
 import {createStorageSnapshot, emptySnapshot, envelopeText, isStoreDataKey, readEnvelope} from './storageSnapshot.js';
 import {createStampedStore, stampStore} from './stampedStore.js';
@@ -133,7 +134,11 @@ export function createStoreOpening(
     const after = savedProjectTexts(migrated);
     for (const [id, before] of savedProjectTexts(data)) {
       const text = after.get(id);
-      if (text !== undefined && text !== before) deps.projectRewritten(id, before, text);
+      if (text === undefined || text === before) continue;
+      deps.projectRewritten(id, before, text);
+      // The migration is not an edit: a project in the Bin stays in the Bin.
+      const marks = binMarksAfterRewrite(raw.get(OPENISD_PROJECT_BIN_KEY), id, before, text);
+      if (marks !== null) raw.set(OPENISD_PROJECT_BIN_KEY, marks);
     }
     return openLive();
   }

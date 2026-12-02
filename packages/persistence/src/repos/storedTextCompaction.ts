@@ -6,7 +6,8 @@
 import {compactedStoredText} from '@openisd/design';
 import type {ListableStorage} from '../storage/keyValueStorage.js';
 import type {StorageBackup} from './storageBackup.js';
-import {OPENISD_OPEN_SESSIONS_KEY, OPENISD_PROJECTS_KEY, OPENISD_QUARANTINE_SESSION_KEY, OPENISD_STATE_KEY} from './storageKeys.js';
+import {binMarksAfterRewrite} from './projectBinMarks.js';
+import {OPENISD_OPEN_SESSIONS_KEY, OPENISD_PROJECT_BIN_KEY, OPENISD_PROJECTS_KEY, OPENISD_QUARANTINE_SESSION_KEY, OPENISD_STATE_KEY} from './storageKeys.js';
 
 export type CompactionOutcome =
   | {readonly kind: 'nothingToDo'}
@@ -78,7 +79,13 @@ export function createStoredTextCompaction(storage: ListableStorage, backup: Sto
       const done = backup.guard('startUpRewrite', () => {
         for (const rewrite of rewrites) {
           storage.set(rewrite.key, rewrite.after);
-          if (rewrite.key === OPENISD_PROJECTS_KEY) for (const entry of rewrite.entries) projectRewritten(entry.id, entry.before, entry.after);
+          if (rewrite.key !== OPENISD_PROJECTS_KEY) continue;
+          for (const entry of rewrite.entries) {
+            projectRewritten(entry.id, entry.before, entry.after);
+            // The rewrite is not an edit: a project in the Bin stays in the Bin.
+            const marks = binMarksAfterRewrite(storage.get(OPENISD_PROJECT_BIN_KEY), entry.id, entry.before, entry.after);
+            if (marks !== null) storage.set(OPENISD_PROJECT_BIN_KEY, marks);
+          }
         }
       });
       if (done.kind === 'refused') return {kind: 'refused'};

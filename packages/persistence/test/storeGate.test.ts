@@ -5,11 +5,12 @@
  */
 import {describe, it} from 'vitest';
 import assert from 'node:assert/strict';
+import {bodyHashOf} from '@openisd/design/cloud';
 import {BuildStamp, createBuildStamp} from '../src/repos/buildStamp.js';
 import type {LayoutStep, StoreData} from '../src/repos/layoutMigration.js';
 import {envelopeText, readEnvelope} from '../src/repos/storageSnapshot.js';
 import {
-  OPENISD_BACKUP_PREFIX, OPENISD_MY_DRIVERS_KEY, OPENISD_PROJECTS_KEY, OPENISD_STORAGE_BUILD_KEY, OPENISD_STORAGE_LAYOUT_KEY,
+  OPENISD_BACKUP_PREFIX, OPENISD_MY_DRIVERS_KEY, OPENISD_PROJECT_BIN_KEY, OPENISD_PROJECTS_KEY, OPENISD_STORAGE_BUILD_KEY, OPENISD_STORAGE_LAYOUT_KEY,
   OPENISD_STORAGE_LOG_KEY,
 } from '../src/repos/storageKeys.js';
 import {createStoreOpening, type StoreOpening} from '../src/repos/storeGate.js';
@@ -220,5 +221,42 @@ describe('a store of a newer layout', () => {
     const storage = newerStore();
     const opening = newer(storage).restore(`${OPENISD_BACKUP_PREFIX}vnone`);
     assert.equal(opening.kind, 'newer');
+  });
+});
+
+describe('a project in the Bin whose stored text a migration rewrites', () => {
+  const hashOf = (text: string): string => bodyHashOf(text)?.value ?? '';
+  const projects = (text: string) => JSON.stringify({entries: [{id: 'a', text, modified: '2026-01-01T00:00:00.000Z'}]});
+  const marks = (hash: string) => JSON.stringify({entries: [{id: 'a', mark: {at_ms: 1, by: 'Chrome on Windows', hash}}]});
+  const before = '{"probe":232323}';
+  const after = '{"probe":242424}';
+  const step: LayoutStep = {
+    from: 1,
+    migrate: (data: StoreData): StoreData => ({...data, [OPENISD_PROJECTS_KEY]: projects(after)}),
+    migrateFile: file => file,
+  };
+  const opened = (storage: ListableStorage) => ready(createStoreOpening(storage, {
+    build: BUILD, now: () => FIXED_NOW_MS, rules: {layout: 2, steps: [step]}, memoryStorage: createMemoryStorage, projectRewritten: () => undefined,
+  }, () => undefined));
+
+  it('stays in the Bin: its mark follows the text to the migrated one', () => {
+    const storage = createMemoryStorage({
+      [OPENISD_PROJECTS_KEY]: projects(before), [OPENISD_PROJECT_BIN_KEY]: marks(hashOf(before)), [OPENISD_STORAGE_LAYOUT_KEY]: '1',
+    });
+
+    opened(storage);
+
+    assert.equal(storage.get(OPENISD_PROJECTS_KEY), projects(after));
+    assert.equal(storage.get(OPENISD_PROJECT_BIN_KEY), marks(hashOf(after)));
+  });
+
+  it('a mark that no longer held is left as it is', () => {
+    const storage = createMemoryStorage({
+      [OPENISD_PROJECTS_KEY]: projects(before), [OPENISD_PROJECT_BIN_KEY]: marks('some-other-hash'), [OPENISD_STORAGE_LAYOUT_KEY]: '1',
+    });
+
+    opened(storage);
+
+    assert.equal(storage.get(OPENISD_PROJECT_BIN_KEY), marks('some-other-hash'));
   });
 });
