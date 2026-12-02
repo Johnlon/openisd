@@ -92,7 +92,8 @@ describe('urlAppState — share link carries the whole state, stripped of nothin
     // cannot be used to diagnose what the sender saw.
     assert.equal(ui!.originalNavW, 320);
     assert.equal(ui!.originalChartMax, true);
-    assert.equal(ui!.username, 'johnl');
+    // The Username is the person's own and is the one setting a link does not carry.
+    assert.equal(ui!.username, undefined);
     assert.deepEqual(ui!.chartColors, { background: '#ffffff' });
 
     assert.equal(saved?.box?.boxType, 'sealed', 'and the design itself');

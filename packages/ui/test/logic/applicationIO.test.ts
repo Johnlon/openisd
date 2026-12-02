@@ -194,8 +194,8 @@ describe('.wpr import syncs state.project from the file, and export round-trips 
       const [, loggedRaw] = consoleErrors[0];
       if (typeof loggedRaw !== 'string') throw new Error('console.error\'s second argument must be the error text');
       const logged = loggedRaw;
-      assert.match(logged, /label/);
-      assert.match(logged, /saved/, 'the full error list must name BOTH missing members, not just the first');
+      // A missing label takes its default, so the one member nothing can stand in for is what is named.
+      assert.match(logged, /saved/, 'the error list must name the missing member');
     } finally {
       vi.unstubAllGlobals();
       vi.restoreAllMocks();

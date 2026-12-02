@@ -46,6 +46,8 @@ export const sessionFieldDefault: DefaultAt = (path: FieldPath) => {
         return layer === 'edited' ? {value: null} : null;
     }
     if (layer !== 'saved' && layer !== 'edited') return null;
+    // A box type this build does not know names a design it cannot hold: no other type stands in for it.
+    if (layer === 'saved' && rest.length === 2 && rest[0] === 'box' && rest[1] === 'boxType') return 'refuse';
     // A chamber volume that cannot be read is left blank: the field shows it as missing, where a
     // number would be a volume the file never stated.
     if (rest[rest.length - 1] === 'volume_m3') return {value: null};

@@ -59,8 +59,9 @@ function writeAt(root: unknown, path: FieldPath, value: unknown): boolean {
 }
 
 /** The value a field the record must hold is given when the stored one fails: `{value}`, or null
- *  where the field has none, so it is removed (and, when the record requires it, its parent with it). */
-export type DefaultAt = (path: FieldPath) => { readonly value: unknown } | null;
+ *  where the field has none, so it is removed (and, when the record requires it, its parent with it).
+ *  `'refuse'`: nothing can stand in for this field, and the record is refused with its messages. */
+export type DefaultAt = (path: FieldPath) => { readonly value: unknown } | 'refuse' | null;
 
 function messagesOf(issues: readonly z.core.$ZodIssue[]): string[] {
     return issues.map(issue => issue.path.length === 0
@@ -95,6 +96,7 @@ export function parseRepairing<S extends z.ZodType>(schema: S, input: unknown, d
             }
             if (path.length === 0) return messagesOf(result.error.issues);
             const fallback = defaulted.has(JSON.stringify(path)) ? null : defaultAt(path);
+            if (fallback === 'refuse') return messagesOf(result.error.issues);
             if (fallback !== null && writeAt(working, path, structuredClone(fallback.value))) {
                 defaulted.add(JSON.stringify(path));
                 repaired.push(path);
