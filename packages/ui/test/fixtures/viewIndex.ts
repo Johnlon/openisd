@@ -76,7 +76,7 @@ const RULED_VIEWS:readonly ViewEntry[]=[
   ruled('desktop/enclosure/sealed-alignment',ViewKind.Dialog,SHELL,'Box tab, closed box: press Alignment.'),
   ruled('desktop/enclosure/vented-alignment',ViewKind.Dialog,SHELL,'Box tab, vented box: press Alignment.'),
   ruled('desktop/enclosure/tuning-unreachable-warning',ViewKind.WarningPopup,SHELL,'Vented box whose target tuning cannot be reached: a red message appears under the field.'),
-  ruled('desktop/enclosure/response-model-pending-notice',ViewKind.WarningPopup,SHELL,'Open a box type the engine does not model yet: a Response model pending notice replaces the curve and shows on the Box tab.'),
+  ruled('desktop/enclosure/response-model-pending-notice',ViewKind.WarningPopup,SHELL,'Open a box type the engine does not model yet: a Response model pending notice shows on the Box tab; the chart area is grey and empty and the bottom bar says why.'),
   ruled('desktop/results/chart-unavailable-notice',ViewKind.ErrorPopup,SHELL,'Pick a chart the engine cannot draw: the graph shows This chart isn\'t available in the engine yet.'),
   ruled('desktop/help/tab-help-panel',ViewKind.Help,SHELL,'Press the ? button on the save rail, or a section help button: a help panel opens.'),
   ruled('desktop/cloud/update-strip',ViewKind.WarningPopup,SHELL,'A newer app version is available: a strip appears under the toolbar.'),
@@ -106,8 +106,7 @@ const RULED_VIEWS:readonly ViewEntry[]=[
   sharedRuled('shared/flash-message',ViewKind.FieldNote,CMP+'Flash.vue','The app has a short message to show: a strip appears (desktop skin).'),
   sharedRuled('shared/chart-readout',ViewKind.FieldNote,'packages/ui/src/ui/canvas.ts','Move over a chart, or drag across it: a read-out box shows the values, or the range, ripple, peak and trough.'),
   sharedRuled('shared/driver-delete-challenge-warning',ViewKind.WarningPopup,CMP+'DriverBrowser.vue','Driver browser, press delete on saved drivers before exporting: a red warning says deleting destroys the only copy.'),
-  sharedRuled('shared/graph-warning-pill',ViewKind.WarningPopup,CMP+'GraphPanel.vue','A chart has warnings: a pill with the first warning appears on the chart, with a dismiss button.'),
-  sharedRuled('shared/graph-blocked-message',ViewKind.ErrorPopup,CMP+'GraphPanel.vue','A chart cannot be plotted: a Can\'t plot message lists the fields that block it.'),
+  sharedRuled('shared/graph-blocked-message',ViewKind.ErrorPopup,CMP+'GraphPanel.vue','A chart cannot be drawn: its area is grey and empty, and the bottom bar says why.'),
   sharedRuled('shared/graph-context-menu',ViewKind.Menu,CMP+'GraphPanel.vue','Right-click a chart: a menu offers to place the marker, snap the cursor to peaks and troughs, and jump to roll-offs.'),
   sharedRuled('shared/store-gate',ViewKind.ErrorPopup,CMP+'StoreGate.vue','Start the app when saved data cannot be opened safely: a full-screen gate offers Restore, Open read-only and Export everything.'),
   sharedRuled('shared/winisd-difference-entry',ViewKind.InlineExpansion,CMP+'WinisdDifferencesModal.vue','OpenISD and WinISD differences dialog: tap an entry to unfold its WinISD and OpenISD text.'),
@@ -147,13 +146,10 @@ const DESKTOP_TWINS:readonly ViewEntry[]=[
   desktopTwin('desktop/diagnostic-repairs',ViewKind.Dialog,CMP+'DiagnosticsModal.vue','Diagnostics, run a repair action: the repair outcome shows.'),
   desktopTwin('desktop/cloud-confirm',ViewKind.Dialog,CMP+'CloudSyncDialog.vue','Cloud sync, conflict, choose an action: a confirmation shows.'),
 ];
-/** A view added by a reviewed change: the commit that added it stands as its record. */
-function addedInCommit(ref:string, date:string):ViewDecision {
-  return {kind:'ruling', by:'commit', date, ref};
-}
-const PROJECT_PROBLEMS: ViewEntry = {
-  id: 'shared/project-problems', skin: ViewSkin.Both, kind: ViewKind.Dialog,
-  owner: CMP + 'ProjectProblemsPanel.vue', reach: 'Open a project and press the problem count in the footer.',
-  decision: addedInCommit('60d7e3971', '2026-11-25'),
+/** The bottom bar while the project has an error: it replaced the problem count and its list (problem display v2). */
+const PROBLEM_BAR: ViewEntry = {
+  id: 'shared/problem-bar', skin: ViewSkin.Both, kind: ViewKind.ErrorPopup,
+  owner: CMP + 'ProblemBar.vue', reach: 'Open a project that holds an error (a box volume left blank): the bottom bar turns red and is the error\'s sentence.',
+  decision: {kind: 'ruling', by: 'owner', date: '2026-12-02', ref: 'problem display v2'},
 };
-export const VIEW_INDEX:readonly ViewEntry[]=Object.freeze([...MOBILE_SURFACES.map(fromMobile),...DESKTOP_SURFACES.map(fromDesktop),...RULED_VIEWS,...DESKTOP_TWINS,PROJECT_PROBLEMS]);
+export const VIEW_INDEX:readonly ViewEntry[]=Object.freeze([...MOBILE_SURFACES.map(fromMobile),...DESKTOP_SURFACES.map(fromDesktop),...RULED_VIEWS,...DESKTOP_TWINS,PROBLEM_BAR]);

@@ -1,12 +1,6 @@
 import type {BranchMap} from './types.js';
 /** Shared (neither shell) scanned branches, drawn on both skins, mapped to the view each one is, or sits inside. Phone view ids are used where a view exists per skin. */
 export const SHARED_BRANCH_MAP:BranchMap={
-  'conditional-branch-64f4d57db7190afc':{kind:'partOf',view:'shared/project-problems'},
-  'conditional-branch-5583cd2773d8f672':{kind:'partOf',view:'shared/project-problems'},
-  'surface-root-1898de3e6d72aca9':{kind:'view',view:'shared/project-problems'},
-  'conditional-branch-00f7ad3dd75b6801':{kind:'partOf',view:'shared/project-problems'},
-  'conditional-branch-0e568f56054189dd':{kind:'partOf',view:'shared/project-problems'},
-  'conditional-branch-60931a04acfb6a7c':{kind:'partOf',view:'shared/graph-blocked-message'},
   'conditional-branch-4c299be515b0e983':{kind:'partOf',view:'menu-splashmodal'},
   'conditional-branch-e359c46b6877f5c1':{kind:'partOf',view:'editor-parameters'},
   'conditional-branch-c30b881777091cc0':{kind:'view',view:'shared/field-catalogue'}, // App.vue:157
@@ -289,11 +283,6 @@ export const SHARED_BRANCH_MAP:BranchMap={
   'conditional-branch-4a401fc089b35504':{kind:'partOf',view:'tab-graph'}, // components/GraphPanel.vue:365
   'conditional-branch-350fc27fc9c9d875':{kind:'partOf',view:'tab-graph'}, // components/GraphPanel.vue:364 (the All button, T856)
   'conditional-branch-ae26af162f30b769':{kind:'partOf',view:'chart-data'}, // components/GraphPanel.vue:371
-  'conditional-branch-ebb230c09e79a593':{kind:'view',view:'shared/graph-warning-pill'}, // components/GraphPanel.vue:372
-  'native-ui-5600554eae49bd62':{kind:'notAView',reason:'dismiss button of the graph warning pill'}, // components/GraphPanel.vue:375
-  'conditional-branch-252cc2515f3da2b0':{kind:'view',view:'shared/graph-blocked-message'}, // components/GraphPanel.vue:378
-  'conditional-branch-650bcffff7ad1091':{kind:'partOf',view:'shared/graph-blocked-message'}, // Edit driver parameters button
-  'conditional-branch-e441b400d1b16a1d':{kind:'partOf',view:'shared/graph-blocked-message'}, // Missing driver figures summary
   'surface-root-b7c451a71a22119e':{kind:'view',view:'shared/graph-context-menu'}, // components/GraphPanel.vue:386
   'native-ui-daaf434cc32ba8a6':{kind:'partOf',view:'shared/graph-context-menu'}, // components/GraphPanel.vue:390
   'native-ui-7a7f5ed32ddeff6e':{kind:'partOf',view:'shared/graph-context-menu'}, // components/GraphPanel.vue:392
@@ -420,13 +409,11 @@ export const SHARED_BRANCH_MAP:BranchMap={
   'conditional-branch-a3151fb79b2a0d7c':{kind:'notAView',reason:'toolbar icon drawing, one per button'}, // components/ToolbarIcon.vue:115
   'conditional-branch-74e0c65304324d84':{kind:'notAView',reason:'toolbar icon drawing, one per button'}, // components/ToolbarIcon.vue:119
   'conditional-branch-cbe6db579c684540':{kind:'notAView',reason:'toolbar icon drawing, one per button'}, // components/ToolbarIcon.vue:123
-  'conditional-branch-8a283f9e82f99d71':{kind:'partOf',view:'field-dq'}, // components/UIFieldBody.vue:159
   'conditional-branch-59e88cacbde0634a':{kind:'notAView',reason:'field editor variant (read-out, count select, number box, unit toggle)'}, // components/UIFieldBody.vue:164
   'conditional-branch-26eb55d64bb64078':{kind:'notAView',reason:'field editor variant (read-out, count select, number box, unit toggle)'}, // components/UIFieldBody.vue:165
   'conditional-branch-bf8989233588f06b':{kind:'notAView',reason:'field editor variant (read-out, count select, number box, unit toggle)'}, // components/UIFieldBody.vue:169
   'conditional-branch-9f31c098e1132b52':{kind:'notAView',reason:'field editor variant (read-out, count select, number box, unit toggle)'}, // components/UIFieldBody.vue:176
   'conditional-branch-29c09c250db87285':{kind:'partOf',view:'phone/difference-cue'}, // components/UIFieldBody.vue:177
-  'conditional-branch-b6e2144d357e42f3':{kind:'partOf',view:'field-dq'}, // components/UIFieldBody.vue:180
   'conditional-branch-590d5e7a62df9000':{kind:'partOf',view:'field-dq'}, // components/UIPickField.vue:21
   'conditional-branch-737a67d82a60d299':{kind:'partOf',view:'phone/difference-cue'}, // components/UIPickField.vue:23
   'conditional-branch-4f8f798df03882ff':{kind:'notAView',reason:'field layout variant'}, // components/VentPortFields.vue:38
@@ -480,4 +467,10 @@ export const SHARED_BRANCH_MAP:BranchMap={
   'surface-root-a1a9ec574117c19b':{kind:'partOf',view:'pr-info'}, // PRInfoDialog.vue scrim
   'surface-root-01c819c6acba7489':{kind:'partOf',view:'pr-info'}, // PRInfoDialog.vue panel
   'conditional-branch-32f96efa28ff34b6':{kind:'partOf',view:'pr-info'}, // PRInfoDialog.vue links
+  'conditional-branch-da2cf44446df1003':{kind:'view',view:'shared/graph-blocked-message'}, // components/GraphPanel.vue: grey empty chart area
+  'conditional-branch-7f036d868b6f5061':{kind:'view',view:'shared/problem-bar'}, // components/ProblemBar.vue
+  'conditional-branch-0126e8531b1efd49':{kind:'partOf',view:'shared/problem-bar'}, // components/ProblemBar.vue: and N more
+  'conditional-branch-1ec56384d3632818':{kind:'notAView',reason:'style rules that outline the problem boxes'}, // components/ProblemBar.vue
+  'conditional-branch-fb6fbb9986e7e0da':{kind:'partOf',view:'field-dq'}, // components/UIFieldBody.vue: the mark
+  'conditional-branch-513d170178caedb5':{kind:'partOf',view:'field-dq'}, // components/UIFieldBody.vue: the note popup
 };

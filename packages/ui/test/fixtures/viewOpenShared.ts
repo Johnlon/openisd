@@ -19,7 +19,7 @@ const BOTH = [P, D] as const;
 const chartCanvas = (skin: WalkSkin) => skin === P ? '.mob-chart-view canvas' : '.graph-wrap canvas';
 
 /** Shows the chart the user picked by name (phone: Graph tab and its picker; desktop: the chart drop-down). */
-async function showChart(page: Page, skin: WalkSkin, chartId: 'MaxSPL' | 'TFMag'): Promise<void> {
+async function showChart(page: Page, skin: WalkSkin, chartId: 'TFMag'): Promise<void> {
   const label = CHART_LABELS[chartId];
   if (skin === P) {
     await phoneTab(page, 'Graph');
@@ -40,9 +40,6 @@ async function swapDriverFile(page: Page, skin: WalkSkin, specs: Record<string, 
     buffer: Buffer.from(owdrText({brand: 'Walk', model: 'Driver', specs}, '00000000-0000-4000-8000-0000000000c1')),
   });
 }
-
-/** The files a driver needs for every chart, with neither Pe nor Xmax stated. */
-const NO_LIMIT_SPECS = {Fs_hz: 41, Re_ohm: 5.4, Sd_m2: 0.0132, Qts: 0.35, Qes: 0.38, Qms: 4.2, Vas_m3: 0.03};
 
 const fieldCatalogue = (): OpenStep => ({root: '', open: async page => {
   await page.goto('/?field-catalogue');
@@ -65,22 +62,21 @@ const chartReadout = (skin: WalkSkin): OpenStep => ({root: skin === P ? '.mob-ch
   await page.locator('.gread:visible', {hasText: 'Hz'}).first().waitFor({state: 'visible'});
 }});
 
-/** A driver with no Pe and no Xmax: the maximum SPL curve is unbounded, and a pill says what would limit it. */
-const graphWarningPill = (skin: WalkSkin): OpenStep => ({root: '.gwarn-pill', open: async page => {
-  await swapDriverFile(page, skin, NO_LIMIT_SPECS);
-  await page.locator('.de-footer button.pri', {hasText: 'OK'}).click();
-  await page.locator('.de-body').waitFor({state: 'hidden'});
-  await showChart(page, skin, 'MaxSPL');
-  await page.locator('.gwarn-pill').first().waitFor({state: 'visible'});
-}});
-
-/** A driver file with no values: the chart says it cannot be plotted and lists the fields. */
-const graphBlockedMessage = (skin: WalkSkin): OpenStep => ({root: '.gmsg', open: async page => {
+/** A driver file with no values: the chart area is grey and empty. */
+const graphBlockedMessage = (skin: WalkSkin): OpenStep => ({root: '.gblocked', open: async page => {
   await swapDriverFile(page, skin, {});
   await page.locator('.de-footer button.pri', {hasText: 'OK'}).click();
   await page.locator('.de-body').waitFor({state: 'hidden'});
   if (skin === P) await phoneTab(page, 'Graph');
-  await page.locator('.gmsg').first().waitFor({state: 'visible'});
+  await page.locator('.gblocked').first().waitFor({state: 'visible'});
+}});
+
+/** A driver file with no values: the bottom bar turns red and says why the charts cannot be drawn. */
+const problemBar = (skin: WalkSkin): OpenStep => ({root: '.problem-bar', open: async page => {
+  await swapDriverFile(page, skin, {});
+  await page.locator('.de-footer button.pri', {hasText: 'OK'}).click();
+  await page.locator('.de-body').waitFor({state: 'hidden'});
+  await page.locator('.problem-bar').first().waitFor({state: 'visible'});
 }});
 
 /** Right-click on the chart. */
@@ -136,17 +132,10 @@ const make = (id: string, build: (skin: WalkSkin) => OpenStep): (readonly [WalkS
 
 /** The step table: skin and view id to its open step. */
 export const SHARED_STEPS: readonly (readonly [WalkSkin, string, OpenStep])[] = [
-  ...make('shared/project-problems', () => ({
-    root: '.problems-panel',
-    open: async page => {
-      await page.locator('button.problems-button:visible').click();
-      await page.getByRole('dialog', {name: 'Project problems', exact: true}).waitFor();
-    },
-  })),
+  ...make('shared/problem-bar', problemBar),
   ...make('shared/field-catalogue', fieldCatalogue),
   ...make('shared/flash-message', () => flashMessage),
   ...make('shared/chart-readout', chartReadout),
-  ...make('shared/graph-warning-pill', graphWarningPill),
   ...make('shared/graph-blocked-message', graphBlockedMessage),
   ...make('shared/graph-context-menu', graphContextMenu),
   ...make('shared/winisd-difference-entry', winisdDifferenceEntry),

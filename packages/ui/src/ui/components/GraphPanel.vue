@@ -9,7 +9,6 @@ import {DESKTOP_DRAW_STYLE, drawOne, PHONE_DRAW_STYLE} from '../canvas.js';
 import {useGraphPanel} from '../../hooks/GraphPanel-hooks.js';
 import {useApp} from '../../logic/app.js';
 import {inputChecked} from '../../logic/domEvents.js';
-import type {ProjectProblemAction} from '../../logic/projectProblemSummary.js';
 import ChartDataDialog from './ChartDataDialog.vue';
 
 // `bare`/`primaryColor` are the WinISD chart mode: a clean single trace with no
@@ -22,8 +21,7 @@ import ChartDataDialog from './ChartDataDialog.vue';
 // `classic` is the classic phone Graph page: the chart's title and Data chip come from the caller's `band` slot
 // above the chart (the panel hands it the title and the Data sheet's opener), the key inside the plot is dropped
 // (the page lists the curves once) and each reference line carries its words, and the Data table is a full-screen sheet.
-const props = defineProps<{ chartId: ChartId; bare?: boolean; primaryColor?: string; overlays?: Design[]; hideAutoY?: boolean; classic?: boolean; problems: readonly ProjectProblemAction[] }>();
-const emit = defineEmits<{showProblems: []}>();
+const props = defineProps<{ chartId: ChartId; bare?: boolean; primaryColor?: string; overlays?: Design[]; hideAutoY?: boolean; classic?: boolean }>();
 
 const project = useFocusedProject();
 const { appState: { projectChanged }, presentation: presentationState, engine } = useApp();
@@ -34,33 +32,7 @@ defineExpose({ setAutoY: graph.setAutoY });
 const canvasEl = ref<HTMLCanvasElement | null>(null);
 const readEl   = ref<HTMLElement | null>(null);
 const meta = graph.meta;
-const blockText = graph.blockText;
 const blocked = graph.blocked;
-const warnings = graph.warnings;
-const warningsDismissed = graph.warningsDismissed;
-const primaryProblem = computed(() => props.problems.find(problem => problem.severity !== 'note'));
-const chartWarning = computed(() => {
-  const problem = primaryProblem.value;
-  if (!problem) return warnings.value[0]?.message;
-  if (problem.kind === 'negative-port-length') {
-    const prefix = problem.text.split('. Enter a port length')[0] ?? problem.text;
-    return warnings.value.find(warning => warning.message.startsWith(prefix))?.message ?? problem.text;
-  }
-  return problem.text;
-});
-const warningTitle = computed(() => [...new Set([chartWarning.value, ...warnings.value.map(warning => warning.message)])].join('\n'));
-const dismissedWarning = ref<string>();
-function dismissChartWarning(): void {
-  dismissedWarning.value = chartWarning.value;
-  graph.dismissWarnings();
-}
-const problemActionLabel = computed(() => props.problems.length > 1 ? 'View problems' : 'Go to problem');
-
-function openChartProblem(): void {
-  if (props.problems.length > 1) emit('showProblems');
-  else if (props.problems[0]) props.problems[0].go();
-  else graph.editDriverParameters();
-}
 
 // The drawn plot (with this chart's Y-axis override, when it has one) and the Auto Y switch.
 const viewPlot = graph.viewPlot;
@@ -404,24 +376,9 @@ watch([viewPlot, effectiveF, localDragRange, blocked, canvasStyles], redraw, { f
       </label>
     </div>
     <ChartDataDialog v-if="dataOpen && chartData" :data="chartData" :phone="classic === true" @close="dataOpen = false" />
-    <div v-if="!blocked && chartWarning && (!warningsDismissed || dismissedWarning !== chartWarning)" class="gwarn gwarn-pill"
-         :data-severity="primaryProblem?.severity ?? 'caution'" :title="warningTitle">
-      <button type="button" class="gwarn-action" :aria-label="problemActionLabel" :aria-description="chartWarning" @click="openChartProblem">
-        <span class="gwarn-icon" aria-hidden="true">⚠</span>
-        <span class="gwarn-text">{{ chartWarning }}</span>
-        <span class="chart-problem-label">{{ problemActionLabel }}</span>
-      </button>
-      <button type="button" class="gwarn-x" @click="dismissChartWarning" title="Dismiss warning">✕</button>
-    </div>
     <div ref="readEl" class="gread"></div>
-    <div v-if="blocked" class="gmsg" :data-severity="primaryProblem?.severity">
-      <div class="gmsg-title">Can’t plot {{ meta.name }}</div>
-      <div class="gmsg-foot">{{ blockText.fix }}</div>
-      <button v-if="problems.length || blockText.canEditDriverParameters" type="button" class="gmsg-problem chart-problem-label" @click="openChartProblem">{{ problemActionLabel }}</button>
-      <button v-if="blockText.canEditDriverParameters" type="button" class="gmsg-edit" @click="graph.editDriverParameters()">Edit driver parameters</button>
-      <div v-if="blockText.summary" class="gmsg-summary">{{ blockText.summary }}</div>
-      <div v-for="e in blockText.details" :key="e.field" class="gmsg-line">{{ e.text }}</div>
-    </div>
+    <!-- A chart that cannot be drawn is grey and empty: the bottom bar says why (problem display v2). -->
+    <div v-if="blocked" class="gblocked" :aria-label="`${meta.name} can’t be drawn`"></div>
   </div>
 
   <Teleport to="body">
@@ -452,9 +409,6 @@ watch([viewPlot, effectiveF, localDragRange, blocked, canvasStyles], redraw, { f
 canvas { touch-action: none; }
 
 .gpanel { position: relative; container-type: inline-size; }
-/* Classic phone page: no title on the chart, so a warning pill sits at the left edge. */
-.gpanel.classic .gwarn-pill { left: 8px; max-width: calc(100% - 16px); }
-
 .axis-overlay {
   pointer-events: auto;
 }
@@ -500,124 +454,9 @@ canvas { touch-action: none; }
 .gautoy:hover { color: var(--fg); }
 .gautoy input { margin: 0; width: 11px; height: 11px; cursor: pointer; }
 
-/* Blocking message shown in place of the chart when the driver has no derivable
-   value (a core T/S parameter is missing). Opaque so any stale curve is hidden. */
-.gmsg {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  grid-template-columns: minmax(0, max-content);
-  justify-content: center;
-  align-content: safe center;
-  gap: 4px;
-  padding: 12px;
-  overflow-y: auto;
-  text-align: left;
-  overflow-wrap: anywhere;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 6px;
-}
-.gmsg-title { font-size: 13px; font-weight: 600; color: var(--fg); }
-.gmsg-line, .gmsg-summary { font-size: 11px; color: var(--mut); line-height: 1.4; }
-.gmsg-foot  { font-size: 15px; font-weight: 700; color: var(--fg); margin-bottom: 6px; }
-.gmsg-edit { justify-self: start; max-width: 100%; margin-bottom: 4px; font-size: 14px; text-align: inherit; }
-.classic .gmsg-edit { min-height: var(--mob-touch-min); }
-.gmsg-problem { justify-self: start; }
-.gmsg-problem::after { content: ''; position: absolute; inset: 0; }
-.gmsg-edit { position: relative; }
-[data-severity="error"] {
-  --warning-bg: #fff0ee;
-  --warning-border: #e14a42;
-  --warning-text: #921c13;
-  --warning-action: #b82e25;
-}
-[data-severity="caution"] {
-  --warning-bg: #fff4d8;
-  --warning-border: #c38a22;
-  --warning-text: #674400;
-  --warning-action: #795000;
-}
-.gmsg[data-severity] {
-  background: var(--warning-bg);
-  border-color: var(--warning-border);
-}
-.gmsg[data-severity] :is(.gmsg-title, .gmsg-foot, .gmsg-summary, .gmsg-line) {
-  color: var(--warning-text);
-  font-size: 14px;
-}
-.chart-problem-label {
-  border: 0;
-  border-radius: 4px;
-  padding: 4px 8px;
-  background: var(--warning-action, #555);
-  color: #fff;
-  font: 700 13px/1.3 var(--font-ui);
-  cursor: pointer;
-}
-.gmsg-problem { min-height: 28px; }
-.classic .gmsg-problem { min-height: var(--mob-touch-min); }
-.chart-problem-label:hover, .gwarn-action:hover .chart-problem-label { filter: brightness(0.88); }
-.gwarn-action {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.gwarn-action .chart-problem-label { flex: none; }
-.gwarn-pill {
-  position: absolute;
-  left: 216px;
-  top: 3px;
-  max-width: calc(100% - 224px);
-  display: flex;
-  align-items: start;
-  gap: 8px;
-  padding: 6px 10px;
-  color: var(--warning-text);
-  background: var(--warning-bg);
-  border: 1px solid var(--warning-border);
-  border-radius: 3px;
-  z-index: 3;
-}
-.gwarn-icon { flex: none; font-size: 14px; }
-.gwarn-text { font-size: 14px; line-height: 1.3; overflow-wrap: anywhere; }
-.gwarn-x {
-  flex: none;
-  padding: 4px;
-  background: transparent;
-  border: 0;
-  color: inherit;
-  cursor: pointer;
-  line-height: 1;
-}
-@container (max-width: 490px) {
-  .gpanel:not(.classic) .gwarn-pill { top: 22px; left: 5px; max-width: calc(100% - 10px); }
-}
-@container (max-width: 430px) {
-  .gwarn-action { flex-wrap: wrap; gap: 4px 6px; }
-  .gwarn-text { flex: 1 0 calc(100% - 30px); }
-}
-@container (max-width: 240px) {
-  .gwarn-pill { padding: 5px 6px; }
-  .gwarn-action { width: 100%; }
-  .gwarn-icon { display: none; }
-  .gwarn-text {
-    flex-basis: 100%;
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    overflow: hidden;
-  }
-  .gwarn-action .chart-problem-label { flex-shrink: 1; margin-right: 19px; padding-inline: 5px; }
-  .gwarn-x { position: absolute; right: 3px; bottom: 5px; }
-}
+/* In place of a chart that cannot be drawn: grey and empty, covering any stale curve. The title row
+   stays above it. */
+.gblocked { position: absolute; inset: 0; background: #eef0f2; }
 
 .ctx-menu {
   position: fixed;

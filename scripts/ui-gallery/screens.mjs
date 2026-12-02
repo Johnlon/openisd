@@ -123,10 +123,13 @@ export const SCREENS = [
       }
       await page.waitForTimeout(2500);
     } },
-  { key: 'project-problems', label: 'Project problems', vp: BOTH, covers: ['ProjectProblemsPanel'], act: async (page) => {
-    await page.getByRole('button', {name: /\b\d+ problems?$/}).click(T);
-    const panel = page.getByRole('dialog', {name: 'Project problems', exact: true});
-    await panel.waitFor(T);
+  // The box volume is left blank, so the charts cannot be drawn and the bottom bar says why; `reset` types it back.
+  { key: 'problem-bar', label: 'Bottom bar with an error', vp: BOTH, covers: ['ProblemBar'], act: async (page) => {
+    const volume = page.locator('#og-box-volume, #mob-box-volume').locator('visible=true').first();
+    blankedVolume = await volume.inputValue();
+    await volume.fill('', T);
+    await volume.press('Tab');
+    await page.locator('.problem-bar').locator('visible=true').first().waitFor(T);
   } },
   // desktop
   { key: 'tab-driver', label: 'Driver tab', vp: [DESKTOP], covers: ['OriginalShell'], act: (p) => clickText(p, 'Driver') },
@@ -258,10 +261,17 @@ export const EXCLUDED = {
   StoreGate: 'Shown only when the browser store cannot be read at start, which a user cannot cause on purpose.',
 };
 
+// The box volume the 'problem-bar' screen blanked; null when none is waiting to be typed back.
+let blankedVolume = null;
+
 // Returns the app to its base screen between screens.
 export async function reset(page) {
-  const closeProblems = page.getByRole('button', {name: 'Close project problems', exact: true});
-  if (await closeProblems.isVisible()) await closeProblems.click(T);
+  if (blankedVolume !== null) {
+    const volume = page.locator('#og-box-volume, #mob-box-volume').locator('visible=true').first();
+    await volume.fill(blankedVolume, T);
+    await volume.press('Tab');
+    blankedVolume = null;
+  }
   for (let i = 0; i < 2; i++) { await page.keyboard.press('Escape'); await page.waitForTimeout(200); }
   // Menus close only on an outside click, as a user does it.
   if (page.viewportSize().width > 800 && await page.getByText('About OpenISD', { exact: true }).first().isVisible().catch(() => false)) { await page.mouse.click(870, 19); await page.waitForTimeout(200); }

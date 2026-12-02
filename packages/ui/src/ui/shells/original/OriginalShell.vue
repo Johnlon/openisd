@@ -22,8 +22,7 @@ import GraphPanel from '../../components/GraphPanel.vue';
 import ExportMenu from '../../components/ExportMenu.vue';
 import ToolbarIcon from '../../components/ToolbarIcon.vue';
 import OriginalFilters from './OriginalFilters.vue';
-import ProjectProblemsButton from '../../components/ProjectProblemsButton.vue';
-import ProjectProblemsPanel from '../../components/ProjectProblemsPanel.vue';
+import ProblemBar from '../../components/ProblemBar.vue';
 import PRBrowser from '../../components/PRBrowser.vue';
 import PREditorDialog from '../../components/PREditorDialog.vue';
 import PRInfoDialog from '../../components/PRInfoDialog.vue';
@@ -67,7 +66,7 @@ const {
   setTraceVisible, projectDisplayName, project, projectOpen,
   requestCloseProject, closeChallenge, saveThenClose, closeProject,
   genOn, toggleGenerate, genHz, setCompatSwitch,
-  boxLabel, pending, openCharts, chartStackEl, chartStackStyle, chartsHigh, CHARTS_HIGH_OPTIONS, overlays, activeTab,
+  pending, openCharts, chartStackEl, chartStackStyle, chartsHigh, CHARTS_HIGH_OPTIONS, overlays, activeTab,
   showEnclosureTab, enclosureNavLabel,
   helpPanel, closeHelp, openSectionHelp, openTabHelp, tabHelpShown, rearChamberHelp, frontChamberHelp, passiveRadiatorHelp, userOptionsHelp,
   placementHelp, advancedOptionsHelp, listeningPlaceHelp, signalSourceHelp, limitsHelp, ventHelp,
@@ -80,7 +79,7 @@ const {
   model, startEdit, showDriverDisagreements, showDriverInfo, startWhatIf, driverConsistencyReasons,
   ventPorts, END_CORRECTION_OPTIONS, VENT_COUNT_OPTIONS,
   prBrowseOpen, loadPREntry, loadBundledPassiveRadiatorEntry, prEditor, startEditPR, defineNewPREntry, prInfoOpen, prInfo, openPRInfo,
-  prResonanceMassDq, prFsMass_hz, prCountDq, problemsOpen, projectProblems, problemFilterId,
+  prResonanceMassDq, prFsMass_hz, prCountDq, problemFilterId, problemBar,
   advTemp, advHumidity, advPressure, advSoundVelocity, advAirDensity,
   envTempStored, envHumidityStored, envPressureStored, envTempDq, envHumidityDq, envPressureDq,
   envSoundVelocityStored, envAirDensityStored, envSoundVelocityDq, envAirDensityDq,
@@ -315,20 +314,12 @@ const radiatorChartInputs = ChartInputs.RADIATOR;
         <div class="graph-wrap">
           <div v-if="projectOpen && !pending" ref="chartStackEl" class="chart-stack" :style="chartStackStyle">
             <div v-for="id in openCharts" :key="id" class="chart-cell">
-              <GraphPanel :chartId="id" :bare="true" :primaryColor="WINISD_TRACE" :overlays="overlays" :problems="projectProblems" @show-problems="problemsOpen = true" />
+              <GraphPanel :chartId="id" :bare="true" :primaryColor="WINISD_TRACE" :overlays="overlays" />
               <button v-if="openCharts.length > 1" class="chart-close" title="Remove this chart from the stack" @click="toggleChart(id)">✕</button>
             </div>
           </div>
-          <div v-else-if="projectOpen" class="graph-empty">
-            <template v-if="pending">
-              <div class="graph-empty-h">{{ boxLabel }}</div>
-              <p>Response model pending — this enclosure type isn't modelled by the engine yet, so no curve is drawn.</p>
-            </template>
-            <template v-else>
-              <div class="graph-empty-h">{{ chartLabel }}</div>
-              <p>This chart isn't available in the engine yet.</p>
-            </template>
-          </div>
+          <!-- An enclosure type the engine does not model: the chart area is grey and empty, and the bottom bar says why. -->
+          <div v-else-if="projectOpen" class="graph-refused"></div>
           <div v-else class="graph-empty">
             <div class="graph-empty-brand">
               <img src="/icon.svg" alt="" aria-hidden="true">
@@ -354,12 +345,12 @@ const radiatorChartInputs = ChartInputs.RADIATOR;
       <div class="quad-bottomleft">
         <div class="panel-title">Project</div>
         <ul class="project-nav">
-          <li :class="{ active: activeTab === 'box' }" @click="activeTab = 'box'">Box</li>
-          <li :class="{ active: activeTab === 'driver' }" @click="activeTab = 'driver'">Driver</li>
-          <li v-if="showEnclosureTab" :class="{ active: activeTab === 'enclosure' }" @click="activeTab = 'enclosure'">{{ enclosureNavLabel }}</li>
-          <li :class="{ active: activeTab === 'filters' }" @click="activeTab = 'filters'">Filters</li>
-          <li :class="{ active: activeTab === 'signal' }" @click="activeTab = 'signal'">Signal</li>
-          <li :class="{ active: activeTab === 'advanced' }" @click="activeTab = 'advanced'">Advanced</li>
+          <li :class="{ active: activeTab === 'box' }" @click="activeTab = 'box'">Box<span v-if="problemBar.noteAreas.value.has('box')" class="nav-note-dot" role="img" aria-label="has notes"></span></li>
+          <li :class="{ active: activeTab === 'driver' }" @click="activeTab = 'driver'">Driver<span v-if="problemBar.noteAreas.value.has('driver')" class="nav-note-dot" role="img" aria-label="has notes"></span></li>
+          <li v-if="showEnclosureTab" :class="{ active: activeTab === 'enclosure' }" @click="activeTab = 'enclosure'">{{ enclosureNavLabel }}<span v-if="problemBar.noteAreas.value.has('enclosure')" class="nav-note-dot" role="img" aria-label="has notes"></span></li>
+          <li :class="{ active: activeTab === 'filters' }" @click="activeTab = 'filters'">Filters<span v-if="problemBar.noteAreas.value.has('filters')" class="nav-note-dot" role="img" aria-label="has notes"></span></li>
+          <li :class="{ active: activeTab === 'signal' }" @click="activeTab = 'signal'">Signal<span v-if="problemBar.noteAreas.value.has('signal')" class="nav-note-dot" role="img" aria-label="has notes"></span></li>
+          <li :class="{ active: activeTab === 'advanced' }" @click="activeTab = 'advanced'">Advanced<span v-if="problemBar.noteAreas.value.has('advanced')" class="nav-note-dot" role="img" aria-label="has notes"></span></li>
           <li :class="{ active: activeTab === 'project' }" @click="activeTab = 'project'">Project</li>
         </ul>
       </div>
@@ -730,11 +721,15 @@ const radiatorChartInputs = ChartInputs.RADIATOR;
       <DesktopHelpPanel v-if="helpPanel !== null" :title="helpPanel.title" :sections="helpPanel.sections" @close="closeHelp" />
     </div>
 
-    <ProvenanceLegend>
+    <!-- The bottom bar: red, and wholly the first error's sentence, while the project has an error; otherwise the quiet key. -->
+    <ProblemBar v-if="projectOpen && problemBar.shown.value" :bar="problemBar">
       <span v-if="isModified" class="unsaved-label" title="This project has unsaved changes."><span class="unsaved-dot"></span>Unsaved changes</span>
-      <ProjectProblemsButton v-if="projectOpen" class="project-problems-button" :problems="projectProblems" :expanded="problemsOpen" @open="problemsOpen = !problemsOpen" />
+    </ProblemBar>
+    <ProvenanceLegend v-else>
+      <component :is="problemBar.note.value.go ? 'button' : 'span'" v-if="projectOpen && problemBar.note.value" class="bar-note"
+                 :type="problemBar.note.value.go ? 'button' : undefined" @click="problemBar.note.value.go?.()">{{ problemBar.note.value.text }}</component>
+      <span v-if="isModified" class="unsaved-label" title="This project has unsaved changes."><span class="unsaved-dot"></span>Unsaved changes</span>
     </ProvenanceLegend>
-    <ProjectProblemsPanel v-if="projectOpen && problemsOpen" :problems="projectProblems" @close="problemsOpen = false" />
 
     <!-- ===== Box losses modal: the one chamber set whose Advanced-> opened it ===== -->
     <div class="overlay" :class="{ open: lossesOpen !== null }" @click.self="lossesOpen = null">
@@ -868,20 +863,14 @@ const radiatorChartInputs = ChartInputs.RADIATOR;
 </template>
 
 <style scoped>
-.project-problems-button { margin-left: auto; }
-.original-root:has(.project-problems-button) :deep(.prov-legend) { min-height: 27px; }
-.project-problems-button :deep(.problems-button:not([data-severity="error"]):not([data-severity="caution"])) {
-  min-height: 18px;
-  border-color: var(--mut);
-  color: var(--mut);
-}
-.original-root:has(.project-problems-button:is([data-severity="error"], [data-severity="caution"]):not(.is-collapsed)) { --problems-bottom: 62px; }
-/* The docked What-if panel occupies the right edge of the status bar. */
-.original-root.what-if-open .project-problems-button { order: -1; margin-left: 0; }
-.original-root.what-if-open :deep(.problems-panel) { right: auto; left: 8px; }
-@media (max-width: 600px), (max-height: 520px) {
-  .original-root:has(.project-problems-button[data-severity]) :deep(.prov-legend-item) { display: none; }
-}
+/* A note with no box of its own, said quietly at the end of the key. */
+.bar-note { min-width: 0; margin: 0; padding: 0; border: 0; background: none; color: #6b4e00; font: inherit; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+button.bar-note { cursor: pointer; text-decoration: underline; }
+.problem-bar .unsaved-label { color: #fff; margin-left: 0; }
+/* A tab holding notes: a small amber dot after its name, never a number. */
+.nav-note-dot { display: inline-block; width: 7px; height: 7px; margin-left: 5px; border-radius: 50%; background: #d68a00; vertical-align: middle; }
+/* A chart that cannot be drawn: grey and empty. The bottom bar says why. */
+.graph-refused { flex: 1; min-width: 0; background: #eef0f2; }
 /* Class names, layout and chrome follow WinISD's own window. The WinISD-light palette and
    the --chart-* custom properties keep the shared GraphPanel/canvas rendering light without
    a fork, and the `:deep(input)` rules give the shared NumInput's inner <input> the same
@@ -899,7 +888,7 @@ const radiatorChartInputs = ChartInputs.RADIATOR;
   display:flex; flex-direction:column; width:100%; height:100vh; height:100dvh; background:#f2f2f2;
   overflow:hidden; color:#1a1a1a; font-family:var(--font-ui); font-size:14px;
 }
-.original-root button:where(:not(.problems-button)), .original-root select, .original-root input, .original-root textarea { font-family:inherit; font-size:14px; }
+.original-root button:where(:not(.problem-bar, .bar-note)), .original-root select, .original-root input, .original-root textarea { font-family:inherit; font-size:14px; }
 
 .app-icon { width:20px; height:20px; border-radius:50%; background:radial-gradient(circle at 35% 35%, #888, #333 70%); display:inline-block; }
 .app-brand { display:flex; align-items:center; gap:6px; flex:0 0 auto; min-width:0; overflow:hidden; white-space:nowrap; font-weight:600; }

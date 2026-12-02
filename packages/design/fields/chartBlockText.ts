@@ -70,6 +70,11 @@ function placeOf(key: string): Place | undefined {
   return driverField === undefined ? undefined : {field: driverField, place: 'Driver'};
 }
 
+/** Where the field a chart issue names is edited; undefined for a key no field answers to. */
+export function chartFieldPlace(key: string): FieldPlace | undefined {
+  return placeOf(key)?.place;
+}
+
 /** How a field is named in the line: its label, and on the phone its tab as well. */
 function nameOf(place: Place, onPhone: boolean): string {
   return onPhone ? `${place.field.label} (${place.place === 'Options' ? 'Options' : `${place.place} tab`})` : place.field.label;

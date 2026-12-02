@@ -3,8 +3,6 @@ import type {BranchMap} from './types.js';
 export const DESKTOP_BRANCH_MAP:BranchMap={
   'conditional-branch-51640578191363b5':{kind:'notAView',reason:'version label in the desktop toolbar'},
   'conditional-branch-b37242cdc99b50ea':{kind:'notAView',reason:'version label in the What-if title bar'},
-  'conditional-branch-cf9e57af7646cd31':{kind:'partOf',view:'shared/project-problems'},
-  'conditional-branch-7275ddd63a7f9ffc':{kind:'view',view:'shared/project-problems'},
   'conditional-branch-d3fa53388a19399f':{kind:'view',view:'desktop/difference-cue'},
   'conditional-branch-d6d9f0346da7530f':{kind:'partOf',view:'desktop/workspace/filters'}, // OriginalFilters.vue:66, the negative-peak message; filter-negative-peak-message.browser.spec.ts
   'conditional-branch-04f25a4ea25c79fb':{kind:'partOf',view:'desktop/workspace/filters'},
@@ -104,9 +102,6 @@ export const DESKTOP_BRANCH_MAP:BranchMap={
   'native-ui-c4783ac86a8b441f':{kind:'notAView',reason:'drag handle'},
   'conditional-branch-6b201b6f38eabb15':{kind:'partOf',view:'desktop/results/charts/spl'},
   'conditional-branch-25450c3ac67b945e':{kind:'partOf',view:'desktop/results/charts/spl'},
-  'conditional-branch-ac08fde33456ed19':{kind:'view',view:'desktop/enclosure/response-model-pending-notice'},
-  'conditional-branch-3164a6becaca0156':{kind:'view',view:'desktop/enclosure/response-model-pending-notice'},
-  'conditional-branch-7a4ed9a4770429fa':{kind:'view',view:'desktop/results/chart-unavailable-notice'},
   'conditional-branch-f9120b9b36a4f13a':{kind:'partOf',view:'desktop/results/charts/spl'},
   'conditional-branch-986006f1a99c2f2c':{kind:'notAView',reason:'tab strip or tab pane wrapper; each tab is its own view'},
   'conditional-branch-310489e97734e4fa':{kind:'notAView',reason:'tab strip or tab pane wrapper; each tab is its own view'},
@@ -202,4 +197,15 @@ export const DESKTOP_BRANCH_MAP:BranchMap={
   'native-ui-55fcb89b0e647b54':{kind:'notAView',reason:'passive radiator Edit button; the surface it opens is its own view'}, // OriginalShell.vue PR Edit
   'conditional-branch-4efb887ee4e7ce6e':{kind:'view',view:'desktop/enclosure/passive-radiator/info'}, // OriginalShell.vue PRInfoDialog
   'conditional-branch-ac2ff33047f3f6eb':{kind:'view',view:'desktop/enclosure/passive-radiator/edit'}, // OriginalShell.vue PREditorDialog
+  'conditional-branch-58e3e95a349e91cf':{kind:'partOf',view:'shared/graph-blocked-message'}, // OriginalShell.vue: grey chart area of a box type the engine does not model
+  'conditional-branch-26609813bc0b163f':{kind:'notAView',reason:'amber dot by a tab name that holds notes'}, // OriginalShell.vue project nav
+  'conditional-branch-1e51db3fb0ff95f6':{kind:'notAView',reason:'amber dot by a tab name that holds notes'}, // OriginalShell.vue project nav
+  'conditional-branch-870663e5590c6687':{kind:'notAView',reason:'amber dot by a tab name that holds notes'}, // OriginalShell.vue project nav
+  'conditional-branch-59ac14cb98c41c30':{kind:'notAView',reason:'amber dot by a tab name that holds notes'}, // OriginalShell.vue project nav
+  'conditional-branch-b4938dfb9be656fe':{kind:'notAView',reason:'amber dot by a tab name that holds notes'}, // OriginalShell.vue project nav
+  'conditional-branch-f2424a31b1932616':{kind:'notAView',reason:'amber dot by a tab name that holds notes'}, // OriginalShell.vue project nav
+  'conditional-branch-31d4d0cc91a96750':{kind:'view',view:'shared/problem-bar'}, // OriginalShell.vue: the red bottom bar
+  'conditional-branch-6b38d97828d56b62':{kind:'notAView',reason:'the quiet key strip shown while the project has no error'}, // OriginalShell.vue
+  'conditional-branch-2c39ebb175d6e672':{kind:'notAView',reason:'one quiet line in the key strip for a note that has no box'}, // OriginalShell.vue
+  'conditional-branch-0e7b1122f562a724-2':{kind:'notAView',reason:'unsaved-changes indicator in the legend strip'}, // OriginalShell.vue
 };

@@ -1,0 +1,114 @@
+import {describe, expect, it, vi} from 'vitest';
+import type {DriverError} from '@openisd/design/engine';
+import {chartRefusals, noteAreas, problemBarEntries, problemBarNote, problemBoxIds} from '../../src/logic/problemBar.js';
+import type {ProjectProblemAction} from '../../src/logic/projectProblemSummary.js';
+
+const problem = (over: Partial<ProjectProblemAction>): ProjectProblemAction => ({severity: 'error', text: 'A is wrong.', go: () => {}, ...over});
+
+describe('chartRefusals', () => {
+  it('gives no refusal when no open chart carries an error', () => {
+    const issues: DriverError[] = [{level: 'warn', field: 'nDrivers', message: 'Charts are calculated using 1.'}];
+    expect(chartRefusals(['SPL'], issues, true, true, false)).toEqual([]);
+  });
+
+  it('names no chart for a reason that stops every open chart, and says it once', () => {
+    const issues: DriverError[] = [{level: 'error', field: 'Vb_m3', message: 'Box volume is blank'}];
+    expect(chartRefusals(['SPL', 'GD'], issues, false, false, false)).toEqual([
+      {reason: 'Box volume is blank.', message: 'Box volume is blank', charts: [], place: 'Box'},
+    ]);
+  });
+
+  it('names the chart a reason stops when the others are drawn', () => {
+    const issues: DriverError[] = [{level: 'error', field: 'sweep:group delay', message: 'No usable values'}];
+    expect(chartRefusals(['SPL', 'GD'], issues, true, true, false)).toEqual([
+      {reason: 'No usable values.', message: 'No usable values', charts: ['GD'], place: null},
+    ]);
+  });
+
+  it('gives missing driver figures with the fix for the skin, and sends the click to the Driver Editor', () => {
+    const chartFix = {desktop: 'Enter Re in Driver > Edit.', phone: 'Enter Re in Driver tab > Edit.', summary: 'The missing driver figure is Re.'};
+    const issues: DriverError[] = [{level: 'error', field: 'Re_terminal_ohm', message: 'Re is blank', chartFix}];
+    expect(chartRefusals(['SPL'], issues, false, false, false)[0]).toMatchObject({reason: 'The missing driver figure is Re. Enter Re in Driver > Edit.', place: 'DriverEditor'});
+    expect(chartRefusals(['SPL'], issues, false, false, true)[0]?.reason).toBe('The missing driver figure is Re. Enter Re in Driver tab > Edit.');
+  });
+
+  it('sends a box type the engine does not model to the Box tab', () => {
+    const issues: DriverError[] = [{level: 'error', field: 'boxType', message: 'Not yet implemented — Bandpass 6th'}];
+    expect(chartRefusals(['SPL'], issues, false, false, false)[0]).toMatchObject({reason: 'Not yet implemented — Bandpass 6th.', place: 'Box'});
+  });
+
+  it('refuses a maximum chart whose limit is unbounded when there are no maximum curves', () => {
+    const issues: DriverError[] = [{level: 'warn', field: 'maxspl', message: 'maxspl is unbounded'}];
+    expect(chartRefusals(['MaxSPL'], issues, true, false, false)).toHaveLength(1);
+    expect(chartRefusals(['MaxSPL'], issues, true, true, false)).toEqual([]);
+  });
+});
+
+describe('problemBarEntries', () => {
+  it('lists errors only, in order, each with its box', () => {
+    const entries = problemBarEntries([
+      problem({text: 'Num. of drivers is 0.', boxId: 'og-ndrivers'}),
+      problem({severity: 'caution', text: 'Outside the usual range.'}),
+      problem({severity: 'note', text: 'Driver brand is not set.'}),
+      problem({text: 'Series resistance is -2 Ω.'}),
+    ], [], () => {});
+    expect(entries.map(entry => [entry.text, entry.boxId])).toEqual([['Num. of drivers is 0.', 'og-ndrivers'], ['Series resistance is -2 Ω.', null]]);
+    expect([...problemBoxIds(entries)]).toEqual(['og-ndrivers']);
+  });
+
+  it('puts what stops a chart first, as Can’t draw with the reason', () => {
+    const place = vi.fn();
+    const entries = problemBarEntries([problem({text: 'Series resistance is -2 Ω.'})],
+      [{reason: 'Not yet implemented — Bandpass 6th.', message: 'Not yet implemented — Bandpass 6th', charts: [], place: 'Box'}], place);
+    expect(entries.map(entry => entry.text)).toEqual(['Can’t draw: Not yet implemented — Bandpass 6th.', 'Series resistance is -2 Ω.']);
+    entries[0]!.go();
+    expect(place).toHaveBeenCalledWith('Box');
+  });
+
+  it('says a refusal a project error already states once, with that error’s box and destination', () => {
+    const go = vi.fn();
+    const entries = problemBarEntries([problem({text: 'Box volume is blank - enter a value above 0.', boxId: 'og-box-volume', go})],
+      [{reason: 'Box volume is blank - enter a value above 0.', message: 'Box volume is blank - enter a value above 0', charts: [], place: 'Box'}], () => {});
+    expect(entries).toHaveLength(1);
+    expect(entries[0]).toMatchObject({text: 'Can’t draw: Box volume is blank - enter a value above 0.', boxId: 'og-box-volume'});
+    entries[0]!.go();
+    expect(go).toHaveBeenCalledOnce();
+  });
+
+  it('names the charts a refusal stops when it does not stop them all, and never doubles the opening words', () => {
+    const entries = problemBarEntries([], [
+      {reason: 'No usable values.', message: 'No usable values', charts: ['GD'], place: null},
+      {reason: 'Can’t draw: Passive radiator Fs is 0 or less.', message: 'Can’t draw: Passive radiator Fs is 0 or less.', charts: [], place: 'Box'},
+    ], () => {});
+    expect(entries.map(entry => entry.text)).toEqual(['Can’t draw Group delay: No usable values.', 'Can’t draw: Passive radiator Fs is 0 or less.']);
+  });
+});
+
+describe('problemBarNote', () => {
+  it('gives a setting the charts work around, with its way to the setting', () => {
+    const go = vi.fn();
+    const note = problemBarNote([problem({severity: 'caution', kind: undefined, text: 'The plot window is out of range.', go})], ['SPL'], [], true, true);
+    expect(note?.text).toBe('The plot window is out of range.');
+    note?.go?.();
+    expect(go).toHaveBeenCalledOnce();
+  });
+
+  it('gives a chart’s own caveat that no box carries', () => {
+    const issues: DriverError[] = [{level: 'warn', field: 'sweep:SPL', message: 'Sweep has 2 non-finite SPL values; the chart has a gap.'}];
+    expect(problemBarNote([], ['SPL'], issues, true, true)).toEqual({text: 'Sweep has 2 non-finite SPL values; the chart has a gap.', go: null});
+  });
+
+  it('leaves out a caveat a box already carries, and a note that has a box', () => {
+    const issues: DriverError[] = [{level: 'warn', field: 'numeric-entry', message: 'The usual range is 1 to 5 L.'}];
+    const boxed = problem({severity: 'caution', kind: 'numeric-entry', text: 'Box volume is 900 L. The usual range is 1 to 5 L.'});
+    expect(problemBarNote([boxed], ['SPL'], issues, true, true)).toBeNull();
+  });
+});
+
+describe('noteAreas', () => {
+  it('gives the tabs holding a caution or a note, never one holding only errors', () => {
+    expect([...noteAreas([
+      problem({severity: 'note', area: 'driver'}), problem({severity: 'caution', area: 'signal'}), problem({severity: 'error', area: 'box'}),
+    ])]).toEqual(['driver', 'signal']);
+  });
+});

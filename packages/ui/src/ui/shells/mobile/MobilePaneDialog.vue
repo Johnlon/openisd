@@ -19,6 +19,7 @@ useEscToClose(() => true, () => emit('close'));
     </div>
     <slot name="sub" />
     <div class="mob-dlg-body"><slot /></div>
+    <slot name="above-footer" />
     <div class="mob-dlg-footer">
       <slot name="footer">
         <slot name="footer-leading" />

@@ -17,6 +17,8 @@
 import {settingsProblems} from '../logic/plotWindow.js';
 import { useDismissOnOutside } from './dismissOnOutside.js';
 import {desktopProblemField} from '../logic/problemDestination.js';
+import {useProblemBar} from './problemBar.js';
+import type {RefusalPlace} from '../logic/problemBar.js';
 import type {ProjectProblemAction} from '../logic/projectProblemSummary.js';
 import {compareProblemSeverity, type ProjectProblem} from '@openisd/design';
 import {compatSwitchSetter} from './compatSwitch.js';
@@ -764,7 +766,6 @@ export function useOriginalShell(options?: { sealedReadouts?: typeof createSeale
    *  buttons and the placeholders to stand in for the chart, tab pane and project list. */
   const focused = computed(() => focusedProject());
   const projectOpen = computed(() => focusedProject() != null);
-  const problemsOpen = ref(false);
   const problemFilterId = ref<string | null>(null);
   const projectProblems = computed<readonly ProjectProblemAction[]>(() => {
     void projectChanged.value;
@@ -773,26 +774,43 @@ export function useOriginalShell(options?: { sealedReadouts?: typeof createSeale
       severity: problem.severity,
       text: problem.text,
       title: problem.title,
+      area: problem.destinations[0]?.area,
+      boxId: problemBoxId(problem),
       go: () => goToProjectProblem(problem),
     }));
     return [...projectEntries, ...settingsProblems(presentationState, appState).map(issue => ({
       severity: issue.severity,
       text: issue.message,
       go: () => {
-        problemsOpen.value = false;
         if (issue.field === 'tone-generator') document.getElementById('og-tone-frequency')?.focus();
         else presentationState.optionsOpen = true;
       },
     }))].sort(compareProblemSeverity);
   });
   watch(prEditor.cells, cells => { if (cells === null) presentationState.radiatorProblemField = null; });
+  /** The id of the box on a tab that a problem is about; null when its box is in an editor, or it has none. */
+  function problemBoxId(problem: ProjectProblem): string | null {
+    const destination = problem.destinations[0];
+    if (!destination) return null;
+    if (destination.area === 'driver' && !destination.field.startsWith('project.')) return null;
+    if (destination.area === 'enclosure' && destination.field.startsWith('radiator.')) return null;
+    if (destination.area === 'filters') return null;
+    let focus = destination;
+    if (destination.area === 'enclosure' && destination.field.endsWith('.area_m2')) {
+      const port = ventPorts.value.find(item => item.name === destination.field.split('.')[0]);
+      if (port) focus = {area: 'enclosure', field: `${port.name}.${port.vent.shape.value === 'slotted' ? 'width_m' : 'diameter_m'}`};
+    }
+    return desktopProblemField(focus, ventPorts.value.length);
+  }
+  function showProblemTab(area: ProjectProblem['destinations'][number]['area']): void {
+    chartMax.value = false;
+    bottomCollapsed.value = false;
+    activeTab.value = area;
+  }
   function goToProjectProblem(problem: ProjectProblem): void {
     const destination = problem.destinations[0];
     if (!destination) return;
-    problemsOpen.value = false;
-    chartMax.value = false;
-    bottomCollapsed.value = false;
-    activeTab.value = destination.area;
+    showProblemTab(destination.area);
     if (destination.area === 'driver' && !destination.field.startsWith('project.')) {
       presentationState.driverProblemField = destination.field;
       startEdit();
@@ -812,14 +830,26 @@ export function useOriginalShell(options?: { sealedReadouts?: typeof createSeale
       const chamber = destination.field.split('.')[1];
       if (chamber === 'whole' || chamber === 'rear' || chamber === 'front') lossesOpen.value = chamber;
     }
-    let focus = destination;
-    if (destination.area === 'enclosure' && destination.field.endsWith('.area_m2')) {
-      const port = ventPorts.value.find(item => item.name === destination.field.split('.')[0]);
-      if (port) focus = {area: 'enclosure', field: `${port.name}.${port.vent.shape.value === 'slotted' ? 'width_m' : 'diameter_m'}`};
-    }
-    const id = desktopProblemField(focus, ventPorts.value.length);
+    const id = problemBoxId(problem);
     if (id) void nextTick(() => document.getElementById(id)?.focus());
   }
+  /** Where a chart's refusal is put right when no box states it: the tab its field is on. */
+  function goToRefusalPlace(place: RefusalPlace | null): void {
+    switch (place) {
+      case 'DriverEditor': showProblemTab('driver'); startEdit(); break;
+      case 'Options': presentationState.optionsOpen = true; break;
+      case 'Box': showProblemTab('box'); break;
+      case 'Driver': showProblemTab('driver'); break;
+      case 'Signal': showProblemTab('signal'); break;
+      case 'Filters': showProblemTab('filters'); break;
+      case null: break;
+    }
+  }
+  const problemBar = useProblemBar({
+    problems: projectProblems, openCharts, issues: allIssues,
+    hasCurves: computed(() => curvesData.value !== null), hasMaxCurves: computed(() => maxData.value != null),
+    onPhone: false, goToPlace: goToRefusalPlace,
+  });
 
 
   const errorSwitches = createErrorSwitches({project, projectChanged});
@@ -916,7 +946,7 @@ export function useOriginalShell(options?: { sealedReadouts?: typeof createSeale
     activeVent, activeTuning, ventPorts, END_CORRECTION_OPTIONS, VENT_COUNT_OPTIONS, portPipeResonance_hz,
     prBrowseOpen, loadPREntry, loadBundledPassiveRadiatorEntry, prEditor, startEditPR, defineNewPREntry, prInfoOpen, prInfo, openPRInfo,
     prAddedMassDq, prTuningDq, prResonanceMassDq, prFsMass_hz, prNaturalFh, prCountDq,
-    problemsOpen, projectProblems, problemFilterId,
+    projectProblems, problemFilterId, problemBar,
     fmt,
     advTemp, advHumidity, advPressure, advAir, advSoundVelocity, advAirDensity,
     envTempDq, envHumidityDq, envPressureDq, resetAirToAppDefaults,

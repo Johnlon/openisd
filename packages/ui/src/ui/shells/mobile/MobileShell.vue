@@ -5,8 +5,7 @@
 import MobileSaveButton from './MobileSaveButton.vue';
 import MobileTabBar from './MobileTabBar.vue';
 import MobileKeyStrip from './MobileKeyStrip.vue';
-import ProjectProblemsButton from '../../components/ProjectProblemsButton.vue';
-import ProjectProblemsPanel from '../../components/ProjectProblemsPanel.vue';
+import ProblemBar from '../../components/ProblemBar.vue';
 import MobileBoxTab from './MobileBoxTab.vue';
 import MobileDriverTab from './MobileDriverTab.vue';
 import MobileSignalTab from './MobileSignalTab.vue';
@@ -40,9 +39,9 @@ const {
   projectOpen, destination, fileInput, openImportedFile, openNewProject, switchToDesktop, useAutomaticSkin, skinIsAutomatic,
   menuOpen, toggleMenu, closeMenu, exportProjectsArchive, openFromDisk, isModified, saveProject, saveAllProjects, anyUnsaved,
   flashMessage, dismissFlash, updateBannerVisible, reloadForUpdate, dismissUpdateBanner, dismissReconnect, revertProject, projectTitle,
-  browseDrivers, optionsOpen, openOptions, about, aboutLabel, goToProject, goToAdvanced, pane, closePane, viewportHeightPx, viewportTopPx, sheetTyping, problemsButtonShown, graphSheetOpen, bannersHeld, pinSpacePx, onContentScroll,
+  browseDrivers, optionsOpen, openOptions, about, aboutLabel, goToProject, goToAdvanced, pane, closePane, viewportHeightPx, viewportTopPx, sheetTyping, graphSheetOpen, bannersHeld, pinSpacePx, onContentScroll,
   contentEl, canScrollUp, canScrollDown,
-  problemsOpen, projectProblems, chartView,
+  problemBar, noteDestinations, chartView,
   username, appVersion, bannerVersion, projectsPaneOpen, openProjectsPane, closeProjectsPane, projectRows, openProjectRows, selectOpenProject, closeOpenProject, shownProjects, projectsFooter, searchOffered, projectQuery, projectOrder, projectScope, projectOrders, storeLabel, chooseProject,
   setProjectTraceVisible, cycleProjectColour, closeProjectRow, duplicateProjectRow, exportProjectRow, renameProjectRow, resolveProjectRow,
   binRows, binTotal, binOpen, binLabel, moveToBin, restoreFromBin, deleteForever, emptyBin,
@@ -106,7 +105,7 @@ const diagnostics = injectDiagnosticsModal();
 
     <template v-else>
       <main ref="contentEl" class="mob-content" :class="{ 'mob-content-fixed': destination === 'graph' }" @scroll="onContentScroll">
-        <MobileChartView v-if="destination === 'graph'" ref="chartView" @menu="toggleMenu" :problems="projectProblems" @show-problems="problemsOpen = true" @sheet-open="open => graphSheetOpen = open" />
+        <MobileChartView v-if="destination === 'graph'" ref="chartView" @menu="toggleMenu" @sheet-open="open => graphSheetOpen = open" />
         <MobileBoxTab v-else-if="destination === 'box'" />
         <MobileDriverTab v-else-if="destination === 'driver'" />
         <MobileSignalTab v-else-if="destination === 'signal'" />
@@ -115,15 +114,11 @@ const diagnostics = injectDiagnosticsModal();
       </main>
       <MobilePaneDialog v-if="pane === 'project'" title="Project" @close="closePane">
         <MobileProjectTab />
-        <template #footer-leading>
-          <ProjectProblemsButton class="mob-pane-problems" :problems="projectProblems" :expanded="problemsOpen" @open="problemsOpen = !problemsOpen" />
-        </template>
+        <template #above-footer><ProblemBar :bar="problemBar" /></template>
       </MobilePaneDialog>
       <MobilePaneDialog v-else-if="pane === 'advanced'" title="Advanced" @close="closePane">
         <MobileAdvancedTab />
-        <template #footer-leading>
-          <ProjectProblemsButton class="mob-pane-problems" :problems="projectProblems" :expanded="problemsOpen" @open="problemsOpen = !problemsOpen" />
-        </template>
+        <template #above-footer><ProblemBar :bar="problemBar" /></template>
       </MobilePaneDialog>
       <!-- A Graph sheet is open: the banners wait until it closes (QO427). -->
       <template v-if="!bannersHeld">
@@ -151,9 +146,11 @@ const diagnostics = injectDiagnosticsModal();
         <button type="button" class="mob-update-later" :aria-label="cloudSyncDisplay.hint.no" :title="cloudSyncDisplay.hint.no" @click="dismissHint">&#10005;</button>
       </div>
       </template>
-      <ProjectProblemsButton v-show="problemsButtonShown" class="mob-problems-button" :problems="projectProblems" :expanded="problemsOpen" @open="problemsOpen = !problemsOpen" />
-      <ProjectProblemsPanel v-if="problemsOpen" :problems="projectProblems" @close="problemsOpen = false" />
-      <MobileTabBar v-show="!sheetTyping" v-model="destination" :shadow-above="canScrollDown" />
+      <!-- The first error's sentence, red, directly above the tab bar on every tab; a pane carries its own. -->
+      <ProblemBar v-if="pane === null && problemBar.shown.value" :bar="problemBar" />
+      <component :is="problemBar.note.value.go ? 'button' : 'div'" v-else-if="pane === null && problemBar.note.value && !sheetTyping" class="mob-bar-note"
+                 :type="problemBar.note.value.go ? 'button' : undefined" @click="problemBar.note.value.go?.()">{{ problemBar.note.value.text }}</component>
+      <MobileTabBar v-show="!sheetTyping" v-model="destination" :shadow-above="canScrollDown" :noted="noteDestinations" />
 
     </template>
 
@@ -282,24 +279,13 @@ const diagnostics = injectDiagnosticsModal();
 </template>
 
 <style scoped>
-.mob-pane-problems { margin-right: auto; }
-.mob-problems-button { align-self: flex-end; margin: 3px 8px; }
-.mob-problems-button:not([data-severity]) {
-  align-self: stretch;
-  min-height: 28px;
-  margin: 0;
-  border: 0;
-  border-top: 1px solid #ddd;
-  border-radius: 0;
-  background: #fff;
-  color: inherit;
-  font: inherit;
+/* A note with no box of its own, said quietly above the tab bar. */
+.mob-bar-note {
+  flex: none; margin: 0; padding: 4px 12px; border: 0; border-top: 1px solid var(--line); border-radius: 0;
+  background: var(--panel2); color: #6b4e00; font: inherit; font-size: 12px; line-height: 1.3; text-align: left;
 }
-.mobile-root :deep(.problems-panel) { --problems-bottom: 119px; }
-@media (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
-  .mobile-root :deep(.problems-panel) { top: 52px; --problems-bottom: 8px; }
-}
-.mob-problems-button.is-collapsed :deep(.problems-button) { min-height: 44px; }
+button.mob-bar-note { min-height: 44px; text-decoration: underline; cursor: pointer; }
+.mobile-root :deep(.problem-bar) { min-height: 56px; padding: 8px 16px; font-size: 16px; }
 /* Re-declares the shared tokens, exactly as `.original-root` does in style.css, so the two
    skins can diverge later without one silently inheriting the other's values. The provenance
    colours (--good/--acc/--bad/--acc2) stay byte-identical to :root — that's what keeps the

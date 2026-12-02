@@ -7,6 +7,9 @@ import {settingsProblems} from '../logic/plotWindow.js';
 import {type Ref, computed, nextTick, onMounted, onUnmounted, provide, ref, watch} from 'vue';
 import {compareProblemSeverity, type OpenISDProject, type ProjectProblem} from '@openisd/design';
 import {mobileProblemField} from '../logic/problemDestination.js';
+import {useProblemBar, type ProblemBarApi} from './problemBar.js';
+import type {RefusalPlace} from '../logic/problemBar.js';
+import {ChartSelection} from './chartSelection.js';
 import type {ProjectProblemAction} from '../logic/projectProblemSummary.js';
 import {cycleTraceColor} from '../logic/presentationState.js';
 import {useApp} from '../logic/app.js';
@@ -61,7 +64,10 @@ const PANE_ACTIONS: Record<MobilePane, ActionName> = {
 };
 
 export interface MobileShellApi {
-  problemsOpen: import('vue').Ref<boolean>;
+  /** The bar above the tab bar: the first error's sentence, red. */
+  problemBar: ProblemBarApi;
+  /** The tab-bar destinations holding a caution or a note: each name gets an amber dot. */
+  noteDestinations: import('vue').ComputedRef<ReadonlySet<MobileDestination>>;
   projectProblems: import('vue').ComputedRef<readonly ProjectProblemAction[]>;
   chartView: Ref<{focusWhatIfPortLength(port: string): boolean} | null>;
   storeLabel: string;
@@ -113,9 +119,6 @@ export interface MobileShellApi {
   viewportTopPx: import('vue').Ref<number>;
   /** A box in a Graph sheet has focus with the keyboard up: the page gives the rows the height. */
   sheetTyping: import('vue').ComputedRef<boolean>;
-  /** The shell's own problems button: hidden behind a pane (which carries its own), and while a sheet box is being typed in
-   *  unless an error or caution has to stay in view; the rows and the keyboard have the screen otherwise. */
-  problemsButtonShown: import('vue').ComputedRef<boolean>;
   /** Set by the Graph page: its Tune or What-if sheet is open. */
   graphSheetOpen: import('vue').Ref<boolean>;
   /** A Graph sheet is open: the banner strip (messages, new version, cloud sync) waits until it closes (QO427). */
@@ -199,16 +202,15 @@ export interface MobileShellApi {
 export function useMobileShell(): MobileShellApi {
   const recentActions = useRecentActions();
   const { appState, presentation: presentationState, selection } = useApp();
-  const { setTraceVisible, focusedProject, focusProject, isModified, openProjects, projectChanged, projectDisplayName, projectHasUnsavedChanges, removeProject, resetProjectToGround } = appState;
+  const { setTraceVisible, allIssues, curvesData, maxData, focusedProject, focusProject, isModified, openProjects, projectChanged, projectDisplayName, projectHasUnsavedChanges, removeProject, resetProjectToGround } = appState;
   const { setSkinOverride } = presentationState;
-  const { designIO, projectRepo, projectBin, appUpdate, appVersion, confirmPort, logging } = useApp();
+  const { designIO, projectRepo, projectBin, appUpdate, appVersion, confirmPort, logging, engine } = useApp();
   const { saveProject, saveAllProjects } = designIO;
   const { show: about, aboutLabel, bannerVersion } = injectSplashModal();
   const projectOpen = computed(() => focusedProject() != null);
   const projectTitle = computed(() => { void projectChanged.value; return focusedProject()?.title() ?? ''; });
   const destination = ref<MobileDestination>('box');
   const pane = ref<MobilePane | null>(null);
-  const problemsOpen = ref(false);
   const chartView = ref<MobileShellApi['chartView']['value']>(null);
   const projectProblems = computed<readonly ProjectProblemAction[]>(() => {
     void projectChanged.value;
@@ -217,18 +219,34 @@ export function useMobileShell(): MobileShellApi {
       severity: problem.severity,
       text: problem.text,
       title: problem.title,
+      area: problem.destinations[0]?.area,
+      boxId: problemBoxId(problem),
       go: () => goToProjectProblem(problem),
     }));
     return [...projectEntries, ...settingsProblems(presentationState, appState).map(issue => ({
       severity: issue.severity,
       text: issue.message,
-      go: () => { problemsOpen.value = false; presentationState.optionsOpen = true; },
+      go: () => { presentationState.optionsOpen = true; },
     }))].sort(compareProblemSeverity);
   });
+  /** The id of the box on a tab that a problem is about; null when its box is in an editor, or it has none. */
+  function problemBoxId(problem: ProjectProblem): string | null {
+    const target = problem.destinations[0];
+    if (!target) return null;
+    if (target.area === 'driver' && !target.field.startsWith('project.')) return null;
+    if (target.area === 'enclosure' && target.field.startsWith('radiator.')) return null;
+    if (target.area === 'filters') return null;
+    let focus = target;
+    if (target.area === 'enclosure' && target.field.endsWith('.area_m2')) {
+      const project = focusedProject();
+      const port = project?.box.ventPortsOf(project.box.boxType.value).find(item => item.name === target.field.split('.')[0]);
+      if (port) focus = {area: 'enclosure', field: `${port.name}.${port.vent.shape.value === 'slotted' ? 'width_m' : 'diameter_m'}`};
+    }
+    return mobileProblemField(focus);
+  }
   function goToProjectProblem(problem: ProjectProblem): void {
     const target = problem.destinations[0];
     if (!target) return;
-    problemsOpen.value = false;
     pane.value = null;
     if (target.area === 'enclosure' && target.field.endsWith('.length_m')
       && chartView.value?.focusWhatIfPortLength(target.field.split('.')[0] ?? '')) return;
@@ -263,15 +281,36 @@ export function useMobileShell(): MobileShellApi {
       });
       return;
     }
-    let focus = target;
-    if (target.area === 'enclosure' && target.field.endsWith('.area_m2')) {
-      const project = focusedProject();
-      const port = project?.box.ventPortsOf(project.box.boxType.value).find(item => item.name === target.field.split('.')[0]);
-      if (port) focus = {area: 'enclosure', field: `${port.name}.${port.vent.shape.value === 'slotted' ? 'width_m' : 'diameter_m'}`};
-    }
-    const id = mobileProblemField(focus);
+    const id = problemBoxId(problem);
     if (id) void nextTick(() => document.getElementById(id)?.focus());
   }
+  /** Where a chart's refusal is put right when no box states it: the tab its field is on. */
+  function goToRefusalPlace(place: RefusalPlace | null): void {
+    if (place === null) return;
+    pane.value = null;
+    switch (place) {
+      case 'DriverEditor': destination.value = 'driver'; selection.editProjectDriver(false); break;
+      case 'Options': presentationState.optionsOpen = true; break;
+      case 'Box': destination.value = 'box'; break;
+      case 'Driver': destination.value = 'driver'; break;
+      case 'Signal': destination.value = 'signal'; break;
+      case 'Filters': destination.value = 'filters'; break;
+    }
+  }
+  const chartSelection = new ChartSelection(focusedProject, projectChanged, engine.box);
+  const problemBar = useProblemBar({
+    problems: projectProblems, openCharts: chartSelection.openCharts, issues: allIssues,
+    hasCurves: computed(() => curvesData.value !== null), hasMaxCurves: computed(() => maxData.value != null),
+    onPhone: true, goToPlace: goToRefusalPlace,
+  });
+  const noteDestinations = computed(() => {
+    const found = new Set<MobileDestination>();
+    for (const area of problemBar.noteAreas.value) {
+      if (area === 'enclosure' || area === 'box') found.add('box');
+      else if (area !== 'advanced') found.add(area);
+    }
+    return found;
+  });
 
   const featureUse = useFeatureUse();
   watch(destination, d => {
@@ -534,8 +573,6 @@ export function useMobileShell(): MobileShellApi {
   const keyboardUp = ref(false);
   const sheetBoxFocused = ref(false);
   const sheetTyping = computed(() => keyboardUp.value && sheetBoxFocused.value);
-  const problemsButtonShown = computed(() => pane.value === null
-    && (!sheetTyping.value || projectProblems.value.some(problem => problem.severity !== 'note')));
   const graphSheetOpen = ref(false);
   const bannersHeld = computed(() => destination.value === 'graph' && graphSheetOpen.value);
   // A box's ▲▼ stepper counts as the box: tapping it must not bring the hidden Auto Y / Close bar back
@@ -710,13 +747,13 @@ export function useMobileShell(): MobileShellApi {
   }
 
   return {
-    problemsOpen, projectProblems, chartView,
+    projectProblems, problemBar, noteDestinations, chartView,
     projectOpen, projectTitle, destination, fileInput, openImportedFile, openNewProject, switchToDesktop, useAutomaticSkin, skinIsAutomatic,
     menuOpen, toggleMenu, closeMenu, exportProjectsArchive: () => designIO.exportProjectsArchive(), openFromDisk, isModified,
     saveProject, saveAllProjects, anyUnsaved, updateBannerVisible, reloadForUpdate, dismissUpdateBanner, revertProject, browseDrivers, optionsOpen, openOptions, about, aboutLabel, bannerVersion, goToProject,
     contentEl, canScrollUp, canScrollDown, updateScrollEdges, username, appVersion: appVersion.label,
     flashMessage: logging.message, dismissFlash: () => logging.flash(''),
-    goToAdvanced, pane, closePane, viewportHeightPx, viewportTopPx, sheetTyping, problemsButtonShown, graphSheetOpen, bannersHeld, pinSpacePx, onContentScroll,
+    goToAdvanced, pane, closePane, viewportHeightPx, viewportTopPx, sheetTyping, graphSheetOpen, bannersHeld, pinSpacePx, onContentScroll,
     projectsPaneOpen, openProjectsPane, closeProjectsPane,
     projectRows, shownProjects, projectsFooter, searchOffered, projectQuery, projectOrder, projectScope, projectOrders, storeLabel: projectRepo.storeLabel, chooseProject,
     openProjectRows, selectOpenProject, closeOpenProject,

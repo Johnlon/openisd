@@ -1,0 +1,143 @@
+/**
+ * What the bottom bar says about the project (problem display v2).
+ *
+ * One problem is one sentence, and the sentence is the bar: red, with the first error's sentence and
+ * "and N more" when there are several. A chart that cannot be drawn says why here ("Can't draw: ..."),
+ * since its own area is left grey and empty. Cautions and notes never reach the red bar: each keeps the
+ * amber mark on its box and a dot on its tab's name.
+ */
+import {errorsForChart, TAB_META} from '@openisd/design/chart';
+import type {ChartId, DriverError} from '@openisd/design/engine';
+import {chartFieldPlace, type FieldPlace} from '@openisd/design/fields';
+import type {ProjectProblemArea} from '@openisd/design';
+import type {ProjectProblemAction} from './projectProblemSummary.js';
+
+/** Where a chart's refusal is put right: the Driver Editor, a tab, or the options dialog. */
+export type RefusalPlace = FieldPlace | 'DriverEditor';
+
+/** One reason the open charts cannot be drawn. */
+export interface ChartRefusal {
+  /** The reason, as a sentence. */
+  readonly reason: string;
+  /** The engine's own sentence, for matching the project problem that states the same thing. */
+  readonly message: string;
+  /** The charts it stops; empty when it stops every open chart. */
+  readonly charts: readonly ChartId[];
+  readonly place: RefusalPlace | null;
+}
+
+export interface BarEntry {
+  readonly text: string;
+  readonly go: () => void;
+  /** The id of the box the sentence is about, when it has one on a tab. */
+  readonly boxId: string | null;
+}
+
+/** A note shown quietly in the bar because it has no box of its own to carry a mark. */
+export interface BarNote {
+  readonly text: string;
+  readonly go: (() => void) | null;
+}
+
+const SETTINGS_FIELDS = ['plot-window', 'application-settings', 'tone-generator'];
+const isMaxChart = (id: ChartId): boolean => id === 'MaxSPL' || id === 'MaxPwr';
+const sentence = (text: string): string => /[.!?]$/.test(text.trim()) ? text.trim() : `${text.trim()}.`;
+const core = (text: string): string => text.trim().replace(/[.\s]+$/, '');
+/** Two sentences that state the same thing: one holds the other. */
+function sameProblem(a: string, b: string): boolean {
+  const x = core(a), y = core(b);
+  return x !== '' && y !== '' && (x.includes(y) || y.includes(x));
+}
+
+/** The messages each open chart carries, as the chart itself reads them (`buildPlotData`). */
+function chartMessages(id: ChartId, issues: readonly DriverError[], hasCurves: boolean, hasMaxCurves: boolean): DriverError[] {
+  const errors = errorsForChart(id, [...issues]);
+  if (!hasCurves || !isMaxChart(id) || hasMaxCurves) return errors;
+  return errors.map(error => error.field === 'maxspl' || error.field === 'maxpwr' ? {...error, level: 'error'} : error);
+}
+
+/**
+ * Every reason an open chart cannot be drawn, each once. A reason that stops all the open charts
+ * names no chart; one that stops only some names them.
+ */
+export function chartRefusals(openCharts: readonly ChartId[], issues: readonly DriverError[],
+  hasCurves: boolean, hasMaxCurves: boolean, onPhone: boolean): ChartRefusal[] {
+  const found = new Map<string, {reason: string; message: string; charts: ChartId[]; place: RefusalPlace | null}>();
+  const add = (id: ChartId, reason: string, message: string, place: RefusalPlace | null): void => {
+    const entry = found.get(reason);
+    if (entry) entry.charts.push(id);
+    else found.set(reason, {reason, message, charts: [id], place});
+  };
+  for (const id of openCharts) {
+    const blocking = chartMessages(id, issues, hasCurves, hasMaxCurves).filter(error => error.level === 'error');
+    const fix = blocking.find(error => error.chartFix !== undefined)?.chartFix;
+    if (fix !== undefined) add(id, `${sentence(fix.summary)} ${sentence(onPhone ? fix.phone : fix.desktop)}`, fix.summary, 'DriverEditor');
+    for (const error of blocking) {
+      if (error.chartFix !== undefined) continue;
+      add(id, sentence(error.message), error.message, error.field === 'boxType' ? 'Box' : chartFieldPlace(error.field) ?? null);
+    }
+  }
+  return [...found.values()].map(entry => ({...entry, charts: entry.charts.length === openCharts.length ? [] : entry.charts}));
+}
+
+/** `reason` as the bar says it; a refusal that already opens with the words is not given them twice. */
+function cantDraw(charts: readonly ChartId[], stated: string): string {
+  const reason = stated.replace(/^Can[’']t draw:\s*/, '');
+  const names = charts.map(id => TAB_META[id].name).join(', ');
+  return `Can’t draw${names === '' ? '' : ` ${names}`}: ${reason}`;
+}
+
+/**
+ * The bar's sentences, first to last: what stops a chart, then every other error. A refusal that a project
+ * error already states is that error's sentence, said once.
+ */
+export function problemBarEntries(problems: readonly ProjectProblemAction[], refusals: readonly ChartRefusal[],
+  goToPlace: (place: RefusalPlace | null) => void): BarEntry[] {
+  const errors = problems.filter(problem => problem.severity === 'error');
+  const refused: BarEntry[] = [];
+  const stated = new Set<ProjectProblemAction>();
+  for (const refusal of refusals) {
+    const same = errors.find(problem => sameProblem(problem.text, refusal.message));
+    if (same === undefined) {
+      refused.push({text: cantDraw(refusal.charts, refusal.reason), go: () => goToPlace(refusal.place), boxId: null});
+    } else if (!stated.has(same)) {
+      stated.add(same);
+      refused.push({text: cantDraw(refusal.charts, sentence(same.text)), go: same.go, boxId: same.boxId ?? null});
+    }
+  }
+  const others = errors.filter(problem => !stated.has(problem))
+    .map(problem => ({text: problem.text, go: problem.go, boxId: problem.boxId ?? null}));
+  return [...refused, ...others];
+}
+
+/**
+ * The one quiet line for something worth knowing that has no box to mark: a setting the charts work around
+ * (the Options dialog holds it) or a chart's own caveat (a gap in the curve). Never an error, never counted.
+ */
+export function problemBarNote(problems: readonly ProjectProblemAction[], openCharts: readonly ChartId[],
+  issues: readonly DriverError[], hasCurves: boolean, hasMaxCurves: boolean): BarNote | null {
+  const setting = problems.find(problem => problem.kind === undefined && problem.severity !== 'error');
+  if (setting !== undefined) return {text: setting.text, go: setting.go};
+  for (const id of openCharts) {
+    for (const message of chartMessages(id, issues, hasCurves, hasMaxCurves)) {
+      if (message.level !== 'warn' || SETTINGS_FIELDS.some(field => message.field.startsWith(field))) continue;
+      if (problems.some(problem => sameProblem(problem.text, message.message))) continue;
+      return {text: sentence(message.message), go: null};
+    }
+  }
+  return null;
+}
+
+/** The tabs holding a caution or a note: each gets an amber dot by its name. */
+export function noteAreas(problems: readonly ProjectProblemAction[]): ReadonlySet<ProjectProblemArea> {
+  const areas = new Set<ProjectProblemArea>();
+  for (const problem of problems) {
+    if (problem.severity !== 'error' && problem.area !== undefined) areas.add(problem.area);
+  }
+  return areas;
+}
+
+/** The ids of the boxes the bar's sentences are about: each is outlined red and carries no mark of its own. */
+export function problemBoxIds(entries: readonly BarEntry[]): ReadonlySet<string> {
+  return new Set(entries.flatMap(entry => entry.boxId === null ? [] : [entry.boxId]));
+}

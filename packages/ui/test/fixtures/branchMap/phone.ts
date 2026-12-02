@@ -2,8 +2,6 @@ import type {BranchMap} from './types.js';
 /** Phone-skin scanned branches (shells/mobile) mapped to the view each one is, or sits inside. */
 export const PHONE_BRANCH_MAP:BranchMap={
   'conditional-branch-06b6b9967d02f3db':{kind:'notAView',reason:'version label in the phone header'},
-  'conditional-branch-2e34bee1bdc1d820':{kind:'partOf',view:'shared/project-problems'},
-  'conditional-branch-4f5f3083d5d8ecee':{kind:'view',view:'shared/project-problems'},
   'conditional-branch-db6071f90df19925':{kind:'view',view:'phone/difference-cue'}, // PassFields.vue:26
   'conditional-branch-8e5646f9b8f740f2':{kind:'view',view:'phone/response-model-pending-notice'}, // MobileBoxTab.vue:49
   'conditional-branch-f8b23a755b83ec96':{kind:'partOf',view:'box-sealed'}, // MobileBoxTab.vue:58
@@ -204,4 +202,7 @@ export const PHONE_BRANCH_MAP:BranchMap={
   'conditional-branch-86ff1a4fcc05d7e1':{kind:'view',view:'pr-info'}, // MobileEnclosureTab.vue PRInfoDialog
   'conditional-branch-2f6466aeb10b235a':{kind:'view',view:'pr-edit'}, // MobileEnclosureTab.vue PREditorDialog
   'conditional-branch-6c675ce194ec8875':{kind:'partOf',view:'box-box-passive-radiator'}, // MobileEnclosureTab.vue 2x rule line
+  'conditional-branch-bc41ad811e785c9c':{kind:'view',view:'shared/problem-bar'}, // MobileShell.vue: the red bar above the tab bar
+  'conditional-branch-a3ee17366e86d1a5':{kind:'notAView',reason:'one quiet line above the tab bar for a note that has no box'}, // MobileShell.vue
+  'conditional-branch-b39da6f363abfe53':{kind:'notAView',reason:'amber dot by a tab name that holds notes'}, // MobileTabBar.vue
 };

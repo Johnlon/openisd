@@ -8,6 +8,8 @@
  *   writes `cell.set(v, precision)`; an emptied box writes `cell.clear()`, never 0.
  * - DQ is a ⚠ button when the cell carries flags. A tap or click opens the reason as a popup
  *   under the glyph, out of the grid; a `title` alone is never shown on a touch screen.
+ *   A box whose error the bottom bar states carries no ⚠: the bar is the sentence and the box is
+ *   outlined red (problem display v2). A refused entry keeps its ⚠, since only the box knows of it.
  * - UNIT is the field's unit toggle, in a fixed-width slot that is kept even when empty.
  *
  * The root is a 4-track grid. A parent grid can make it `subgrid` so every field in a column
@@ -28,6 +30,7 @@ import {CellClass, cellClassOf} from '../../logic/driverCells.js';
 import {dqOfCell, fieldMarkSeverity, marksReason, warningsOfCell} from '../../logic/cellDataQuality.js';
 import {useFieldNotePlacement} from '../../hooks/useFieldNotePlacement.js';
 import {tabOf, useRefusalLedger} from '../../logic/refusalLedger.js';
+import {useProblemBoxes} from '../../hooks/problemBar.js';
 
 const props = withDefaults(defineProps<UIFieldCommon & {binding: UIBinding}>(), {
   required: false,
@@ -130,6 +133,10 @@ const inputProblem = ref('');
 const preferInputProblem = ref(false);
 const reason = computed(() => refusal.value || (preferInputProblem.value && inputProblem.value ? inputProblem.value : view.value.reason) || inputProblem.value || countProblem.value);
 
+/** The bottom bar states this box's error: the box shows no mark or note of its own. */
+const problemBoxes = useProblemBoxes();
+const barred = computed(() => refusal.value === '' && problemBoxes?.value.has(id.value) === true);
+
 const ledger = useRefusalLedger();
 const ledgerOwner = Symbol('UIFieldBody');
 function setInputProblem(text: string, open: boolean): void {
@@ -194,10 +201,10 @@ function write(v: number | null, precision?: number): void {
 </script>
 
 <template>
-  <div ref="root" @focusout="closeOnFocusLeave" :data-field="field.value" :data-access="readonly ? 'readonly' : 'writable'" :style="drivesCharts ? [columnVars, dotVars] : columnVars" :class="['ui-field', {'ui-field-readout': readonly, 'ui-field-defaulted': defaulted === true, 'ui-field-stored': defaulted === false, 'ui-field-drives-charts': drivesCharts}]">
+  <div ref="root" @focusout="closeOnFocusLeave" :data-field="field.value" :data-problem="barred ? 'error' : undefined" :data-access="readonly ? 'readonly' : 'writable'" :style="drivesCharts ? [columnVars, dotVars] : columnVars" :class="['ui-field', {'ui-field-readout': readonly, 'ui-field-defaulted': defaulted === true, 'ui-field-stored': defaulted === false, 'ui-field-drives-charts': drivesCharts}]">
     <label class="ui-field-label" :for="id" :title="field.description || undefined">{{ label ?? field.label }}</label>
     <span class="ui-field-dq">
-      <button v-if="reason" type="button" class="ui-field-dq-btn" :data-severity="refusal ? 'error' : view.severity" :title="reason" :aria-expanded="reasonOpen"
+      <button v-if="reason && !barred" type="button" class="ui-field-dq-btn" :data-severity="refusal ? 'error' : view.severity" :title="reason" :aria-expanded="reasonOpen"
         aria-label="Why this value is flagged" @click.stop="reasonOpen = !reasonOpen">&#9888;</button>
     </span>
     <span class="ui-field-value">
@@ -218,7 +225,7 @@ function write(v: number | null, precision?: number): void {
     <span v-if="deviation" class="ui-field-dev">
       <WinisdDeviationCue :deviation="deviation" />
     </span>
-    <span v-if="reasonOpen && reason" ref="noteEl" :style="noteStyle" :class="['ui-field-note', {'ui-field-note-warning': noteTone === 'warning' || (view.severity === 'caution' && refusal === '')}]" :data-severity="refusal ? 'error' : view.severity" role="note">{{ reason }}</span>
+    <span v-if="reasonOpen && reason && !barred" ref="noteEl" :style="noteStyle" :class="['ui-field-note', {'ui-field-note-warning': noteTone === 'warning' || (view.severity === 'caution' && refusal === '')}]" :data-severity="refusal ? 'error' : view.severity" role="note">{{ reason }}</span>
   </div>
 </template>
 
