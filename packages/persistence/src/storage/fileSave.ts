@@ -47,7 +47,8 @@ export interface FileSave {
    * Save arbitrary text through the SYSTEM save dialog — the user picks the folder and the
    * final name, exactly as a desktop app would. Falls back to a plain download on browsers
    * without the File System Access API (Firefox/Safari), where the browser chooses the
-   * destination and there is no dialog to offer.
+   * destination and there is no dialog to offer, and when the dialog will not open or the picked
+   * file cannot be written. Never rejects.
    *
    * Retains no handle itself — the caller (`fileStorage.ts`) decides whether the returned
    * handle is worth keeping for a later in-place write.
@@ -61,11 +62,18 @@ function fileSystemAccessSupported(): boolean {
   return 'showSaveFilePicker' in globalThis && typeof globalThis.showSaveFilePicker === 'function';
 }
 
+/** How long a download's object URL is kept before it is released. */
+const OBJECT_URL_KEPT_MS = 60_000;
+
 export function createFileSave(): FileSave {
   function download(name: string, body: string | Uint8Array<ArrayBuffer>, mime?: string): void {
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([body], { type: mime || 'text/plain' }));
+    const url = URL.createObjectURL(new Blob([body], { type: mime || 'text/plain' }));
+    a.href = url;
     a.download = name; a.click();
+    // The URL keeps the whole file in memory until it is released. The click only starts the download, so the
+    // release waits until the browser has read it.
+    setTimeout(() => URL.revokeObjectURL(url), OBJECT_URL_KEPT_MS);
   }
 
   async function writeToHandle(handle: FileSystemFileHandle, text: string | Uint8Array<ArrayBuffer>): Promise<void> {
@@ -90,7 +98,10 @@ export function createFileSave(): FileSave {
       return { handle, cancelled: false, written: true };
     } catch (err) {
       if (err instanceof Error && err.name === 'AbortError') return { handle: null, cancelled: true, written: false };
-      throw err;
+      // The browser would not open the dialog, or the picked file could not be written (a read-only folder, a full
+      // disk): the user still gets the file, as a download, reported like every download as not confirmed written.
+      download(suggestedName, text, mime);
+      return { handle: null, cancelled: false, written: false };
     }
   }
 

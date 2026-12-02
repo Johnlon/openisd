@@ -117,3 +117,80 @@ describe('createFileStorage — no File System Access API available', () => {
     assert.deepEqual(clicked, ['x.owdr']);
   });
 });
+
+describe('createFileStorage — the save dialog or the write fails', () => {
+  let clicked: string[] = [];
+
+  beforeEach(() => {
+    clicked = [];
+    vi.stubGlobal('URL', { createObjectURL: () => 'blob:x', revokeObjectURL: () => {} });
+    vi.stubGlobal('Blob', class { constructor(_parts: unknown[], _opts?: unknown) {} });
+    vi.stubGlobal('document', {
+      createElement: (_tag: string) => {
+        const el = { href: '', download: '', click: () => { clicked.push(el.download); } };
+        return el;
+      },
+    });
+  });
+
+  function named(name: string, message: string): Error {
+    const error = new Error(message);
+    error.name = name;
+    return error;
+  }
+
+  it('saveAs() downloads the file when the browser refuses to open the save dialog, and reports it as not written', async () => {
+    vi.stubGlobal('showSaveFilePicker', async () => { throw named('SecurityError', 'Must be handling a user gesture to show a file picker.'); });
+    const store = createFileStorage();
+
+    const result = await store.saveAs('probe-121212', 'x.owpr', 'application/x-openisd-project', 'OpenISD project', '.owpr');
+
+    assert.deepEqual(result, {name: null, cancelled: false, written: false});
+    assert.equal(store.openFileName(), null);
+    assert.deepEqual(clicked, ['x.owpr']);
+  });
+
+  it('saveAs() downloads the file when the picked file cannot be written (read-only folder, disk full)', async () => {
+    vi.stubGlobal('showSaveFilePicker', async () => ({
+      name: 'x.owpr',
+      createWritable: async () => { throw named('NotAllowedError', 'The request is not allowed.'); },
+    }));
+    const store = createFileStorage();
+
+    const result = await store.saveAs('probe-131313', 'x.owpr', 'application/x-openisd-project', 'OpenISD project', '.owpr');
+
+    assert.deepEqual(result, {name: null, cancelled: false, written: false});
+    assert.equal(store.openFileName(), null, 'a file that was not written is not kept as the open file');
+    assert.deepEqual(clicked, ['x.owpr']);
+  });
+
+  it('saveAs() still reports a dismissed dialog as cancelled, and downloads nothing', async () => {
+    vi.stubGlobal('showSaveFilePicker', async () => { throw named('AbortError', 'The user aborted a request.'); });
+    const store = createFileStorage();
+
+    const result = await store.saveAs('probe-141414', 'x.owpr', 'application/x-openisd-project', 'OpenISD project', '.owpr');
+
+    assert.deepEqual(result, {name: null, cancelled: true, written: false});
+    assert.deepEqual(clicked, []);
+  });
+});
+
+describe('a download', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('releases the object URL it made, once the browser has had time to start the download', async () => {
+    vi.useFakeTimers();
+    const events: string[] = [];
+    vi.stubGlobal('URL', { createObjectURL: () => 'blob:probe-151515', revokeObjectURL: (url: string) => { events.push(`revoke ${url}`); } });
+    vi.stubGlobal('Blob', class { constructor(_parts: unknown[], _opts?: unknown) {} });
+    vi.stubGlobal('document', {
+      createElement: (_tag: string) => ({ href: '', download: '', click: () => { events.push('click'); } }),
+    });
+
+    await createFileStorage().saveAs('probe-161616', 'x.owdr', 'application/x-openisd-driver', 'OpenISD driver', '.owdr');
+    assert.deepEqual(events, ['click'], 'the URL is still live while the download starts');
+
+    vi.runAllTimers();
+    assert.deepEqual(events, ['click', 'revoke blob:probe-151515']);
+  });
+});
