@@ -1,4 +1,4 @@
-import {workingVentCount} from '../box/isPortCount.js';
+import {isPortCount, workingVentCount} from '../box/isPortCount.js';
 import type {
     Air, AirIssue, AirValues, BoxParamsIssue, EnvironmentIssue, Engine, MaxCurvesSolveResult, PrIssue, SimulatableBoxType,
     SimulationEngine, SweepDriver, SweepIssue, SweepParams, SweepSolveResult, VentIssue,
@@ -569,6 +569,16 @@ export function sweepPlanOf(source: ProjectSweepSource, P: FrequencyGrid): Sweep
     if (radiatorRefusal !== null) return {kind: 'blocked', issues: [source.engine.issues.resultRefused('prMmd_kg', radiatorRefusal)]};
     const boxIssues = boxSweepIssuesOf(source, box);
     if (boxIssues.length) return {kind: 'blocked', issues: boxIssues};
+    // A vent count below 1 (or not a whole number) has no design to draw either: refused, the box keeps what was stated.
+    for (const port of source.box.ventPortsOf(box)) {
+        const count = port.vent.count.value;
+        if (!isPortCount(count)) {
+            const field = NumberField.VENT_COUNT;
+            const issue = source.engine.issues.positiveValueIssue(Number.isFinite(count) && count > 0 ? 0 : count,
+                {label: field.fullLabel, shown: String(count), least: '1'});
+            return {kind: 'blocked', issues: [source.engine.issues.resultRefused('Fb', `Can't draw: ${issue?.text ?? 'Number of vents must be at least 1.'}`)]};
+        }
+    }
     // A radiator count below 1 has no design to draw, like a driver count below 1: refused, nothing stands in for it.
     if (box === 'box-passive-radiator') {
         const count = source.box.passiveRadiator.count.value;

@@ -278,7 +278,7 @@ describe('OpenISDBox alignments', () => {
       expect(back.box.vented.vent.count.calculated).toBe(true);
     });
 
-    it('a stated count is entered; an impossible count stays stored and one vent is used for calculations', () => {
+    it('a stated count is entered; an impossible count stays stored and the charts are refused', () => {
       const p = project();
       p.box.boxType.set('vented');
       p.box.vented.vent.count.set(2);
@@ -297,7 +297,9 @@ describe('OpenISDBox alignments', () => {
         expect(back.box.vented.vent.count.value).toBe(bad);
         expect(back.box.vented.vent.count.entered).toBe(true);
         expect(back.box.vented.vent.totalArea_m2()).toBe(back.box.vented.vent.area_m2.value);
-        expect(back.problems().some(problem => problem.text.includes('charts use 1 vent'))).toBe(true);
+        // The count stays as stated and the charts are refused: no vent count stands in for it.
+        expect(back.problems().some(problem => problem.text.includes('It must be at least 1. Pick 1 or more.'))).toBe(true);
+        expect(back.sweep({fmin: 10, fmax: 1000, N: 20}).values).toBeNull();
         expect(at(JSON.parse(back.toOwprText()), 'saved', 'box', 'vented', 'vent', 'count'))
           .toMatchObject({state: 'E', value: bad});
       }

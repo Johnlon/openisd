@@ -1,7 +1,6 @@
-import {workingVentCount} from '../box/isPortCount.js';
 import type {DqIssue, FilterEngine, IssueEngine} from '../../engine/index.js';
 import type {OpenISDProject} from './openISDProject.js';
-import {NumberField} from '../../fields/field.js';
+import {NumberEditor, NumberField} from '../../fields/field.js';
 import {entryRefusal} from '../../fields/entryRefusal.js';
 import {relativeGap} from '../../fields/disagreementText.js';
 
@@ -79,7 +78,10 @@ export function numericProjectProblems(project: OpenISDProject): ProjectProblem[
     const expected = field.plausible;
     const outsideNormalBand = value < expected.min || value > expected.max
       ? `The usual range is ${field.format(expected.min)} to ${field.format(expected.max)} ${field.unitLabel()}.` : '';
-    const reason = text || order || outsideNormalBand;
+    // A count is picked from a list: out of range it says the least it can be and to pick again, like the driver count.
+    const countText = field.editor === NumberEditor.CountSelect && (text !== '' || order !== '')
+      ? `It must be at least ${field.limits.min}. Pick ${field.limits.min} or more.` : '';
+    const reason = countText || text || order || outsideNormalBand;
     if (reason === '') return;
     problems.push({
       kind: 'numeric-entry',
@@ -103,9 +105,7 @@ export function numericProjectProblems(project: OpenISDProject): ProjectProblem[
     const name = port.name;
     const tuning = name === 'Rear' ? NumberField.BOX_FRC_HZ : name === 'Front' ? NumberField.BOX_FFC_HZ : NumberField.BOX_FB_HZ;
     check('enclosure', `${name}.tuning`, tuning, port.tuning_goal_hz);
-    const working = workingVentCount(vent.count.value);
-    const countNote = working === vent.count.value ? '' : ` The charts use ${working} vent.`;
-    check('enclosure', `${name}.count`, NumberField.VENT_COUNT, vent.count, countNote);
+    check('enclosure', `${name}.count`, NumberField.VENT_COUNT, vent.count);
     check('enclosure', `${name}.length_m`, NumberField.VENT_L_CM, vent.length_m);
     const area = vent.area_m2.value;
     const areaField = NumberField.VENT_CROSSAREA_M2;
