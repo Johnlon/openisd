@@ -2,9 +2,9 @@
  * The application's startup sequence — the one place that states what is restored, and in what
  * order.
  *
- * Each phase runs only once the phase it depends on has returned: a share link ends the
- * restore on its own, the session is restored before the view that describes it, and the view
- * is restored before any panel it asks to reopen. Persistence is armed by the caller after
+ * Each phase runs only once the phase it depends on has returned: the session is restored before
+ * the view that describes it, the view is restored before any panel it asks to reopen, and a share
+ * link's project is added last, beside the restored projects. Persistence is armed by the caller after
  * this resolves, never during it.
  *
  * Both faults reported on 2026-09-25 were ordering faults — a panel restored from the stored
@@ -29,17 +29,25 @@ export interface BootDeps {
   readonly recordedProjectId: () => string | null;
 }
 
-/** A share link carries the WHOLE session, project and view together,
- *  so it replaces every other restore rather than adding to it. */
-async function restoreFromShareLink(deps: BootDeps): Promise<boolean> {
+/** What a share link in the address bar carries, or null when there is none or it will not read. */
+type SharedState = Exclude<Awaited<ReturnType<ProjectRepo['loadFromHash']>>, string[] | null>;
+
+async function readShareLink(deps: BootDeps): Promise<SharedState | null> {
   const fromUrl = await deps.projectRepo.loadFromHash();
   if (Array.isArray(fromUrl)) {
     deps.logging.flash('Could not load shared link: ' + fromUrl.join('; '));
-    return false;
+    return null;
   }
-  if (!fromUrl) return false;
-  deps.appState.applyState(fromUrl);
-  return true;
+  return fromUrl;
+}
+
+/** The shared project opens beside whatever the session restored, never instead of it: the caller
+ *  saves the open projects as the session next, and other tabs adopt that. A link whose project the
+ *  session already holds (a reload with the link still in the address bar) only focuses it, so its
+ *  unsaved edits stay unsaved. */
+function openShareLink(deps: BootDeps, shared: SharedState): void {
+  deps.appState.applyState(shared);
+  if (deps.appState.focusedProject() === shared.project) deps.appState.markProjectSaved();
 }
 
 /** What the open-project session record said about which projects to open. */
@@ -127,11 +135,7 @@ export async function handleOAuthBoot(
  * reading.
  */
 export async function bootApplication(deps: BootDeps): Promise<void> {
-  // A share link's project is counted as a share where it is applied (`applyState`), not as a restore.
-  if (await restoreFromShareLink(deps)) {
-    deps.appState.markProjectSaved();
-    return;
-  }
+  const shared = await readShareLink(deps);
   const session = restoreSession(deps);
   if (session === 'none') restoreLegacyProject(deps);
   restoreView(deps);
@@ -148,6 +152,8 @@ export async function bootApplication(deps: BootDeps): Promise<void> {
   // A restored session carries each project's own saved and edited layers, so its unsaved edits
   // stay unsaved. Only the single legacy project has no such layers: it is the ground state.
   if (session !== 'restored') deps.appState.markProjectSaved();
+  // A share link's project is counted as a share where it is applied (`applyState`), not as a restore.
+  if (shared !== null) openShareLink(deps, shared);
 }
 
 

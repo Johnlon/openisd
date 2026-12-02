@@ -856,9 +856,8 @@ export function createAppState(deps: AppStateDeps): AppState {
   function applyLoadedProject(project: OpenISDProject): void {
     // A loaded project is a distinct `OpenISDProject` instance, not a patch onto the focused one
     // (`OpenISDProject` exposes no "replace my own record" method — swapping the registry entry is
-    // the whole operation). Lands on WHICHEVER project is currently focused — every load-path
-    // caller (`App.vue`'s hash/local restore, `OriginalShell.vue`'s File → Open, which opens a
-    // fresh tab first) already ensures a project is focused before calling this.
+    // the whole operation). Lands on WHICHEVER project is currently focused. A share link does
+    // not come through here: it opens as a project of its own (`applyState`).
     if (!focusedProject()) {
       addProject(project);
       return;
@@ -868,9 +867,8 @@ export function createAppState(deps: AppStateDeps): AppState {
   }
 
   /** Restore view/UI preferences — panel/unit preferences and layout — from a `ViewSnapshot`
-   *  loaded independently of the project (QO90). Also the view-restoring half of a full-session
-   *  apply (`applyState()` below), for the share-link doors that still carry project and view
-   *  together. Loss-model choice, open charts and the graph cursor
+   *  loaded independently of the project (QO90). Also the view-restoring half of a share link
+   *  (`applyState()` below), which carries project and view together. Loss-model choice, open charts and the graph cursor
    *  moved onto the project itself (QO130/QO168) — restored automatically as part of the project
    *  text, not through this door. */
   function applyViewSnapshot(v: ViewSnapshot): void {
@@ -895,11 +893,14 @@ export function createAppState(deps: AppStateDeps): AppState {
     }
   }
 
-  /** Restore a FULL session — project and view together — for the share-link doors
-   *  (`stateToUrl`/`loadFromHash`), which still carry both. The
-   *  pure-project door (`readProjectText`) calls `applyLoadedProject()` alone. */
+  /** Open a share link (`stateToUrl`/`loadFromHash`): its project as one more open project, focused,
+   *  and its view. The link never takes the place of a project that is open, whose unsaved edits
+   *  would go with it unasked. A link for a project that is already open (the page reloaded with
+   *  the link still in the address bar) focuses that one and adds no copy. */
   function applyState(o: { project: OpenISDProject; view: ViewSnapshot }): void {
-    applyLoadedProject(o.project);
+    const open = projects.value.findIndex(p => p.uuid() === o.project.uuid());
+    if (open >= 0) focusProject(open);
+    else addProject(o.project);
     applyViewSnapshot(o.view);
     recordOpen('share', o.project);
   }
