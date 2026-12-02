@@ -4,6 +4,7 @@ import {expect, openAMobileProject, openAProject, test} from '../fixtures.js';
 import {forceMobileSkin} from '../fixtures/mobileSkin.js';
 import {PIXEL_9} from '../fixtures/phoneSizes.js';
 import {COMPLETE_DRIVER_PROJECT_OWPR, ensureSampleProject} from '../fixtures/sampleProject.js';
+import {goToBarProblem, problemBarText} from '../fixtures/problemBar.js';
 
 ensureSampleProject();
 
@@ -62,12 +63,10 @@ for (const viewport of ['desktop', 'phone'] as const) {
       await tabButton(page, 'Advanced').click();
       await page.locator('.de-footer, .de-btns').getByRole('button', {name: 'OK', exact: true}).click();
       await expect(page.locator('.de-modal')).toBeHidden();
-      const problems = page.locator('button.problems-button:visible');
-      await problems.click();
-      const row = page.getByRole('dialog', {name: 'Project problems'}).locator('li', {hasText: /Qts/}).first();
-      await row.getByRole('button', {name: 'Go to'}).click();
+      await goToBarProblem(page, /Qts is 0\. It must be greater than 0\./);
       await expect(box(page, 'Qts')).toHaveValue(/^0(?:\.0+)?$/);
       await expect(box(page, 'Qts')).toHaveClass(/inp-bad/);
+      await expect(problemBarText(page)).toContainText(/Qts is 0\. It must be greater than 0\. Change it to a number above 0\./);
     });
   });
 }

@@ -1,4 +1,5 @@
 import {clearWithKeyboard} from '../fixtures/numField.js';
+import {expectProblemBox, goToBarProblem} from '../fixtures/problemBar.js';
 /**
  * The mobile Box tab. The FIELD WIRING itself (what a box-type change or a volume edit means)
  * is proven once, in `packages/ui/test/hooks/boxFields.test.ts`'s `createSelectedBox`/
@@ -88,7 +89,7 @@ test.describe('MobileBoxTab', () => {
     await expect(page.locator('.ui-field-label', { hasText: 'Vb' }).first()).toBeVisible();
   });
 
-  test('a field DQ explanation is a popup: the row keeps its box and the next field does not move', async ({ appPage: page }) => {
+  test('a field problem takes no room from its row: the row keeps its box, has no mark, and the next field does not move', async ({ appPage: page }) => {
     await page.locator('#mob-box-type').selectOption('box-passive-radiator');
     // Vb: the radiator's own figures moved to its editor (QO946.c115), the box's volume stays on the page.
     const qms = mobileFieldRow(page, 'Vb').first();
@@ -98,11 +99,14 @@ test.describe('MobileBoxTab', () => {
     const nextBefore = await boxOf(next);
     await qms.locator('input').fill('-1');
     await qms.locator('input').blur();
-    await qms.locator('.ui-field-dq-btn').click();
-    await expect(qms.locator('.ui-field-note')).toBeVisible();
+    // A negative volume is an error: the bar says so and the box is outlined, with no mark or note of its own in the row.
+    await expectProblemBox(qms.locator('input'));
+    await expect(qms.locator('.ui-field-note')).toHaveCount(0);
 
     expect(await boxOf(qms)).toEqual(qmsBefore);
     expect(await boxOf(next)).toEqual(nextBefore);
+    // Last: the sentence the bar gives for the negative volume.
+    await goToBarProblem(page, /Vb\) is -1[^.]*\. It must be greater than 0\./);
   });
 
   test('editing the volume writes the value through to the field', async ({ appPage: page }) => {

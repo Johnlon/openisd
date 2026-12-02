@@ -2,6 +2,7 @@
 import {writeFileSync} from 'node:fs';
 import type {Locator, Page, TestInfo} from '@playwright/test';
 import {expect, expectChartDrawn, openAMobileProject, openAProject, test} from '../fixtures.js';
+import {expectProblemBox, problemBar, problemBarText} from '../fixtures/problemBar.js';
 import {fillAndBlur, pasteNumber} from '../fixtures/numField.js';
 import {forceMobileSkin, mobileFieldRow} from '../fixtures/mobileSkin.js';
 import {PIXEL_9} from '../fixtures/phoneSizes.js';
@@ -9,7 +10,11 @@ import {readSampleProject, SAMPLE_PROJECT_OWPR} from '../fixtures/sampleProject.
 
 type Shell = 'desktop' | 'phone';
 
-const VOLTS_NOTE = /^Driver input voltage \(each\) is below its minimum — enter a value between 0\.01 and 1000(\.00)? V\. The drive level must be at least 10 mV\.$/;
+/** The bar's sentence for each typed drive level. */
+const VOLTS_SENTENCE: Record<string, RegExp> = {
+  '0': /^Driver input voltage \(each\) is 0 V\. It must be greater than 0\. Change it to a number above 0\.$/,
+  '-6': /^Driver input voltage \(each\) is -6 V\. It must be greater than 0\. Change it to a number above 0\.$/,
+};
 
 /** The sample project with its drive level set to an entered -6 V, as a file a person opens. */
 function minusSixVoltProject(testInfo: TestInfo): string {
@@ -120,15 +125,11 @@ for (const shell of ['desktop', 'phone'] as const) {
       await input.blur();
       await expect(input).toHaveValue(text);
       await expect(input).toHaveClass(/inp-bad/);
-      const mark = volts.locator('.ui-field-dq-btn');
-      await expect(mark).toHaveAttribute('title', VOLTS_NOTE);
-      await mark.click();
-      const note = volts.locator('.ui-field-note');
-      await expect(note).toHaveText(VOLTS_NOTE);
-      await expectInside(page, note);
+      await expectProblemBox(input);
+      await expect(volts.locator('.ui-field-note')).toHaveCount(0);
+      await expect(problemBarText(page)).toHaveText(VOLTS_SENTENCE[text]!);
+      await expectInside(page, problemBar(page));
       await page.screenshot({path: testInfo.outputPath(`${shell}-typed-${text}-flagged.png`)});
-      await mark.click();
-      await expect(note).toHaveCount(0);
       await expect(power).not.toHaveValue(powerBefore);
       await expect(volts.locator('input').first()).toHaveValue(text);
     }
@@ -140,7 +141,7 @@ for (const shell of ['desktop', 'phone'] as const) {
     await openSignal(page, shell);
     const volts = row(page, shell, 'Driver input voltage', 'Volts');
     await expect(volts.locator('input').first()).toHaveValue('-6');
-    await expect(volts.locator('.ui-field-dq-btn')).toHaveCount(1);
+    await expectProblemBox(volts.locator('input').first());   // an error: red outline, no mark of its own
     await page.screenshot({path: testInfo.outputPath(`${shell}-opened-minus-six-volts-signal.png`)});
   });
 
@@ -164,7 +165,7 @@ for (const shell of ['desktop', 'phone'] as const) {
     await openSignal(page, shell);
     const volts = row(page, shell, 'Driver input voltage', 'Volts');
     await expect(volts.locator('input').first()).toHaveValue('-6');
-    await expect(volts.locator('.ui-field-dq-btn')).toHaveCount(1);
+    await expectProblemBox(volts.locator('input').first());   // an error: red outline, no mark of its own
     await page.screenshot({path: testInfo.outputPath(`${shell}-restored-minus-six-volts.png`)});
   });
 }

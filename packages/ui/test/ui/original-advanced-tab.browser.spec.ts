@@ -2,6 +2,7 @@ import {clearFocusedEnvironment, expect, openAProject, setFocusedBoxType, test} 
 import type {BoxTypeName} from '../fixtures.js';
 import type {Page} from '@playwright/test';
 import {fillAndBlur, fillAndCommit} from '../fixtures/numField.js';
+import {expectProblemBox, problemBarText} from '../fixtures/problemBar.js';
 
 /**
  * The Original shell's Advanced tab: the air constants and their calculated readouts, the loss
@@ -275,8 +276,8 @@ test.describe('Original Advanced tab', () => {
       await fillAndBlur(hum, '153');
       await expect(hum).toHaveValue(/^153(\.0+)?$/);
       await expect(hum).toHaveClass(/inp-bad/);
-      await expect(page.locator('.ui-field', { hasText: 'Relative humidity' }).locator('.ui-field-dq-btn'))
-        .toHaveAttribute('title', 'Relative humidity is above its maximum — enter a value between 0.00 and 100.00 %.');
+      await expectProblemBox(hum);
+      await expect(problemBarText(page)).toHaveText('Humidity is outside the sane range (0–100).');
       await expect(vel).not.toHaveValue(velAt80);
       expect(parseFloat(await vel.inputValue())).toBeGreaterThan(parseFloat(velAt80));
       await expect(density).not.toHaveValue(rhoAt80);
@@ -334,7 +335,7 @@ test.describe('Original Advanced tab', () => {
     test('WinISD\'s inductance model has no switch of its own — "Two-BL driver" covers it', async ({ appPage: page }) => {
       await expect(page.locator('[data-field-key="winisdInductance"]')).toHaveCount(0);
       const driverCalcs = page.locator('[data-field-key="winisdDriverModel"]');
-      await expect(driverCalcs).toHaveAttribute('title', /inductance/);
+      await expect(driverCalcs).toHaveAttribute('title', /implied by Re, Fs, Qes and Vas/);
       await expect(driverCalcs).toHaveAttribute('title', /WinISD bug/);
     });
 

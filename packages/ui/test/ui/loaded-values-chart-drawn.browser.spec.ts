@@ -14,6 +14,12 @@ const fixture = (name: string): string => fileURLToPath(new URL(`../fixtures/loa
 
 const chartBlocked = (page: Page) => page.locator('.gblocked').first();
 
+/** The chart is refused: its area is empty and grey, and the bar says why. */
+async function expectChartRefused(page: Page): Promise<void> {
+  await expect(chartBlocked(page)).toBeVisible();
+  await expect(chartBlocked(page)).toHaveText('');
+}
+
 async function expectChartDrawn(page: Page): Promise<void> {
   await expect(page.locator('canvas').first()).toBeVisible();
   await expect(chartBlocked(page)).toHaveCount(0);
@@ -27,36 +33,46 @@ test.describe('loaded values no design can use', () => {
   test('sealed leakage Ql 0 keeps the chart drawn and reports the project error', async ({page}) => {
     await openAProject(page, fixture('p1_sealed_Ql0.wpr'));
     await expectChartDrawn(page);
-    await expect(problemBarText(page)).toContainText(/Leakage Ql must be greater than 0/);
-    await goToBarProblem(page, /Leakage Ql must be greater than 0/);
+    await expect(problemBarText(page)).toContainText(/Leakage Ql is 0\. It must be greater than 0\./);
+    await goToBarProblem(page, /Leakage Ql is 0\. It must be greater than 0\./);
     await expect(page.locator('#og-losses-whole-ql')).toBeFocused();
   });
 
-  test('saved invalid driver count and series resistance keep a chart with named working values', async ({page}, testInfo) => {
+  test('saved driver count 0 refuses the chart and is shown as 0 with a red outline', async ({page}, testInfo) => {
     const source = readFileSync(fixture('p1_sealed_Ql0.wpr'), 'utf8')
       .replace('Qlr=0', 'Qlr=10')
-      .replace('Nd=1', 'Nd=0')
-      .replace('Rg=0.1', 'Rg=-2');
-    const path = testInfo.outputPath('invalid-driver-inputs.wpr');
+      .replace('Nd=1', 'Nd=0');
+    const path = testInfo.outputPath('invalid-driver-count.wpr');
     writeFileSync(path, source);
     await openAProject(page, path);
-    await expectChartDrawn(page);
-    await expect(problemBarText(page)).toContainText('Num. of drivers is 0. The dashed curve is for 1 driver. Pick 1 or more.');
+    await expectChartRefused(page);
+    await expect(problemBarText(page)).toHaveText(/^Can.t draw: Num\. of drivers is 0\. It must be at least 1\. Pick 1 or more\.$/);
     await goToBarProblem(page, /Num\. of drivers is 0/);
     const drivers = page.locator('#og-ndrivers');
     await expect(drivers).toHaveValue('0');
     await expectProblemBox(drivers);
+  });
+
+  test('saved negative series resistance keeps a chart drawn from 0 ohm and names it', async ({page}, testInfo) => {
+    const source = readFileSync(fixture('p1_sealed_Ql0.wpr'), 'utf8')
+      .replace('Qlr=0', 'Qlr=10')
+      .replace('Rg=0.1', 'Rg=-2');
+    const path = testInfo.outputPath('invalid-series-resistance.wpr');
+    writeFileSync(path, source);
+    await openAProject(page, path);
+    await expectChartDrawn(page);
     await goToBarProblem(page, /Series resistance is -2/);
+    await expect(problemBarText(page)).toContainText('The dashed curve is for 0 Ω. Change it to 0 or more.');
     const resistance = page.locator('.ui-field', {hasText: 'Series resistance'}).locator('input');
     await expect(resistance).toHaveValue(/^-2(\.0+)?$/);
     await expectProblemBox(resistance);
   });
 
-  test('passive-radiator count 0 keeps the chart drawn and reports the project error', async ({page}) => {
+  test('passive-radiator count 0 refuses the chart and reports the project error', async ({page}) => {
     await openAProject(page, fixture('p2_pr_count0.wpr'));
-    await expectChartDrawn(page);
-    await expect(problemBarText(page)).toContainText(/Num\. of PRs 0 is below the physical limit 1/);
-    await goToBarProblem(page, /Num\. of PRs 0 is below the physical limit 1/);
+    await expectChartRefused(page);
+    await expect(problemBarText(page)).toHaveText(/^Can.t draw: Num\. of PRs is 0\. It must be at least 1\. Pick 1 or more\.$/);
+    await goToBarProblem(page, /Num\. of PRs is 0/);
     const count = page.locator('#og-pr-count');
     await expect(count).toHaveValue('0');
     await expectProblemBox(count);
@@ -66,18 +82,17 @@ test.describe('loaded values no design can use', () => {
     await openAProject(page, fixture('p3_pr_Fs0.wpr'));
     await expect(chartBlocked(page)).toBeVisible();
     await expect(chartBlocked(page)).toHaveText('');
-    await expect(page.locator('canvas').first()).toBeHidden();
-    await expect(problemBarText(page)).toHaveText("Can't draw: Passive radiator Fs is 0 or less. It must be greater than 0. Change it to a number above 0.");
+    await expect(problemBarText(page)).toHaveText(/^Can.t draw: Passive radiator Fs is 0 or less\. It must be greater than 0\. Change it to a number above 0\.$/);
     await page.locator('.project-nav li', {hasText: 'Passive Radiator'}).click();
     const fs = page.locator('#og-pr-fs');
     await goToBarProblem(page, /Passive radiator Fs is 0 or less/);
-    await expect(fs).toBeFocused();
     await expectProblemBox(fs);
+    await expect(fs).toBeFocused();
   });
 
   test('passive-radiator count 0 is shown as 0 and its box is red outlined', async ({page}) => {
     await openAProject(page, fixture('p2_pr_count0.wpr'));
-    await goToBarProblem(page, /Num\. of PRs 0 is below the physical limit 1/);
+    await goToBarProblem(page, /Num\. of PRs is 0/);
     const count = page.locator('#og-pr-count');
     await expect(count).toHaveValue('0');
     await expectProblemBox(count);
@@ -90,8 +105,9 @@ test.describe('loaded values no design can use', () => {
     await expectChartDrawn(page);
     await expect(problemBarText(page)).toContainText(/Tuning frequency must be greater than zero/i);
     await goToBarProblem(page, /Tuning frequency must be greater than zero/i);
-    await expect(page.locator('#og-fb-target')).toBeFocused();
-    await expectProblemBox(page.locator('#og-fb-target'));
+    // The sentence goes to the Vented tab's tuning box, the one the file's saved port length belongs to.
+    await expect(page.locator('#og-vent-fb-target')).toBeFocused();
+    await expectProblemBox(page.locator('#og-vent-fb-target'));
   });
 
   test('a port end correction the list does not offer is shown as the file states it, and the length follows it', async ({page}) => {
@@ -110,10 +126,10 @@ test.describe('loaded values no design can use, phone width', () => {
     await page.goto('/');
     await openAMobileProject(page, fixture('p3_pr_Fs0.wpr'));
     await page.locator('.mob-tab', {hasText: 'Box'}).click();
-    await expect(problemBarText(page)).toHaveText("Can't draw: Passive radiator Fs is 0 or less. It must be greater than 0. Change it to a number above 0.");
+    await expect(problemBarText(page)).toHaveText(/^Can.t draw: Passive radiator Fs is 0 or less\. It must be greater than 0\. Change it to a number above 0\.$/);
     await expect(mobileFieldRow(page, 'Mms').locator('.ui-field-dq-btn').first()).toBeVisible();
     await goToBarProblem(page, /Passive radiator Fs is 0 or less/);
-    await expect(page.locator('#pr-editor-fs')).toBeFocused();
     await expectProblemBox(page.locator('#pr-editor-fs'));
+    await expect(page.locator('#pr-editor-fs')).toBeFocused();
   });
 });

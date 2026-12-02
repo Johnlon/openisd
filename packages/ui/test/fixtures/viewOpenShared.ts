@@ -62,8 +62,8 @@ const chartReadout = (skin: WalkSkin): OpenStep => ({root: skin === P ? '.mob-ch
   await page.locator('.gread:visible', {hasText: 'Hz'}).first().waitFor({state: 'visible'});
 }});
 
-/** A driver file with no values: the chart area is grey and empty. */
-const graphBlockedMessage = (skin: WalkSkin): OpenStep => ({root: '.gblocked', open: async page => {
+/** A driver file with no values: the chart area is grey and empty (nothing in it to measure), so the whole screen is walked with the bottom bar that says why. */
+const graphBlockedMessage = (skin: WalkSkin): OpenStep => ({root: '#app', open: async page => {
   await swapDriverFile(page, skin, {});
   await page.locator('.de-footer button.pri', {hasText: 'OK'}).click();
   await page.locator('.de-body').waitFor({state: 'hidden'});

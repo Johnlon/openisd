@@ -2,6 +2,7 @@ import type {Page} from '@playwright/test';
 import {chartPicture, expect, openAProject, setFocusedBoxType, test} from '../fixtures.js';
 import {fillAndCommit, numInputByLabel, PageOps} from '../fixtures/numField.js';
 import {shownPassiveRadiator} from '../fixtures/passiveRadiatorScreen.js';
+import {expectProblemBox, problemBarText} from '../fixtures/problemBar.js';
 
 /**
  * The Original shell's Passive Radiator tab (the dynamic enclosure tab of a passive-radiator
@@ -351,12 +352,12 @@ test.describe('Original Passive Radiator tab data quality', () => {
     await pageOps.setNum(VOLUME_INPUT, '3000');
     await page.locator('.project-nav li', { hasText: 'Passive Radiator' }).click();
 
-    // The INPUT (entered Fp) is the real problem: dq-root + the ⚠ note.
+    // The INPUT (entered Fp) is the real problem: dq-root, red outline and the bar's sentence.
     const fpInput = page.locator('#og-pr-fp');
     await expect(fpInput).toHaveClass(/dq-root/);
-    const fpMark = page.locator('.ui-field', { has: fpInput }).locator('.ui-field-dq-btn');
-    await expect(fpMark).toHaveText('⚠');
-    await expect(fpMark).toHaveAttribute('title', /Conflicts with other values/);
+    // It is an error now: red outline and the bar's sentence, no triangle of its own.
+    await expectProblemBox(fpInput);
+    await expect(problemBarText(page)).toContainText(/Can.t draw: Target tuning frequency \(Fh\) cannot be higher than the natural box tuning of/);
     // The stored Fp is not a refused entry: the ceiling moved past it, the box never refused it.
     await expect(fpInput).not.toHaveClass(/inp-bad/);
 

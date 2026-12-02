@@ -1,5 +1,6 @@
 import {expect, openAProject, setFocusedBoxType, test} from '../fixtures.js';
 import type {Locator, Page} from '@playwright/test';
+import {expectProblemBox, problemBarText} from '../fixtures/problemBar.js';
 import {fillAndBlur, pasteNumber} from '../fixtures/numField.js';
 
 /**
@@ -174,13 +175,13 @@ test.describe('NumInput', () => {
 
     await page.locator('.project-nav li', {hasText: /^Advanced$/}).click();
     const rh = page.locator('.tab-section.active .field', {hasText: 'Relative humidity'}).locator('input');
-    const mark = page.locator('.tab-section.active .ui-field', {hasText: 'Relative humidity'}).locator('.ui-field-dq-btn');
     const rhBefore = await rh.inputValue();
-    for (const [value, issue] of [['-20', 'minimum'], ['250', 'maximum']] as const) {
+    for (const value of ['-20', '250']) {
       await fillAndBlur(rh, value);
       await expect(rh).toHaveValue(value);
       await expect(rh).toHaveClass(/inp-bad/);
-      await expect(mark).toHaveAttribute('title', new RegExp(`Relative humidity is .* its ${issue}`));
+      await expectProblemBox(rh);
+      await expect(problemBarText(page)).toHaveText('Humidity is outside the sane range (0–100).');
     }
     await fillAndBlur(rh, rhBefore);
 
