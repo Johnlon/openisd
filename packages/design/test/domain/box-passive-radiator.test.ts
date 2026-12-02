@@ -252,7 +252,7 @@ describe('the passive radiator a box holds', () => {
       expect(answer.value === null || Number.isFinite(answer.value)).toBe(true);
       expect(mechanics.Sd_m2).toBeNull();
       expect(mechanics.warning).toBeNull();
-      expect(mechanics.refusal).toBe("Can't draw: Passive radiator Sd is 0 or less. It must be more than 0. Change it to a number above 0.");
+      expect(mechanics.refusal).toBe("Can't draw: Passive radiator Sd is 0 or less. It must be greater than 0. Change it to a number above 0.");
     } else {
       expect(Number.isFinite(answer.value)).toBe(true);
       expect(mechanics.refusal).toBeNull();

@@ -276,8 +276,8 @@ export function invalidValue(value: number, named?: NamedValue): InvalidValueIss
   const label = named?.label ?? 'This value';
   const text = !Number.isFinite(value) ? `${label} is not a number. Type a number.`
     : named?.least !== undefined ? `${label} is ${named.shown}. ${named.standIn ?? `It must be at least ${named.least}.`} Pick ${named.least} or more.`
-    : named?.shown === '' ? `${label} must be more than 0. Change it to a number above 0.`
-    : `${label} is ${named?.shown ?? String(value)}. ${named?.standIn ?? 'It must be more than 0.'} Change it to a number above 0.`;
+    : named?.shown === '' ? `${label} must be greater than 0. Change it to a number above 0.`
+    : `${label} is ${named?.shown ?? String(value)}. ${named?.standIn ?? 'It must be greater than 0.'} Change it to a number above 0.`;
   return {kind: 'invalid-value', value, text};
 }
 

@@ -502,7 +502,7 @@ export class OpenISDBox implements Box {
                 if (figures.Mms_kg === null || figures.Cms_m_per_N === null || figures.Sd_m2 === null) {
                     const [is, it] = invalid.length === 1 ? ['is', 'it'] : ['are', 'them'];
                     return {Mms_kg: figures.Mms_kg, Cms_m_per_N: figures.Cms_m_per_N, Rms_kg_per_s: null, Sd_m2: figures.Sd_m2, warning: null,
-                        refusal: `Can't draw: Passive radiator ${named} ${is} 0 or less. It must be more than 0. Change ${it} to a number above 0.`};
+                        refusal: `Can't draw: Passive radiator ${named} ${is} 0 or less. It must be greater than 0. Change ${it} to a number above 0.`};
                 }
                 const {Mms_kg, Cms_m_per_N, Rms_kg_per_s} = this.#engine.driver.winisdRadiatorMechanics(figures, ready);
                 return {Mms_kg, Cms_m_per_N, Rms_kg_per_s, Sd_m2: figures.Sd_m2, refusal: null,
