@@ -259,16 +259,55 @@ function keepSavedLengthWithoutTuning(wpr: WinISDProject, section: string, vent:
   if (!tuningDecides) vent.length_m.set(length);
 }
 
-/** `session` with the vented box's tuning and port length both stated, as a file that states both is read. */
-function withVentedTuningAndLength(session: OpenISDProjectSessionJson, tuning_hz: number, length_m: number): OpenISDProjectSessionJson {
-  const stated = (record: OpenISDProjectJson): OpenISDProjectJson => ({
-    ...record,
-    box: {...record.box, vented: {
-      ...record.box.vented,
-      chamber: {...record.box.vented.chamber, tuning_goal_hz: {state: 'E', value: tuning_hz}},
-      vent: {...record.box.vented.vent, length_m: {state: 'E', value: length_m}},
-    }},
-  });
+/** One tuned port of a box: its `.wpr` vent section, and where its chamber and vent sit in the project and in the record. */
+interface TunedPort {
+  readonly section: 'VentRear' | 'VentFront';
+  readonly vent: (project: OpenISDProject) => Vent;
+  /** `box` with this port's chamber tuning and vent length both stated as entered. */
+  readonly stated: (box: OpenISDProjectJson['box'], tuning: SpecEntryJson, length: SpecEntryJson) => OpenISDProjectJson['box'];
+}
+
+const VENTED_PORT: TunedPort = Object.freeze({
+  section: 'VentRear',
+  vent: (p: OpenISDProject) => p.box.vented.vent,
+  stated: (box: OpenISDProjectJson['box'], tuning_goal_hz: SpecEntryJson, length_m: SpecEntryJson) => ({...box, vented: {
+    ...box.vented, chamber: {...box.vented.chamber, tuning_goal_hz}, vent: {...box.vented.vent, length_m}}}),
+});
+const BANDPASS4_FRONT_PORT: TunedPort = Object.freeze({
+  section: 'VentFront',
+  vent: (p: OpenISDProject) => p.box.bandpass4.vents.front,
+  stated: (box: OpenISDProjectJson['box'], tuning_goal_hz: SpecEntryJson, length_m: SpecEntryJson) => ({...box, bandpass4: {
+    ...box.bandpass4, front: {...box.bandpass4.front, tuning_goal_hz}, frontVent: {...box.bandpass4.frontVent, length_m}}}),
+});
+const BANDPASS6_REAR_PORT: TunedPort = Object.freeze({
+  section: 'VentRear',
+  vent: (p: OpenISDProject) => p.box.bandpass6.vents.rear,
+  stated: (box: OpenISDProjectJson['box'], tuning_goal_hz: SpecEntryJson, length_m: SpecEntryJson) => ({...box, bandpass6: {
+    ...box.bandpass6, rear: {...box.bandpass6.rear, tuning_goal_hz}, rearVent: {...box.bandpass6.rearVent, length_m}}}),
+});
+const BANDPASS6_FRONT_PORT: TunedPort = Object.freeze({
+  section: 'VentFront',
+  vent: (p: OpenISDProject) => p.box.bandpass6.vents.front,
+  stated: (box: OpenISDProjectJson['box'], tuning_goal_hz: SpecEntryJson, length_m: SpecEntryJson) => ({...box, bandpass6: {
+    ...box.bandpass6, front: {...box.bandpass6.front, tuning_goal_hz}, frontVent: {...box.bandpass6.frontVent, length_m}}}),
+});
+const ABC_REAR_PORT: TunedPort = Object.freeze({
+  section: 'VentRear',
+  vent: (p: OpenISDProject) => p.box.abc.vents.rear,
+  stated: (box: OpenISDProjectJson['box'], tuning_goal_hz: SpecEntryJson, length_m: SpecEntryJson) => ({...box, abc: {
+    ...box.abc, rear: {...box.abc.rear, tuning_goal_hz}, rearVent: {...box.abc.rearVent, length_m}}}),
+});
+const ABC_FRONT_PORT: TunedPort = Object.freeze({
+  section: 'VentFront',
+  vent: (p: OpenISDProject) => p.box.abc.vents.front,
+  stated: (box: OpenISDProjectJson['box'], tuning_goal_hz: SpecEntryJson, length_m: SpecEntryJson) => ({...box, abc: {
+    ...box.abc, front: {...box.abc.front, tuning_goal_hz}, frontVent: {...box.abc.frontVent, length_m}}}),
+});
+
+/** `session` with `port`'s tuning and port length both stated, as a file that states both is read. */
+function withTuningAndLength(session: OpenISDProjectSessionJson, port: TunedPort, tuning_hz: number, length_m: number): OpenISDProjectSessionJson {
+  const stated = (record: OpenISDProjectJson): OpenISDProjectJson =>
+    ({...record, box: port.stated(record.box, {state: 'E', value: tuning_hz}, {state: 'E', value: length_m})});
   return {...session, saved: stated(session.saved), edited: session.edited === null ? null : stated(session.edited)};
 }
 
@@ -287,13 +326,20 @@ export class WinIsdProjectConverter {
     private readonly driverFromRecord: DriverFromRecord = OpenISDDriver.fromConformingRecord,
   ) {}
 
-  /** A vented tuning the file states that no design can use (0 Hz) is kept beside the saved port length: writing the
+  /** A port tuning the file states that no design can use (0 Hz) is kept beside the saved port length: writing the
    *  length through the project's fields takes the tuning's entry, so both are stated through the saved record. */
-  #keepUnusableTuningBesideLength(project: OpenISDProject, wpr: WinISDProject, tuning_hz: number): OpenISDProject {
-    const length = wpr.number('VentRear', 'len');
+  #keepUnusableTuningBesideLength(project: OpenISDProject, wpr: WinISDProject, port: TunedPort, tuning_hz: number): OpenISDProject {
+    const length = wpr.number(port.section, 'len');
     if (length == null || (Number.isFinite(tuning_hz) && tuning_hz > 0) || !(Number.isFinite(length) && length > 0)) return project;
-    if (project.box.vented.vent.length_m.value !== length) return project;
-    return OpenISDProject.wrapSession(withVentedTuningAndLength(project.cloneSession(), tuning_hz, length), this.engine);
+    if (port.vent(project).length_m.value !== length) return project;
+    return OpenISDProject.wrapSession(withTuningAndLength(project.cloneSession(), port, tuning_hz, length), this.engine);
+  }
+
+  /** The saved length of a tuned port whose tuning gives none, and an unusable tuning kept beside it: the two steps
+   *  every tuned port's import ends with, after its geometry and count are in. */
+  #withSavedPortLength(project: OpenISDProject, wpr: WinISDProject, port: TunedPort, tuning_hz: number): OpenISDProject {
+    keepSavedLengthWithoutTuning(wpr, port.section, port.vent(project));
+    return this.#keepUnusableTuningBesideLength(project, wpr, port, tuning_hz);
   }
 
   /**
@@ -459,8 +505,7 @@ export class WinIsdProjectConverter {
         importVentGeometry(wpr, 'VentRear', project.box.vented.vent, errors);
         const Num = wpr.number('VentRear', 'Num');
         if (Num != null) project.box.vented.vent.count.set(Num);
-        keepSavedLengthWithoutTuning(wpr, 'VentRear', project.box.vented.vent);
-        project = this.#keepUnusableTuningBesideLength(project, wpr, Fr);
+        project = this.#withSavedPortLength(project, wpr, VENTED_PORT, Fr);
         break;
       }
       case 2: {
@@ -493,6 +538,7 @@ export class WinIsdProjectConverter {
         importVentGeometry(wpr, 'VentFront', project.box.bandpass4.vents.front, errors);
         const Num = wpr.number('VentFront', 'Num');
         if (Num != null) project.box.bandpass4.vents.front.count.set(Num);
+        project = this.#withSavedPortLength(project, wpr, BANDPASS4_FRONT_PORT, Ff);
         break;
       }
       case 4: {
@@ -577,6 +623,8 @@ export class WinIsdProjectConverter {
         const NumR = wpr.number('VentRear', 'Num'); if (NumR != null) project.box.bandpass6.vents.rear.count.set(NumR);
         importVentGeometry(wpr, 'VentFront', project.box.bandpass6.vents.front, errors);
         const NumF = wpr.number('VentFront', 'Num'); if (NumF != null) project.box.bandpass6.vents.front.count.set(NumF);
+        project = this.#withSavedPortLength(project, wpr, BANDPASS6_REAR_PORT, Fr);
+        project = this.#withSavedPortLength(project, wpr, BANDPASS6_FRONT_PORT, Ff);
         break;
       }
       case 5: {
@@ -617,6 +665,8 @@ export class WinIsdProjectConverter {
         // display-only until that follow-up wiring lands, same as `RearPort`'s own chart-menu gap).
         const lenIntra = wpr.number('VentIntra', 'len');
         if (lenIntra != null) project.box.abc.vents.intra.length_m.set(lenIntra);
+        project = this.#withSavedPortLength(project, wpr, ABC_REAR_PORT, Fr);
+        project = this.#withSavedPortLength(project, wpr, ABC_FRONT_PORT, Ff);
         break;
       }
       default: {

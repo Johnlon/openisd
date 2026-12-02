@@ -342,3 +342,43 @@ describe('a .wpr that states tuning 0 Hz beside a port length (QO972)', () => {
     expect(project.box.vented.vent.length_m.entered).toBe(true);
   });
 });
+
+describe('a bandpass or ABC .wpr that states a chamber tuning of 0 Hz beside its port length', () => {
+  /** `name`'s file with the chamber tuning `key` and its vent section's read-out at 0 and the vent's saved length 0.2 m. */
+  const zeroTuned = (name: ProjectName, key: 'Fr' | 'Ff', section: 'VentRear' | 'VentFront'): string => {
+    const text = wprText(name).replace(/\r/g, '');
+    const changed = text
+      .replace(new RegExp(`^${key}=.*$`, 'm'), `${key}=0`)
+      .replace(new RegExp(String.raw`^(\[${section}\][^[]*?)Fb=.*$`, 'm'), '$1Fb=0')
+      .replace(new RegExp(String.raw`^(\[${section}\][^[]*?)len=.*$`, 'm'), '$1len=0.2');
+    expect(changed).not.toBe(text);
+    return changed;
+  };
+  const PORTS = [
+    {name: 'bandpass4', key: 'Ff', section: 'VentFront', sweepKey: 'Ff',
+      chamber: (p: OpenISDProject) => p.box.bandpass4.chambers.front, vent: (p: OpenISDProject) => p.box.bandpass4.vents.front},
+    {name: 'bandpass6', key: 'Fr', section: 'VentRear', sweepKey: 'Fr',
+      chamber: (p: OpenISDProject) => p.box.bandpass6.chambers.rear, vent: (p: OpenISDProject) => p.box.bandpass6.vents.rear},
+    {name: 'bandpass6', key: 'Ff', section: 'VentFront', sweepKey: 'Ff',
+      chamber: (p: OpenISDProject) => p.box.bandpass6.chambers.front, vent: (p: OpenISDProject) => p.box.bandpass6.vents.front},
+    {name: 'abc', key: 'Fr', section: 'VentRear', sweepKey: 'Fr',
+      chamber: (p: OpenISDProject) => p.box.abc.chambers.rear, vent: (p: OpenISDProject) => p.box.abc.vents.rear},
+    {name: 'abc', key: 'Ff', section: 'VentFront', sweepKey: 'Ff',
+      chamber: (p: OpenISDProject) => p.box.abc.chambers.front, vent: (p: OpenISDProject) => p.box.abc.vents.front},
+  ] as const;
+
+  it.each(PORTS)('$name $key: the 0 Hz and the 0.2 m both open as the file states them and the charts use the tuning the port gives', port => {
+    const project = importWprText(`${port.name} ${port.key} 0 with a port length`, zeroTuned(port.name, port.key, port.section));
+    const chamber = port.chamber(project);
+    const vent = port.vent(project);
+    expect(chamber.tuning_goal_hz.value).toBe(0);
+    expect(chamber.tuning_goal_hz.entered).toBe(true);
+    expect(chamber.tuning_goal_hz.dq.length).toBeGreaterThan(0);
+    expect(vent.length_m.value).toBe(0.2);
+    expect(vent.length_m.entered).toBe(true);
+    const fromLength = vent.tuningIn_hz(chamber.volume_m3.value);
+    const plan = project.sweepPlan(DEFAULT_GRID);
+    expect(plan.kind).toBe('ready');
+    if (plan.kind === 'ready') expect(plan.job.sweep[port.sweepKey]).toBeCloseTo(fromLength ?? NaN, 9);
+  });
+});
