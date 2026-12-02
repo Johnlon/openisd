@@ -1,7 +1,8 @@
 import { entryField } from '../cell.js';
 import type { Calculatable, Calculated, Clearable, Entered, Precise, Readable, SimpleField, Unsolvable, Writable } from '../cell.js';
 import type { PassiveRadiatorSpecsSection, SpecEntryJson } from '../openisdSchema.js';
-import type { DqIssue } from '../../engine/index.js';
+import type { DqIssue, NamedValue } from '../../engine/index.js';
+import { NumberField } from '../../fields/field.js';
 
 /** The names of `PassiveRadiatorSpecsSection`'s spec-entry fields. */
 type PassiveRadiatorFieldName = keyof PassiveRadiatorSpecsSection;
@@ -14,7 +15,7 @@ export function prSpec(
     section: SimpleField<PassiveRadiatorSpecsSection>,
     key: PassiveRadiatorFieldName,
     marks?: () => readonly DqIssue[],
-    check?: (value: number) => DqIssue | null,
+    check?: (value: number, named?: NamedValue) => DqIssue | null,
 ): Readable<number | null> & Entered & Calculated & Precise & Writable<number> & Clearable & Calculatable<number> & Unsolvable {
     const slot: SimpleField<SpecEntryJson | undefined> = {
         get value() { return section.value[key]; },
@@ -23,5 +24,11 @@ export function prSpec(
             section.set(entry === undefined ? rest : {...section.value, [key]: entry});
         },
     };
-    return entryField(slot, key, marks, check);
+    // A bad figure is named by its own box ("Passive radiator Mms is 0..."), never as "This value".
+    const field = NumberField.named(key);
+    const named = (value: number): NamedValue => ({
+        label: `Passive radiator ${field?.fullLabel ?? key}`,
+        shown: field === undefined ? String(value) : `${field.toDisplay(value)} ${field.unitLabel()}`.trim(),
+    });
+    return entryField(slot, key, marks, check === undefined ? undefined : (value) => check(value, named(value)));
 }

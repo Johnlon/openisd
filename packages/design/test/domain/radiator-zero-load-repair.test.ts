@@ -74,6 +74,15 @@ describe('passive-radiator figures in project files', () => {
     });
   }
 
+  it('names the radiator figure in the sentence about a figure of zero, in the field note and in the problems list', () => {
+    const {project} = opened(owprWithZero('Mms_kg'));
+    const note = project.box.passiveRadiator.radiator.spec.Mms_kg.dq.find(issue => issue.kind === 'invalid-value');
+    expect(note?.text).toBe('Passive radiator Mms is 0 g. It must be more than 0. Change it to a number above 0.');
+    const sentences = project.problems().map(problem => problem.text);
+    expect(sentences).toContain('Passive radiator Mms is 0 g. It must be more than 0. Change it to a number above 0.');
+    expect(sentences.filter(text => text.startsWith('This value'))).toEqual([]);
+  });
+
   it('keeps an invalid resonance on a radiator held by a sealed project', () => {
     const session = opened(owprWithZero('Fs_hz')).project.cloneSession();
     const saved = {...session.saved, box: {...session.saved.box, boxType: 'sealed'}};

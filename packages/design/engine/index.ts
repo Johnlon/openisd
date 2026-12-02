@@ -24,7 +24,7 @@ export {
 } from './air.js';
 export type { Air, AppAir, AirWorkingName, AirValues, AirEnvironment, EnvironmentQuantityName, EnvironmentIssue } from './air.js';
 export { FixedAir } from './air.js';
-export type { CalculationIssue, SolveRoute, DqIssue, TargetUnreachableIssue, OutOfRangeIssue, WiringIssue } from './consistency.js';
+export type { CalculationIssue, SolveRoute, DqIssue, TargetUnreachableIssue, OutOfRangeIssue, WiringIssue, NamedValue } from './consistency.js';
 // APPLICATION SETTINGS reach a calculation through the collaborator `createEngine(settings)`
 // takes, never a module constant read behind the caller's back. The factory band crosses as a
 // VALUE for the same reason the air reference constants do: the Settings tab has to show the
