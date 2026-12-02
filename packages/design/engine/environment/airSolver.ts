@@ -292,9 +292,14 @@ function unavailable(target: AirQuantityName, relation: AirRelation, why: string
 export function airFloorIssues(name: AirQuantityName, value: number): readonly AirIssue[] {
   const floor = AIR_FLOORS[name];
   if (floor !== 'positive' || value > 0) return [];
-  const said = `${SAYS[name][0]?.toUpperCase() ?? ''}${SAYS[name].slice(1)}`;
   const base = missingDependencies(name, [{formula: `${SAYS[name]} greater than 0`, required: [name], missing: [name]}]);
-  return [{...base, fields: [name], text: `${said} must be greater than 0: air with no ${SAYS[name]} carries no sound, so the charts are not drawn.`}];
+  return [{...base, fields: [name], text: `${airShown(name, value)}. It must be greater than 0. Change it to a number above 0.`}];
+}
+
+/** "<label> is <value with its unit>", as the Advanced box shows it, for a plain problem sentence. */
+function airShown(name: AirQuantityName, value: number): string {
+  const field = AIR_FIELDS[name];
+  return `${field.fullLabel} is ${`${field.toDisplay(value)} ${field.unitLabel()}`.trim()}`;
 }
 
 /** The Advanced-pane field of each air quantity. */
@@ -454,7 +459,12 @@ export function solveAir(inputs: AirInputs, appAir: AppAir): AirSolution {
     }
     if (Number.isFinite(typed.value) && typed.value >= min && typed.value <= max) continue;
     const base = missingDependencies(name, [{formula: `${SAYS[name]} between ${min} and ${max}`, required: [name], missing: [name]}]);
-    issues.push({...base, fields: [name], text: `${SAYS[name][0]?.toUpperCase() ?? ''}${SAYS[name].slice(1)} is outside the sane range (${min}–${max}).`});
+    const field = AIR_FIELDS[name];
+    const shownAt = (v: number): string => `${field.toDisplay(v)} ${field.unitLabel()}`.trim();
+    const text = !Number.isFinite(typed.value) ? `${field.fullLabel} is not a number. Type a number.`
+      : typed.value > max ? `${airShown(name, typed.value)}. It can't be above ${shownAt(max)}. Change it to ${shownAt(max)} or less.`
+        : `${airShown(name, typed.value)}. It can't be below ${shownAt(min)}. Change it to ${shownAt(min)} or more.`;
+    issues.push({...base, fields: [name], text});
   }
 
   return {

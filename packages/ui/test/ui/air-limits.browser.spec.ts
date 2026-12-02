@@ -21,8 +21,8 @@ import {readSampleProject, SAMPLE_PROJECT_OWPR} from '../fixtures/sampleProject.
 
 type Shell = 'desktop' | 'phone';
 
-const HUMIDITY_NOTE_ABOVE = /Humidity is outside the sane range \(0–100\)\./;
-const HUMIDITY_NOTE_BELOW = /Humidity is outside the sane range \(0–100\)\./;
+const HUMIDITY_NOTE_ABOVE = /^Relative humidity is -?\d+(\.\d+)? %\. It can.t be (above 100 %\. Change it to 100 % or less|below 0 %\. Change it to 0 % or more)\.$/;
+const HUMIDITY_NOTE_BELOW = /^Relative humidity is -?\d+(\.\d+)? %\. It can.t be (above 100 %\. Change it to 100 % or less|below 0 %\. Change it to 0 % or more)\.$/;
 const TEMPERATURE_NOTE = /Temperature is 0 K\. It must be greater than 0/;
 /** A band warning conflicts with nothing, so its ⚠ says only the warning, with no conflict prefix. */
 const PRESSURE_WARNING = 'Air pressure 5000 Pa is outside the sane range for air (30000 Pa to 110000 Pa). It is kept and used; check it.';
