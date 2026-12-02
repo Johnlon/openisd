@@ -98,7 +98,8 @@ function resultIssues<T extends string, Prefix extends string>(
 ): NonFiniteResultIssue<`${Prefix}${T}`>[] {
   const issues: NonFiniteResultIssue<`${Prefix}${T}`>[] = [];
   for (const key in labels) {
-    const issue = nonFiniteResult(`${prefix}${key}`, labels[key], values[key]);
+    // One chart output after another can fail for the one cause; the same sentence for each lets the bar say it once.
+    const issue = nonFiniteResult(`${prefix}${key}`, '', values[key]);
     if (issue !== null) issues.push(issue);
   }
   return issues;

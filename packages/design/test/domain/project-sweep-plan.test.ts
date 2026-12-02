@@ -58,7 +58,8 @@ describe('OpenISDProject.sweepPlan', () => {
     });
     const result = runSweepJob(engine.simulation, plan.job);
 
-    const text: unknown = expect.stringMatching(/impedance magnitude/i);
+    // The sentence never says "NaN" or "infinite": a number the person cannot name an input for is a fault in the app.
+    const text: unknown = 'The calculation failed. This is a fault in OpenISD.';
     expect(result.issues).toEqual([
       expect.objectContaining({kind: 'result-refused', target: 'zmag', cause, text}),
     ]);

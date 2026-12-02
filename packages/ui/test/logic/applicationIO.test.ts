@@ -412,7 +412,7 @@ describe('every import and export says what it did', () => {
       expect(flash).toHaveBeenCalledWith('Project imported from pr-resonance-underflow.owpr');
 
       const readout = appState.requireFocusedProject().box.passiveRadiator.resonanceWithAddedMass_hz;
-      expect(dqOfCell(readout).dq).toContainEqual(expect.stringMatching(/passive radiator resonance with added mass.*infinite/i));
+      expect(dqOfCell(readout).dq).toContainEqual(expect.stringMatching(/passive radiator resonance with added mass could not be calculated\. This is a fault in OpenISD\./i));
       expect(readout.value).toBeNull();
       expect(readout.provenance).toBe('N');
     } finally { restoreGlobals(); }
