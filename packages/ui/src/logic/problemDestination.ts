@@ -11,7 +11,7 @@ export function desktopProblemField(destination: ProjectProblemDestination, port
     'signal.voltage': 'og-signal-voltage', 'signal.resistance': 'og-signal-resistance',
     'advanced.temperature': 'og-air-temperature', 'advanced.humidity': 'og-air-humidity',
     'advanced.pressure': 'og-air-pressure', 'advanced.soundSpeed': 'og-air-sound-speed',
-    'advanced.airDensity': 'og-air-density',
+    'advanced.airDensity': 'og-air-air-density',
   };
   const direct = ids[`${destination.area}.${destination.field}`];
   if (direct) return direct;
