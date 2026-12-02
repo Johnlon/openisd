@@ -7,16 +7,16 @@ describe('Engine.updatePassFilter', () => {
   const base: PassFilter =
     {type: 'lowpass', enabled: true, family: 'butterworth', order: 2, fc: 50, Q: 0.707};
 
-  it('keeps a fractional order and reports the working order', () => {
+  it('keeps a fractional order and says the charts cannot be drawn', () => {
     const entered = engine.filters.editPass(base, {order: 2.6});
     expect(entered.order).toBe(2.6);
-    expect(engine.filters.issue(entered)?.text).toContain('uses 3');
+    expect(engine.filters.issue(entered)?.text).toMatch(/^Can't plot: /);
   });
 
-  it('keeps zero order and reports the working order', () => {
+  it('keeps zero order and says the charts cannot be drawn', () => {
     const entered = engine.filters.editPass(base, {order: 0});
     expect(entered.order).toBe(0);
-    expect(engine.filters.issue(entered)?.text).toContain('uses 1');
+    expect(engine.filters.issue(entered)?.text).toMatch(/^Can't plot: /);
   });
 
   it('keeps an out-of-range fc and reports the working value', () => {
@@ -29,20 +29,20 @@ describe('Engine.updatePassFilter', () => {
     expect(engine.filters.editPass(base, {order: 15}).order).toBe(15);
   });
 
-  it('Linkwitz-Riley keeps the written order and reports its even working order; switching family rounds the order', () => {
+  it('Linkwitz-Riley keeps the written order and says the charts cannot be drawn; switching family rounds the order', () => {
     const lr: PassFilter = {...base, family: 'linkwitzRiley', order: 4};
     const order3 = engine.filters.editPass(lr, {order: 3});
     expect(order3.order).toBe(3);
-    expect(engine.filters.issue(order3)?.text).toContain('uses 4');
+    expect(engine.filters.issue(order3)?.text).toMatch(/^Can't plot: /);
     const order5 = engine.filters.editPass(lr, {order: 5});
     expect(order5.order).toBe(5);
-    expect(engine.filters.issue(order5)?.text).toContain('uses 6');
+    expect(engine.filters.issue(order5)?.text).toMatch(/^Can't plot: /);
     const order1 = engine.filters.editPass(lr, {order: 1});
     expect(order1.order).toBe(1);
-    expect(engine.filters.issue(order1)?.text).toContain('uses 2');
+    expect(engine.filters.issue(order1)?.text).toMatch(/^Can't plot: /);
     const order25 = engine.filters.editPass(lr, {order: 25});
     expect(order25.order).toBe(25);
-    expect(engine.filters.issue(order25)?.text).toContain('uses 20');
+    expect(engine.filters.issue(order25)?.text).toMatch(/^Can't plot: /);
     expect(engine.filters.editPass({...base, order: 3}, {family: 'linkwitzRiley'}).order).toBe(4);
   });
 
@@ -56,10 +56,10 @@ describe('Engine.updatePassFilter', () => {
     expect({limits: bw.limits, spin: bw.spin, editable: bw.editable}).toEqual({limits: {min: 1, max: 20}, spin: {kind: 'integer', step: 1}, editable: true});
   });
 
-  it('keeps an order above the ceiling and reports the working order', () => {
+  it('keeps an order above the ceiling and says the charts cannot be drawn', () => {
     const entered = engine.filters.editPass(base, {order: 25});
     expect(entered.order).toBe(25);
-    expect(engine.filters.issue(entered)?.text).toContain('uses 20');
+    expect(engine.filters.issue(entered)?.text).toMatch(/^Can't plot: /);
   });
 
   it('leaves every other field untouched and keeps the variant', () => {
@@ -81,16 +81,16 @@ describe('Engine.updatePassFilter', () => {
 describe('Engine.updateAllpassFilter', () => {
   const base: AllpassFilter = {type: 'allpass', enabled: true, order: 1, t: 0.001, Q: 0.707};
 
-  it('keeps a fractional order and reports the working order', () => {
+  it('keeps a fractional order and says the charts cannot be drawn', () => {
     const entered = engine.filters.editAllpass(base, {order: 2.6});
     expect(entered.order).toBe(2.6);
-    expect(engine.filters.issue(entered)?.text).toContain('uses 3');
+    expect(engine.filters.issue(entered)?.text).toMatch(/^Can't plot: /);
   });
 
-  it('keeps zero order and reports the working order', () => {
+  it('keeps zero order and says the charts cannot be drawn', () => {
     const entered = engine.filters.editAllpass(base, {order: 0});
     expect(entered.order).toBe(0);
-    expect(engine.filters.issue(entered)?.text).toContain('uses 1');
+    expect(engine.filters.issue(entered)?.text).toMatch(/^Can't plot: /);
   });
 
   it('keeps an out-of-range Q and reports the working value', () => {

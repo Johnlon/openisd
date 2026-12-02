@@ -21,6 +21,7 @@ import {
 import {integerSpin, type FieldSpin} from '../../fields/field.js';
 import {clamp, roundClamp} from './limits.js';
 import {LinkwitzRileyFamily} from './passFamilies/LinkwitzRileyFamily.js';
+import type {CalculationIssue} from '../consistency.js';
 
 /** How a low/high-pass filter's Order box takes entry, decided per family. */
 export interface PassOrderEntry {
@@ -55,8 +56,10 @@ export interface FilterEngine {
   default(type: FilterType): Filter;
   /** WinISD's Filters-list caption for one filter, exact wording. */
   caption(f: Filter): string;
-  /** What is wrong with `f` as entered (it draws no curve), or `null` when nothing is. */
+  /** What prevents `f` from being calculated as entered, or `null` when nothing does. */
   issue(f: Filter): FilterIssue | null;
+  /** The enabled filters with orders that prevent a sweep. */
+  orderIssues(filters: readonly Filter[]): readonly FilterOrderIssue[];
   /** This filter's `.wpr` `[Filters]` `filter<i>type`/`filter<i>params` shape, or `null` for a
    *  type WinISD has no `.wpr` representation for (the OpenISD-only shelves). */
   wpr(f: Filter): WprFilter | null;
@@ -100,8 +103,40 @@ function defaultedWprFilter(engine: FilterEngine, type: FilterType, fields: read
 /** No WinISD filter error reproduced: for a caption or `.wpr` shape, which no response maths reaches. */
 const NO_WINISD_FILTER_ERRORS: WinisdFilterErrors = Object.freeze({besselHighpass: false});
 
+export type FilterOrderIssue = Extract<CalculationIssue<'filterOrder'>, {kind: 'result-refused'}>;
+
+function filterOrderIssue(f: Filter): FilterOrderIssue | null {
+  if (!('order' in f)) return null;
+  const {type, order} = f;
+  if (type === 'allpass' ? AllpassFilterModel.supportsOrder(order) : PassFilterModel.supportsOrder(f.family, order)) {
+    return null;
+  }
+
+  const {min, max} = type === 'allpass' ? FILTER_ORDER_LIMITS : PassFilterModel.orderLimits(f.family);
+  const name = type === 'allpass' ? 'all-pass' : type === 'highpass' ? 'high-pass' : 'low-pass';
+  const description = `Can't plot: ${name} filter order is ${order}`;
+  const number = type !== 'allpass' && f.family === 'linkwitzRiley' ? 'an even whole number' : 'a whole number';
+  const text = order > max
+    ? `${description}; the most this filter supports is ${max}. Lower Order to ${max} or less.`
+    : `${description}. Set Order to ${number} from ${min} to ${max}.`;
+  return {kind: 'result-refused', target: 'filterOrder', fields: ['filterOrder'], text};
+}
+
+/** An invalid order only blocks a calculation when its filter is active. */
+export function enabledFilterOrderIssues(filters: readonly Filter[] | undefined): FilterOrderIssue[] {
+  const issues: FilterOrderIssue[] = [];
+  for (const filter of filters ?? []) {
+    if (!filter.enabled) continue;
+    const issue = filterOrderIssue(filter);
+    if (issue !== null) issues.push(issue);
+  }
+  return issues;
+}
+
 /** The one implementation. Built by `Engine`; nothing outside the engine names it. */
 export class FilterEngineImpl implements FilterEngine {
+  readonly orderIssues = enabledFilterOrderIssues;
+
   default(type: FilterType): Filter {
     switch (type) {
       case 'lowpass':      return {type, enabled: true, family: 'butterworth', order: 2, fc: 50, Q: 0.707};
@@ -120,6 +155,8 @@ export class FilterEngineImpl implements FilterEngine {
   }
 
   issue(f: Filter): FilterIssue | null {
+    const orderIssue = filterOrderIssue(f);
+    if (orderIssue !== null) return orderIssue;
     const peak = f.type === 'peakHighpass' ? new PeakHighpassFilterModel(f).issue() : null;
     const working = workingFilter(f);
     const adjustments = Object.entries(working).flatMap(([key, value]) => {

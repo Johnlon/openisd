@@ -29,6 +29,7 @@ import type {VentIssue} from '../vent/VentEngine.js';
 import {hotRe, isobarikPair, withAddedMass} from '../solvers/driverQuantities.js';
 import {isobarikImpedanceScale, isobarikMotorScale, physicalPairWiring, wiredIsobarikPair} from '../solvers/isobarikWiring.js';
 import {applyFilters} from '../filters.js';
+import {enabledFilterOrderIssues, type FilterOrderIssue} from '../filters/FilterEngine.js';
 import {driveFromVoltage} from '../signal/SignalEngine.js';
 import type {DriverDrive} from '../array/driverWiring.js';
 import {arrayPowerHandling, DEFAULT_DRIVER_WIRING, combinedOfN, driverDrive, oneBoxOfN, withStatedRadiatorCount} from '../array/driverWiring.js';
@@ -57,6 +58,7 @@ export type SweepIssue =
   | DriverIssue | DriverCircuitIssue | AirIssue | BoxParamsIssue | SweepSettingIssue
   | VentIssue | PrIssue | SignalIssue | ApproximateLossIssue
   | Extract<CalculationIssue<'filters' | 'numeric-entry'>, {kind: 'approximate-charts'}>
+  | FilterOrderIssue
   | NonFiniteResultIssue<keyof SweepResult | `maxCurves:${keyof MaxCurvesResult}`>;
 
 /** A stated box loss (leakage, absorption, port or interchamber), port tuning, intra-port length, radiator count or
@@ -508,6 +510,8 @@ export class SimulationEngineImpl implements SimulationEngine {
   }
 
   sweep(drv: SweepDriver, Le_H: number | undefined, box: BoxType, P: SweepParams): SweepSolveResult {
+    const issues = enabledFilterOrderIssues(P.filters);
+    if (issues.length) return {values: null, issues};
     const n = P.nDrivers || 1;
     if (winisdCountsDrivers(P)) {
       // WinISD: one driver in Vb/N at eg, the voltage each driver gets (P/N each); N of them sum to +20·log10(N) on its SPL and
@@ -763,6 +767,8 @@ export class SimulationEngineImpl implements SimulationEngine {
    *   https://en.wikipedia.org/wiki/Thiele/Small_parameters#Other_parameters
    */
   maxCurves(drv: SweepDriver, Le_H: number | undefined, box: BoxType, stated: SweepParams): MaxCurvesSolveResult {
+    const issues = enabledFilterOrderIssues(stated.filters);
+    if (issues.length) return {values: null, issues, driverPrerequisites: []};
     // Force flat response is left out: WinISD's sealed chart routine f_4618f0 never reads
     // FlatResponse for chart bytes 11 (Maximum power) and 14 (Maximum SPL)
     // (winisd_research/re_ghidra/dumps/chart_point_4619e0.out); the EQ sits before the amplifier

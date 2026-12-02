@@ -545,6 +545,8 @@ function sweepDriverOf(source: ProjectSweepSource, air: Air): SweepDriver {
 }
 
 export function sweepPlanOf(source: ProjectSweepSource, P: FrequencyGrid): SweepPlan {
+    const filterIssues = source.engine.filters.orderIssues(source.filters.value);
+    if (filterIssues.length) return {kind: 'blocked', issues: filterIssues};
     const box = engineBoxTypeOf(source);
     if (source.airIssues.length) return {kind: 'blocked', issues: source.airIssues};
     const air = source.air;

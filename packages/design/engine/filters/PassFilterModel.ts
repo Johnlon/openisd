@@ -5,6 +5,7 @@ import {ButterworthFamily} from './passFamilies/ButterworthFamily.js';
 import {LinkwitzRileyFamily} from './passFamilies/LinkwitzRileyFamily.js';
 import {BesselFamily} from './passFamilies/BesselFamily.js';
 import {SosFamily} from './passFamilies/SosFamily.js';
+import {FILTER_ORDER_LIMITS, LINKWITZ_RILEY_ORDER_LIMITS} from '../../fields/filterLimits.js';
 
 
 /** The one place a `PassFamily` becomes a strategy — exhaustive, no default arm: `PassFamily`
@@ -53,7 +54,19 @@ export class PassFilterModel implements FilterModel {
     this.family = passFamilyModel(spec.family, spec.order, spec.Q, winisdBesselHighpass);
   }
 
+  static orderLimits(family: PassFamily) {
+    return family === 'linkwitzRiley' ? LINKWITZ_RILEY_ORDER_LIMITS : FILTER_ORDER_LIMITS;
+  }
+
+  static supportsOrder(family: PassFamily, order: number): boolean {
+    const {min, max} = PassFilterModel.orderLimits(family);
+    return Number.isInteger(order) && order >= min && order <= max && (family !== 'linkwitzRiley' || order % 2 === 0);
+  }
+
   response(f: number): Complex {
+    if (!PassFilterModel.supportsOrder(this.spec.family, this.spec.order)) {
+      throw new RangeError(`Unsupported ${this.spec.type} filter order ${this.spec.order}`);
+    }
     const x = f / this.spec.fc;
     return this.spec.type === 'lowpass' ? this.family.lowpass(x) : this.family.highpass(x);
   }
@@ -63,7 +76,9 @@ export class PassFilterModel implements FilterModel {
    *  directly, not derived from a Butterworth/Bessel/LR table) states Q. */
   caption(): string {
     const label = this.spec.type === 'lowpass' ? 'Lowpass' : 'Highpass';
-    const n = this.spec.family === 'linkwitzRiley' ? LinkwitzRileyFamily.evenOrder(this.spec.order) : this.spec.order;
+    const {order} = this.spec;
+    const n = this.spec.family === 'linkwitzRiley' && order <= LINKWITZ_RILEY_ORDER_LIMITS.max
+      ? LinkwitzRileyFamily.evenOrder(order) : order;
     const q = this.spec.family === 'sos' ? `, Q=${this.spec.Q.toFixed(3)}` : '';
     return `${label} (${this.family.label}, n=${n}, fc=${this.spec.fc.toFixed(2)} Hz${q})`;
   }

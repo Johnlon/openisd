@@ -2,6 +2,7 @@ import {biquad} from './biquad.js';
 import {cAdd, cDiv, cMul, cx} from '../complex.js';
 import type {AllpassFilter, Complex, FilterSpec, WprFilter} from '../types.js';
 import type {FilterModel} from './FilterModel.js';
+import {FILTER_ORDER_LIMITS} from '../../fields/filterLimits.js';
 
 
 /** Reverse Bessel polynomial θn(s) = Σ a_k·s^k, a_k = (2n−k)!/(2^(n−k)·k!·(n−k)!), at s = j·x.
@@ -27,15 +28,20 @@ function reverseBessel(n: number, x: number): Complex {
 export class AllpassFilterModel implements FilterModel {
   constructor(private readonly spec: AllpassFilter) {}
 
+  static supportsOrder(order: number): boolean {
+    return Number.isInteger(order) && order >= FILTER_ORDER_LIMITS.min && order <= FILTER_ORDER_LIMITS.max;
+  }
+
   response(f: number): Complex {
     const {order, t, Q} = this.spec;
+    if (!AllpassFilterModel.supportsOrder(order)) throw new RangeError(`Unsupported all-pass filter order ${order}`);
     const w = 2 * Math.PI * f;
     if (order === 2) {
       const w0 = 2 / t;
       return biquad(w, 1, -w0 / Q, w0 * w0, 1, w0 / Q, w0 * w0);
     }
     // θn has real coefficients, so θn(−jx) = conj(θn(jx)). θ1 = s + 1 is order 1's own form.
-    const d = reverseBessel(Math.max(1, order), w * t / 2);
+    const d = reverseBessel(order, w * t / 2);
     return cDiv(cx(d.re, -d.im), d);
   }
 

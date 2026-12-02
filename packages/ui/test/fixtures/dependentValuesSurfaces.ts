@@ -161,6 +161,8 @@ export async function visit(page: Page, viewport: SweepViewport, surface: Surfac
   if (text !== null) {
     await surface.show(page, tab);
     await enterText(input.locate(page), text);
+    // Tab can focus a stepper in the same field. Leave the group before reading the stored display text.
+    if (surface.name === 'what-if') await page.locator('.what-if-titlebar').getByText('What-if', {exact: true}).click();
   }
   const inner = await settled(() => surface.readInner(page));
   const whileOpen = surface.outerWhileOpen ? await readAllBoxes(page, viewport, screens) : null;
