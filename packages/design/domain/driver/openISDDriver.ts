@@ -47,6 +47,15 @@ import type { DriverContext, ProjectContext } from './driverContext.js';
 
 const NOT_A_DRIVER = 'no woofer section — this record is a passive radiator, nothing to simulate';
 
+/** `record` with a new title dropping a wiring inferred from the old one (`OpenIsdDriverSpec.withTitleChange`); the
+ *  title is written through the device's own `model` field, which knows nothing of wirings. */
+function titleWatched(record: SimpleField<DriverDeviceJson>): SimpleField<DriverDeviceJson> {
+    return {
+        get value() { return record.value; },
+        set: next => record.set(OpenIsdDriverSpec.withTitleChange(record.value, next)),
+    };
+}
+
 /** A value of the quantity `key` in the field's display unit, to 3 significant figures, then its unit. */
 function displayed(key: string, valueSI: number): string {
     const field = NumberField.named(key);
@@ -135,7 +144,8 @@ export abstract class OpenISDDriver extends OpenISDDevice {
         myWiring?: () => Wiring | undefined,
         coilWiringReBlOnly?: () => boolean,
     ) {
-        super(record);
+        // The title is written through the device's own `model` field: a new one drops a wiring inferred from the old.
+        super(titleWatched(record));
         this.engine = engine;
         this.record = record;
         this.context = context;

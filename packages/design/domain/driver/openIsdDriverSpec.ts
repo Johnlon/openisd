@@ -13,7 +13,7 @@ import type {
     Writable
 } from '../cell.js';
 import {absentCell, calculatedCell, DualWriteFieldImpl, enteredCell, entryField} from '../cell.js';
-import type {DriverDeviceJson, SpecEntryJson, WiringEntryJson} from '../openisdSchema.js';
+import type {DriverDeviceJson, DriverSpecsSection, SpecEntryJson, WiringEntryJson} from '../openisdSchema.js';
 import {calculatedWiring, enteredWiring, VoiceCoilWiring} from '../voiceCoilWiring.js';
 import {inferMeasuredWiring, titleNamesSeveralCoils} from './wiringInference.js';
 import type {DriverContext} from './driverContext.js';
@@ -149,6 +149,16 @@ export interface TerminalMotor {
     readonly Znom_ohm: number | null;
 }
 
+/** `spec` as a write of `entry` to `key` leaves it: a new Re drops a wiring inferred from the old one, so the next
+ *  resolve infers it again. The spec object that makes the write may be gone by then (the project's driver is built
+ *  fresh on every access), so the record carries it. An entered wiring is kept. */
+function withoutStaleInferredWiring(spec: DriverSpecsSection, key: string, entry: SpecEntryJson | undefined): DriverSpecsSection {
+    const numberOf = (e: SpecEntryJson | undefined): number | null => e === undefined || e.state === 'N' ? null : e.value;
+    if (key !== 'Re_ohm' || spec.VCCon?.state !== 'C' || numberOf(entry) === numberOf(spec.Re_ohm)) return spec;
+    const {VCCon: _inferred, ...rest} = spec;
+    return rest;
+}
+
 export class OpenIsdDriverSpec {
     // Thiele/Small.
     readonly Fs_hz: Readable<number | null> & Entered & Calculated & Precise & Writable<number> & Clearable & Calculatable<number> & Unsolvable;
@@ -270,7 +280,7 @@ export class OpenIsdDriverSpec {
                 return sectionLens.value[key];
             },
             set: (v) => {
-                const spec = sectionLens.value;
+                const spec = withoutStaleInferredWiring(sectionLens.value, key, v);
                 const {[key]: _removed, ...rest} = spec;
                 if (v === undefined) {
                     if (spec[key]?.state === 'E') context.whatIfReference?.(null);
@@ -472,6 +482,17 @@ export class OpenIsdDriverSpec {
             if (moved != null && moved !== cell.value) out[name] = {state: cell.entered ? 'E' : 'C', value: moved};
         }
         return out;
+    }
+
+    /** A new title drops a wiring that was inferred from the old one, in the record the title was written to: this
+     *  object may not live to the next resolve (the project's driver is built fresh on every access), so the
+     *  record itself has to say the wiring is to be inferred again. An entered wiring is kept. */
+    static withTitleChange(before: DriverDeviceJson, after: DriverDeviceJson): DriverDeviceJson {
+        if (after.model.value === before.model.value || after.specs !== before.specs) return after;
+        const {woofer} = after.specs;
+        if (woofer?.VCCon?.state !== 'C') return after;
+        const {VCCon: _inferred, ...rest} = woofer;
+        return {...after, specs: {...after.specs, woofer: rest}};
     }
 
     /** No VCCon or numVC default (QO900 R1). For 2 or more coils, a wiring the record does not
