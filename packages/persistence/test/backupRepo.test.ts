@@ -116,6 +116,30 @@ describe('createBackupRepo', () => {
     assert.equal(read.snapshot.data[OPENISD_MY_DRIVERS_KEY], '{"schema":1,"entries":["mine"]}');
   });
 
+  // The browser's storage drops a write that does not fit and says nothing.
+  it('a restore the browser has no room for is refused and leaves every key as it was, not half restored', () => {
+    const inner = createMemoryStorage({
+      [OPENISD_PROJECTS_KEY]: '{"projects":["mine"]}',
+      [OPENISD_VIEW_KEY]: '{"ui":{"mine":true}}',
+    });
+    // Full for My Drivers: that write is dropped, the others fit.
+    const storage = {...inner, set: (key: string, value: string) => { if (key !== OPENISD_MY_DRIVERS_KEY) inner.set(key, value); }};
+    let replaced = 0;
+    const {repo} = repoOn(storage, () => { replaced++; });
+    const file = JSON.stringify({openisdBackup: true, layout: STORAGE_LAYOUT, data: {
+      [OPENISD_PROJECTS_KEY]: '{"projects":["restored"]}',
+      [OPENISD_MY_DRIVERS_KEY]: '{"entries":["restored"]}',
+    }});
+
+    const result = repo.importAll(file, REPLACE);
+
+    assert.equal(result.kind, 'refused');
+    assert.equal(storage.get(OPENISD_PROJECTS_KEY), '{"projects":["mine"]}');
+    assert.equal(storage.get(OPENISD_MY_DRIVERS_KEY), null);
+    assert.equal(storage.get(OPENISD_VIEW_KEY), '{"ui":{"mine":true}}', 'a key the file lacks is not removed by a restore that did not happen');
+    assert.equal(replaced, 0, 'nothing is told the store was replaced');
+  });
+
   it('refuses a file from a newer layout and changes nothing', () => {
     const {storage, repo} = repoOn(createMemoryStorage({[OPENISD_PROJECTS_KEY]: 'untouched'}));
     const newer = JSON.stringify({openisdBackup: true, layout: STORAGE_LAYOUT + 1, data: {[OPENISD_PROJECTS_KEY]: 'from the future'}});
