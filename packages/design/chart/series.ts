@@ -308,7 +308,7 @@ const CURVE_BUILDERS: Record<ChartId, (c: CurveCtx) => CurveBuild> = {
     const drvXmax_m = drv.values.Xmax_m;
     const xm = drvXmax_m != null && drvXmax_m > 0 ? NumberField.XMAX_M.toDisplay(drvXmax_m, 'mm') : null;
     if (xm != null) series.push({ xs: sw.fs, ys: sw.fs.map(() => xm), color: REDLINE, name:'Xmax', dash: true, reference: true });
-    const top = Math.max((xm || 0) * 1.4, maxOf(sw.exc.slice(0, 20)) * 1.1);
+    const top = Math.max((xm || 0) * 1.4, maxOf(sw.exc.filter(isFinite)) * 1.1);
     return { series, ymin: 0, ymax: top };
   },
 
@@ -320,7 +320,7 @@ const CURVE_BUILDERS: Record<ChartId, (c: CurveCtx) => CurveBuild> = {
     if (xmp != null) series.push({ xs: sw.fs, ys: sw.fs.map(() => xmp), color: REDLINE, name: 'PR Xmax', dash: true, reference: true });
     const top = xmp == null
       ? Math.max(0, maxOf(sw.excPR)) * 1.1
-      : Math.max(xmp * 1.3, maxOf(sw.excPR.slice(0, 30)) * 1.1);
+      : Math.max(xmp * 1.3, maxOf(sw.excPR.filter(isFinite)) * 1.1);
     return { series, ymin: 0, ymax: top };
   },
 
@@ -341,8 +341,11 @@ const CURVE_BUILDERS: Record<ChartId, (c: CurveCtx) => CurveBuild> = {
 
   GD: ({ meta, sw, pick }) => {
     const series: Series[] = [{ ...pick(sw.gd), color: meta.color, name: 'Group delay' }];
-    const mx2 = maxOf(sw.gd.filter(isFinite));
-    return { series, ymin: 0, ymax: Math.max(mx2 * 1.1, 5) };
+    const real = sw.gd.filter(isFinite);
+    const mx2 = maxOf(real);
+    // An ABC box's delay goes negative at the low end: the floor follows it down, and stays at 0
+    // for a curve that never does.
+    return { series, ymin: Math.min(0, minOf(real) * 1.1), ymax: Math.max(mx2 * 1.1, 5) };
   },
 
   Zmag: ({ meta, sw, pick }) => ({

@@ -54,3 +54,38 @@ describe('Auto Y contains the whole curve', () => {
     }
   }
 });
+
+/** `base` with one curve replaced: the chart layer is given the curve, whatever box produced it. */
+function withCurve(base: Design, key: 'exc' | 'excPR' | 'gd', ys: number[], P: Partial<PlotParams> = {}): Design {
+  return {...base, P: {...base.P, ...P}, curves: {...base.curves!, [key]: ys}};
+}
+
+describe('Auto Y contains a curve whose extreme is not at the low-frequency end', () => {
+  const base = design(1, undefined);
+  const n = base.curves!.fs.length;
+  /** 1 everywhere, rising to `peak` in the middle of the range. */
+  const humped = (peak: number): number[] => Array.from({length: n}, (_, i) => 1 + (peak - 1) * Math.exp(-(((i - n / 2) / 10) ** 2)));
+  const contains = (d: Design, id: 'Excursion' | 'PRExcursion' | 'GD'): void => {
+    const p = buildPlotData(engine, id, 10, 400, d, []).value!;
+    const ys = p.series[0].ys.filter(Number.isFinite);
+    expect(p.levelAxis.max).toBeGreaterThanOrEqual(Math.max(...ys));
+    expect(p.levelAxis.min).toBeLessThanOrEqual(Math.min(...ys));
+  };
+
+  it('Excursion: a peak in the middle of the range, above Xmax, is inside the axis', () => {
+    contains(withCurve(base, 'exc', humped(40)), 'Excursion');
+  });
+
+  it('PR excursion: a peak in the middle of the range, above the radiator Xmax, is inside the axis', () => {
+    contains({...withCurve(base, 'excPR', humped(40), {prXmax: 0.01}), box: 'box-passive-radiator'}, 'PRExcursion');
+  });
+
+  it('Group delay: a negative delay is inside the axis', () => {
+    contains(withCurve(base, 'gd', humped(-12)), 'GD');
+  });
+
+  it('Group delay: a curve that never goes negative keeps its floor at 0', () => {
+    const p = buildPlotData(engine, 'GD', 10, 400, withCurve(base, 'gd', humped(12)), []).value!;
+    expect(p.levelAxis.min).toBe(0);
+  });
+});
