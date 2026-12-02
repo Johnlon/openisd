@@ -16,7 +16,7 @@ import {CURRENT_SCHEMA_VERSION, upgradeToCurrent} from '../../domain/schemaVersi
 
 interface Entry {
   readonly state: 'E' | 'C' | 'N';
-  readonly value?: number;
+  readonly value?: number | 'series' | 'parallel';
   readonly precision?: number;
 }
 
@@ -160,6 +160,19 @@ describe('schemaVersion 4: multi-coil Re and BL as published', () => {
     expect(at(woofer(out), 'Re_ohm')).toEqual({state: 'E', value: 6.2, precision: 0.05});
     expect(at(woofer(out), 'BL_Tm')).toEqual({state: 'E', value: 13, precision: 0.5});
     expect(at(woofer(out), 'VCCon')).toEqual({state: 'E', value: 'series'});
+  });
+
+  it('a wiring an unversioned file already states by name is kept, Re and BL left as published', () => {
+    const {schemaVersion: _none, ...unversioned} = v3Driver({
+      numVC: {state: 'E', value: 2}, VCCon: {state: 'E', value: 'series'},
+      Re_ohm: {state: 'E', value: 6.2}, BL_Tm: {state: 'E', value: 13},
+    });
+    const out = upgraded(unversioned);
+    expect(at(woofer(out), 'VCCon')).toEqual({state: 'E', value: 'series'});
+    expect(at(woofer(out), 'Re_ohm', 'value')).toBe(6.2);
+    expect(at(woofer(out), 'BL_Tm', 'value')).toBe(13);
+    const parallel = upgraded(v3Driver({numVC: {state: 'E', value: 2}, VCCon: {state: 'E', value: 'parallel'}}));
+    expect(at(woofer(parallel), 'VCCon')).toEqual({state: 'E', value: 'parallel'});
   });
 
   it('a version 4 file is not upgraded again', () => {
