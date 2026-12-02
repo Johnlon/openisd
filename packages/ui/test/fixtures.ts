@@ -254,8 +254,24 @@ async function emptyLibraries(page: Page): Promise<void> {
     await page.waitForTimeout(100);
     after = await libraryContents(page);
   }
-  const left = Object.entries(after).filter(([, n]) => n > 0).map(([k, n]) => `${k}: ${n}`);
-  if (left.length > 0) throw new Error(`resetApp: the libraries still hold ${left.join(', ')} after emptying them`);
+  const leftOf = (held: Record<keyof typeof LIBRARY_KEYS, number>): string[] => Object.entries(held).filter(([, n]) => n > 0).map(([k, n]) => `${k}: ${n}`);
+  if (leftOf(after).length > 0) {
+    // The list on screen and the browser's storage disagree (the list was drawn before the entry reached storage, or kept an older
+    // copy). Open the app afresh, as a person would, so the list is read from storage again, and remove what it then shows.
+    await page.reload();
+    await page.locator('.original-root, .mobile-root').first().waitFor({ state: 'visible' });
+    await dismissOverlays(page);
+    const held = await libraryContents(page);
+    if (held.drivers > 0 || held.starredDrivers > 0) await emptyDriverLibrary(page, held.starredDrivers);
+    if (held.radiators > 0 || held.starredRadiators > 0) await emptyRadiatorLibrary(page, held.starredRadiators);
+    for (let wait = 0; wait < 20 && Object.values(await libraryContents(page)).some(n => n > 0); wait++) await page.waitForTimeout(100);
+    after = await libraryContents(page);
+  }
+  const left = leftOf(after);
+  if (left.length > 0) {
+    const stored = await page.evaluate(keys => keys.map(k => `${k}=${(globalThis.localStorage.getItem(k) ?? '').slice(0, 300)}`), Object.values(LIBRARY_KEYS));
+    throw new Error(`resetApp: the libraries still hold ${left.join(', ')} after emptying them and reopening the app. Stored: ${stored.join(' | ')}`);
+  }
 }
 
 async function emptyDriverLibrary(page: Page, starred: number): Promise<void> {
