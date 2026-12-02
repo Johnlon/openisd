@@ -381,7 +381,7 @@ button.mob-bar-note { min-height: 44px; text-decoration: underline; cursor: poin
   border: none;
   cursor: pointer;
 }
-.mob-brand { display: flex; align-items: center; gap: 6px; margin-left: 4px; min-width: 0; white-space: nowrap; font-weight: 600; font-size: 17px; }
+.mob-brand { display: flex; align-items: center; gap: 8px; margin-left: 4px; min-width: 0; white-space: nowrap; font-weight: 600; font-size: 17px; }
 .mob-brand img { width: 24px; height: 24px; display: block; }
 .mob-banner-version { flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; font-size: 10px; line-height: 1; font-weight: 400; color: var(--mut); font-variant-numeric: tabular-nums; }
 /* The focused project's name: takes the rest of the bar and wraps to three lines (ellipsis only past three). */
