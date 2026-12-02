@@ -50,7 +50,8 @@ function expectInvalidVolumeAtEachBadValue(
 ) {
   for (const value of [0, -1, NaN]) {
     field.set(value);
-    expect(field.dq).toEqual([engine.issues.positiveValueIssue(value)]);
+    expect(field.dq).toEqual([expect.objectContaining({kind: 'invalid-value', value})]);
+    expect(engine.issues.positiveValueIssue(value)).not.toBeNull();
   }
 }
 

@@ -2,7 +2,7 @@ import type {BranchMap} from './types.js';
 /** Desktop-skin scanned branches (shells/original) mapped to the view each one is, or sits inside. */
 export const DESKTOP_BRANCH_MAP:BranchMap={
   'conditional-branch-51640578191363b5':{kind:'notAView',reason:'version label in the desktop toolbar'},
-  'conditional-branch-5584f8965f499217':{kind:'partOf',view:'desktop/enclosure/passive-radiator/radiator-tab'},
+  'conditional-branch-b37242cdc99b50ea':{kind:'notAView',reason:'version label in the What-if title bar'},
   'conditional-branch-cf9e57af7646cd31':{kind:'partOf',view:'shared/project-problems'},
   'conditional-branch-7275ddd63a7f9ffc':{kind:'view',view:'shared/project-problems'},
   'conditional-branch-d3fa53388a19399f':{kind:'view',view:'desktop/difference-cue'},

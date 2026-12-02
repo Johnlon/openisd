@@ -118,11 +118,11 @@ describe('boxFields', () => {
     });
 
     it('keeps a zero-or-less volume as entered with the domain\'s own ⚠, never coerced', () => {
-      const {engine, project} = createCompleteProject();
+      const {project} = createCompleteProject();
       const cell = volumeOf(project, 'sealed');
       cell.set(0);
       expect(cell.value).toBe(0);
-      expect(cell.dq).toEqual([engine.issues.positiveValueIssue(0)]);
+      expect(cell.dq).toEqual([expect.objectContaining({kind: 'invalid-value', value: 0, text: 'Box volume must be more than 0. Change it to a number above 0.'})]);
       cell.set(0.02);
       expect(cell.dq).toEqual([]);
     });

@@ -42,7 +42,8 @@ describe('driver spec-field value validity — every field has its OWN floor', (
       for (const value of [0, -1, NaN]) {
         const f = field(engine, name);
         f.set(value);
-        expect(f.dq).toContainEqual(engine.issues.positiveValueIssue(value));
+        expect(f.dq).toContainEqual(expect.objectContaining({kind: 'invalid-value', value}));
+        expect(engine.issues.positiveValueIssue(value)).not.toBeNull();
       }
     });
   });
@@ -75,7 +76,8 @@ describe('driver spec-field value validity — every field has its OWN floor', (
       for (const value of [-1, NaN]) {
         const f = field(engine, name);
         f.set(value);
-        expect(f.dq).toContainEqual(engine.issues.nonNegativeValueIssue(value));
+        expect(f.dq).toContainEqual(expect.objectContaining({kind: 'negative-value', value}));
+        expect(engine.issues.nonNegativeValueIssue(value)).not.toBeNull();
       }
     });
   });

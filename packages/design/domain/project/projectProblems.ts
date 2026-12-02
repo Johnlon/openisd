@@ -169,7 +169,9 @@ export function projectProblemsOf(project: OpenISDProject, issues: IssueEngine, 
       const key = field.split('.').at(-1) ?? field;
       const label = NumberField.named(key)?.fullLabel;
       const subject = area === 'driver' ? 'Driver' : field.startsWith('radiator.') ? 'Passive radiator' : null;
-      const text = [subject, label, issue.text].filter(Boolean).join(': ');
+      // A bad-value sentence already names its field: no prefix in front of it.
+      const namesItself = issue.kind === 'invalid-value' || issue.kind === 'negative-value';
+      const text = namesItself ? issue.text : [subject, label, issue.text].filter(Boolean).join(': ');
       const title = issue.kind === 'inconsistent-inputs'
         ? `${NumberField.named(issue.target)?.label ?? issue.target} differs by ${issue.gap}`
         : undefined;
@@ -187,9 +189,12 @@ export function projectProblemsOf(project: OpenISDProject, issues: IssueEngine, 
   if (!project.driver.brand.value.trim()) problems.push({kind: 'driver-identity', severity: 'note', text: 'Driver brand is not set.', destinations: [{area: 'driver', field: 'brand'}]});
   if (!project.driver.model.value.trim()) problems.push({kind: 'driver-identity', severity: 'note', text: 'Driver model is not set.', destinations: [{area: 'driver', field: 'model'}]});
   for (const [field, value] of Object.entries(project.driver.specs)) cell(value, 'driver', field);
-  const driverCount = issues.positiveValueIssue(project.nDrivers.value);
+  const driverCount = issues.positiveValueIssue(project.nDrivers.value,
+    {label: NumberField.DRIVER_NDRIVERS.fullLabel, shown: String(project.nDrivers.value), least: '1'});
   if (driverCount !== null) add(driverCount, 'driver', 'project.nDrivers');
-  const resistance = issues.nonNegativeValueIssue(project.Rs_ohm.value);
+  const rs = NumberField.SIGNAL_RS_OHM;
+  const resistance = issues.nonNegativeValueIssue(project.Rs_ohm.value,
+    {label: rs.fullLabel, shown: `${rs.toDisplay(project.Rs_ohm.value)} ${rs.unitLabel()}`.trim()});
   if (resistance !== null) add(resistance, 'signal', 'resistance');
   const type = project.box.boxType.value;
   cell(project.box.volumeOf(type), 'box', 'volume');

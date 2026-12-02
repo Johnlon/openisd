@@ -5,7 +5,7 @@
  * inside the engine calls them directly; this area publishes them, unchanged, as the door.
  */
 import type {
-  CalculationIssue, FillRoute, InvalidValueIssue, NegativeValueIssue, OutOfRangeIssue, RequiredValueIssue, SolveRoute,
+  CalculationIssue, FillRoute, InvalidValueIssue, NamedValue, NegativeValueIssue, OutOfRangeIssue, RequiredValueIssue, SolveRoute,
   TargetUnreachableIssue, WiringInferredIssue, WiringNotStatedIssue, MultiCoilWithoutNumVCIssue,
 } from '../consistency.js';
 import {
@@ -49,14 +49,14 @@ export interface IssueEngine {
    *  share this one constructor (BUG_20260927_box-volume-validity-decided-in-ui.md,
    *  BUG_20260927_driver-bad-value-decided-in-ui.md). Vented's own volume additionally judges a
    *  design band on top of this floor — `VentedEngine.volumeIssue`, which is not this. */
-  positiveValueIssue(value: number): InvalidValueIssue | null;
+  positiveValueIssue(value: number, named?: NamedValue): InvalidValueIssue | null;
   /** `positiveValueIssue` for a value the owner must state and has left blank: blank says so,
    *  naming `label` and what to enter — and, for `fill: 'alignment'`, the Alignment button. Every box volume. */
-  requiredPositiveIssue(label: string, value: number | null, fill?: FillRoute): RequiredValueIssue | InvalidValueIssue | null;
+  requiredPositiveIssue(label: string, value: number | null, fill?: FillRoute, shown?: string): RequiredValueIssue | InvalidValueIssue | null;
   /** The weaker floor some driver fields carry instead: negative or non-finite is not physical,
    *  but zero is a legitimate stated value. Which floor applies to which field is the field's own
    *  `NumberField.floor`. */
-  nonNegativeValueIssue(value: number): NegativeValueIssue | null;
+  nonNegativeValueIssue(value: number, named?: NamedValue): NegativeValueIssue | null;
   /** The formula text for one issue — the single formula for `inconsistent-inputs`, or every
    *  blocked route's formula joined for `missing-dependencies`. */
   issueFormula<Q extends string>(issue: CalculationIssue<Q>): string;

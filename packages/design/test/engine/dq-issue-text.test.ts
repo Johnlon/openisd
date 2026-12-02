@@ -23,13 +23,17 @@ describe('DqIssue text', () => {
       assert.match(issue.text, /Target tuning frequency \(Fh\) cannot be higher than the natural box tuning of 63.3 Hz \(with 0 added mass\)/);
     });
 
-    it('invalid-value and negative-value say what is kept', () => {
+    it('invalid-value and negative-value name the field, its value and what to change', () => {
       // Both answer `null` for a value that passes their floor; -1 passes neither.
-      const invalid = engine.issues.positiveValueIssue(-1);
-      const negative = engine.issues.nonNegativeValueIssue(-1);
+      const named = {label: 'Re', shown: '-1 Ω'};
+      const invalid = engine.issues.positiveValueIssue(-1, named);
+      const negative = engine.issues.nonNegativeValueIssue(-1, named);
       assert.ok(invalid !== null && negative !== null, '-1 must break both floors');
-      assert.match(invalid.text, /zero or less is not a physical value/);
-      assert.match(negative.text, /less than zero is not a physical value/);
+      expect(invalid.text).toBe('Re is -1 Ω. It must be more than 0. Change it to a number above 0.');
+      expect(negative.text).toBe("Re is -1 Ω. It can't be below 0. Change it to 0 or more.");
+      expect(engine.issues.positiveValueIssue(NaN, named)?.text).toBe('Re is not a number. Type a number.');
+      expect(engine.issues.positiveValueIssue(0, {label: 'Num. of drivers', shown: '0', least: '1'})?.text)
+        .toBe('Num. of drivers is 0. It must be at least 1. Pick 1 or more.');
     });
   });
 

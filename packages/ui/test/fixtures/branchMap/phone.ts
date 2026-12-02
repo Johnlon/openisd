@@ -2,7 +2,6 @@ import type {BranchMap} from './types.js';
 /** Phone-skin scanned branches (shells/mobile) mapped to the view each one is, or sits inside. */
 export const PHONE_BRANCH_MAP:BranchMap={
   'conditional-branch-06b6b9967d02f3db':{kind:'notAView',reason:'version label in the phone header'},
-  'conditional-branch-d8118c0eb0765d8d':{kind:'partOf',view:'box-box-passive-radiator'},
   'conditional-branch-2e34bee1bdc1d820':{kind:'partOf',view:'shared/project-problems'},
   'conditional-branch-4f5f3083d5d8ecee':{kind:'view',view:'shared/project-problems'},
   'conditional-branch-db6071f90df19925':{kind:'view',view:'phone/difference-cue'}, // PassFields.vue:26

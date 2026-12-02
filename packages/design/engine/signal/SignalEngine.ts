@@ -83,7 +83,7 @@ export class SignalEngineImpl implements SignalEngine {
 
   driveVoltageIssues(voltage_V: number): readonly DqIssue[] {
     const field = NumberField.SIGNAL_DRIVEV_V;
-    if (!(Number.isFinite(voltage_V) && voltage_V > 0)) return [invalidValue(voltage_V)];
+    if (!(Number.isFinite(voltage_V) && voltage_V > 0)) return [invalidValue(voltage_V, {label: field.fullLabel, shown: `${voltage_V} ${field.unitLabel()}`.trim()})];
     if (voltage_V < field.limits.min) return [outsideNormalBand(field.value, lowDriveText(field, voltage_V))];
     if (voltage_V > field.limits.max) return [outsideNormalBand(field.value, `Drive voltage ${voltage_V} V is above the usual range.`)];
     return [];
@@ -91,7 +91,7 @@ export class SignalEngineImpl implements SignalEngine {
 
   drivePowerIssues(power_W: number, voltage_V: number | null): readonly DqIssue[] {
     const field = NumberField.SIGNAL_PIN_W;
-    if (!(Number.isFinite(power_W) && power_W > 0)) return [invalidValue(power_W)];
+    if (!(Number.isFinite(power_W) && power_W > 0)) return [invalidValue(power_W, {label: field.fullLabel, shown: `${power_W} ${field.unitLabel()}`.trim()})];
     if (voltage_V !== null && voltage_V < NumberField.SIGNAL_DRIVEV_V.limits.min) {
       return [outsideNormalBand(field.value, lowDriveText(field, power_W))];
     }

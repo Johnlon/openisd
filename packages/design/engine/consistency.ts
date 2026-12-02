@@ -260,14 +260,22 @@ export function targetUnreachable(target: string, maxReachable_hz: number): Targ
   };
 }
 
+/** The field a bad value belongs to, as the user sees it: its label and the value with its unit as shown.
+ *  `least` is the smallest allowed value where that is not "above 0" (a count that must be at least 1). */
+export interface NamedValue {
+  readonly label: string;
+  readonly shown: string;
+  readonly least?: string;
+}
+
 /** Zero, negative or not finite where the physics requires strictly positive. */
-export function invalidValue(value: number): InvalidValueIssue {
-  return {
-    kind: 'invalid-value', value,
-    text: Number.isFinite(value)
-      ? 'Bad data: zero or less is not a physical value here. It is kept and saved exactly as entered - clear the field to fix it.'
-      : 'Bad data: this value is not finite. Clear the field to fix it.',
-  };
+export function invalidValue(value: number, named?: NamedValue): InvalidValueIssue {
+  const label = named?.label ?? 'This value';
+  const text = !Number.isFinite(value) ? `${label} is not a number. Type a number.`
+    : named?.least !== undefined ? `${label} is ${named.shown}. It must be at least ${named.least}. Pick ${named.least} or more.`
+    : named?.shown === '' ? `${label} must be more than 0. Change it to a number above 0.`
+    : `${label} is ${named?.shown ?? String(value)}. It must be more than 0. Change it to a number above 0.`;
+  return {kind: 'invalid-value', value, text};
 }
 
 /** How a blank required value can be filled other than by typing it — the sealed and vented box
@@ -284,12 +292,12 @@ export function requiredValue(label: string, fill: FillRoute): RequiredValueIssu
 }
 
 /** Negative or not finite where zero is a legitimate stated value. */
-export function negativeValue(value: number): NegativeValueIssue {
-  return {
-    kind: 'negative-value', value,
-    text: 'Bad data: less than zero is not a physical value here. It is kept and saved exactly as '
-      + 'entered - clear the field to fix it.',
-  };
+export function negativeValue(value: number, named?: NamedValue): NegativeValueIssue {
+  const label = named?.label ?? 'This value';
+  const text = Number.isFinite(value)
+    ? `${label} is ${named?.shown ?? String(value)}. It can't be below 0. Change it to 0 or more.`
+    : `${label} is not a number. Type a number.`;
+  return {kind: 'negative-value', value, text};
 }
 
 /** Every field one `CalculationIssue` names — the target, plus (for `missing-dependencies`)
@@ -314,8 +322,8 @@ export function issueFormula<Q extends string>(issue: CalculationIssue<Q>): stri
  *  (BUG_20260927_driver-bad-value-decided-in-ui.md): zero, negative or not a finite number is
  *  not physical, whatever field it is. `null` is a valid answer to "any issue?" — the value
  *  passing this check. */
-export function positiveValueIssue(value: number): InvalidValueIssue | null {
-  return Number.isFinite(value) && value > 0 ? null : invalidValue(value);
+export function positiveValueIssue(value: number, named?: NamedValue): InvalidValueIssue | null {
+  return Number.isFinite(value) && value > 0 ? null : invalidValue(value, named);
 }
 
 /** A geometry value the vent and passive-radiator solves can use: a number above 0. Blank, zero or
@@ -333,16 +341,16 @@ export function tuningGoalIssue(tuning: number | null): CalculationIssue<'tuning
 }
 
 /** The positive floor for a value that may also be blank: blank is `requiredValue(label)`. */
-export function requiredPositiveIssue(label: string, value: number | null, fill: FillRoute = 'none'): RequiredValueIssue | InvalidValueIssue | null {
-  return value === null ? requiredValue(label, fill) : positiveValueIssue(value);
+export function requiredPositiveIssue(label: string, value: number | null, fill: FillRoute = 'none', shown?: string): RequiredValueIssue | InvalidValueIssue | null {
+  return value === null ? requiredValue(label, fill) : positiveValueIssue(value, {label, shown: shown ?? ''});
 }
 
 /** The weaker floor: negative or not a finite number is not physical, but zero is a legitimate
  *  stated value (BUG_20260927_driver-bad-value-decided-in-ui.md — `Le_H`, `KLe_H_sqrtHz`,
  *  `Znom_ohm`, `alfaVC_per_K`). `null` is a valid answer to "any issue?" — the value passing
  *  this check. */
-export function nonNegativeValueIssue(value: number): NegativeValueIssue | null {
-  return Number.isFinite(value) && value >= 0 ? null : negativeValue(value);
+export function nonNegativeValueIssue(value: number, named?: NamedValue): NegativeValueIssue | null {
+  return Number.isFinite(value) && value >= 0 ? null : negativeValue(value, named);
 }
 
 /**
