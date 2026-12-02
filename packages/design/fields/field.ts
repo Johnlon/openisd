@@ -1626,7 +1626,7 @@ export class ToggleField extends Field {
   static readonly ADV_WINISDDRIVERMODEL = new ToggleField({
     value: "adv_WinisdDriverModel",
     label: "Two-BL driver",
-    description: "The default circuit takes its motor force factor from the BL input. It uses that factor for both cone force and electrical damping. For the Tang Band W5-1138SMF, both calculations use 7.17 Tm. The Fs, Vas and Qms compatibility option reconstructs the circuit and uses 7.384 Tm in this example. Tick this to reconstruct the damping factor separately while keeping the entered factor for output and voice coil inductance modelling.",
+    description: "WinISD drives the cone with the typed BL but works out the damping from the BL implied by Re, Fs, Qes and Vas. OpenISD uses the implied BL for both. Tick this to drive the cone with the typed BL, as WinISD does. Example: Tang Band W5-1138SMF, typed 7.17 Tm, implied 7.384 Tm.",
   }, "the SPL, Impedance and Transfer function charts when the typed BL differs from the one implied by Re, Fs, Qes and Vas. The Tang Band W5-1138SMF has 7.17 Tm typed and 7.384 Tm implied.");
   static readonly ADV_WINISDVAMODEL = new ToggleField({
     value: "adv_WinisdVaModel",

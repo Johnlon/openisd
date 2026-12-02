@@ -106,7 +106,7 @@ export class WinisdDeviation {
   static readonly DRIVER_MODEL = new WinisdDeviation({
     title: 'WinISD mixes two BL values',
     winisd: 'WinISD drives the cone with the typed BL but works out the damping from the BL implied by Re, Fs, Qes and Vas.',
-    openisd: 'The single-motor model takes its force factor from the BL input. The Fs, Vas and Qms compatibility option reconstructs the motor factor from the specified data.',
+    openisd: 'OpenISD uses the BL implied by Re, Fs, Qes and Vas for both the cone force and the damping.',
     size: 'For the Tang Band W5-1138SMF, the typed BL is 7.17 Tm and the implied BL is 7.384 Tm.',
     fix: {kind: 'errorSwitch', switchField: ToggleField.ADV_WINISDDRIVERMODEL, switchOf: s => s.driverModel},
     charts: [],
