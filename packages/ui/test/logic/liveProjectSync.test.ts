@@ -25,6 +25,7 @@ import {createEngine} from '@openisd/design/engine';
 import {createCloudSyncWiring} from '../../src/logic/cloudSyncWiring.js';
 import {followPulledProjects, keepAsConflictCopy, type PulledProjectsDeps} from '../../src/logic/pulledProjects.js';
 import {startLiveProjectSync, type LiveProjectSync} from '../../src/logic/liveProjectSync.js';
+import {moveToBin} from '../../src/logic/projectBinActions.js';
 import {createAppStateFixture} from '../fixtures/appStateFixture.js';
 import {DriveEmulator} from '../fixtures/driveEmulator.js';
 
@@ -123,7 +124,7 @@ function deviceOn(drive: DriveEmulator, fill: number, userAgent: string) {
     return appState.openProjectOnce(project, {kind: 'stored', id});
   }
 
-  return {appState, projectRepo, wiring, timer, wait, open, openStored, sync: () => wiring.scheduler.syncNow()};
+  return {appState, projectRepo, projectBin, wiring, timer, wait, open, openStored, sync: () => wiring.scheduler.syncNow()};
 }
 
 /** Desktop saved "Sub 12" at a port limit of 17 m/s and synced it; the iPhone pulled it; both have it open. */
@@ -368,5 +369,26 @@ describe('two tabs of one browser', () => {
     const stored = first.projectRepo.loadStoredProject(id);
     expect(Array.isArray(stored) ? null : stored.portVelocityLimit_m_per_s.value).toBe(24);
     expect(first.projectRepo.listStoredProjects()).toHaveLength(1);
+  });
+});
+
+describe('moving an open project with unsaved edits to the Bin', () => {
+  it('keeps it in the Bin, edits saved with it, after the project closes and a sync has run', async () => {
+    const {desk, id} = await bothOpen();
+    desk.open().portVelocityLimit_m_per_s.set(20);
+    await desk.wait(SYNC_AFTER_EDIT_MS);
+
+    const result = await moveToBin(desk.appState, desk.projectRepo, desk.projectBin, {ask: () => Promise.resolve(true)}, id, 'Sub 12');
+    await desk.wait(SYNC_AFTER_EDIT_MS);
+
+    expect(result).toBe('done');
+    expect(desk.appState.openProjects()).toHaveLength(0);
+    expect(desk.projectBin.isBinned(id)).toBe(true);
+    expect(desk.projectBin.activeProjects().map(p => p.id)).not.toContain(id);
+    const docs = desk.projectRepo.storedDocs();
+    if (docs.kind !== 'ok') throw new Error('the saved projects must read');
+    const body = docs.docs.find(d => d.id === id)?.body ?? '';
+    expect(limitIn(body, 'saved')).toBe(20);
+    expect(limitIn(body, 'edited')).toBeNull();
   });
 });

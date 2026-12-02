@@ -27,8 +27,10 @@ export async function moveToBin(
   if (!confirmed) return 'cancelled';
   const index = appState.openProjects().findIndex(project => repo.storedIdOf(project) === id);
   const open = appState.openProjects()[index];
-  // The Bin keeps the project's data: edits not yet saved are saved first, then binned with it.
-  if (open !== undefined && appState.projectHasUnsavedChanges(open) && repo.saveToStorage(open).kind !== 'saved') return 'refused';
+  // The Bin keeps the project's data: edits not yet saved are saved first, then binned with it. What is stored is
+  // the project as Save stores it, with no unsaved layer: closing it then changes nothing in the entry, so the Bin's
+  // mark of it still holds.
+  if (open !== undefined && appState.projectHasUnsavedChanges(open) && repo.saveToStorage(open.committedSnapshot()).kind !== 'saved') return 'refused';
   if (bin.moveToBin(id) === 'refused') return 'refused';
   if (index >= 0) appState.removeProject(index);
   return 'done';
