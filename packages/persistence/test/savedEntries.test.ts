@@ -125,4 +125,38 @@ describe('savedEntries', () => {
     expect(entries.removeById('d-missing')).toBe('refused');
     expect(entries.removeById('')).toBe('refused');
   });
+
+  // A stored element that is not a {uuid, record} slot was listed as broken, with Export offered, and then
+  // deleted by the next save of anything else.
+  it('keeps a malformed stored element through later writes: it is still listed as broken and still in the store', () => {
+    const malformed = { brand: 'Probe', model: 'probe-191919' };
+    const { storage, entries } = setupDriver({
+      [OPENISD_MY_DRIVERS_KEY]: JSON.stringify({ entries: [{ uuid: 'd-1', record: { brand: 'A' } }, malformed, 'probe-202020'] }),
+    });
+    const before = entries.read();
+    if (before.kind !== 'ok') throw new Error('the bucket must read');
+    expect(before.broken.map(b => b.label)).toEqual(['Probe probe-191919', '(unnamed entry)']);
+
+    expect(entries.upsert({ brand: 'B' })).not.toBeNull();
+    expect(entries.remove('d-1')).toBe('done');
+
+    const after = entries.read();
+    if (after.kind !== 'ok') throw new Error('the bucket must read');
+    expect(after.entries.map(e => e.value)).toEqual([{ brand: 'B' }]);
+    expect(after.broken.map(b => b.raw)).toEqual(before.broken.map(b => b.raw));
+    expect(storage.get(OPENISD_MY_DRIVERS_KEY)).toContain('probe-191919');
+    expect(storage.get(OPENISD_MY_DRIVERS_KEY)).toContain('probe-202020');
+  });
+
+  it('removeBroken removes the one malformed element asked for and keeps the other', () => {
+    const { entries } = setupDriver({
+      [OPENISD_MY_DRIVERS_KEY]: JSON.stringify({ entries: [{ brand: 'Probe', model: 'probe-212121' }, 'probe-222222'] }),
+    });
+
+    expect(entries.removeBroken(0)).toBe('done');
+
+    const after = entries.read();
+    if (after.kind !== 'ok') throw new Error('the bucket must read');
+    expect(after.broken.map(b => b.raw)).toEqual(['"probe-222222"']);
+  });
 });

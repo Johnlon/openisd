@@ -175,7 +175,7 @@ export function createSavedEntries<T>(storage: KeyValueStorage, spec: SavedEntri
     try { return { ok: true, raw: storage.get(spec.key) }; } catch { return { ok: false }; }
   }
 
-  function write(entries: SavedEntry[]): boolean {
+  function write(entries: readonly unknown[]): boolean {
     try {
       storage.set(spec.key, stringifyWithOverflow({ entries }, {}));
       return true;
@@ -231,8 +231,10 @@ export function createSavedEntries<T>(storage: KeyValueStorage, spec: SavedEntri
     return [];
   }
 
+  /** A broken element is written back as it was read, a slot or not: it is the only copy, and it leaves the bucket
+   *  only by `removeBroken` or `deleteAll`. */
   function writeBack(slots: SavedEntry[], brokenRaw: unknown[]): boolean {
-    return write([...slots, ...brokenRaw].filter(isSavedEntry));
+    return write([...slots, ...brokenRaw]);
   }
 
   /** The outcome of a guarded write that reports whether it wrote. */
