@@ -6,7 +6,7 @@ import {computed, inject, provide, ref, watch, type ComputedRef, type InjectionK
 import type {ChartId, DriverError} from '@openisd/design/engine';
 import {
   chartRefusals, noteAreas, problemBarEntries, problemBarNote, problemBoxIds,
-  type BarEntry, type BarNote, type RefusalPlace,
+  type BarEntry, type BarNote, type ChartRefusal, type RefusalPlace, type RefusalTarget,
 } from '../logic/problemBar.js';
 import type {ProjectProblemAction} from '../logic/projectProblemSummary.js';
 import type {ProjectProblemArea} from '@openisd/design';
@@ -41,6 +41,8 @@ export interface ProblemBarSources {
   readonly hasMaxCurves: Readonly<Ref<boolean>>;
   readonly onPhone: boolean;
   goToPlace(place: RefusalPlace | null): void;
+  /** Where a refusal that no project problem states goes, when it names a field of its own. */
+  refusalTarget?(refusal: ChartRefusal): RefusalTarget | null;
 }
 
 const PROBLEM_BOXES: InjectionKey<ComputedRef<ReadonlySet<string>>> = Symbol('openisd.problemBoxes');
@@ -55,7 +57,7 @@ const cssId = (id: string): string => `#${id.replace(/[^\w-]/g, char => `\\${cha
 export function useProblemBar(sources: ProblemBarSources): ProblemBarApi {
   const entries = computed(() => problemBarEntries(sources.problems.value,
     chartRefusals(sources.openCharts.value, sources.issues.value, sources.hasCurves.value, sources.hasMaxCurves.value, sources.onPhone),
-    sources.goToPlace));
+    sources.goToPlace, sources.refusalTarget));
   const index = ref(0);
   /** The sentence the last click went to: a click while it still shows steps on. */
   const visited = ref<string | null>(null);

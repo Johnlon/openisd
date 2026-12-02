@@ -22,7 +22,7 @@ describe('chartRefusals', () => {
   it('names the chart a reason stops when the others are drawn', () => {
     const issues: DriverError[] = [{level: 'error', field: 'sweep:group delay', message: 'No usable values'}];
     expect(chartRefusals(['SPL', 'GD'], issues, true, true, false)).toEqual([
-      {reason: 'No usable values.', message: 'No usable values', charts: ['GD'], place: null, fix: ''},
+      {reason: 'No usable values.', message: 'No usable values', charts: ['GD'], place: null, field: 'sweep:group delay', fix: ''},
     ]);
   });
 
@@ -60,7 +60,7 @@ describe('problemBarEntries', () => {
   it('puts what stops a chart first, as Can’t draw with the reason', () => {
     const place = vi.fn();
     const entries = problemBarEntries([problem({text: 'Series resistance is -2 Ω.'})],
-      [{reason: 'Not yet implemented — Bandpass 6th.', message: 'Not yet implemented — Bandpass 6th', charts: [], place: 'Box', fix: ''}], place);
+      [{reason: 'Not yet implemented — Bandpass 6th.', message: 'Not yet implemented — Bandpass 6th', charts: [], place: 'Box', field: '', fix: ''}], place);
     expect(entries.map(entry => entry.text)).toEqual(['Can’t draw: Not yet implemented — Bandpass 6th.', 'Series resistance is -2 Ω.']);
     entries[0]!.go();
     expect(place).toHaveBeenCalledWith('Box');
@@ -69,7 +69,7 @@ describe('problemBarEntries', () => {
   it('says a refusal a project error already states once, with that error’s box and destination', () => {
     const go = vi.fn();
     const entries = problemBarEntries([problem({text: 'Box volume is blank - enter a value above 0.', boxId: 'og-box-volume', go})],
-      [{reason: 'Box volume is blank - enter a value above 0.', message: 'Box volume is blank - enter a value above 0', charts: [], place: 'Box', fix: 'Fix: Box volume'}], () => {});
+      [{reason: 'Box volume is blank - enter a value above 0.', message: 'Box volume is blank - enter a value above 0', charts: [], place: 'Box', field: '', fix: 'Fix: Box volume'}], () => {});
     expect(entries).toHaveLength(1);
     expect(entries[0]).toMatchObject({text: 'Can’t draw: Box volume is blank - enter a value above 0.', boxId: 'og-box-volume'});
     entries[0]!.go();
@@ -79,14 +79,31 @@ describe('problemBarEntries', () => {
   it('takes a note that states what stops the chart as that refusal’s sentence and box', () => {
     const go = vi.fn();
     const entries = problemBarEntries([problem({severity: 'note', text: 'Vent length: vent length cannot be calculated yet (needs vent area).', boxId: 'og-vent-length', go})],
-      [{reason: 'vent length cannot be calculated yet (needs vent area).', message: 'vent length cannot be calculated yet (needs vent area).', charts: [], place: 'Box', fix: 'Fix: Vent length'}], () => {});
+      [{reason: 'vent length cannot be calculated yet (needs vent area).', message: 'vent length cannot be calculated yet (needs vent area).', charts: [], place: 'Box', field: '', fix: 'Fix: Vent length'}], () => {});
     expect(entries).toEqual([{text: 'Can’t draw: Vent length: vent length cannot be calculated yet (needs vent area).', go, boxId: 'og-vent-length'}]);
+  });
+
+  it('sends a refusal no project error states to the target its shell finds for the field it names', () => {
+    const place = vi.fn();
+    const go = vi.fn();
+    const refusal = {reason: 'Passive radiator Fs is 0 or less.', message: 'Passive radiator Fs is 0 or less.', charts: [], place: null, field: 'prMmd_kg', fix: ''};
+    const entries = problemBarEntries([], [refusal], place, () => ({boxId: 'og-pr-fs', go}));
+    expect(entries.map(entry => entry.boxId)).toEqual(['og-pr-fs']);
+    entries[0]!.go();
+    expect(go).toHaveBeenCalledOnce();
+    expect(place).not.toHaveBeenCalled();
+    expect([...problemBoxIds(entries)]).toEqual(['og-pr-fs']);
+  });
+
+  it('keeps the field a refusal names', () => {
+    const issues: DriverError[] = [{level: 'error', field: 'prMmd_kg', message: 'Can’t draw: Passive radiator Fs is 0 or less.'}];
+    expect(chartRefusals(['SPL'], issues, false, false, false)[0]?.field).toBe('prMmd_kg');
   });
 
   it('names the charts a refusal stops when it does not stop them all, and never doubles the opening words', () => {
     const entries = problemBarEntries([], [
-      {reason: 'No usable values.', message: 'No usable values', charts: ['GD'], place: null, fix: ''},
-      {reason: 'Can’t draw: Passive radiator Fs is 0 or less.', message: 'Can’t draw: Passive radiator Fs is 0 or less.', charts: [], place: 'Box', fix: ''},
+      {reason: 'No usable values.', message: 'No usable values', charts: ['GD'], place: null, field: '', fix: ''},
+      {reason: 'Can’t draw: Passive radiator Fs is 0 or less.', message: 'Can’t draw: Passive radiator Fs is 0 or less.', charts: [], place: 'Box', field: '', fix: ''},
     ], () => {});
     expect(entries.map(entry => entry.text)).toEqual(['Can’t draw Group delay: No usable values.', 'Can’t draw: Passive radiator Fs is 0 or less.']);
   });

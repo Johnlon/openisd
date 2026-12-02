@@ -16,9 +16,9 @@
  */
 import {settingsProblems} from '../logic/plotWindow.js';
 import { useDismissOnOutside } from './dismissOnOutside.js';
-import {desktopProblemField} from '../logic/problemDestination.js';
+import {RADIATOR_REFUSAL_FIELD, desktopProblemField, radiatorFigureBoxId} from '../logic/problemDestination.js';
 import {useProblemBar} from './problemBar.js';
-import type {RefusalPlace} from '../logic/problemBar.js';
+import type {ChartRefusal, RefusalPlace, RefusalTarget} from '../logic/problemBar.js';
 import type {ProjectProblemAction} from '../logic/projectProblemSummary.js';
 import {compareProblemSeverity, type ProjectProblem} from '@openisd/design';
 import {compatSwitchSetter} from './compatSwitch.js';
@@ -847,10 +847,20 @@ export function useOriginalShell(options?: { sealedReadouts?: typeof createSeale
       case null: break;
     }
   }
+  /** A radiator whose figures cannot be used: the first refused figure's box on the Passive Radiator tab, or the tab alone. */
+  function refusalTarget(refusal: ChartRefusal): RefusalTarget | null {
+    if (refusal.field !== RADIATOR_REFUSAL_FIELD) return null;
+    const figure = project.value.box.passiveRadiator.radiator.spec.invalidFigures[0];
+    const boxId = figure === undefined ? null : radiatorFigureBoxId(figure.key, false);
+    return {boxId, go: () => {
+      showProblemTab('enclosure');
+      if (boxId !== null) void nextTick(() => document.getElementById(boxId)?.focus());
+    }};
+  }
   const problemBar = useProblemBar({
     problems: projectProblems, openCharts, issues: allIssues,
     hasCurves: computed(() => curvesData.value !== null), hasMaxCurves: computed(() => maxData.value != null),
-    onPhone: false, goToPlace: goToRefusalPlace,
+    onPhone: false, goToPlace: goToRefusalPlace, refusalTarget,
   });
 
 

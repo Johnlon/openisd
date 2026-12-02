@@ -52,3 +52,16 @@ export function mobileProblemField(destination: ProjectProblemDestination): stri
   if (!port || !field || !['Vent', 'Rear', 'Front', 'Intra'].includes(port)) return null;
   return `mob-vent-${port.toLowerCase()}-${field}`;
 }
+
+/** The engine key a passive-radiator refusal is filed under (the radiator's figures refused as unusable). */
+export const RADIATOR_REFUSAL_FIELD = 'prMmd_kg';
+
+const RADIATOR_BOX_SUFFIX: Readonly<Record<string, string>> = {
+  Vas_m3: 'vas', Qms: 'qms', Fs_hz: 'fs', Sd_m2: 'sd', Mms_kg: 'mms', Cms_m_per_N: 'cms', Rms_kg_per_s: 'rms', Xmax_m: 'xmax',
+};
+
+/** The radiator figure's box: on the desktop Passive Radiator tab, on the phone in the radiator editor; null for an unknown figure. */
+export function radiatorFigureBoxId(key: string, onPhone: boolean): string | null {
+  const suffix = RADIATOR_BOX_SUFFIX[key];
+  return suffix === undefined ? null : `${onPhone ? 'pr-editor' : 'og-pr'}-${suffix}`;
+}

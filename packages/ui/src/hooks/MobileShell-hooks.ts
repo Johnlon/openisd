@@ -6,9 +6,9 @@
 import {settingsProblems} from '../logic/plotWindow.js';
 import {type Ref, computed, nextTick, onMounted, onUnmounted, provide, ref, watch} from 'vue';
 import {compareProblemSeverity, type OpenISDProject, type ProjectProblem} from '@openisd/design';
-import {mobileProblemField} from '../logic/problemDestination.js';
+import {RADIATOR_REFUSAL_FIELD, mobileProblemField, radiatorFigureBoxId} from '../logic/problemDestination.js';
 import {useProblemBar, type ProblemBarApi} from './problemBar.js';
-import type {RefusalPlace} from '../logic/problemBar.js';
+import type {ChartRefusal, RefusalPlace, RefusalTarget} from '../logic/problemBar.js';
 import {ChartSelection} from './chartSelection.js';
 import type {ProjectProblemAction} from '../logic/projectProblemSummary.js';
 import {cycleTraceColor} from '../logic/presentationState.js';
@@ -300,10 +300,21 @@ export function useMobileShell(): MobileShellApi {
     }
   }
   const chartSelection = new ChartSelection(focusedProject, projectChanged, engine.box);
+  /** A radiator whose figures cannot be used: the radiator editor, at the first refused figure. */
+  function refusalTarget(refusal: ChartRefusal): RefusalTarget | null {
+    if (refusal.field !== RADIATOR_REFUSAL_FIELD) return null;
+    const figure = focusedProject()?.box.passiveRadiator.radiator.spec.invalidFigures[0];
+    return {boxId: figure === undefined ? null : radiatorFigureBoxId(figure.key, true), go: () => {
+      pane.value = null;
+      destination.value = 'box';
+      presentationState.radiatorProblemField = figure?.key ?? null;
+      void nextTick(() => document.getElementById('mob-pr-edit')?.click());
+    }};
+  }
   const problemBar = useProblemBar({
     problems: projectProblems, openCharts: chartSelection.openCharts, issues: allIssues,
     hasCurves: computed(() => curvesData.value !== null), hasMaxCurves: computed(() => maxData.value != null),
-    onPhone: true, goToPlace: goToRefusalPlace,
+    onPhone: true, goToPlace: goToRefusalPlace, refusalTarget,
   });
   const noteDestinations = computed(() => {
     const found = new Set<MobileDestination>();

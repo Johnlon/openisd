@@ -503,11 +503,11 @@ const radiatorChartInputs = ChartInputs.RADIATOR;
                   <UIField class="field" :chart-inputs="radiatorChartInputs" input-id="og-pr-vas" :field="NumberField.PR_VAS_L" :cell="project.box.passiveRadiator.radiator.spec.Vas_m3" />
                   <UIField class="field" :chart-inputs="radiatorChartInputs" input-id="og-pr-qms" :field="NumberField.PR_QMS" :cell="project.box.passiveRadiator.radiator.spec.Qms" />
                   <UIField class="field" :chart-inputs="radiatorChartInputs" input-id="og-pr-fs" :field="NumberField.PR_FS_HZ" :cell="project.box.passiveRadiator.radiator.spec.Fs_hz" />
-                  <UIField class="field" :chart-inputs="radiatorChartInputs" :field="NumberField.PR_SD_CM2" :cell="project.box.passiveRadiator.radiator.spec.Sd_m2" />
+                  <UIField class="field" :chart-inputs="radiatorChartInputs" input-id="og-pr-sd" :field="NumberField.PR_SD_CM2" :cell="project.box.passiveRadiator.radiator.spec.Sd_m2" />
                   <UIField class="field" :chart-inputs="radiatorChartInputs" input-id="og-pr-mms" :field="NumberField.MMS_KG" :cell="project.box.passiveRadiator.radiator.spec.Mms_kg" :deviation="WinisdDeviation.PR_MMS_CMS_TYPING" />
                   <UIField class="field" :chart-inputs="radiatorChartInputs" input-id="og-pr-cms" :field="NumberField.CMS_M_PER_N" :cell="project.box.passiveRadiator.radiator.spec.Cms_m_per_N" :deviation="WinisdDeviation.PR_MMS_CMS_TYPING" />
                   <UIField class="field" :chart-inputs="radiatorChartInputs" input-id="og-pr-rms" :field="NumberField.RMS_KG_PER_S" :cell="project.box.passiveRadiator.radiator.spec.Rms_kg_per_s" />
-                  <UIField class="field" :chart-inputs="radiatorChartInputs" :field="NumberField.PR_XMAX_MM" :cell="project.box.passiveRadiator.radiator.spec.Xmax_m" />
+                  <UIField class="field" :chart-inputs="radiatorChartInputs" input-id="og-pr-xmax" :field="NumberField.PR_XMAX_MM" :cell="project.box.passiveRadiator.radiator.spec.Xmax_m" />
                 </div>
               </div>
               <div>
