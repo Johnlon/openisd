@@ -27,6 +27,8 @@ export interface ProblemBarApi {
   readonly note: ComputedRef<BarNote | null>;
   readonly noteAreas: ComputedRef<ReadonlySet<ProjectProblemArea>>;
   readonly boxIds: ComputedRef<ReadonlySet<string>>;
+  /** The caution that the radiator exceeds its Xmax at the signal level: the radiator count box carries it as its amber mark. */
+  readonly radiatorCautions: ComputedRef<readonly string[]>;
   /** The rules that outline each problem box and light the one just gone to. */
   readonly boxCss: ComputedRef<string>;
   /** A click on the bar: go to the sentence showing; a second click steps to the next one. */
@@ -46,6 +48,12 @@ export interface ProblemBarSources {
 }
 
 const PROBLEM_BOXES: InjectionKey<ComputedRef<ReadonlySet<string>>> = Symbol('openisd.problemBoxes');
+const RADIATOR_CAUTIONS: InjectionKey<ComputedRef<readonly string[]>> = Symbol('openisd.radiatorCautions');
+
+/** The radiator excursion cautions to show on the radiator count box (the note a mark on that box carries). */
+export function useRadiatorCautions(): ComputedRef<readonly string[]> {
+  return inject(RADIATOR_CAUTIONS, computed(() => []));
+}
 
 /** The boxes the bar speaks for; a field outside a shell has none. */
 export function useProblemBoxes(): ComputedRef<ReadonlySet<string>> | null {
@@ -67,6 +75,8 @@ export function useProblemBar(sources: ProblemBarSources): ProblemBarApi {
   const shown = computed(() => entries.value[Math.min(index.value, entries.value.length - 1)] ?? null);
   const boxIds = computed(() => problemBoxIds(entries.value));
   provide(PROBLEM_BOXES, boxIds);
+  const radiatorCautions = computed(() => sources.problems.value.filter(problem => problem.kind === 'radiator-excursion').map(problem => problem.text));
+  provide(RADIATOR_CAUTIONS, radiatorCautions);
 
   function activate(): void {
     const count = entries.value.length;
@@ -104,6 +114,6 @@ ${cssId(lit.value)} { animation: ${BOX_LIT_ANIMATION}; }
     note: computed(() => entries.value.length > 0 ? null
       : problemBarNote(sources.problems.value, sources.openCharts.value, sources.issues.value, sources.hasCurves.value, sources.hasMaxCurves.value)),
     noteAreas: computed(() => noteAreas(sources.problems.value)),
-    boxIds, boxCss, activate,
+    boxIds, boxCss, radiatorCautions, activate,
   };
 }

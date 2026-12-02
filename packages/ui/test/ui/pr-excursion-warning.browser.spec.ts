@@ -47,7 +47,8 @@ for (const scenario of scenarios) {
     const mark = page.locator('.ui-field', {has: page.locator(scenario.count)}).locator('.ui-field-dq-btn');
     await expect(mark).toHaveAttribute('data-severity', 'caution');
     await mark.click();
-    const caution = page.getByRole('note');
+    // The caution is the count box's own note (the page also carries a colour-key note).
+    const caution = page.locator('.ui-field', {has: page.locator(scenario.count)}).getByRole('note');
     await expect(caution).toContainText('exceeds Xmax');
     await expect(caution).toContainText('signal power');
   });

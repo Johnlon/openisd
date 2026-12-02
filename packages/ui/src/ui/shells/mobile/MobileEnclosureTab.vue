@@ -14,6 +14,7 @@ import PRInfoDialog from '../../components/PRInfoDialog.vue';
 import PhoneBand from './PhoneBand.vue';
 import {useMobileEnclosureTab} from '../../../hooks/MobileEnclosureTab-hooks.js';
 import {useApp} from '../../../logic/app.js';
+import {useRadiatorCautions} from '../../../hooks/problemBar.js';
 
 const {
   project, selectedBox,
@@ -23,6 +24,7 @@ const {
   VENT_SHAPE_OPTIONS, END_CORRECTION_OPTIONS,
   FB_TARGET_TIP, VENT_GEOMETRY_TIP,
 } = useMobileEnclosureTab();
+const radiatorCautions = useRadiatorCautions();
 const {presentation: presentationState} = useApp();
 const radiatorChartInputs = ChartInputs.RADIATOR;
 </script>
@@ -89,7 +91,7 @@ const radiatorChartInputs = ChartInputs.RADIATOR;
 
     <section class="mob-csection">
     <PhoneBand :section="PhoneHelp.USER_OPTIONS" />
-    <UIFixedField class="mob-ui-field" input-id="mob-pr-count" :field="NumberField.PR_NUM" :dq="prCountDq" :value="project.box.passiveRadiator.count.value" @update:value="n => project.box.passiveRadiator.count.set(n)" />
+    <UIFixedField class="mob-ui-field" input-id="mob-pr-count" :field="NumberField.PR_NUM" :dq="prCountDq" :dq-warnings="radiatorCautions" :value="project.box.passiveRadiator.count.value" @update:value="n => project.box.passiveRadiator.count.set(n)" />
     <UIField class="mob-ui-field" input-id="mob-pr-madd" :field="NumberField.PR_MADD_G" :label="PhoneLabels.PR_ADDED_MASS" :cell="project.box.passiveRadiator.addedMass_kg" stepper />
     <UIFixedField class="mob-ui-field" :field="NumberField.PR_FSMASS_HZ" :label="PhoneLabels.PR_FPR_MASS" :value="prFsMass_hz" :dq="prResonanceMassDq.dq" :dq-severity="prResonanceMassDq.severity" readonly plain />
     </section>
