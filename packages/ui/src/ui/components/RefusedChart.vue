@@ -6,7 +6,7 @@
 import {useRefusedChart, type RefusedChartProps} from '../../hooks/RefusedChart-hooks.js';
 
 const props = defineProps<RefusedChartProps>();
-const { rows, plain, listed, open } = useRefusedChart(props);
+const { rows, plain, listed, cautionRow, open, openCaution } = useRefusedChart(props);
 </script>
 
 <template>
@@ -16,6 +16,9 @@ const { rows, plain, listed, open } = useRefusedChart(props);
       <ul v-if="listed" class="refused-list">
         <li v-for="row in rows" :key="row.text">
           <button type="button" class="refused-row" @click="open(row)"><span class="refused-mark" aria-hidden="true"></span><span class="refused-text">{{ row.text }}</span></button>
+        </li>
+        <li v-if="cautionRow">
+          <button type="button" class="refused-row" @click="openCaution()"><span class="refused-mark refused-mark-caution" aria-hidden="true"></span><span class="refused-text">{{ cautionRow }}</span></button>
         </li>
         <li v-for="text in plain" :key="text" class="refused-row refused-plain"><span class="refused-mark" aria-hidden="true"></span><span class="refused-text">{{ text }}</span></li>
       </ul>
@@ -41,6 +44,7 @@ button.refused-row:hover { border-color: #b3261e; }
 button.refused-row:focus-visible { outline: 2px solid #b3261e; outline-offset: 1px; }
 .phone .refused-row { min-height: 44px; align-items: center; }
 .refused-mark { flex: none; width: 10px; height: 10px; margin-top: 0.35em; border-radius: 50%; background: #b3261e; }
+.refused-mark-caution { background: #b8790f; }
 .phone .refused-mark { margin-top: 0; }
 .refused-text { min-width: 0; overflow-wrap: anywhere; }
 </style>

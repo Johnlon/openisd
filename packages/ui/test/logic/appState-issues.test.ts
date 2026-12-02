@@ -195,8 +195,8 @@ describe('the store unions every hardening layer into one issue list', () => {
     const maxpwrWarn = appState.allIssues.value.find(e => e.field === 'maxpwr' && e.level === 'warn');
     assert.ok(maxsplWarn, 'maxspl must carry an unbounded advisory');
     assert.ok(maxpwrWarn, 'maxpwr must carry an unbounded advisory');
-    assert.match(maxsplWarn.message, /Pe_W/);
-    assert.match(maxsplWarn.message, /Xmax_m/);
+    assert.match(maxsplWarn.message, /^Maximum SPL has no limit yet\. Enter a power rating \(Pe\) or an excursion limit \(Xmax\)/);
+    assert.doesNotMatch(maxsplWarn.message, /Pe_W|Xmax_m/);
   });
 
 it('an unsized vent port surfaces a tuning_goal_hz/length_m error through appState.allIssues, '

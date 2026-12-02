@@ -44,13 +44,14 @@ describe('sweepIssueMessage — SweepIssue projected to a DriverError for the ex
 });
 
 describe('driverPrerequisiteMessage — DriverPrerequisite projected to a non-blocking DriverError', () => {
-  it('names the output and what would bound it, at warn level — not a blocking error (QO143)', () => {
+  it('says in plain words which chart has no limit and what would give it one, at warn level — not a blocking error (QO143)', () => {
     const prereq: DriverPrerequisite = { output: 'maxspl', missing: ['Pe_W', 'Xmax_m'] };
     const error = driverPrerequisiteMessage(prereq);
     assert.equal(error.level, 'warn');
     assert.equal(error.field, 'maxspl');
-    assert.match(error.message, /Pe_W/);
-    assert.match(error.message, /Xmax_m/);
+    assert.equal(error.message, 'Maximum SPL has no limit yet. Enter a power rating (Pe) or an excursion limit (Xmax) in Driver > Edit.');
+    assert.equal(error.chartFix?.phone, 'Enter a power rating (Pe) or an excursion limit (Xmax) in Driver tab > Edit.');
+    assert.doesNotMatch(error.message, /maxspl|Pe_W|Xmax_m/);
   });
 });
 

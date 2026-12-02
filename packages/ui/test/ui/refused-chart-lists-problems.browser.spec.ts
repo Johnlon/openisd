@@ -53,15 +53,15 @@ const refused = (page: Page): Locator => page.locator('.gblocked').first();
 /** The box each sentence is about: its label on the Advanced tab, or the vent length box on the Box tab. */
 const BOXES: ReadonlyArray<[RegExp, string]> = [
   [/^Relative humidity/, 'Relative humidity'], [/^Air pressure/, 'Air pressure'], [/^Sound velocity/, 'Sound velocity'],
+  [/^Air density cannot be worked out from the typed sound velocity/, 'Sound velocity'],
 ];
-const DRIVER_FIGURE = /^c is 0 m\/s/;
 const VENT = /^This port can't reach that tuning/;
 
 function airBox(page: Page, shell: Shell, label: string): Locator {
   return (shell === 'phone' ? mobileFieldRow(page, label) : page.locator('.tab-section.active .field', {hasText: label})).locator('input').first();
 }
 
-/** Clicks the row `sentence` and checks it went where the bar goes: its box, outlined in red and focused (the driver editor for a driver figure). */
+/** Clicks the row `sentence` and checks it went where the bar goes: its box, outlined in red and focused . */
 async function clickRowAndExpectBox(page: Page, shell: Shell, sentence: string): Promise<void> {
   await showGraph(page, shell);
   await refused(page).getByRole('button', {name: sentence, exact: true}).click();
@@ -70,10 +70,6 @@ async function clickRowAndExpectBox(page: Page, shell: Shell, sentence: string):
     const input = airBox(page, shell, label);
     await expect(input).toBeFocused();
     await expectProblemBox(input);
-  } else if (DRIVER_FIGURE.test(sentence)) {
-    await expect(page.locator('.de-modal')).toBeVisible();
-    await page.keyboard.press('Escape');
-    await expect(page.locator('.de-modal')).toHaveCount(0);
   } else {
     expect(sentence).toMatch(VENT);
     await expect(page.locator(shell === 'phone' ? '#mob-vent-vent-length_m' : '#og-vent-length')).toBeFocused();

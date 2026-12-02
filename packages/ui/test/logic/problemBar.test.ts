@@ -1,6 +1,7 @@
 import {describe, expect, it, vi} from 'vitest';
 import type {DriverError} from '@openisd/design/engine';
 import {chartRefusals, noteAreas, problemBarEntries, refusedChartRows, problemBarNote, problemBoxIds} from '../../src/logic/problemBar.js';
+import {driverPrerequisiteMessage} from '../../src/logic/sweepIssueMessage.js';
 import type {ProjectProblemAction} from '../../src/logic/projectProblemSummary.js';
 
 const problem = (over: Partial<ProjectProblemAction>): ProjectProblemAction => ({severity: 'error', text: 'A is wrong.', go: () => {}, ...over});
@@ -146,6 +147,16 @@ describe('noteAreas', () => {
     expect([...noteAreas([
       problem({severity: 'note', area: 'driver'}), problem({severity: 'caution', area: 'signal'}), problem({severity: 'error', area: 'box'}),
     ])]).toEqual(['driver', 'signal']);
+  });
+});
+
+describe('the quiet line for a chart with no limit', () => {
+  it('is the plain sentence for the skin, never an internal name, and no red entry', () => {
+    const issues: DriverError[] = [driverPrerequisiteMessage({output: 'maxspl', missing: ['Pe_W', 'Xmax_m']})];
+    expect(problemBarNote([], ['MaxSPL'], issues, true, true)?.text)
+      .toBe('Maximum SPL has no limit yet. Enter a power rating (Pe) or an excursion limit (Xmax) in Driver > Edit.');
+    expect(problemBarNote([], ['MaxSPL'], issues, true, true, true)?.text).toContain('in Driver tab > Edit.');
+    expect(problemBarEntries([], chartRefusals(['MaxSPL'], issues, true, true, false), () => {})).toEqual([]);
   });
 });
 

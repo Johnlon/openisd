@@ -33,6 +33,8 @@ export interface ProblemBarApi {
   readonly boxCss: ComputedRef<string>;
   /** Goes to one sentence's box and lights it, as a click on the bar does for the one showing. */
   open(entry: BarEntry): void;
+  /** Goes where a refusal that names this place is put right (what a click on such a sentence does). */
+  goToPlace(place: RefusalPlace): void;
   /** A click on the bar: go to the sentence showing; a second click steps to the next one. */
   activate(): void;
 }
@@ -125,9 +127,9 @@ ${cssId(lit.value)} { animation: ${BOX_LIT_ANIMATION}; }
     entries, shown,
     more: computed(() => Math.max(0, entries.value.length - 1)),
     note: computed(() => entries.value.length > 0 ? null
-      : problemBarNote(sources.problems.value, sources.openCharts.value, sources.issues.value, sources.hasCurves.value, sources.hasMaxCurves.value)),
+      : problemBarNote(sources.problems.value, sources.openCharts.value, sources.issues.value, sources.hasCurves.value, sources.hasMaxCurves.value, sources.onPhone)),
     noteAreas: computed(() => noteAreas(sources.problems.value)),
-    boxIds, boxCss, radiatorCautions, activate, open,
+    boxIds, boxCss, radiatorCautions, activate, open, goToPlace: place => sources.goToPlace(place),
   };
   provide(PROBLEM_BAR, api);
   return api;

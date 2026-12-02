@@ -9,6 +9,7 @@ import {
   type SnapDirection, type SnapExtremum, snapFrequency, TAB_META,
 } from '@openisd/design/chart';
 import type {ChartId, DriverError} from '@openisd/design/engine';
+import {plainSentence} from '../logic/problemBar.js';
 import {blockedChartText} from '@openisd/design/fields';
 
 export interface GraphPanelProps {
@@ -31,6 +32,8 @@ export interface GraphPanelAPI {
   readonly blockSentences: Readonly<Ref<readonly string[]>>;
   /** Why an unblocked chart has nothing to draw; '' when it draws. */
   readonly emptyReason: Readonly<Ref<string>>;
+  /** This chart has no curve because nothing gives it a limit (a caution, not an error): the sentence saying so; '' otherwise. */
+  readonly limitNotice: Readonly<Ref<string>>;
   readonly blockText: Readonly<Ref<ReturnType<typeof blockedChartText>>>;
   readonly warnings: Readonly<Ref<DriverError[]>>;
   readonly warningsDismissed: Readonly<Ref<boolean>>;
@@ -119,6 +122,10 @@ export function useGraphPanel(props: GraphPanelProps, chartEngine: ChartEngineAr
     if ((props.chartId === 'MaxSPL' || props.chartId === 'MaxPwr') && currentDesign.value.maxCurves === undefined) return `There are no maximum-level curves to draw on ${name} yet.`;
     return `This enclosure type has no ${name} chart.`;
   });
+  const limitNotice = computed(() => {
+    const unbounded = plot.value.errors.find(e => e.level === 'warn' && (e.field === 'maxspl' || e.field === 'maxpwr') && e.chartFix !== undefined);
+    return blocked.value || unbounded === undefined ? '' : plainSentence(unbounded, props.classic === true);
+  });
   const warnings = computed(() =>
     blocked.value ? [] : plot.value.errors.filter(e => e.level === 'warn')
   );
@@ -195,7 +202,7 @@ export function useGraphPanel(props: GraphPanelProps, chartEngine: ChartEngineAr
     currentDesign,
     plotData,
     blocked,
-    blockSentences, emptyReason,
+    blockSentences, emptyReason, limitNotice,
     blockText: computed(() => blockedChartText(blockErrors.value, props.classic === true)),
     warnings,
     warningsDismissed,

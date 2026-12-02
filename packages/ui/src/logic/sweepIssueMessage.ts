@@ -1,3 +1,4 @@
+import {TAB_META} from '@openisd/design/chart';
 import type {DriverError, DriverPrerequisite, SweepIssue} from '@openisd/design/engine';
 
 /**
@@ -35,9 +36,15 @@ export function sweepIssueMessage(issue: SweepIssue): DriverError {
  * (QO143, 2026-09-15).
  */
 export function driverPrerequisiteMessage(prereq: DriverPrerequisite): DriverError {
-  return {
-    level: 'warn',
-    field: prereq.output,
-    message: `${prereq.output} is unbounded — state ${prereq.missing.join(' or ')} to give it a limit.`,
-  };
+  const chart = prereq.output === 'maxspl' ? TAB_META.MaxSPL.name : prereq.output === 'maxpwr' ? TAB_META.MaxPwr.name : prereq.output;
+  const figures = prereq.missing.map(key => FIGURE_WORDS[key] ?? key).join(' or ');
+  const summary = `${chart} has no limit yet.`;
+  const chartFix = {summary, desktop: ['Enter', figures, 'in Driver > Edit.'].join(' '), phone: ['Enter', figures, 'in Driver tab > Edit.'].join(' ')};
+  return {level: 'warn', field: prereq.output, message: `${summary} ${chartFix.desktop}`, chartFix};
 }
+
+/** The missing figures as a person names them. */
+const FIGURE_WORDS: Readonly<Record<string, string>> = {
+  Pe_W: 'a power rating (Pe)',
+  Xmax_m: 'an excursion limit (Xmax)',
+};

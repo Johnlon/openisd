@@ -43,6 +43,12 @@ export interface RefusalTarget {
   readonly go: () => void;
 }
 
+/** An error or note as a sentence: a driver-figure fix reads as its summary and the fix for the skin; any other as its message. */
+export function plainSentence(error: DriverError, onPhone: boolean): string {
+  const fix = error.chartFix;
+  return fix === undefined ? sentence(error.message) : `${sentence(fix.summary)} ${sentence(onPhone ? fix.phone : fix.desktop)}`;
+}
+
 /** A note shown quietly in the bar because it has no box of its own to carry a mark. */
 export interface BarNote {
   readonly text: string;
@@ -152,14 +158,14 @@ export function refusedChartRows(entries: readonly BarEntry[]): RefusedRow[] {
  * (the Options dialog holds it) or a chart's own caveat (a gap in the curve). Never an error, never counted.
  */
 export function problemBarNote(problems: readonly ProjectProblemAction[], openCharts: readonly ChartId[],
-  issues: readonly DriverError[], hasCurves: boolean, hasMaxCurves: boolean): BarNote | null {
+  issues: readonly DriverError[], hasCurves: boolean, hasMaxCurves: boolean, onPhone = false): BarNote | null {
   const setting = problems.find(problem => problem.kind === undefined && problem.severity !== 'error');
   if (setting !== undefined) return {text: setting.text, go: setting.go};
   for (const id of openCharts) {
     for (const message of chartMessages(id, issues, hasCurves, hasMaxCurves)) {
       if (message.level !== 'warn' || SETTINGS_FIELDS.some(field => message.field.startsWith(field))) continue;
       if (problems.some(problem => sameProblem(problem.text, message.message))) continue;
-      return {text: sentence(message.message), go: null};
+      return {text: plainSentence(message, onPhone), go: null};
     }
   }
   return null;

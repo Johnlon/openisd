@@ -380,6 +380,7 @@ watch([viewPlot, effectiveF, localDragRange, blocked, canvasStyles], redraw, { f
     <div ref="readEl" class="gread"></div>
     <!-- A chart that cannot be drawn lists every problem that stops it, in the bottom bar's own sentences. -->
     <RefusedChart v-if="blocked" class="gblocked" :sentences="graph.blockSentences.value" :phone="classic === true" />
+    <RefusedChart v-else-if="graph.limitNotice.value" class="gblocked" :caution="graph.limitNotice.value" :phone="classic === true" />
     <RefusedChart v-else-if="graph.emptyReason.value" class="gblocked" :reason="graph.emptyReason.value" :phone="classic === true" />
   </div>
 
