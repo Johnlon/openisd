@@ -402,14 +402,20 @@ export function solveAir(inputs: AirInputs, appAir: AppAir): AirSolution {
   }
 
   // c and ρ follow from the three. One a relation gave up on (a typed c of zero leaves no density
-  // to compute) is the model's own, beside the issue that says why.
+  // to compute) is the model's own, beside the issue that says why. Where the three give no air at
+  // all (a temperature at or below 0 K, no pressure) the model has no number either: the app's own
+  // air stands in, as the issue says, so no NaN, zero or Infinity reaches a calculated box.
+  const usable = (v: number): boolean => Number.isFinite(v) && v > 0;
+  const appC = (): number => soundSpeedAt(appAir.temperature(), appAir.humidity(), appAir.pressure());
   if (!known.has('c')) {
     const {tempK, humidityPct, pressurePa} = snapshotOf(known);
-    record('c', soundSpeedAt(tempK.value, humidityPct.value, pressurePa.value), 0);
+    const c = soundSpeedAt(tempK.value, humidityPct.value, pressurePa.value);
+    record('c', usable(c) ? c : appC(), 0);
   }
   if (!known.has('rho')) {
     const {tempK, humidityPct, pressurePa} = snapshotOf(known);
-    record('rho', GAMMA * pressurePa.value / soundSpeedAt(tempK.value, humidityPct.value, pressurePa.value) ** 2, 0);
+    const rho = GAMMA * pressurePa.value / soundSpeedAt(tempK.value, humidityPct.value, pressurePa.value) ** 2;
+    record('rho', usable(rho) ? rho : GAMMA * appAir.pressure() / appC() ** 2, 0);
   }
 
   // A relation that solved nothing but has all its quantities known must agree with them.

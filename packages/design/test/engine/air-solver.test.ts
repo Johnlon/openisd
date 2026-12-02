@@ -339,3 +339,22 @@ describe('air solver — c that does not sit on the model', () => {
     assert.deepEqual(r.issues.filter(i => i.kind === 'inconsistent-inputs' && i.target === 'rho'), []);
   });
 });
+
+describe('air solver — c and ρ are always numbers', () => {
+  const appAir = engine.environment.appAir;
+  const APP = engine.environment.solve({
+    tempK: appAir.temperature(), humidityPct: appAir.humidity(), pressurePa: appAir.pressure()}).values;
+  const impossible: readonly (readonly [string, Partial<AirInputs>])[] = [
+    ['a temperature of 0 K', {tempK: entered(0)}],
+    ['a temperature below 0 K', {tempK: entered(-5)}],
+    ['a pressure of 0 with dry air', {pressurePa: entered(0), humidityPct: entered(0)}],
+  ];
+  for (const [title, partial] of impossible) {
+    it(`${title}: the calculated c and ρ are the app's air, not NaN, 0 or Infinity`, () => {
+      const r = engine.environment.solveAir(inputs(partial));
+      assert.equal(r.values.c, APP.c);
+      assert.equal(r.values.rho, APP.rho);
+      assert.ok(r.issues.length > 0, 'the impossible value is still reported');
+    });
+  }
+});
