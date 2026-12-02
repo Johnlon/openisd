@@ -644,8 +644,16 @@ export function createAppState(deps: AppStateDeps): AppState {
     (_project, reply) => showSweep(reply),
   );
 
+  /** The project `lastMax` was worked out for. */
+  let maxOwner: OpenISDProject | null = null;
   const doSweep = (withMax = true) => {
     const p = live.value;
+    // Another project is focused now: the max curves kept for the one just left are not this one's, so a step
+    // that would skip them works them out instead.
+    if (p !== maxOwner) {
+      maxOwner = p;
+      lastMax.value = null;
+    }
     if (!p) {
       showNoCurves([]);
       return;
@@ -690,6 +698,9 @@ export function createAppState(deps: AppStateDeps): AppState {
     SETTLE_MS,
   );
   watch(live, () => sweepScheduler.changed());
+  // The range the charts show is the app's, not the project's: changing it (Options, an X-axis drag or its reset)
+  // edits no project, so it asks for the sweep itself.
+  watch([() => syncedP.value.fmin, () => syncedP.value.fmax], () => sweepScheduler.changed());
 
   const curveIssues = computed<DriverError[]>(() => {
     const sw = curves.value;

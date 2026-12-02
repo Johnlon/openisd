@@ -66,6 +66,23 @@ describe('the store sweeps the range the chart axis shows', () => {
     assert.ok(Math.abs(mx.fs[0] - 1) < 1e-9, `max curves must start at the plot start, got ${mx.fs[0]} Hz`);
   });
 
+  // Options, the X-axis drag and its reset change the range with no edit to the project.
+  it('changing the range after the edits have settled sweeps the new range at once, without waiting for the next edit', async () => {
+    aSimulatableSealedProject();
+    await awaitSweepThrottle();
+    assert.ok(Math.abs((appState.curvesData.value?.fs[0] ?? 0) - 10) < 1e-9, 'the curves start on the default range');
+
+    presentationState.sweepRange = {min: 1, max: 5000};
+    await awaitSweepThrottle();
+
+    const sw = appState.curvesData.value;
+    const mx = appState.maxData.value;
+    assert.ok(sw && mx, 'a sized sealed box with a complete driver must produce curves');
+    assert.ok(Math.abs(sw.fs[0] - 1) < 1e-9, `curves must start at the new plot start, got ${sw.fs[0]} Hz`);
+    assert.ok(Math.abs(sw.fs[sw.fs.length - 1] - 5000) < 1e-6, `curves must end at the new plot end, got ${sw.fs[sw.fs.length - 1]} Hz`);
+    assert.ok(Math.abs(mx.fs[0] - 1) < 1e-9, `max curves must start at the new plot start, got ${mx.fs[0]} Hz`);
+  });
+
   it('the default global range sweeps WinISD\'s 10 Hz–20 kHz window', async () => {
     presentationState.sweepRange = {min: 10, max: 20000};
     aSimulatableSealedProject();
@@ -75,5 +92,30 @@ describe('the store sweeps the range the chart axis shows', () => {
     assert.ok(sw, 'a sized sealed box with a complete driver must produce curves');
     assert.ok(Math.abs(sw.fs[0] - 10) < 1e-9, `got ${sw.fs[0]} Hz`);
     assert.ok(Math.abs(sw.fs[sw.fs.length - 1] - 20000) < 1e-6, `got ${sw.fs[sw.fs.length - 1]} Hz`);
+  });
+});
+
+describe('switching to another project while edits are still settling', () => {
+  // A step taken mid-burst skips the max curves and keeps the last ones, which were the other project's.
+  it('shows the newly focused project\'s own max curves, never the ones worked out for the project just left', async () => {
+    aSimulatableSealedProject();
+    aSimulatableSealedProject();
+    const [a, b] = appState.openProjects();
+    assert.ok(a && b);
+    b.box.sealed.volume_m3.set(0.02);
+    b.driver.specs.Pe_W.set(20);
+    appState.focusProject(0);
+    await awaitSweepThrottle();
+    const grid = {fmin: appState.syncedP.value.fmin, fmax: appState.syncedP.value.fmax};
+    assert.deepEqual(appState.maxData.value, a.maxCurves(grid).values, 'the first project shows its own max curves');
+
+    a.box.sealed.volume_m3.set(0.005);
+    await vi.advanceTimersByTimeAsync(40);
+    appState.focusProject(1);
+    await vi.advanceTimersByTimeAsync(40);
+
+    assert.deepEqual(appState.curvesData.value, b.sweep(grid).values, 'the curves are the newly focused project\'s');
+    assert.deepEqual(appState.maxData.value, b.maxCurves(grid).values);
+    assert.notDeepEqual(b.maxCurves(grid).values, a.maxCurves(grid).values, 'the two projects have different max curves');
   });
 });
