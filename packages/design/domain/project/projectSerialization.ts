@@ -110,9 +110,11 @@ export function parseOwprSession(text: string, newId: () => string): { session: 
 }
 
 import {withoutImportSku} from './withoutImportSku.js';
+import {sessionFieldDefault} from './sessionFieldDefaults.js';
 
-/** `.owpr` text parsed with every failing field removed so its default applies, and which ones
- *  were; refused only when the text is not JSON or not a project session at all. */
+/** `.owpr` text parsed with every failing field given its default (`sessionFieldDefault`), or removed so the
+ *  schema's own applies, and which ones were; an unsaved layer that cannot be repaired is dropped, so the saved
+ *  design still opens. Refused only when the text is not JSON or its saved design cannot be read at all. */
 export function parseOwprSessionRepairing(text: string, newId: () => string): Repaired<OpenISDProjectSessionJson> | string[] {
     let parsed: unknown;
     try {
@@ -122,7 +124,7 @@ export function parseOwprSessionRepairing(text: string, newId: () => string): Re
     }
     const upgraded = upgradeToCurrent(withEditedLayer(withProjectId(parsed, newId)));
     if ('refusal' in upgraded) return [upgraded.refusal];
-    const repaired = parseRepairing(openISDProjectSessionJsonSchema, withMovedChamberQicl(upgraded.value));
+    const repaired = parseRepairing(openISDProjectSessionJsonSchema, withMovedChamberQicl(upgraded.value), sessionFieldDefault);
     if (Array.isArray(repaired)) return repaired;
     const retired = retireLossMode(repaired.value);
     const paired = singleEnteredVentPairs(retired.session);
