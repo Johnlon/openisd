@@ -590,6 +590,14 @@ export function sweepPlanOf(source: ProjectSweepSource, P: FrequencyGrid): Sweep
     if (radiatorRefusal !== null) return {kind: 'blocked', issues: [source.engine.issues.resultRefused('prMmd_kg', radiatorRefusal)]};
     const boxIssues = boxSweepIssuesOf(source, box);
     if (boxIssues.length) return {kind: 'blocked', issues: boxIssues};
+    // A voice-coil count the driver states below 1 has no design to draw either: refused, the box keeps what was stated.
+    const coils = source.driver.specs.numVC;
+    if (coils.entered && coils.value !== null && !(Number.isFinite(coils.value) && coils.value >= 1)) {
+        const field = NumberField.NUMVC;
+        const issue = source.engine.issues.positiveValueIssue(Number.isFinite(coils.value) && coils.value > 0 ? 0 : coils.value,
+            {label: field.fullLabel, shown: String(coils.value)});
+        return {kind: 'blocked', issues: [source.engine.issues.resultRefused('numVC', `Can't draw: ${issue?.text ?? 'Voicecoils must be greater than 0.'}`)]};
+    }
     // A vent count below 1 (or not a whole number) has no design to draw either: refused, the box keeps what was stated.
     for (const port of source.box.ventPortsOf(box)) {
         const count = port.vent.count.value;
