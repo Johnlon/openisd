@@ -103,7 +103,11 @@ export function drawOne(
   ctx.globalAlpha = 1;
   ctx.lineWidth = 1;
 
-  // series
+  // series, cut at the plot's edges: with Auto Y off, or while a sweep lags the axis, a curve leaves the
+  // axis and must not run over the tick labels and the title. One pixel of slack above and below keeps a
+  // line that lies on the edge (a phase at ±180°, a reference line at the axis end) at its full width.
+  ctx.save();
+  ctx.beginPath(); ctx.rect(m.l, m.t - 1, pw, ph + 2); ctx.clip();
   for (const s of plotData.series) {
     if (s.phantom) continue;
     // The focused project's own trace, drawn heavier so it reads apart from compare overlays.
@@ -141,6 +145,7 @@ export function drawOne(
       }
     }
   }
+  ctx.restore();
   ctx.setLineDash([]);
 
   if (style.labelReferenceLines) {
