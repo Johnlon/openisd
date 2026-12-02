@@ -45,7 +45,8 @@ function zeroIn(b: EntryBounds): string {
 function allowedRange(b: EntryBounds): string {
   const u = b.unit === '' ? '' : ` ${b.unit}`;
   const lo = lowerBound(b);
-  const max = b.max;
+  // A ceiling of the largest double is a field saying it has none (Qes): no number is named.
+  const max = b.max === Number.MAX_VALUE ? undefined : b.max;
   if (!lo.inclusive) return max === undefined ? `a value above ${zeroIn(b)}${u}` : `a value above ${zeroIn(b)}, up to ${b.show(max)}${u}`;
   return max === undefined ? `a value of at least ${b.show(lo.value)}${u}` : `a value between ${b.show(lo.value)} and ${b.show(max)}${u}`;
 }
