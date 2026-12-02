@@ -242,7 +242,12 @@ async function emptyLibraries(page: Page): Promise<void> {
   const held = await libraryContents(page);
   if (held.drivers > 0 || held.starredDrivers > 0) await emptyDriverLibrary(page, held.starredDrivers);
   if (held.radiators > 0 || held.starredRadiators > 0) await emptyRadiatorLibrary(page, held.starredRadiators);
-  const after = await libraryContents(page);
+  // The last removal reaches storage a moment after its click; on a busy machine that moment can be long. Wait for it, then judge.
+  let after = await libraryContents(page);
+  for (let wait = 0; wait < 40 && Object.values(after).some(n => n > 0); wait++) {
+    await page.waitForTimeout(100);
+    after = await libraryContents(page);
+  }
   const left = Object.entries(after).filter(([, n]) => n > 0).map(([k, n]) => `${k}: ${n}`);
   if (left.length > 0) throw new Error(`resetApp: the libraries still hold ${left.join(', ')} after emptying them`);
 }
