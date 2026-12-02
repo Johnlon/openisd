@@ -97,7 +97,8 @@ export function drawOne(
 
     if (tick.labelled) {
       ctx.globalAlpha = isMajor ? 1.0 : 0.45;
-      ctx.fillText(levelAxis.tickLabel(tick.value), m.l - 5, y + layout.levelLabelBaselinePx);
+      // A label of many decimals (a step of a millionth) is narrowed to the margin, never cut at the panel's edge.
+      ctx.fillText(tick.label, m.l - 5, y + layout.levelLabelBaselinePx, m.l - 7);
     }
   }
   ctx.globalAlpha = 1;

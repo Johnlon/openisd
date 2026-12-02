@@ -20,6 +20,31 @@ describe('LevelAxis', () => {
       expect(axis.readout(0.123, 'W')).toBe('0.12 W');
     });
 
+    it('readout: a value under 0.1 keeps two significant figures instead of rounding to 0.00', () => {
+      expect(axis.readout(0.0123, 'W')).toBe('0.012 W');
+      expect(axis.readout(0.00002857, 'W')).toBe('0.000029 W');
+      expect(axis.readout(-0.004, 'W')).toBe('-0.0040 W');
+      expect(axis.readout(0, 'W')).toBe('0.00 W');
+      expect(axis.readout(0.5, 'W')).toBe('0.50 W');
+    });
+
+    it('tick labels carry the decimals their step needs, so neighbouring ticks never read the same', () => {
+      // The VA chart at 0.01 W of input power: the axis runs 0 to 0.012.
+      const small = new LevelAxis(0, 0.012, false).ticks(200);
+      expect(small.map(t => t.label)).toEqual(['0.000', '0.002', '0.004', '0.006', '0.008', '0.010', '0.012']);
+      expect(new Set(small.map(t => t.label)).size).toBe(small.length);
+      // Max power under 5 mW, a log axis.
+      expect(new LevelAxis(0.0004, 0.006, true).ticks(200).map(t => t.label)).toEqual(['0.0005', '0.001', '0.002', '0.005']);
+      expect(new LevelAxis(10, 13, false).ticks(240).map(t => t.label)).toEqual(['10.0', '10.5', '11.0', '11.5', '12.0', '12.5', '13.0']);
+    });
+
+    it('tick labels that were already distinct are unchanged', () => {
+      for (const a of [new LevelAxis(0, 100, false), new LevelAxis(-20, 20, false), new LevelAxis(0, 1, false),
+        new LevelAxis(0, 8, false), new LevelAxis(0, 4000, false), new LevelAxis(10, 1000, true), new LevelAxis(0.4, 8, true)]) {
+        for (const t of a.ticks(300)) expect(t.label, `${a.min}..${a.max} at ${t.value}`).toBe(a.tickLabel(t.value));
+      }
+    });
+
     it('band statistic: 1 dp', () => {
       expect(axis.statLabel(1.234)).toBe('1.2');
     });

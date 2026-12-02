@@ -30,6 +30,14 @@ export interface LevelTick {
   readonly value: number;
   readonly major: boolean;
   readonly labelled: boolean;
+  /** The tick's text, with the decimals its step needs: neighbouring ticks never read the same. */
+  readonly label: string;
+}
+
+/** The decimals a label needs to show a step of `step` ("0.002" needs 3, "0.5" needs 1, "20" none). */
+function decimalsForStep(step: number): number {
+  if (!(step > 0) || !Number.isFinite(step)) return 0;
+  return Math.min(12, Math.max(0, -Math.floor(Math.log10(step) + 1e-9)));
 }
 
 /** A logarithmic frequency axis `fmin … fmax`. Fractions run 0 (fmin) … 1 (fmax). */
@@ -168,13 +176,18 @@ export class LevelAxis {
       const isDecade = (v: number): boolean => Math.abs(Math.log10(v) - Math.round(Math.log10(v))) < 1e-9;
       // Under two decades on show, a decade-only label leaves one label (or none): label every tick.
       const labelAll = values.filter(isDecade).length < 2;
-      return values.map(value => ({ value, major: isDecade(value), labelled: labelAll || isDecade(value) }));
+      // A log tick is 1, 2 or 5 times a decade: that decade is the step its label must show.
+      const decade = (v: number): number => Math.pow(10, Math.floor(Math.log10(v) + 1e-9));
+      return values.map(value => ({
+        value, major: isDecade(value), labelled: labelAll || isDecade(value), label: this.labelAt(value, decade(value)),
+      }));
     }
     const { ticks, step, mag } = linearTicks(this.min, this.max, ph);
     return ticks.map(value => ({
       value,
       major: step >= 10 * mag ? true : Math.abs(value / (10 * mag) - Math.round(value / (10 * mag))) < 1e-9,
       labelled: true,
+      label: this.labelAt(value, step),
     }));
   }
 
@@ -206,18 +219,24 @@ export class LevelAxis {
 
   /** Grid-line label: `k` from 1000, fewer decimals as the magnitude grows. */
   tickLabel(v: number): string {
-    const a = Math.abs(v);
-    if (a >= 1000) return (v / 1000).toFixed(1) + 'k';
-    if (a >= 10) return v.toFixed(0);
-    if (a >= 1) return v.toFixed(1);
-    return v.toFixed(2);
+    return this.labelAt(v, 0);
   }
 
-  /** A cursor readout value with its unit; a dash when `v` is not finite. */
+  /** `tickLabel` with at least the decimals a tick step of `step` needs (0: no step known), so ticks
+   *  0.002 apart read "0.002", "0.004" and not "0.00", "0.00". */
+  private labelAt(v: number, step: number): string {
+    const a = Math.abs(v);
+    if (a >= 1000) return (v / 1000).toFixed(Math.max(1, decimalsForStep(step / 1000))) + 'k';
+    return v.toFixed(Math.max(a >= 10 ? 0 : a >= 1 ? 1 : 2, decimalsForStep(step)));
+  }
+
+  /** A cursor readout value with its unit; a dash when `v` is not finite. A value under 0.1 keeps
+   *  two significant figures (0.012 W, not 0.01 W); one too small to matter reads 0.00. */
   readout(v: number, unit: string): string {
     if (!isFinite(v)) return '—';
     const a = Math.abs(v);
-    return v.toFixed(a >= 100 ? 0 : a >= 10 ? 1 : 2) + ' ' + unit;
+    const small = a < 0.1 && a >= 1e-9 ? 1 - Math.floor(Math.log10(a)) : 2;
+    return v.toFixed(a >= 100 ? 0 : a >= 10 ? 1 : small) + ' ' + unit;
   }
 
   /** A selected-band statistic (ripple, peak, trough): 1 dp. */

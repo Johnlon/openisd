@@ -27,6 +27,11 @@ describe('ChartData — a chart\'s plotted curves as a text table', () => {
     ]);
   });
 
+  it('a value under 1 keeps three significant figures instead of rounding to 0.000', () => {
+    const va: Series = {xs: [10, 20, 40, 80], ys: [0.0123456, 0.00002857, 0, -0.004], color: '#000', name: 'VA'};
+    expect(ChartData.of('VA', plot([va], 'W')).rows.map(r => r[1])).toEqual(['0.0123', '0.0000286', '0.000', '-0.00400']);
+  });
+
   it('leaves out reference levels and legend-only entries but keeps a dashed data curve', () => {
     const unlimited: Series = {...sub, name: 'Unlimited', dash: true};
     const data = ChartData.of('SPL', plot([sub, unlimited, zeroDb, legendOnly]));

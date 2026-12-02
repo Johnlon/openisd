@@ -4,6 +4,15 @@ import type {PlotData} from './types.js';
 /** Characters a file name cannot hold on Windows, macOS or Linux. */
 const NOT_IN_FILE_NAME = /[\\/:*?"<>|]+/g;
 
+/** A curve value as the table states it: the cursor readout's three decimals, and for a value under
+ *  1 as many more as three significant figures take (0.0123, not 0.012; 0.0000286, not 0.000). */
+function levelCell(y: number): string {
+  const a = Math.abs(y);
+  const text = ReadoutFormat.CURSOR_LEVEL.text(y, '');
+  if (a >= 1 || a < 1e-12) return text;
+  return y.toFixed(Math.max(ReadoutFormat.CURSOR_LEVEL.decimals, 2 - Math.floor(Math.log10(a))));
+}
+
 /**
  * A chart's plotted curves as a text table: frequency, then one column per curve, units in the
  * headers. Reference levels (0 dB, F3, a limit) and legend-only entries are not curves and are
@@ -27,7 +36,7 @@ export class ChartData {
       ReadoutFormat.CURSOR_FREQUENCY_HZ.text(f, ''),
       ...byCurve.map(values => {
         const y = values.get(f);
-        return y !== undefined && Number.isFinite(y) ? ReadoutFormat.CURSOR_LEVEL.text(y, '') : '';
+        return y !== undefined && Number.isFinite(y) ? levelCell(y) : '';
       }),
     ]);
     return new ChartData(chartName, headers, rows);
