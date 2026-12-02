@@ -370,7 +370,7 @@ test.describe('Options dialog', () => {
         await expect(okButton(page)).toBeEnabled();
         await expect(page.getByTestId('settings-error')).toBeVisible();
         await okButton(page).click();
-        await expect(page.locator('.gwarn').first()).toHaveAttribute('title', /charts use 10 to 1000 Hz/);
+        await expect(page.locator('.bar-note')).toContainText(/The stated frequency range is 20000 to 20 Hz. The charts use 10 to 1000 Hz./);
         await page.reload();
         await openPlotWindow(page);
         expect(Number(await freqRow(page).nth(0).inputValue())).toBe(20000);

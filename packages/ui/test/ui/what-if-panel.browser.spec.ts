@@ -3,6 +3,7 @@ import {chartPicture, chartPng, settledChartPicture, COMPLETE_DRIVER_PROJECT_OWP
 import type {Page} from '@playwright/test';
 import {measureCursorOrdinaryInk} from '../fixtures/fieldCursorContract.js';
 import {chartFontReport, watchChartFonts} from '../fixtures/chartFonts.js';
+import {expectProblemBox, goToBarProblem, noteDot, problemBar, problemBarText} from '../fixtures/problemBar.js';
 
 /**
  * The docked What-if? panel (OriginalWhatIf.vue): a What-if over the focused project's driver
@@ -54,31 +55,26 @@ test.describe('What-if panel', () => {
   test('a typed negative port length replaces the What-if length and is reported', async ({page}, testInfo) => {
     await page.goto('/');
     await openAProject(page);
-    const footer = page.locator('button.problems-button:visible');
-    await expect(footer).toHaveText('5 notes');
+
     const panel = await openWhatIfPanel(page);
+    await expect(noteDot(page.locator('.project-nav li', {hasText: /^Driver$/}))).toHaveCount(1);
     const length = whatIfField(page, 'Port length').locator('input');
-    await expect(footer).toHaveText('5 notes');
-    const before = Number(await footer.getAttribute('data-count'));
     expect(Number(await length.inputValue())).toBeGreaterThan(0);
     await pasteNumber(length, '-1');
     await length.blur();
     await expect(length).toHaveValue(/^-1(?:\.0+)?$/);
     await expect(length).toHaveClass(/dq-root/);
-    await expect(page.locator('.gmsg').first()).toContainText(/negative port length/i);
-    await expect(footer).toHaveAttribute('data-count', String(before + 1));
+    await expect(problemBar(page)).toBeVisible();
+    await expect(problemBarText(page)).toContainText(/negative port length/i);
     const screenshot = testInfo.outputPath('negtyped.png');
     await page.screenshot({path: screenshot, fullPage: true});
     await testInfo.attach('negtyped.png', {path: screenshot, contentType: 'image/png'});
-    await footer.click();
-    const problem = page.getByRole('dialog', {name: 'Project problems'}).locator('li', {hasText: /negative port length/i});
-    await expect(problem).toHaveCount(1);
-    await problem.getByRole('button', {name: 'Go to'}).click();
+    await goToBarProblem(page, /negative port length/i);
     await expect(page.locator('#og-vent-length')).toBeFocused();
     await expect(page.locator('#og-vent-length')).toHaveValue(/^-1(?:\.0+)?$/);
+    await expectProblemBox(page.locator('#og-vent-length'));
     await panel.getByRole('button', {name: 'Close', exact: true}).click();
-    await expect(page.locator('.gmsg')).toHaveCount(0);
-    await expect(footer).toHaveText('5 notes');
+    await expect(problemBar(page)).toHaveCount(0);
     expect(await focusedIsModified(page)).toBe(false);
   });
 

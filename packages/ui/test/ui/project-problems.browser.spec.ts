@@ -6,15 +6,16 @@ import {openISDProjectSessionJsonSchema} from '../../../design/domain/openisdSch
 import {expect, openAMobileProject, openAProject, SAMPLE_PROJECT_OWPR, test} from '../fixtures.js';
 import {OLD_BASKET_PROJECT_OWPR} from '../fixtures/sampleProject.js';
 import {forceMobileSkin} from '../fixtures/mobileSkin.js';
+import {expectNoProblemBar, expectProblemBox, goToBarProblem, noteDot, problemBar, problemBarText, PROBLEM_RED} from '../fixtures/problemBar.js';
 
 const skins = [
-  {name: 'desktop', async closeAir(page: Page) { await page.locator('.project-nav li', {hasText: /^Box$/}).click(); }, ventField: '#og-vent-length', filterField: '.filter-edit-body input', lossField: '#og-losses-whole-ql', airField: '#og-air-temperature', async editAir(page: Page) {
+  {name: 'desktop', tab: (page: Page, name: string) => page.locator('.project-nav li', {hasText: new RegExp(`^${name}$`)}), advancedName: (page: Page) => page.locator('.project-nav li', {hasText: /^Advanced$/}), radiatorTab: 'Passive Radiator', prEdit: '#og-pr-edit', minBarHeight: 40, async openAdvancedMenu() {}, async closeAdvancedMenu() {}, async closeAir(page: Page) { await page.locator('.project-nav li', {hasText: /^Box$/}).click(); }, ventField: '#og-vent-length', filterField: '.filter-edit-body input', lossField: '#og-losses-whole-ql', airField: '#og-air-temperature', async editAir(page: Page) {
     await page.locator('.project-nav li', {hasText: /^Advanced$/}).click();
     await page.locator('#og-air-temperature').fill('410');
     await page.locator('#og-air-temperature').press('Tab');
     await page.locator('.project-nav li', {hasText: /^Box$/}).click();
   }, async open(page: Page, path: string) { await page.goto('/'); await openAProject(page, path); }, showChart: undefined},
-  {name: 'phone', async closeAir(page: Page) { await page.getByRole('button', {name: 'Close', exact: true}).last().click(); }, ventField: '#mob-vent-vent-length_m', filterField: '.mob-fcard-body input', lossField: '#mob-losses-whole-ql', airField: '#mob-air-temperature', async editAir(page: Page) {
+  {name: 'phone', tab: (page: Page, name: string) => page.locator('.mob-tab', {hasText: new RegExp(`^${name}$`)}), advancedName: (page: Page) => page.locator('.mob-menu-item', {hasText: 'Advanced'}), radiatorTab: 'Box', prEdit: '#mob-pr-edit', minBarHeight: 44, async openAdvancedMenu(page: Page) { await page.getByRole('button', {name: 'Menu'}).click(); }, async closeAdvancedMenu(page: Page) { await page.locator('.mob-menu-overlay').click({position: {x: 380, y: 400}}); }, async closeAir(page: Page) { await page.getByRole('button', {name: 'Close', exact: true}).last().click(); }, ventField: '#mob-vent-vent-length_m', filterField: '.mob-fcard-body input', lossField: '#mob-losses-whole-ql', airField: '#mob-air-temperature', async editAir(page: Page) {
     await page.getByRole('button', {name: 'Menu'}).click();
     await page.locator('.mob-menu-item', {hasText: 'Advanced'}).click();
     await page.locator('#mob-air-temperature').fill('410');
@@ -29,7 +30,7 @@ const skins = [
 ] as const;
 
 for (const skin of skins) {
-  test(`${skin.name}: grouped problems disclose details and keep dismissal within reach`, async ({page}, testInfo) => {
+  test(`${skin.name}: one error is one red sentence in the bar; cautions and notes are dots on their tabs`, async ({page}, testInfo) => {
     const session = openISDProjectSessionJsonSchema.parse(JSON.parse(readSampleProject().toString('utf8')));
     session.saved.box.vented.vent.length_m = {state: 'E', value: -0.01};
     session.saved.environment.temperature_K = {state: 'E', value: 410};
@@ -39,104 +40,67 @@ for (const skin of skins) {
     await skin.open(page, path);
     await skin.showChart?.(page);
 
-    const indicator = page.locator('button.problems-button:visible');
-    const shrink = page.getByRole('button', {name: 'Shrink problems indicator'});
-    await expect(shrink).toBeVisible();
-    const buttonBox = (await indicator.boundingBox())!;
-    const shrinkBox = (await shrink.boundingBox())!;
-    const labelBox = (await indicator.locator('.problems-label').boundingBox())!;
-    expect(shrinkBox.width).toBeGreaterThanOrEqual(44);
-    expect(shrinkBox.height).toBeGreaterThanOrEqual(44);
-    expect(shrinkBox.x).toBeGreaterThan(labelBox.x + labelBox.width);
-    expect(shrinkBox.x + shrinkBox.width).toBeLessThan(buttonBox.x + buttonBox.width);
-    expect(shrinkBox.y).toBeGreaterThan(buttonBox.y);
-    expect(shrinkBox.y + shrinkBox.height).toBeLessThan(buttonBox.y + buttonBox.height);
-
-    await indicator.click();
-    const popup = page.getByRole('dialog', {name: 'Project problems'});
-    const close = popup.getByRole('button', {name: 'Close project problems'});
-    await expect(close).toBeFocused();
-    const closeBox = (await close.boundingBox())!;
-    expect(closeBox.width).toBeGreaterThanOrEqual(44);
-    expect(closeBox.height).toBeGreaterThanOrEqual(44);
-    await expect(popup.getByRole('heading', {level: 3})).toHaveText([/^errors 1$/i, /^cautions [1-9]/i, /^notes [1-9]/i]);
-    for (const severity of ['error', 'caution', 'note']) {
-      const rows = popup.locator(`li[data-severity="${severity}"]`);
-      const count = await rows.count();
-      await expect(popup.locator('.problems-counts')).toContainText(`${count} ${severity}${count === 1 ? '' : 's'}`);
-    }
-
-    const error = popup.locator('li[data-severity="error"]');
-    const title = error.locator('summary');
-    const detail = error.locator('.problem-detail');
-    await expect(title).toContainText('Negative port length: -0.01 m');
-    await expect(detail).toBeHidden();
-    const caution = popup.locator('li[data-severity="caution"]').filter({hasText: /Temperature/});
-    await expect(caution.locator('summary')).toBeVisible();
-    await expect(caution.getByRole('button', {name: 'Go to'})).toBeInViewport();
-    const scrollBody = popup.locator('.problems-list');
-    expect(await scrollBody.evaluate(list => list.scrollWidth)).toBe(await scrollBody.evaluate(list => list.clientWidth));
-    await expect(popup.locator('li[data-severity="note"] .problem-title').filter({hasText: /^Fs differs by 7\.8%$/})).toBeVisible();
+    // One error: the bar is its sentence, red with white text, with no count of anything.
+    const bar = problemBar(page);
+    await expect(bar).toHaveCount(1);
+    await expect(bar).toBeInViewport({ratio: 1});
+    await expect(problemBarText(page)).toContainText('Negative port length: -0.01 m');
+    await expect(problemBarText(page)).toContainText('Enter a port length greater than zero.');
+    await expect(bar).toHaveCSS('background-color', PROBLEM_RED);
+    await expect(bar).toHaveCSS('color', 'rgb(255, 255, 255)');
+    await expect(bar.locator('.problem-bar-more')).toHaveCount(0);
+    await expect(page.getByText(/\b\d+ (problems?|errors?|notes?|cautions?)\b/)).toHaveCount(0);
+    const barBox = (await bar.boundingBox())!;
+    expect(barBox.height).toBeGreaterThanOrEqual(skin.minBarHeight);
+    expect(barBox.width).toBe(page.viewportSize()!.width);
+    // The removed places: no banner on the chart, no count button, no pop-up list.
+    await expect(page.locator('.gwarn, .gmsg, .problems-button, .problems-panel')).toHaveCount(0);
+    await expect(page.getByRole('dialog', {name: 'Project problems'})).toHaveCount(0);
+    // The temperature caution and the driver's disagreeing values never reach the bar: their tabs carry a dot, with no number.
+    await expect(noteDot(skin.tab(page, 'Driver'))).toHaveCount(1);
+    await expect(skin.tab(page, 'Driver')).toHaveText('Driver');
+    await skin.openAdvancedMenu(page);
+    await expect(noteDot(skin.advancedName(page))).toHaveCount(1);
+    await skin.closeAdvancedMenu(page);
     await expect(page.locator('.flash, .mob-flash-banner')).toBeHidden();
-    const save = async (state: string) => {
-      const file = `popup-${skin.name}-${state}.png`;
-      const screenshot = testInfo.outputPath(file);
-      await page.screenshot({path: screenshot, animations: 'disabled'});
-      await testInfo.attach(file, {path: screenshot, contentType: 'image/png'});
-    };
-    await save('grouped');
-    await title.click();
-    await expect(detail).toBeVisible();
-    await expect(detail).toContainText('Enter a port length greater than zero.');
-    await save('expanded');
-    await title.press('Space');
-    await expect(detail).toBeHidden();
+    const file = `bar-${skin.name}.png`;
+    const screenshot = testInfo.outputPath(file);
+    await page.screenshot({path: screenshot, animations: 'disabled'});
+    await testInfo.attach(file, {path: screenshot, contentType: 'image/png'});
 
-    const popupBox = (await popup.boundingBox())!;
-    expect(popupBox.y + popupBox.height).toBeLessThanOrEqual(buttonBox.y);
-    await scrollBody.evaluate(list => { list.scrollTop = list.scrollHeight; });
-    expect(await scrollBody.evaluate(list => list.scrollTop)).toBeGreaterThan(0);
-    expect((await close.boundingBox())!.y).toBe(closeBox.y);
-    await close.click();
-    await expect(popup).toHaveCount(0);
-    await expect(indicator).toBeFocused();
-    await shrink.click();
-    await expect(shrink).toHaveCount(0);
-    await expect(indicator).toBeFocused();
-
-    await indicator.click();
-    await error.getByRole('button', {name: 'Go to'}).click();
-    await expect(popup).toHaveCount(0);
+    // The bar is the way to the box: a click goes to the field, which is outlined red and has no triangle.
+    await bar.click();
     await expect(page.locator(skin.ventField)).toBeFocused();
+    await expectProblemBox(page.locator(skin.ventField));
   });
 }
 
 for (const skin of skins) {
-  test(`${skin.name}: typing a negative length replaces the port length and adds a problem`, async ({page}, testInfo) => {
+  test(`${skin.name}: typing a negative length replaces the port length and the bar says the chart can't be drawn`, async ({page}, testInfo) => {
     await skin.open(page, SAMPLE_PROJECT_OWPR);
-    const footer = page.locator('button.problems-button:visible');
-    await expect(footer).toHaveAttribute('data-count', /^\d+$/);
-    const before = Number(await footer.getAttribute('data-count'));
-    await page.locator('.project-nav li, .mob-tab', {hasText: skin.name === 'desktop' ? /^Vented$/ : /^Box$/}).click();
+    await expectNoProblemBar(page);
+    await skin.tab(page, skin.name === 'desktop' ? 'Vented' : 'Box').click();
     const field = page.locator(skin.ventField);
     expect(Number(await field.inputValue())).toBeGreaterThan(0);
     await pasteNumber(field, '-1');
     await field.blur();
     await expect(field).toHaveValue(/^-1(?:\.0+)?$/);
     await expect(field).toHaveClass(/dq-root/);
-    await expect(footer).toHaveAttribute('data-count', String(before + 1));
+    await expect(problemBar(page)).toHaveAttribute('data-count', '1');
+    await expect(problemBarText(page)).toHaveText(/^Can’t draw: Negative port length/);
     await skin.showChart?.(page);
-    await expect(page.locator('.gmsg').first()).toContainText(/negative port length/i);
+    // The chart that cannot be drawn is grey and empty: the reason is in the bar, not on the chart.
+    await expect(page.locator('.gblocked').first()).toBeVisible();
+    await expect(page.locator('.gblocked').first()).toHaveText('');
+    await expect(problemBarText(page)).toContainText(/negative port length/i);
     const screenshot = testInfo.outputPath('negtyped.png');
     await page.screenshot({path: screenshot, fullPage: true});
     await testInfo.attach('negtyped.png', {path: screenshot, contentType: 'image/png'});
-    await footer.click();
-    const problem = page.getByRole('dialog', {name: 'Project problems'}).locator('li', {hasText: /negative port length/i});
-    await expect(problem).toHaveCount(1);
-    await problem.getByRole('button', {name: 'Go to'}).click();
+    await goToBarProblem(page, /negative port length/i);
     await expect(field).toBeFocused();
     await expect(field).toHaveClass(/dq-root/);
     await expect(field).toHaveValue(/^-1(?:\.0+)?$/);
+    await expectProblemBox(field);
   });
 
   test(`${skin.name}: a loaded negative port length is reported and navigates to the field`, async ({page}, testInfo) => {
@@ -147,21 +111,14 @@ for (const skin of skins) {
     writeFileSync(path, JSON.stringify(session));
     await skin.open(page, path);
     await skin.showChart?.(page);
-    await expect(page.locator('.gwarn')).toContainText(/negative port length/i);
+    await expect(problemBarText(page)).toContainText(/negative port length/i);
+    await expect(page.locator('.gwarn')).toHaveCount(0);
     const chartScreenshot = testInfo.outputPath('negative-port-length-chart.png');
     await page.screenshot({path: chartScreenshot, fullPage: true});
     await testInfo.attach('negative-port-length-chart', {path: chartScreenshot, contentType: 'image/png'});
-    const footer = page.locator('button.problems-button:visible');
-    await expect(footer).toBeVisible();
-    await expect(footer).toHaveAttribute('data-count', /^[1-9]\d*$/);
-    await footer.click();
-    const list = page.getByRole('dialog', {name: 'Project problems'});
-    const problem = list.locator('li').filter({hasText: /negative port length/i}).first();
-    await expect(problem).toBeVisible();
-    const listScreenshot = testInfo.outputPath('negative-port-length-problems.png');
-    await page.screenshot({path: listScreenshot, fullPage: true});
-    await testInfo.attach('negative-port-length-problems', {path: listScreenshot, contentType: 'image/png'});
-    await problem.getByRole('button', {name: 'Go to'}).click();
+    await expect(problemBar(page)).toBeVisible();
+    await expect(problemBar(page)).toHaveAttribute('data-count', /^[1-9]\d*$/);
+    await goToBarProblem(page, /negative port length/i);
     const field = page.locator(skin.ventField);
     await expect(field).toBeFocused();
     await expect(field).toHaveClass(/error|invalid|dq/i);
@@ -171,20 +128,14 @@ for (const skin of skins) {
     await testInfo.attach('negative-port-length-field', {path: fieldScreenshot, contentType: 'image/png'});
   });
 
-  test(`${skin.name}: footer opens problems and goes to the driver field`, async ({page}, testInfo) => {
+  test(`${skin.name}: the bar goes to the driver field in the editor`, async ({page}, testInfo) => {
     await skin.open(page, OLD_BASKET_PROJECT_OWPR);
-    const footer = page.locator('button.problems-button:visible');
-    await expect(footer).toBeVisible();
-    const list = page.getByRole('dialog', {name: 'Project problems'});
-    await expect(list).toHaveCount(0);
-    await testInfo.attach('problems-footer', {body: await page.screenshot(), contentType: 'image/png'});
-    await footer.click();
-    await expect(list).toBeVisible();
-    await testInfo.attach('problems-list', {body: await page.screenshot(), contentType: 'image/png'});
-    const problem = list.locator('li').filter({hasText: /basket/i}).first();
-    await expect(problem).toBeVisible();
-    await problem.getByRole('button', {name: 'Go to'}).click();
-    await expect(list).toHaveCount(0);
+    const bar = problemBar(page);
+    await expect(bar).toBeVisible();
+    await expect(problemBarText(page)).toContainText(/basket/i);
+    await expect(page.getByRole('dialog', {name: 'Project problems'})).toHaveCount(0);
+    await testInfo.attach('problems-bar', {body: await page.screenshot(), contentType: 'image/png'});
+    await goToBarProblem(page, /basket/i);
     const editor = page.locator('.de-modal');
     await expect(editor).toBeVisible();
     await expect(editor.locator('[data-de-tab="Dimensions"]')).toBeVisible();
@@ -202,35 +153,34 @@ for (const skin of skins) {
     const path = testInfo.outputPath('zero-box-leakage.owpr');
     writeFileSync(path, JSON.stringify(session));
     await skin.open(page, path);
-    await page.locator('button.problems-button:visible').click();
-    const list = page.getByRole('dialog', {name: 'Project problems'});
-    const problem = list.locator('li').filter({hasText: /leakage.*(greater|zero)/i}).first();
-    await expect(problem).toBeVisible();
-    await problem.getByRole('button', {name: 'Go to'}).click();
+    await expect(problemBarText(page)).toHaveText(/Leakage Ql is 0.*dashed curve is for 10/);
+    await goToBarProblem(page, /Leakage Ql is 0.*dashed curve is for 10/);
     await expect(page.locator(skin.lossField)).toBeFocused();
   });
 }
 
 for (const skin of skins) {
-  test(`${skin.name}: an air problem returns to Advanced`, async ({page}) => {
+  test(`${skin.name}: an air caution is a dot by Advanced and a mark on its box, and goes when put right`, async ({page}) => {
     await skin.open(page, OLD_BASKET_PROJECT_OWPR);
     await skin.editAir(page);
-    await page.locator('button.problems-button:visible').click();
-    const list = page.getByRole('dialog', {name: 'Project problems'});
-    const problem = list.locator('li').filter({hasText: /temperature/i}).first();
-    await expect(problem).toBeVisible();
-    await problem.getByRole('button', {name: 'Go to'}).click();
-    await expect(page.locator(skin.airField)).toBeFocused();
-    await page.locator(skin.airField).fill('293.15');
-    await page.locator(skin.airField).press('Tab');
+    // A caution never reaches the bar: it says the project's one error and nothing about the air.
+    await expect(problemBar(page)).toHaveAttribute('data-count', '1');
+    await expect(problemBar(page)).not.toContainText(/temperature/i);
+    await skin.openAdvancedMenu(page);
+    await expect(noteDot(skin.advancedName(page))).toHaveCount(1);
+    await skin.advancedName(page).click();
+    const air = page.locator(skin.airField);
+    await expect(air.locator('xpath=ancestor::*[contains(concat(" ", normalize-space(@class), " "), " ui-field ")][1]').locator('.ui-field-dq-btn')).toBeVisible();
+    await air.fill('293.15');
+    await air.press('Tab');
     await skin.closeAir(page);
-    await page.locator('button.problems-button:visible').click();
-    await expect(page.getByRole('dialog', {name: 'Project problems'}).locator('li').filter({hasText: /temperature/i})).toHaveCount(0);
+    await skin.openAdvancedMenu(page);
+    await expect(noteDot(skin.advancedName(page))).toHaveCount(0);
   });
 }
 
 for (const skin of skins) {
-  test(`${skin.name}: a radiator figure problem opens the radiator editor`, async ({page}, testInfo) => {
+  test(`${skin.name}: a radiator figure note is a dot on its tab and a mark in the radiator editor`, async ({page}, testInfo) => {
     const raw: unknown = JSON.parse(readSampleProject().toString('utf8'));
     const session = openISDProjectSessionJsonSchema.parse(raw);
     session.saved.box.boxType = 'box-passive-radiator';
@@ -239,14 +189,12 @@ for (const skin of skins) {
     const path = testInfo.outputPath('radiator-disagreement.owpr');
     writeFileSync(path, JSON.stringify(session));
     await skin.open(page, path);
-    await page.locator('button.problems-button:visible').click();
-    const list = page.getByRole('dialog', {name: 'Project problems'});
-    const problem = list.locator('li').filter({hasText: /Passive radiator: Fs: Fs differs/i}).first();
-    await expect(problem).toBeVisible();
-    await problem.getByRole('button', {name: 'Go to'}).click();
+    await expect(noteDot(skin.tab(page, skin.radiatorTab))).toHaveCount(1);
+    await skin.tab(page, skin.radiatorTab).click();
+    await page.locator(skin.prEdit).click();
     const editor = page.getByRole('dialog', {name: "Edit Project's Passive Radiator"});
     await expect(editor).toBeVisible();
-    await expect(editor.locator('input:focus')).toBeVisible();
+    await expect(editor.locator('.ui-field-dq-btn').first()).toBeVisible();
   });
 }
 
@@ -258,11 +206,8 @@ for (const skin of skins) {
     const path = testInfo.outputPath('negative-filter.owpr');
     writeFileSync(path, withFilter);
     await skin.open(page, path);
-    await page.locator('button.problems-button:visible').click();
-    const list = page.getByRole('dialog', {name: 'Project problems'});
-    const problem = list.locator('li').filter({hasText: /negative peak gain/i}).first();
-    await expect(problem).toBeVisible();
-    await problem.getByRole('button', {name: 'Go to'}).click();
+    await expect(problemBar(page)).toBeVisible();
+    await goToBarProblem(page, /negative peak gain/i);
     await expect(page.locator(skin.filterField).first()).toBeFocused();
   });
 }
@@ -275,27 +220,27 @@ for (const skin of skins) {
     const path = testInfo.outputPath('zero-vent-diameter.owpr');
     writeFileSync(path, JSON.stringify(session));
     await skin.open(page, path);
-    await page.locator('button.problems-button:visible').click();
-    const list = page.getByRole('dialog', {name: 'Project problems'});
-    const problem = list.locator('li').filter({hasText: /vent length cannot be calculated/i}).first();
-    await expect(problem).toBeVisible();
-    await problem.getByRole('button', {name: 'Go to'}).click();
+    await goToBarProblem(page, /vent length can.t be calculated yet/i);
     await expect(page.locator(skin.ventField)).toBeFocused();
   });
 }
 
-test('phone: the problems footer remains available in Advanced', async ({page}) => {
+test('phone: the bar remains available in Advanced and leaves it for the problem', async ({page}, testInfo) => {
+  const session = openISDProjectSessionJsonSchema.parse(JSON.parse(readSampleProject().toString('utf8')));
+  session.saved.box.vented.vent.length_m = {state: 'E', value: -0.01};
+  const path = testInfo.outputPath('negative-port-length.owpr');
+  writeFileSync(path, JSON.stringify(session));
   await page.setViewportSize({width: 390, height: 844});
   await forceMobileSkin(page);
   await page.goto('/');
-  await openAMobileProject(page, OLD_BASKET_PROJECT_OWPR);
+  await openAMobileProject(page, path);
   await page.getByRole('button', {name: 'Menu'}).click();
   await page.locator('.mob-menu-item', {hasText: 'Advanced'}).click();
-  const footer = page.locator('button.problems-button:visible');
-  await expect(footer).toBeVisible();
-  await footer.click();
-  const list = page.getByRole('dialog', {name: 'Project problems'});
-  const basket = list.locator('li').filter({hasText: /basket/i}).first();
-  await basket.getByRole('button', {name: 'Go to'}).click();
-  await expect(page.locator('.de-modal [data-field-key="Basket_m"] input')).toBeFocused();
+  const bar = problemBar(page);
+  await expect(bar).toHaveCount(1);
+  await expect(bar).toBeInViewport({ratio: 1});
+  await expect(problemBarText(page)).toContainText(/negative port length/i);
+  await bar.click();
+  await expect(page.getByRole('dialog', {name: 'Advanced'})).toHaveCount(0);
+  await expect(page.locator('#mob-vent-vent-length_m')).toBeFocused();
 });

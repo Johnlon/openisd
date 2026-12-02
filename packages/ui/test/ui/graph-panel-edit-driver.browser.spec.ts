@@ -5,6 +5,7 @@ import {fillAndCommit, PageOps} from '../fixtures/numField.js';
 import {phoneTab} from '../fixtures/viewOpenNavigation.js';
 import {SHARED_STEPS} from '../fixtures/viewOpenShared.js';
 import {WalkSkin, WALK_VIEWPORT} from '../fixtures/viewOpenTypes.js';
+import {goToBarProblem, problemBar, problemBarText} from '../fixtures/problemBar.js';
 
 const blockedSteps = SHARED_STEPS.filter(([, id]) => id === 'shared/graph-blocked-message');
 const setUnreachableTuning = {
@@ -31,25 +32,26 @@ for (const [skin, , step] of blockedSteps) {
       await expect(page.getByText(/Project imported/)).toBeHidden();
     });
 
-    test('opens the driver editor on Parameters from the repair button', async ({page}) => {
+    test('opens the driver editor on Parameters from the bar', async ({page}) => {
       await step.open(page);
-      const panel = page.locator('.gmsg').filter({hasText: 'Can’t plot SPL response'});
-      await expect(panel).toBeVisible();
-      const edit = panel.getByRole('button', {name: 'Edit driver parameters', exact: true});
-      await expect(edit).toBeInViewport({ratio: 1});
-      await expect.poll(() => panel.evaluate(el => [el.scrollWidth - el.clientWidth, el.scrollHeight - el.clientHeight])).toEqual([0, 0]);
-      await edit.click();
+      await expect(page.locator('.gblocked').first()).toBeVisible();
+      const bar = problemBar(page);
+      await expect(problemBarText(page)).toHaveText(/^Can’t draw: Missing driver figures are /);
+      await expect(bar).toBeInViewport({ratio: 1});
+      await expect.poll(() => bar.evaluate(el => [el.scrollWidth - el.clientWidth, el.scrollHeight - el.clientHeight])).toEqual([0, 0]);
+      await bar.click();
 
       const editor = page.locator('.de-modal');
       await expect(editor).toBeVisible();
       await expect(editor.locator('[data-de-tab="Parameters"]')).toBeVisible();
     });
 
-    test('offers no driver edit button when the vent length blocks the chart', async ({page}) => {
+    test('goes to the vent length, not the driver editor, when the vent length blocks the chart', async ({page}) => {
       await setUnreachableTuning[skin](page);
-      const panel = page.locator('.gmsg').filter({hasText: 'Fix: Vent length'}).first();
-      await expect(panel).toBeVisible();
-      await expect(panel.getByRole('button', {name: 'Edit driver parameters', exact: true})).toHaveCount(0);
+      await expect(page.locator('.gblocked').first()).toBeVisible();
+      await goToBarProblem(page, /can't reach that tuning/);
+      await expect(page.locator('.de-modal')).toHaveCount(0);
+      await expect(page.locator(skin === WalkSkin.Phone ? '#mob-vent-vent-length_m' : '#og-vent-length')).toBeFocused();
     });
   });
 }
