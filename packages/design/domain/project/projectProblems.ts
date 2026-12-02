@@ -246,7 +246,9 @@ export function projectProblemsOf(project: OpenISDProject, issues: IssueEngine, 
   }
   for (const problem of numericProjectProblems(project)) {
     const destination = problem.destinations[0]!;
-    const covering = problems.findIndex(p => p.destinations.some(d => d.area === destination.area && d.field === destination.field));
+    // A problem about this box alone is the one this numeric check raises or upgrades. A problem that names several boxes
+    // (differing values, a shared note) is about the group: it never takes this box's severity, and this box's own sentence is listed beside it.
+    const covering = problems.findIndex(p => p.destinations.length === 1 && p.destinations[0]!.area === destination.area && p.destinations[0]!.field === destination.field);
     if (covering < 0) problems.push(problem);
     else if (compareProblemSeverity(problem, problems[covering]!) < 0) {
       problems[covering] = {...problems[covering]!, severity: problem.severity};

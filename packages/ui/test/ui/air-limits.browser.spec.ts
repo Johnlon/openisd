@@ -155,14 +155,10 @@ for (const shell of ['desktop', 'phone'] as const) {
     await open(page, shell, impossibleAirProject(testInfo));
     await expect(openingMessage(page, shell)).not.toContainText('in the file:');
     await openAdvanced(page, shell);
-    // A loaded humidity beyond 100 % is a note: it keeps its one amber mark and no red outline.
-    const humidity = row(page, shell, 'Relative humidity');
-    await expect(humidity.locator('input').first(), 'Relative humidity shows what the file states').toHaveValue(/^150(\.0+)?$/);
-    await expect(humidity.locator('.ui-field-dq-btn'), 'Relative humidity: a ⚠ on the stated value').toHaveCount(1);
-    // An air pressure or sound velocity of 0 is an error: red outline, no mark of its own.
-    for (const label of ['Air pressure', 'Sound velocity']) {
+    // A loaded impossible value is an error like a typed one: red outline, no mark of its own.
+    for (const label of ['Relative humidity', 'Air pressure', 'Sound velocity']) {
       const input = row(page, shell, label).locator('input').first();
-      await expect(input, `${label} shows what the file states`).toHaveValue(/^0(\.0+)?$/);
+      await expect(input, `${label} shows what the file states`).toHaveValue(label === 'Relative humidity' ? /^150(\.0+)?$/ : /^0(\.0+)?$/);
       await expectProblemBox(input);
     }
     await expect(problemBar(page)).toBeVisible();

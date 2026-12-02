@@ -89,6 +89,25 @@ describe('a loaded impossible air value is shown as the file states it, with its
   });
 });
 
+describe('an impossible loaded air value is an error whatever else is wrong with the air (a shared note never takes its place)', () => {
+  it('humidity 150 %, pressure 0 and sound velocity 0 each have their own error, naming one box', () => {
+    const {project} = opened(owprWith('sealed', r => ({...r, environment: {...r.environment,
+      pressure_Pa: {state: 'E', value: 0}, humidity_pct: {state: 'E', value: 150}, c_m_per_s: {state: 'E', value: 0}}})));
+    const advanced = (field: string) => project.problems().filter(problem => problem.destinations.length === 1
+      && problem.destinations[0]?.area === 'advanced' && problem.destinations[0].field === field);
+    for (const field of ['humidity', 'pressure', 'soundSpeed']) {
+      const own = advanced(field);
+      expect(own.length, `${field} has a problem about it alone`).toBeGreaterThan(0);
+      expect(own.every(problem => problem.severity === 'error'), `${field}: ${own.map(problem => problem.severity).join(',')}`).toBe(true);
+    }
+  });
+
+  it('humidity 150 % alone is an error like a typed 101 %', () => {
+    const {project} = opened(owprWith('sealed', withAir('humidity_pct', 150)));
+    expect(project.problems().filter(problem => /humidity/i.test(problem.text)).map(problem => problem.severity)).toEqual(['error']);
+  });
+});
+
 describe('the air boxes warn outside their normal band, keeping and using the value (QO953.c14)', () => {
   for (const {field, set, value, says} of [
     {field: NumberField.ADV_PRESSURE_KPA, set: (p: OpenISDProject) => p.envPressurePa, value: 1000, says: 'Air pressure 1000 Pa is outside the sane range for air (30000 Pa to 110000 Pa). It is kept and used; check it.'},
