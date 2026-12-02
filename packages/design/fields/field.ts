@@ -552,7 +552,7 @@ export class NumberField extends Field {
     value: "pr_Madd_g",
     label: "Added mass to cone",
     display: {kind: 'switchable', group: 'mass', base: 'g'},
-    limits: {min: 0, max: 5000},
+    limits: {min: 0, max: 5},
     precision: 3,
     description: "PR Added Mass\nBallast mass attached to the passive radiator cone to lower its tuning frequency.",
   });
