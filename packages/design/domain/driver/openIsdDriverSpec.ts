@@ -339,13 +339,18 @@ export class OpenIsdDriverSpec {
          *  This reads what is stored, like every other quantity: entered, calculated (an
          *  inferred wiring, written by `resolve()`), or absent — there is no default (QO900 R1). */
         let wiringDq: readonly DqIssue[] = [];
+        // Read from the owner's kept issues where there are any, as every numeric field's are (`dqFor`): the project's
+        // driver is built fresh on every access, and a mark held only here is gone before anything reads it.
+        const wiringMarks = (): readonly DqIssue[] => durableIssues === undefined
+            ? wiringDq
+            : durableIssues().filter(issue => issue.kind === 'wiring-not-stated');
         this.VCCon = new DualWriteFieldImpl<VoiceCoilWiring>(
             () => {
                 const entry = wiringSlot.value;
-                if (entry === undefined || entry.state === 'N') return absentCell<VoiceCoilWiring>('VCCon', wiringDq);
+                if (entry === undefined || entry.state === 'N') return absentCell<VoiceCoilWiring>('VCCon', wiringMarks());
                 return entry.state === 'E'
-                    ? enteredCell<VoiceCoilWiring | null>('VCCon', entry.value, wiringDq)
-                    : calculatedCell<VoiceCoilWiring | null>('VCCon', entry.value, wiringDq);
+                    ? enteredCell<VoiceCoilWiring | null>('VCCon', entry.value, wiringMarks())
+                    : calculatedCell<VoiceCoilWiring | null>('VCCon', entry.value, wiringMarks());
             },
             {
                 entered: (v: VoiceCoilWiring) => {
