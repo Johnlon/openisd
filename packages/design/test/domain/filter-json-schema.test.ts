@@ -21,6 +21,7 @@
 import {describe, expect, it} from 'vitest';
 import {createEngine} from '@openisd/design/engine';
 import {ProjectBuilder} from '../../domain/openisdTransforms.js';
+import {OpenISDProject} from '../../domain/project/openISDProject.js';
 import {openISDProjectSessionJsonSchema} from '../../domain/openisdSchema.js';
 import {driverFromSpec} from '../fixtures/recordBuilders.js';
 import type {Filter} from '@openisd/design/engine';
@@ -41,6 +42,28 @@ function sessionWithOneFilter(filter: Filter): unknown {
 
 /** The one peaking filter this file mutates — a valid baseline before each bad-value case. */
 const validPeaking: Filter = {type: 'peaking', enabled: true, fc: 100, Q: 1, gain: 3};
+
+it('keeps a loaded filter order of 1000000, flags it, and still draws the charts promptly', () => {
+  const engine = createEngine();
+  const driver = driverFromSpec(engine, {Fs_hz: 30, Vas_m3: 0.03, Qes: 0.4, Qms: 4, Re_ohm: 6, Sd_m2: 0.02});
+  const project = new ProjectBuilder(driver, engine).sealed().volume_m3(0.03).build();
+  project.filters.set([{type: 'highpass', family: 'butterworth', enabled: true, fc: 25, order: 2, Q: 0.707}]);
+  project.save();
+  const text = JSON.stringify(project.cloneSession()).replace('"order":2', '"order":1000000');
+
+  const loaded = OpenISDProject.fromOwprText(text, engine);
+  if (Array.isArray(loaded)) throw new Error(loaded.join('; '));
+  const filter = loaded.filters.value[0];
+  expect(filter).toMatchObject({order: 1e6});
+  expect(loaded.toOwprText()).toContain('1000000');
+  expect(filter && engine.filters.issue(filter)?.text).toMatch(/order is 1000000\. The filter calculation uses 20\./);
+
+  const start = performance.now();
+  const sweep = loaded.sweep({fmin: 10, fmax: 1000, N: 100});
+  expect(performance.now() - start).toBeLessThan(1000);
+  expect(sweep.values).not.toBeNull();
+  expect(sweep.values?.spl.every(Number.isFinite)).toBe(true);
+});
 
 /** Reaches into a cloned session's one filter and returns a fresh copy with `field` overwritten —
  *  never mutates the caller's session object. */
