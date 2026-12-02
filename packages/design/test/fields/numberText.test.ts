@@ -51,6 +51,24 @@ describe('numberInPaste', () => {
     expect(numberInPaste(' -3 dB')).toBe('-3');
     expect(numberInPaste('.5')).toBe('.5');
   });
+  it('reads the exponent form as the plain decimal it states', () => {
+    expect(numberInPaste('2.857e-5')).toBe('0.00002857');
+    expect(numberInPaste('2.857E-5 W')).toBe('0.00002857');
+    expect(numberInPaste('1e3')).toBe('1000');
+    expect(numberInPaste('-1.5e+2')).toBe('-150');
+    expect(numberInPaste('1,25e1')).toBe('12.5');
+    expect(numberInPaste('0.5e1')).toBe('5');
+    expect(numberInPaste('12 east')).toBe('12');
+  });
+  it('reads the Unicode minus as a minus', () => {
+    expect(numberInPaste('\u22123.5')).toBe('-3.5');
+    expect(numberInPaste('2e\u22123')).toBe('0.002');
+  });
+  it('is null for a number written with two separators or grouped by spaces: it could be read two ways', () => {
+    for (const t of ['1,234.56', '1.234,56', '1,234,567', '12 000', '12\u00a0000', '12\u202f000.5', '1e999']) {
+      expect(numberInPaste(t), t).toBeNull();
+    }
+  });
   it('is null when there is no number', () => {
     expect(numberInPaste('abc')).toBeNull();
     expect(numberInPaste('')).toBeNull();
@@ -71,6 +89,14 @@ describe('pastedEdit', () => {
   it('refuses a paste that would leave something that is not a number', () => {
     expect(result(pastedEdit(box('12|'), '-3'))).toBeNull();
     expect(result(pastedEdit(box('1.2|'), '3.4'))).toBeNull();
+  });
+  it('refuses an ambiguous number, and the box is left as it was', () => {
+    expect(result(pastedEdit(box('|'), '1,234.56'))).toBeNull();
+    expect(result(pastedEdit(box('[7]'), '12 000'))).toBeNull();
+  });
+  it('puts a pasted exponent form and Unicode minus in as plain text the box accepts', () => {
+    expect(result(pastedEdit(box('|'), '2.857e-5'))).toBe('0.00002857|');
+    expect(result(pastedEdit(box('[1]'), '\u22123.5'))).toBe('-3.5|');
   });
   it('adds at the caret in the middle', () => {
     expect(result(pastedEdit(box('1|3'), 'x 2 y'))).toBe('12|3');
