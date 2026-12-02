@@ -9,7 +9,7 @@ import type {DefaultAt, FieldPath} from '../schemaRepair.js';
 
 /** One project state's required fields at the values a new project starts with. The driver and the
  *  radiator records are absent: nothing can stand in for the device the file names. */
-const PROJECT_DEFAULTS: unknown = {
+const PROJECT_DEFAULTS: unknown = Object.freeze({
     driverEmbedding: {
         nDrivers: 1,
         vcTempRise_K: DEFAULT_VC_TEMP_RISE_K,
@@ -31,7 +31,7 @@ const PROJECT_DEFAULTS: unknown = {
         splGraphIsXmaxLimited: false,
     },
     charts: {},
-};
+});
 
 function isRecord(v: unknown): v is Record<string, unknown> {
     return typeof v === 'object' && v !== null && !Array.isArray(v);
