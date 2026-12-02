@@ -35,6 +35,15 @@ describe('DqIssue text', () => {
       expect(engine.issues.positiveValueIssue(0, {label: 'Num. of drivers', shown: '0', least: '1'})?.text)
         .toBe('Num. of drivers is 0. It must be at least 1. Pick 1 or more.');
     });
+
+    it('a bad value the charts stand in for names the stand-in in place of the limit', () => {
+      expect(engine.issues.positiveValueIssue(0, {label: 'Num. of drivers', shown: '0', least: '1', standIn: 'The dashed curve is for 1 driver.'})?.text)
+        .toBe('Num. of drivers is 0. The dashed curve is for 1 driver. Pick 1 or more.');
+      expect(engine.issues.nonNegativeValueIssue(-2, {label: 'Series resistance', shown: '-2 Ω', standIn: 'The dashed curve is for 0 Ω.'})?.text)
+        .toBe('Series resistance is -2 Ω. The dashed curve is for 0 Ω. Change it to 0 or more.');
+      expect(engine.issues.positiveValueIssue(-1, {label: 'Re', shown: '-1 Ω', standIn: 'The dashed curve is for 6 Ω.'})?.text)
+        .toBe('Re is -1 Ω. The dashed curve is for 6 Ω. Change it to a number above 0.');
+    });
   });
 
   describe('a calculation issue\'s own sentence', () => {

@@ -261,20 +261,23 @@ export function targetUnreachable(target: string, maxReachable_hz: number): Targ
 }
 
 /** The field a bad value belongs to, as the user sees it: its label and the value with its unit as shown.
- *  `least` is the smallest allowed value where that is not "above 0" (a count that must be at least 1). */
+ *  `least` is the smallest allowed value where that is not "above 0" (a count that must be at least 1).
+ *  `standIn` is a whole sentence naming the value the charts are drawn from instead ("The dashed curve is
+ *  for 1 driver."); it takes the place of the sentence stating the limit, which the fix already states. */
 export interface NamedValue {
   readonly label: string;
   readonly shown: string;
   readonly least?: string;
+  readonly standIn?: string;
 }
 
 /** Zero, negative or not finite where the physics requires strictly positive. */
 export function invalidValue(value: number, named?: NamedValue): InvalidValueIssue {
   const label = named?.label ?? 'This value';
   const text = !Number.isFinite(value) ? `${label} is not a number. Type a number.`
-    : named?.least !== undefined ? `${label} is ${named.shown}. It must be at least ${named.least}. Pick ${named.least} or more.`
+    : named?.least !== undefined ? `${label} is ${named.shown}. ${named.standIn ?? `It must be at least ${named.least}.`} Pick ${named.least} or more.`
     : named?.shown === '' ? `${label} must be more than 0. Change it to a number above 0.`
-    : `${label} is ${named?.shown ?? String(value)}. It must be more than 0. Change it to a number above 0.`;
+    : `${label} is ${named?.shown ?? String(value)}. ${named?.standIn ?? 'It must be more than 0.'} Change it to a number above 0.`;
   return {kind: 'invalid-value', value, text};
 }
 
@@ -295,7 +298,7 @@ export function requiredValue(label: string, fill: FillRoute): RequiredValueIssu
 export function negativeValue(value: number, named?: NamedValue): NegativeValueIssue {
   const label = named?.label ?? 'This value';
   const text = Number.isFinite(value)
-    ? `${label} is ${named?.shown ?? String(value)}. It can't be below 0. Change it to 0 or more.`
+    ? `${label} is ${named?.shown ?? String(value)}. ${named?.standIn ?? "It can't be below 0."} Change it to 0 or more.`
     : `${label} is not a number. Type a number.`;
   return {kind: 'negative-value', value, text};
 }
