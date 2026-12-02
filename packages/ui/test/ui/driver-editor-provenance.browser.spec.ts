@@ -3,7 +3,7 @@ import {driverEditorField, expect, forEachEditorTab, openAProject, openAMobilePr
 import type {Page} from '@playwright/test';
 import {createEngine} from '@openisd/design/engine';
 import {provenanceMap} from '../../src/logic/provenance.js';
-import {ALL_FIELDS} from '@openisd/design/fields';
+import {ALL_FIELDS, NumberField} from '@openisd/design/fields';
 import {forceMobileSkin} from '../fixtures/mobileSkin.js';
 
 async function startProvenance(page: Page): Promise<void> {
@@ -268,7 +268,9 @@ test.describe('Driver Editor provenance map and field boxes', () => {
         if (groundTruth == null) { untagged.push(`${tab}/${label}`); continue; }
         const spec = fieldForKey(groundTruth);
         if (!spec) { drift.push(`${tab}/${label}: data-field-key "${groundTruth}" is not a registry field`); continue; }
-        if (spec.label !== label) drift.push(`${tab}/${label}: registry label "${spec.label}" != rendered "${label}"`);
+        // The desktop Dimensions tab spells the short registry label out in full ("Vcd" is shown as "Voice Coil Diameter").
+        const fullLabel = spec instanceof NumberField ? spec.fullLabel : spec.label;
+        if (spec.label !== label && fullLabel !== label) drift.push(`${tab}/${label}: registry label "${spec.label}" (full "${fullLabel}") != rendered "${label}"`);
       }
     });
     expect(untagged, 'fields with no ground-truth data-field-key to check against').toEqual([]);

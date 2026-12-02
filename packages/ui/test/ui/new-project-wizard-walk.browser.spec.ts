@@ -270,8 +270,15 @@ async function phoneExpectDriverTab(page: Page, driver: CatalogueRecord, step2: 
   await expect.soft(page.locator('#mob-n-drivers'), 'Drivers').toHaveValue(step2.nDrivers);
   // The phone's Driver tab states five key figures.
   for (const f of PREVIEW_FIGURES.filter(p => ['Fs', 'Qts', 'Vas', 'Re', 'Xmax'].includes(p.label))) {
-    const expected = f.field.format(required(driver, f.key));
-    await expect.soft(mobileFieldRow(page, f.label).locator('input').first(), `driver key figure ${f.label}`).toHaveValue(expected);
+    const box = mobileFieldRow(page, f.label).locator('input').first();
+    if (f.label === 'Qts') {
+      // With BL entered the phone shows the Qts the chart uses, labelled "Chart Qts", to more digits than the stated one.
+      await expect.soft(box, `driver key figure ${f.label} has a value`).toHaveValue(/\d/);
+      const stated = required(driver, f.key);
+      expect.soft(Math.abs(Number(await box.inputValue()) - stated) / stated, `driver key figure Qts against the record's ${stated}`).toBeLessThan(0.01);
+      continue;
+    }
+    await expect.soft(box, `driver key figure ${f.label}`).toHaveValue(f.field.format(required(driver, f.key)));
   }
 }
 

@@ -12,7 +12,8 @@ test.describe('Original toolbar', () => {
     const brand = page.locator('.app-brand');
     await expect(brand).toContainText('OpenISD');
 
-    await expect(page.getByTestId('banner-version')).toBeVisible();
+    // A build with no public number shows no version beside the brand (banner-version.browser.spec.ts).
+    await expect(page.getByTestId('banner-version')).toHaveCount(0);
     // The brand icon renders either from the public /icon.svg or inline as a data-URI SVG
     // (the shell embeds the loudspeaker mark directly) — assert the icon exists and is SVG.
     await expect(brand.locator('img')).toHaveAttribute('src', /^data:image\/svg\+xml|\/icon\.svg$/);

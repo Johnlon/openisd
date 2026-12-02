@@ -110,12 +110,12 @@ const WHAT_IF: Surface = {
   show: async () => { /* one panel, no tabs */ },
   readInner: page => readUnder(page, '.what-if-panel', 'What-if'),
   finish: async page => {
-    await page.locator('.what-if-panel button', {hasText: 'Close'}).click();
+    await page.locator('.what-if-panel .close-btn').click();
     await page.locator('.what-if-panel').waitFor({state: 'hidden'});
   },
   keep: async () => { /* the What-if stays open: nothing is kept */ },
   leave: async page => {
-    await page.locator('.what-if-panel button', {hasText: 'Close'}).click();
+    await page.locator('.what-if-panel .close-btn').click();
     await page.locator('.what-if-panel').waitFor({state: 'hidden'});
   },
 };
@@ -162,7 +162,7 @@ export async function visit(page: Page, viewport: SweepViewport, surface: Surfac
     await surface.show(page, tab);
     await enterText(input.locate(page), text);
     // Tab can focus a stepper in the same field. Leave the group before reading the stored display text.
-    if (surface.name === 'what-if') await page.locator('.what-if-titlebar').getByText('What-if', {exact: true}).click();
+    if (surface.name === 'what-if') await page.locator('.what-if-titlebar .what-if-title').click();
   }
   const inner = await settled(() => surface.readInner(page));
   const whileOpen = surface.outerWhileOpen ? await readAllBoxes(page, viewport, screens) : null;

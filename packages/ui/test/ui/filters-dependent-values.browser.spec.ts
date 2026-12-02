@@ -116,12 +116,12 @@ function filtersSurface(type: FilterType): Surface {
 const locateRow = (label: string) => (page: Page) =>
   page.locator('.filter-edit-body .ui-field, .mob-fcard-body .ui-field').filter({has: page.locator('label').filter({hasText: new RegExp(`^${label}$`)})}).locator('input[data-numinput]:visible').first();
 
-/** The chart's picture; the phone shows no chart beside the Filters tab, so every phone reading is the same text. */
-async function chartNow(page: Page, viewport: SweepViewport): Promise<string> {
+/** The chart's picture, once it has drawn a curve (unless `mustBeDrawn` is false: a refused entry leaves it empty); the phone shows no chart beside the Filters tab, so every phone reading is the same text. */
+async function chartNow(page: Page, viewport: SweepViewport, mustBeDrawn = true): Promise<string> {
   if (viewport === 'phone') return 'no chart beside the phone Filters tab';
   // A flash message ("Project imported") sits over the chart for a few seconds and is part of its picture.
   await expect(page.locator('.flash')).toHaveCount(0);
-  await expectChartDrawn(page);
+  if (mustBeDrawn) await expectChartDrawn(page);
   let last = '';
   await expect.poll(async () => { const now = await chartPicture(page); const same = now === last; last = now; return same; }, {message: 'the chart has stopped changing'}).toBe(true);
   return last;
@@ -163,7 +163,8 @@ for (const viewport of ['desktop', 'phone'] as const satisfies readonly SweepVie
             await expect.poll(async () => [...surfaceDiffs, ...differences(typed.outer, await readAllBoxes(page, viewport, screens), 'exact', true)],
               {message: `${label} typed ${step} (${text}): every box must show what a fresh project shows`, timeout: 20_000}).toEqual([]);
             await surface.open(page, viewport);
-            pictures.set(step, await chartNow(page, viewport));
+            // An order the filters do not offer refuses the sweep: the chart is then empty, and the bottom bar says why.
+            pictures.set(step, await chartNow(page, viewport, !(label === 'Order' && step !== 'normal')));
           }
           expect(pictures.get('normal') !== startChart, `${label}: the chart is ${chartChanges ? 'redrawn' : 'the same picture'} after a normal change`).toBe(chartChanges);
 
