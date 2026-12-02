@@ -7,7 +7,7 @@
  */
 import {describe, it} from 'vitest';
 import assert from 'node:assert/strict';
-import {driverPrerequisiteMessage, sweepIssueMessage} from '../../src/logic/sweepIssueMessage.js';
+import {driverPrerequisiteMessage, isStandInIssue, sweepIssueMessage} from '../../src/logic/sweepIssueMessage.js';
 import type {DriverPrerequisite, SweepIssue} from '@openisd/design/engine';
 import {createEngine} from '@openisd/design/engine';
 
@@ -51,5 +51,19 @@ describe('driverPrerequisiteMessage — DriverPrerequisite projected to a non-bl
     assert.equal(error.field, 'maxspl');
     assert.match(error.message, /Pe_W/);
     assert.match(error.message, /Xmax_m/);
+  });
+});
+
+describe('a chart drawn from a stand-in value', () => {
+  it('marks a working-value issue as a stand-in, and leaves entry notes, signal notes and refusals unmarked', () => {
+    const working = engine.issues.approximateCharts('nDrivers', ['nDrivers'], 'Num. of drivers must be at least 1. Charts are calculated using 1.');
+    assert.equal(isStandInIssue(working), true);
+    assert.equal(sweepIssueMessage(working).standIn, true);
+    assert.equal(sweepIssueMessage(working).level, 'warn');
+    for (const target of ['numeric-entry', 'eg'] as const) {
+      const note = engine.issues.approximateCharts(target, [target], 'A note about a value the calculation uses as it is.');
+      assert.equal(isStandInIssue(note), false);
+    }
+    assert.equal(isStandInIssue({kind: 'result-refused', target: 'filterOrder'}), false);
   });
 });

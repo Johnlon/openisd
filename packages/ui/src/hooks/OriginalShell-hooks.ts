@@ -527,6 +527,7 @@ export function useOriginalShell(options?: { sealedReadouts?: typeof createSeale
   const currentDesign = computed(() => ({
     driver: project.value.driver.specs.sweepDriver(), box: project.value.box.boxType.value, P: syncedP.value,
     curves: curvesData.value, maxCurves: maxData.value ?? undefined, name: projectDisplayName(project.value),
+    standIn: allIssues.value.some(issue => issue.standIn === true),
     color: WINISD_TRACE.value, visible: isTraceVisible(project.value),
     sortIndex: openProjects().indexOf(project.value),
   }));

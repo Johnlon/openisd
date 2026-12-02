@@ -7,6 +7,12 @@ import type {DriverError, DriverPrerequisite, SweepIssue} from '@openisd/design/
  * it internally. The issue carries its own sentence (S2-11), so a driver issue reads
  * identically whether it reached the user through the driver editor's cell DQ or a chart.
  */
+/** Whether `issue` says the chart is drawn from a stand-in value. Entry notes and signal notes are raised the same
+ *  way but describe a value the calculation uses as it is. */
+export function isStandInIssue(issue: {readonly kind: string; readonly target?: string}): boolean {
+  return issue.kind === 'approximate-charts' && issue.target !== 'numeric-entry' && issue.target !== 'eg';
+}
+
 export function sweepIssueMessage(issue: SweepIssue): DriverError {
   return {
     // An approximate-charts issue means the chart is drawn from working values, so it warns and does not block.
@@ -17,6 +23,7 @@ export function sweepIssueMessage(issue: SweepIssue): DriverError {
     field: 'field' in issue ? issue.field : issue.target,
     message: issue.text,
     ...(issue.kind === 'required-value' ? {chartFix: issue.chartFix} : {}),
+    ...(isStandInIssue(issue) ? {standIn: true} : {}),
   };
 }
 

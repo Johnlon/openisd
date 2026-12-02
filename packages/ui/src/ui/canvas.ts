@@ -108,7 +108,7 @@ export function drawOne(
     if (s.phantom) continue;
     // The focused project's own trace, drawn heavier so it reads apart from compare overlays.
     ctx.lineWidth = s.dash ? 1.1 : (s.lineWidth ?? 1.7);
-    if (s.dash) ctx.setLineDash([5, 4]); else ctx.setLineDash([]);
+    if (s.dash) ctx.setLineDash([5, 4]); else if (s.standIn) ctx.setLineDash([8, 5]); else ctx.setLineDash([]);
     if (s.xlim) {
       // Two-pass: Xmax-limited (design color) then Pe-limited (amber)
       for (const [isXlim, passColor] of [[true, s.color], [false, COL.peLimit]] as const) {
@@ -168,7 +168,7 @@ export function drawOne(
     let ly = m.t + 6;
     for (const s of namedSeries) {
       ctx.strokeStyle = s.color; ctx.lineWidth = s.dash ? 1.1 : (s.lineWidth ?? 1.7);
-      if (s.dash) ctx.setLineDash([4, 3]); else ctx.setLineDash([]);
+      if (s.dash || s.standIn) ctx.setLineDash([4, 3]); else ctx.setLineDash([]);
       ctx.beginPath(); ctx.moveTo(lx, ly + 3); ctx.lineTo(lx + 14, ly + 3); ctx.stroke();
       ctx.setLineDash([]);
       ctx.font = layout.font(layout.tickFontPx, s.current === true, cs.fontFamily);

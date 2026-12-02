@@ -44,6 +44,8 @@ export interface DriverError {
   field: string;
   message: string;
   chartFix?: DriverChartFix;
+  /** The chart is drawn from a stand-in for a value that cannot be used, so its curve is drawn grey and dashed. */
+  standIn?: boolean;
 }
 
 /**

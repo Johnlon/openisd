@@ -10,7 +10,7 @@ import {createEngine} from '@openisd/design/engine';
 const engine = createEngine();
 import type {SweepDriver, SweepParams} from '@openisd/design/engine';
 import {ProjectBuilder} from '@openisd/design';
-import {buildPlotData, type Design, type PlotParams} from '@openisd/design/chart';
+import {buildPlotData, STAND_IN_TRACE, type Design, type PlotParams} from '@openisd/design/chart';
 import {REFERENCE_AIR} from '../fixtures/referenceAir.js';
 
 const RAW: Record<string, number> = {
@@ -191,5 +191,33 @@ describe('buildPlotData — the phase cut-over segments', () => {
     assert.deepEqual(phase.series[0].wraps, phase.series[0].ys.map((_, i) => i).filter(i => i > 0));
     const spl = buildPlotData(engine, 'SPL', 10, 2000, design('a', '#4fb0ff'), []).value!;
     assert.equal(spl.series[0].wraps, undefined);
+  });
+});
+
+describe('buildPlotData — a design drawn from a stand-in value', () => {
+  it('draws every computed curve grey and marks it as a stand-in, on every chart; reference lines keep their colour', () => {
+    for (const chart of engine.box.chartsFor('sealed')) {
+      const plain = buildPlotData(engine, chart, 10, 2000, design('a', '#4fb0ff'), []).value;
+      const standIn = buildPlotData(engine, chart, 10, 2000, {...design('a', '#4fb0ff'), standIn: true}, [], [], {primaryColor: '#ffd000'}).value;
+      if (plain === null || standIn === null) continue;
+      for (const [i, s] of standIn.series.entries()) {
+        if (s.reference) {
+          assert.equal(s.standIn, undefined, `${chart} reference line ${s.name}`);
+          assert.equal(s.color, plain.series[i]?.color, `${chart} reference line ${s.name}`);
+        } else {
+          assert.equal(s.standIn, true, `${chart} curve ${s.name}`);
+          assert.equal(s.color, STAND_IN_TRACE, `${chart} curve ${s.name}`);
+          assert.equal(s.xlim, undefined, `${chart} curve ${s.name} keeps no limit colouring`);
+        }
+      }
+      assert.ok(plain.series.every(s => s.standIn === undefined), `${chart} without a stand-in`);
+    }
+  });
+
+  it('greys only the design that uses a stand-in when two are compared', () => {
+    const both = buildPlotData(engine, 'SPL', 10, 2000, {...design('a', '#4fb0ff', 0), standIn: true}, [design('b', '#ffb454', 1)]).value!;
+    const [a, b] = both.series;
+    assert.deepEqual([a?.standIn, a?.color], [true, STAND_IN_TRACE]);
+    assert.deepEqual([b?.standIn, b?.color], [undefined, '#ffb454']);
   });
 });

@@ -28,6 +28,8 @@ import {FrequencyAxis, LevelAxis} from './axis.js';
  */
 
 export const DPAL = ['#4fb0ff','#ffb454','#5ad17a','#ff6b6b','#c08bff'];
+/** The colour of a curve drawn from a stand-in value. */
+export const STAND_IN_TRACE = '#8a8f98';
 
 /** Every limit line (driver Xmax, passive radiator Xmax, port air velocity): a trace touching it is over its limit. */
 const REDLINE = '#ff6b6b';
@@ -575,8 +577,11 @@ export function buildPlotData(
     if (isCurrent) prim.lineWidth = TRACE_WIDTH_PX * ACTIVE_TRACE_WIDER;
     // WinISD trace colour for the active project — matches its Color swatch.
     if (isCurrent && opts.primaryColor) prim.color = opts.primaryColor;
+    // A design drawn from a stand-in value: every computed curve grey and dashed, with no limit colouring.
+    const rest = d.standIn ? pd.series.slice(1).map(s => s.reference ? s : {...s, color: STAND_IN_TRACE, standIn: true}) : pd.series.slice(1);
+    if (d.standIn) { prim.color = STAND_IN_TRACE; prim.standIn = true; delete prim.xlim; }
     out.series.push(prim);
-    if (isCurrent) { currentTrace = prim; references.push(...pd.series.slice(1)); }
+    if (isCurrent) { currentTrace = prim; references.push(...rest); }
     out.ymin = Math.min(out.ymin, pd.ymin); out.ymax = Math.max(out.ymax, pd.ymax);
     out.logy = out.logy || pd.logy;
   }

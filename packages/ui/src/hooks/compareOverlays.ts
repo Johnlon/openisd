@@ -15,6 +15,7 @@ import type {AppState} from '../logic/appState.js';
 import type {PresentationState} from '../logic/presentationState.js';
 import {traceColor} from '../logic/presentationState.js';
 import {SweepCache} from '../logic/sweepCache.js';
+import {isStandInIssue} from '../logic/sweepIssueMessage.js';
 import {SweepComputer} from '../logic/sweepRequest.js';
 import type {Design, PlotParams} from '@openisd/design/chart';
 
@@ -55,6 +56,7 @@ export function useCompareOverlays(
         P,
         curves: sw.values,
         maxCurves: mx?.values ?? undefined,
+        standIn: sw.issues.some(isStandInIssue),
         name: projectDisplayName(p),
         color: traceColor(p),
         visible: isTraceVisible(p),

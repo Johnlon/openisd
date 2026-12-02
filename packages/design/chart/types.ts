@@ -21,6 +21,8 @@ export interface Series {
   /** The words written on the line itself where the chart labels its reference lines (the phone Graph page);
    *  absent, the line's `name` is written. */
   lineLabel?: string;
+  /** Drawn from a stand-in for a value the design cannot use: grey and dashed, so it is not mistaken for the real design. */
+  standIn?: boolean;
   /** Legend-only entry with no drawn line. */
   phantom?: boolean;
   /** This is the focused project's own trace, not a compare overlay — the legend and the
@@ -90,6 +92,9 @@ export interface Design {
   project?: { name: string; creator?: string; created?: string; modified?: string; description?: string };
   ground?: string;
   isModified?: boolean;
+  /** The sweep used a stand-in for a value that cannot be used (an approximate-charts issue): every curve of this
+   *  design is drawn grey and dashed. */
+  standIn?: boolean;
   /** Position in the sidebar's project list — legend/draw order follows this, not "current first". */
   sortIndex?: number;
 }

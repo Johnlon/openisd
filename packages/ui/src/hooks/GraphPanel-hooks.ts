@@ -81,6 +81,7 @@ export function useGraphPanel(props: GraphPanelProps, chartEngine: ChartEngineAr
     P: syncedP.value,
     curves: curvesData.value,
     maxCurves: maxData.value ?? undefined,
+    standIn: allIssues.value.some(issue => issue.standIn === true),
     // The compare-overlay legend prefixes each trace with its design's name (`series.ts`,
     // `buildPlotData`) — this project's own real name/driver, not the literal word "Current".
     name: project.value.name.value || driverName.value,
