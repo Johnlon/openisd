@@ -16,7 +16,7 @@ import type {
 import type {NumericDriverSpecFieldName} from '../../domain/driver/driverSpecFieldName.js';
 import type {OpenISDProject} from '../../domain/project/openISDProject.js';
 import {winisdParts} from '../fixtures/domainBuilders.js';
-import {BP4_GROUP_DELAY_NOISE, boxRun, describeRun as describeRunOf, lossRun, portRun} from '../fixtures/winisdEditRuns.js';
+import {boxRun, describeRun as describeRunOf, lossRun, portRun} from '../fixtures/winisdEditRuns.js';
 import type {DriverRuns, Run} from '../fixtures/winisdEditRuns.js';
 
 describe('E150HE-44 sealed, Vas typed in the Driver editor (sweep-t429-e150-sealed-edit-vas)', () => {
@@ -199,7 +199,7 @@ describe('E150HE-44 sealed, numVC typed in the Driver editor (sweep-t429-e150-se
 
 // ── batch 4: Loss popup, bandpass and ABC box values, ports, Signal ──────────────────────────────
 
-const E150: DriverRuns = {dir: 'e150he-44', label: 'E150HE-44', runPrefix: 'sweep-t429-e150-', known: new Map<string, string>(BP4_GROUP_DELAY_NOISE)};
+const E150: DriverRuns = {dir: 'e150he-44', label: 'E150HE-44', runPrefix: 'sweep-t429-e150-'};
 const describeRun = (run: Run): void => describeRunOf(E150, run);
 
 for (const f of ['qlr', 'qar']) describeRun(lossRun('sealed', f));

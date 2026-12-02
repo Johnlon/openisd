@@ -10,7 +10,7 @@ import {
   loadLoadCapture, sweepAfterEdit,
 } from '../fixtures/winisdEditCapture.js';
 import type {SpecEditTarget, VentEditTarget} from '../fixtures/winisdEditCapture.js';
-import {BP4_GROUP_DELAY_NOISE, boxRun, describeRun as describeDriverRun, lossRun, portRun, readouts} from '../fixtures/winisdEditRuns.js';
+import {boxRun, describeRun as describeDriverRun, lossRun, portRun, readouts} from '../fixtures/winisdEditRuns.js';
 import type {DriverRuns, Run} from '../fixtures/winisdEditRuns.js';
 import type {BoxType} from '../../engine/index.js';
 import type {NumericDriverSpecFieldName} from '../../domain/driver/driverSpecFieldName.js';
@@ -19,11 +19,7 @@ import type {NumericDriverSpecFieldName} from '../../domain/driver/driverSpecFie
 const spec = (field: string, name: NumericDriverSpecFieldName): SpecEditTarget => ({pane: 'Driver', field, spec: name});
 const vent = (field: string, kind: VentEditTarget['kind']): VentEditTarget => ({pane: 'Vent', field, boxType: 'vented', kind});
 
-/** The checks that deviate, pinned: `it.fails` names the bug file. Key: `<fixture>|<check label>`. */
-const W5: DriverRuns = {
-  dir: 'w5', label: 'W5-1138SMF', runPrefix: 'sweep-t429-w5-',
-  known: new Map<string, string>(BP4_GROUP_DELAY_NOISE),
-};
+const W5: DriverRuns = {dir: 'w5', label: 'W5-1138SMF', runPrefix: 'sweep-t429-w5-'};
 const describeRun = (run: Run): void => describeDriverRun(W5, run);
 
 

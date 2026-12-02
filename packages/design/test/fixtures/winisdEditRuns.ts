@@ -1,6 +1,6 @@
 /**
  * The runs both driver edit-parity files share (T429): one Run is one WinISD capture (a driver, one typed edit), checked against
- * OpenISD's charts, the Box and Vents readouts and the driver editor's marks. A driver's test file lists its runs and its known deviations.
+ * OpenISD's charts, the Box and Vents readouts and the driver editor's marks. A driver's test file lists its runs.
  */
 import {describe, expect, it} from 'vitest';
 import {
@@ -9,6 +9,7 @@ import {
   applyLossEdit, applyPortEdit, applySignalEdit, applySpecEdit, applyVentEdit, assertChartMatches, assertTypedPartSaved, assertLoadParity, assertReadout,
   chartRules, editorDeviations, isChartPart, loadBase, loadEditCapture, sweepAfterEdit,
 } from './winisdEditCapture.js';
+import {GD_NOISE_FROM_HZ, assertCapturedGroupDelayIsNoise, assertGroupDelayIsPhaseSlope, groupDelayBelowNoise} from './winisdGroupDelayNoise.js';
 import type {
   Capture, EditCapture, EditTarget, LossEditTarget, PortEditTarget, Quantity, ReadoutSpot, SignalEditTarget, SpecEditTarget, VentEditTarget,
 } from './winisdEditCapture.js';
@@ -18,23 +19,6 @@ import type {OpenISDProject} from '../../domain/project/openISDProject.js';
 
 /** The bp6 group delay bound (≈ WinISD's own noise on the two-port box). */
 const BP6_GROUP_DELAY_BOUND_MS = 0.15;
-
-/** WinISD's bp4 group delay is rounding noise from about 200 Hz up, on the W5-1138SMF and the E150HE-44 box alike: over the 20 runs
- *  the last clean point is 204 Hz and the first deviating one 220 Hz. */
-export const BUG_BP4_GD = 'winisd_research/archive/findings/FINDING_20261019_bp4-group-delay-is-rounding-noise-from-200-hz.md';
-const GD_NOISE_FROM_HZ = 200;
-
-/** The capture with its group delay cut to the points below (or from) `GD_NOISE_FROM_HZ`. */
-function groupDelaySplit(capture: Capture, part: 'below' | 'above'): Capture {
-  const points = capture.charts.get('groupdelay') ?? [];
-  const kept = points.filter((p) => (part === 'below') === (p.f < GD_NOISE_FROM_HZ));
-  return {...capture, charts: new Map([['groupdelay', kept]])};
-}
-
-/** The known-deviation entries of every bp4 run: the group delay from 200 Hz up is WinISD's rounding noise. */
-export const BP4_GROUP_DELAY_NOISE: readonly (readonly [string, string])[] =
-  ['qlr', 'qar', 'qiclfr', 'qlf', 'qaf', 'qpf', 'vr', 'vf', 'ff', 'ventfrontdia']
-    .map((f): [string, string] => [`bp4-edit-${f}|groupdelay above ${GD_NOISE_FROM_HZ} Hz`, BUG_BP4_GD]);
 
 export type Edit = EditTarget | SpecEditTarget | VentEditTarget | LossEditTarget | PortEditTarget | SignalEditTarget;
 
@@ -103,13 +87,11 @@ export function readouts(box: BoxType, capture: Capture, p: OpenISDProject): rea
   }
 }
 
-/** One driver's captures: where they live, how its tests are named, and its checks that deviate (`it.fails` names the bug file).
- *  A known key is `<fixture>|<check label>`. */
+/** One driver's captures: where they live and how its tests are named. */
 export interface DriverRuns {
   readonly dir: string;
   readonly label: string;
   readonly runPrefix: string;
-  readonly known: ReadonlyMap<string, string>;
 }
 
 export interface Run {
@@ -132,21 +114,25 @@ export function describeRun(driver: DriverRuns, run: Run): void {
       for (const q of capture.charts.keys()) it(`${q} matches`, () => assertChartMatches(capture, swept, q, rules));
       it(`the typed ${run.edit.field} is saved as entered`, () => assertTypedPartSaved(project, capture, spec));
     }
+    // A bandpass4's group delay is compared point for point below 200 Hz only: from there up WinISD's is rounding noise.
+    const bp4GroupDelay = run.box === 'bandpass4' && !isChartPart(spec) && capture.charts.has('groupdelay');
     const checks: Readout[] = [
-      ...(isChartPart(spec) ? [] : [...capture.charts.keys()]).flatMap((q: Quantity): Readout[] => run.box === 'bandpass4' && q === 'groupdelay'
-        ? [{label: `groupdelay below ${GD_NOISE_FROM_HZ} Hz`, check: () => assertChartMatches(groupDelaySplit(capture, 'below'), swept, q, rules)},
-           {label: `groupdelay above ${GD_NOISE_FROM_HZ} Hz`, check: () => assertChartMatches(groupDelaySplit(capture, 'above'), swept, q, rules)}]
-        : [{label: q, check: () => assertChartMatches(capture, swept, q, rules)}]),
+      ...(isChartPart(spec) ? [] : [...capture.charts.keys()]).map((q: Quantity): Readout => bp4GroupDelay && q === 'groupdelay'
+        ? {label: `groupdelay below ${GD_NOISE_FROM_HZ} Hz`, check: () => assertChartMatches(groupDelayBelowNoise(capture), swept, q, rules)}
+        : {label: q, check: () => assertChartMatches(capture, swept, q, rules)}),
       ...readouts(run.box, capture, project),
       ...(capture.editor === null ? [] : [{label: 'Driver editor: stated fields', check: () => {
         expect(editorDeviations(project, capture, (f) => !UNSTATED_ZERO_KEYS.includes(f.key))).toEqual([]);
       }}]),
     ];
-    for (const c of checks) {
-      const bug = driver.known.get(`${run.fixture}|${c.label}`);
-      if (bug === undefined) it(`${c.label} matches`, c.check);
-      // `bug` is a BUG_ file from driver.known (BUG_NUMVC, BUG_BP4_GD)
-      else it.fails(`${c.label} after ${run.edit.field} — ${bug}`, c.check);
+    for (const c of checks) it(`${c.label} matches`, c.check);
+    if (bp4GroupDelay) {
+      it(`groupdelay from ${GD_NOISE_FROM_HZ} Hz up is the slope of OpenISD's own phase (-dphase/domega by central difference)`, () => {
+        assertGroupDelayIsPhaseSlope(swept.sw, GD_NOISE_FROM_HZ);
+      });
+      it(`WinISD's groupdelay from ${GD_NOISE_FROM_HZ} Hz up is rounding noise scattered about OpenISD's curve`, () => {
+        assertCapturedGroupDelayIsNoise(capture, swept.sw.gd, GD_NOISE_FROM_HZ);
+      });
     }
     if (capture.editor !== null) {
       it('Driver editor: fLe, KLe, Hc, Hg the file leaves out stay blank (WinISD shows entered zeros; QO279)', () => {
