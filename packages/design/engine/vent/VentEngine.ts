@@ -122,9 +122,14 @@ export class VentEngineImpl implements VentEngine {
         if (!keepsSavedLength) params.length_m.setNotAvailable();
         // Either the geometry is incomplete, and every way it can be — Vb or area null/≤0 — is also
         // a way VENT_GEOMETRY's own >0 filter counts that same field.
-        issues.push(missingDependencies('length_m',
-          [{ formula: 'length_m from tuning_goal_hz + Vb_m3 + area_m2 (Helmholtz)',
-            required: ['tuning_goal_hz', ...VENT_GEOMETRY], missing: missingGeometry }]));
+        // With the geometry complete the tuning itself is what stops the solve: a goal at or below
+        // zero already has its own note (`goalIssue`), and one that is not a number is named here.
+        const missing: (keyof VentSolverParams)[] = missingGeometry.length > 0 || goalIssue !== null ? missingGeometry : ['tuning_goal_hz'];
+        if (missing.length > 0) {
+          issues.push(missingDependencies('length_m',
+            [{ formula: 'length_m from tuning_goal_hz + Vb_m3 + area_m2 (Helmholtz)',
+              required: ['tuning_goal_hz', ...VENT_GEOMETRY], missing }]));
+        }
       }
     } else if (length != null && (!tuningEntered || (params.length_m.entered && negativeLength))) {
       if (negativeLength) {

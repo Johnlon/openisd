@@ -12,10 +12,10 @@ import type {DriverWorkingSet} from '../solvers/driverQuantities.js';
 import type {PrParams} from '../types.js';
 import {combinedOfN} from '../array/driverWiring.js';
 import type {PrSolverParams, SolverField} from '../solverTypes.js';
-import {approximateCharts, isPositiveGeometry, missingDependencies, targetUnreachable, tuningGoalIssue} from '../consistency.js';
+import {approximateCharts, isPositiveGeometry, missingDependencies, resultRefused, targetUnreachable, tuningGoalIssue} from '../consistency.js';
 import type {CalculationIssue, TargetUnreachableIssue} from '../consistency.js';
 import {nonFiniteResult} from '../../calculatedResult.js';
-import {decimal} from '../issueText.js';
+import {decimal, plainNames} from '../issueText.js';
 
 export type PrQuantityName = keyof PrSolverParams | AirWorkingName;
 export type PrIssue = CalculationIssue<PrQuantityName> | TargetUnreachableIssue;
@@ -254,18 +254,32 @@ export class PrEngineImpl implements PrEngine {
    *  lacks. Only the first: a missing Cms is why Mms and Rms are missing too, and one ⚠ naming
    *  the root is what the user can act on. Null when all three are known. */
   private firstMissing(solved: PrSpecValues): PrSpecIssue | null {
-    const lacking = (fields: readonly (keyof PrSpecValues)[]): (keyof PrSpecValues)[] => fields.filter(f => solved[f] === null);
+    // A figure the route needs is either absent (the route still lacks it) or stated at or below
+    // zero (nothing is lacking: that figure is what is wrong, and the note names it and its value).
+    const blocked = (
+      target: RouteQuantity, formula: string, required: readonly RouteQuantity[],
+      stated: readonly (keyof PrSpecValues)[], consequence?: string,
+    ): PrSpecIssue => {
+      const missing = stated.filter(f => solved[f] === null);
+      if (missing.length > 0) return missingDependencies<RouteQuantity>(target, [{formula, required, missing}], consequence);
+      const bad = stated.filter(f => !((solved[f] ?? NaN) > 0));
+      const why = bad.length === 0 ? 'the stated figures give no number'
+        : bad.map(f => `${f} is ${decimal(solved[f] ?? NaN)}`).join(' and ');
+      const fix = bad.length === 0 ? '' : ` Change ${bad.length === 1 ? 'it' : 'them'} to a number above 0.`;
+      return {
+        ...resultRefused<RouteQuantity>(target, plainNames(`${target} cannot be calculated: ${why}.${fix}`)
+          + (consequence === undefined ? '' : ` ${consequence}`)),
+        fields: [target, ...bad],
+      };
+    };
     if (solved.Cms_m_per_N === null) {
-      return missingDependencies<RouteQuantity>('Cms_m_per_N',
-        [{formula: 'Cms = Vas/(ρ·c²·Sd²)', required: ['Vas_m3', 'Sd_m2'], missing: lacking(['Vas_m3', 'Sd_m2'])}]);
+      return blocked('Cms_m_per_N', 'Cms = Vas/(ρ·c²·Sd²)', ['Vas_m3', 'Sd_m2'], ['Vas_m3', 'Sd_m2']);
     }
     if (solved.Mms_kg === null) {
-      return missingDependencies<RouteQuantity>('Mms_kg',
-        [{formula: 'Mms = 1/((2π·Fs)²·Cms)', required: ['Fs_hz', 'Cms_m_per_N'], missing: lacking(['Fs_hz'])}]);
+      return blocked('Mms_kg', 'Mms = 1/((2π·Fs)²·Cms)', ['Fs_hz', 'Cms_m_per_N'], ['Fs_hz']);
     }
     if (solved.Rms_kg_per_s === null) {
-      return missingDependencies<RouteQuantity>('Rms_kg_per_s',
-        [{formula: 'Rms = √(Mms/Cms)/Qms', required: ['Qms', 'Mms_kg', 'Cms_m_per_N'], missing: lacking(['Qms'])}],
+      return blocked('Rms_kg_per_s', 'Rms = √(Mms/Cms)/Qms', ['Qms', 'Mms_kg', 'Cms_m_per_N'], ['Qms'],
         'Until then the charts take the radiator as lossless.');
     }
     return null;
@@ -343,9 +357,14 @@ export class PrEngineImpl implements PrEngine {
         }
       } else {
         params.addedMass_kg.setNotAvailable();
-        issues.push(missingDependencies('addedMass_kg',
-          [{ formula: 'addedMass_kg from tuning_goal_hz + Vb_m3 + prMmd_kg + prSd_m2 + prCms_m_per_N',
-            required: ['tuning_goal_hz', ...PR_GEOMETRY], missing: missingGeometry }]));
+        // With the geometry complete the tuning itself is what stops the solve: a goal at or below
+        // zero already has its own note (`goalIssue`), and one that is not a number is named here.
+        const missing: (keyof PrSolverParams)[] = missingGeometry.length > 0 || goalIssue !== null ? missingGeometry : ['tuning_goal_hz'];
+        if (missing.length > 0) {
+          issues.push(missingDependencies('addedMass_kg',
+            [{ formula: 'addedMass_kg from tuning_goal_hz + Vb_m3 + prMmd_kg + prSd_m2 + prCms_m_per_N',
+              required: ['tuning_goal_hz', ...PR_GEOMETRY], missing }]));
+        }
       }
     }
 
