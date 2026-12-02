@@ -870,6 +870,12 @@ const {radiatorChartInputs} = useChartInputMarks();
 
 <style scoped>
 .project-problems-button { margin-left: auto; }
+.original-root:has(.project-problems-button) :deep(.prov-legend) { min-height: 27px; }
+.project-problems-button :deep(.problems-button:not([data-severity="error"]):not([data-severity="caution"])) {
+  min-height: 18px;
+  border-color: var(--mut);
+  color: var(--mut);
+}
 .original-root:has(.project-problems-button:is([data-severity="error"], [data-severity="caution"]):not(.is-collapsed)) { --problems-bottom: 62px; }
 /* The docked What-if panel occupies the right edge of the status bar. */
 .original-root.what-if-open .project-problems-button { order: -1; margin-left: 0; }
