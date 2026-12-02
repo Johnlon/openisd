@@ -262,6 +262,21 @@ describe('useNumInput', () => {
     app.unmount();
   });
 
+  it('puts the stored value back on Escape over an emptied box after a step began the edit before the box took focus', async () => {
+    const {api, app, input} = setup({modelValue: 1000, precision: 2, blankRefused: true, field: NumberField.SIGNAL_GENHZ_HZ});
+    api.onKeydown(keyEvent('keydown', 'ArrowUp'));
+    api.onKeyup(keyEvent('keyup', 'ArrowUp'));
+    api.onFocus(focusEvent('focus'));
+    input.value = '';
+    api.onInput(eventTargeted('input', input));
+    await nextTick();
+    expect(api.refusal.value).not.toBe('');
+    api.onKeydown(keyEvent('keydown', 'Escape', input));
+    expect(input.value).toBe('1000.00');
+    expect(api.display.value).toBe('1000.00');
+    app.unmount();
+  });
+
   it.each(['Enter', 'blur'])('keeps a numeric What-if entry flagged on %s', async commit => {
     const {api, app, input, props, emissions} = setup({modelValue: 0.0266, field: NumberField.MMS_KG});
     api.onFocus(focusEvent('focus'));

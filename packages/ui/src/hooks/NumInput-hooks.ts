@@ -397,6 +397,13 @@ export function useNumInput(props: Readonly<NumInputProps>, emit: NumInputEmit, 
   let valueBeforeEdit: UndoPoint | null = null;
 
   /** The box lost focus with an accepted edit: that edit is now committed and undoable. */
+  /** The box is being edited in this focus: what it held before the first edit is what Esc and undo go back to,
+   *  even when the edit began from a step button before the box itself took focus. */
+  function markEdited(): void {
+    if (!editedThisFocus) valueBeforeEdit = currentUndoPoint();
+    editedThisFocus = true;
+  }
+
   function commitEdit(): void {
     if (!editedThisFocus || refusal.value !== '') return;
     if (valueBeforeEdit !== null) undoTo = valueBeforeEdit;
@@ -619,7 +626,7 @@ export function useNumInput(props: Readonly<NumInputProps>, emit: NumInputEmit, 
 
     }
     lastStep = {place: spun.place, at: caretForStep()};
-    editedThisFocus = true;
+    markEdited();
     emit('update:modelValue', si, typedPrecision(spun.text));
   }
 
@@ -783,7 +790,7 @@ export function useNumInput(props: Readonly<NumInputProps>, emit: NumInputEmit, 
     minusNote.value = '';
     display.value = t.value;
     liveValue.value = null;
-    editedThisFocus = true;
+    markEdited();
     nativeTextSelection = false;
     lastStep = null;
     rememberCaret();
