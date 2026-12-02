@@ -156,7 +156,7 @@ describe('the driver count, series resistance, box tunings, port lengths, losses
     expectCharts(n);
     expect(n.sweep(DEFAULT_GRID).issues.map(i => i.text)).toEqual([
       'Num. of drivers must be at least 1. Charts are calculated using 1.',
-      'Num. of drivers is 0 . Num. of drivers is below its minimum — enter a value between 1 and 64.',
+      'Num. of drivers is 0. Num. of drivers is below its minimum — enter a value between 1 and 64.',
     ]);
   });
 

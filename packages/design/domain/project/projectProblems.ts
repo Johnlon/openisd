@@ -84,7 +84,7 @@ export function numericProjectProblems(project: OpenISDProject): ProjectProblem[
     problems.push({
       kind: 'numeric-entry',
       severity: text || order ? 'error' : 'caution',
-      text: `${field.fullLabel} is ${field.toDisplay(value)} ${field.unitLabel()}. ${reason}${calculation}`,
+      text: `${field.fullLabel} is ${`${field.toDisplay(value)} ${field.unitLabel()}`.trim()}. ${reason}${calculation}`,
       destinations: [{area, field: key}],
     });
   }
