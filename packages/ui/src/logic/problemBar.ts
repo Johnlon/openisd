@@ -8,7 +8,7 @@
  */
 import {errorsForChart, TAB_META} from '@openisd/design/chart';
 import type {ChartId, DriverError} from '@openisd/design/engine';
-import {chartFieldPlace, type FieldPlace} from '@openisd/design/fields';
+import {blockedChartFixLine, chartFieldPlace, type FieldPlace} from '@openisd/design/fields';
 import type {ProjectProblemArea} from '@openisd/design';
 import type {ProjectProblemAction} from './projectProblemSummary.js';
 
@@ -24,6 +24,8 @@ export interface ChartRefusal {
   /** The charts it stops; empty when it stops every open chart. */
   readonly charts: readonly ChartId[];
   readonly place: RefusalPlace | null;
+  /** The field to change, as the chart's fix line names it ("Fix: Vent length", with its tab on the phone); '' when the reason needs none. */
+  readonly fix: string;
 }
 
 export interface BarEntry {
@@ -62,11 +64,11 @@ function chartMessages(id: ChartId, issues: readonly DriverError[], hasCurves: b
  */
 export function chartRefusals(openCharts: readonly ChartId[], issues: readonly DriverError[],
   hasCurves: boolean, hasMaxCurves: boolean, onPhone: boolean): ChartRefusal[] {
-  const found = new Map<string, {reason: string; message: string; charts: ChartId[]; place: RefusalPlace | null}>();
-  const add = (id: ChartId, reason: string, message: string, place: RefusalPlace | null): void => {
+  const found = new Map<string, {reason: string; message: string; charts: ChartId[]; place: RefusalPlace | null; fix: string}>();
+  const add = (id: ChartId, reason: string, message: string, place: RefusalPlace | null, fix = ''): void => {
     const entry = found.get(reason);
     if (entry) entry.charts.push(id);
-    else found.set(reason, {reason, message, charts: [id], place});
+    else found.set(reason, {reason, message, charts: [id], place, fix});
   };
   for (const id of openCharts) {
     const blocking = chartMessages(id, issues, hasCurves, hasMaxCurves).filter(error => error.level === 'error');
@@ -74,17 +76,26 @@ export function chartRefusals(openCharts: readonly ChartId[], issues: readonly D
     if (fix !== undefined) add(id, `${sentence(fix.summary)} ${sentence(onPhone ? fix.phone : fix.desktop)}`, fix.summary, 'DriverEditor');
     for (const error of blocking) {
       if (error.chartFix !== undefined) continue;
-      add(id, sentence(error.message), error.message, error.field === 'boxType' ? 'Box' : chartFieldPlace(error.field) ?? null);
+      add(id, sentence(error.message), error.message, error.field === 'boxType' ? 'Box' : chartFieldPlace(error.field) ?? null, fixFor(error.field, onPhone));
     }
   }
   return [...found.values()].map(entry => ({...entry, charts: entry.charts.length === openCharts.length ? [] : entry.charts}));
 }
 
 /** `reason` as the bar says it; a refusal that already opens with the words is not given them twice. */
-function cantDraw(charts: readonly ChartId[], stated: string): string {
+function cantDraw(charts: readonly ChartId[], stated: string, fix: string): string {
   const reason = stated.replace(/^Can[’']t draw:\s*/, '');
   const names = charts.map(id => TAB_META[id].name).join(', ');
-  return `Can’t draw${names === '' ? '' : ` ${names}`}: ${reason}`;
+  // The field is named after the reason unless the reason already names it.
+  const field = fix.replace(/^Fix: /, '').replace(/ \(.*\)$/, '');
+  const named = fix === '' || reason.toLowerCase().includes(field.toLowerCase()) ? '' : ` ${fix}.`;
+  return `Can’t draw${names === '' ? '' : ` ${names}`}: ${reason}${named}`;
+}
+
+/** The chart's fix line for one field; '' for a key no field answers to. */
+function fixFor(key: string, onPhone: boolean): string {
+  const line = blockedChartFixLine([key], onPhone);
+  return line.startsWith('Fix: ') ? line : '';
 }
 
 /**
@@ -97,12 +108,14 @@ export function problemBarEntries(problems: readonly ProjectProblemAction[], ref
   const refused: BarEntry[] = [];
   const stated = new Set<ProjectProblemAction>();
   for (const refusal of refusals) {
-    const same = errors.find(problem => sameProblem(problem.text, refusal.message));
+    // Whatever its own severity, a problem that stops a chart is an error here: its sentence, its box, its destination.
+    const same = errors.find(problem => sameProblem(problem.text, refusal.message))
+      ?? problems.find(problem => sameProblem(problem.text, refusal.message));
     if (same === undefined) {
-      refused.push({text: cantDraw(refusal.charts, refusal.reason), go: () => goToPlace(refusal.place), boxId: null});
+      refused.push({text: cantDraw(refusal.charts, refusal.reason, refusal.fix), go: () => goToPlace(refusal.place), boxId: null});
     } else if (!stated.has(same)) {
       stated.add(same);
-      refused.push({text: cantDraw(refusal.charts, sentence(same.text)), go: same.go, boxId: same.boxId ?? null});
+      refused.push({text: cantDraw(refusal.charts, sentence(same.text), refusal.fix), go: same.go, boxId: same.boxId ?? null});
     }
   }
   const others = errors.filter(problem => !stated.has(problem))

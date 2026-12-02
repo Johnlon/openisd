@@ -215,7 +215,7 @@ const diagnostics = injectDiagnosticsModal();
             <ExportMenu class="mob-menu-item mob-menu-export" @chosen="closeMenu">Save As / Export</ExportMenu>
             <button type="button" class="mob-menu-item gap" :disabled="!isModified" @click="revertProject">Revert unsaved changes</button>
             <button type="button" class="mob-menu-item" @click="goToProject">Project details</button>
-            <button type="button" class="mob-menu-item" @click="goToAdvanced">Advanced</button>
+            <button type="button" class="mob-menu-item" @click="goToAdvanced">Advanced<span v-if="problemBar.noteAreas.value.has('advanced')" class="mob-menu-note-dot" role="img" aria-label="has notes"></span></button>
           </template>
         </section>
         <section class="mob-menu-section" aria-labelledby="mob-menu-head-app">
@@ -279,6 +279,8 @@ const diagnostics = injectDiagnosticsModal();
 </template>
 
 <style scoped>
+/* Advanced holds notes: a small amber dot after its name in the menu, never a number. */
+.mob-menu-note-dot { display: inline-block; width: 7px; height: 7px; margin-left: 6px; border-radius: 50%; background: #d68a00; vertical-align: middle; }
 /* A note with no box of its own, said quietly above the tab bar. */
 .mob-bar-note {
   flex: none; margin: 0; padding: 4px 12px; border: 0; border-top: 1px solid var(--line); border-radius: 0;

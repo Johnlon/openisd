@@ -236,6 +236,8 @@ export function useMobileShell(): MobileShellApi {
     if (target.area === 'driver' && !target.field.startsWith('project.')) return null;
     if (target.area === 'enclosure' && target.field.startsWith('radiator.')) return null;
     if (target.area === 'filters') return null;
+    // A loss figure's box is in the losses dialog, which shows its own mark.
+    if (target.area === 'box' && target.field.startsWith('losses.')) return null;
     let focus = target;
     if (target.area === 'enclosure' && target.field.endsWith('.area_m2')) {
       const project = focusedProject();
@@ -289,7 +291,7 @@ export function useMobileShell(): MobileShellApi {
     if (place === null) return;
     pane.value = null;
     switch (place) {
-      case 'DriverEditor': destination.value = 'driver'; selection.editProjectDriver(false); break;
+      case 'DriverEditor': destination.value = 'driver'; featureUse.feature('driver_editor'); selection.editProjectDriver(false); break;
       case 'Options': presentationState.optionsOpen = true; break;
       case 'Box': destination.value = 'box'; break;
       case 'Driver': destination.value = 'driver'; break;

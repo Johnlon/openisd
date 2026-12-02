@@ -795,6 +795,8 @@ export function useOriginalShell(options?: { sealedReadouts?: typeof createSeale
     if (destination.area === 'driver' && !destination.field.startsWith('project.')) return null;
     if (destination.area === 'enclosure' && destination.field.startsWith('radiator.')) return null;
     if (destination.area === 'filters') return null;
+    // A loss figure's box is in the losses dialog, which shows its own mark.
+    if (destination.area === 'box' && destination.field.startsWith('losses.')) return null;
     let focus = destination;
     if (destination.area === 'enclosure' && destination.field.endsWith('.area_m2')) {
       const port = ventPorts.value.find(item => item.name === destination.field.split('.')[0]);
@@ -830,13 +832,13 @@ export function useOriginalShell(options?: { sealedReadouts?: typeof createSeale
       const chamber = destination.field.split('.')[1];
       if (chamber === 'whole' || chamber === 'rear' || chamber === 'front') lossesOpen.value = chamber;
     }
-    const id = problemBoxId(problem);
+    const id = problemBoxId(problem) ?? desktopProblemField(destination, ventPorts.value.length);
     if (id) void nextTick(() => document.getElementById(id)?.focus());
   }
   /** Where a chart's refusal is put right when no box states it: the tab its field is on. */
   function goToRefusalPlace(place: RefusalPlace | null): void {
     switch (place) {
-      case 'DriverEditor': showProblemTab('driver'); startEdit(); break;
+      case 'DriverEditor': showProblemTab('driver'); featureUse.feature('driver_editor'); editProjectDriver(false); break;
       case 'Options': presentationState.optionsOpen = true; break;
       case 'Box': showProblemTab('box'); break;
       case 'Driver': showProblemTab('driver'); break;
