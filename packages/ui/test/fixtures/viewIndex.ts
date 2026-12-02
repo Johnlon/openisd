@@ -150,6 +150,6 @@ const DESKTOP_TWINS:readonly ViewEntry[]=[
 const PROBLEM_BAR: ViewEntry = {
   id: 'shared/problem-bar', skin: ViewSkin.Both, kind: ViewKind.ErrorPopup,
   owner: CMP + 'ProblemBar.vue', reach: 'Open a project that holds an error (a box volume left blank): the bottom bar turns red and is the error\'s sentence.',
-  decision: {kind: 'ruling', by: 'owner', date: '2026-12-02', ref: 'problem display v2'},
+  decision: {kind: 'ruling', by: 'problem display v2 design', date: '2026-12-02', ref: 'problem display v2'},
 };
 export const VIEW_INDEX:readonly ViewEntry[]=Object.freeze([...MOBILE_SURFACES.map(fromMobile),...DESKTOP_SURFACES.map(fromDesktop),...RULED_VIEWS,...DESKTOP_TWINS,PROBLEM_BAR]);
