@@ -15,11 +15,12 @@ import {createProjectSchemaUpgrade} from './projectSchemaUpgrade.js';
 import {createStoredDataFault} from './storedDataFault.js';
 import type {ExportedFiles} from './exportedFile.js';
 import {parseLayout} from './storageSnapshot.js';
+import {parseChartView} from './viewStateRepo.js';
 import {setProjectNameInBody} from '@openisd/design/cloud';
 
 export interface FileNaming { suggestedName: string; mime: string; label: string; ext: string }
 
-/** View/UI preferences a share link carries ALONGSIDE the project (a link is a complete description of the session, stripped of nothing) — panel/unit
+/** View/UI preferences a share link carries ALONGSIDE the project (all of them but the person's own, `NOT_SHARED_UI_KEYS`) — panel/unit
  *  preferences and layout, nothing project-shaped. Not part of `openISDProjectJsonSchema`
  *  (QO90: a saved `.owpr`/autosave carries only the project; view state persists under its own
  *  storage key, independent of the project) so it travels as a sibling field in the share-link
@@ -645,7 +646,7 @@ function migrateEntries<T extends { text: string }>(entries: readonly T[]): { en
     async stateToUrl(project: OpenISDProject, view: ViewSnapshot): Promise<string> {
       // The project travels as `.owpr` TEXT, exactly as it does to a file — one serialised form
       // for every door, so a share link and a saved file hold the same bytes for the same design.
-      const payload: SharePayload = { project: project.toOwprText(), view };
+      const payload: SharePayload = { project: project.toOwprText(), view: {...view, ui: sharedUi(view.ui)} };
       const encoded = await gzipEncodeBase64Url(JSON.stringify(payload));
       return location.origin + location.pathname + '#s=' + encoded;
     },
@@ -956,14 +957,25 @@ function sharePayload(value: unknown): SharePayload | null {
   return { project: value.project, view };
 }
 
-/** `value` as a `ViewSnapshot`, or null when it is not one. */
+/** The view settings that are the person's own and not part of what is shared: a link neither carries them nor,
+ *  when it holds one, puts it over the recipient's. */
+const NOT_SHARED_UI_KEYS: ReadonlySet<string> = new Set(['username']);
+
+/** `ui` without the settings a share link does not carry. */
+function sharedUi(ui: object): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(ui).filter(([key]) => !NOT_SHARED_UI_KEYS.has(key)));
+}
+
+/** `value` as the `ViewSnapshot` a share link carries, or null when it is not one. A chart view that will not
+ *  read is left out, so the recipient keeps their own. */
 function viewSnapshot(value: unknown): ViewSnapshot | null {
   if (!value || typeof value !== 'object') return null;
 
   const ui = 'ui' in value ? value.ui : null;
   if (!ui || typeof ui !== 'object') return null;
 
-  return { ui: {...ui} };
+  const chart = 'chart' in value ? parseChartView(value.chart) : null;
+  return chart === null ? { ui: sharedUi(ui) } : { ui: sharedUi(ui), chart };
 }
 
 /**

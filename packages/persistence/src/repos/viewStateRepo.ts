@@ -45,7 +45,7 @@ function parseRange(raw: unknown): ViewRange | null {
 /** Parse at the boundary: the chart view, or nothing when its sweep range is bad. A bad Y
  *  range (the Options dialog can hold one with only one end set) is dropped alone, so that
  *  chart auto-scales. */
-function parseChartView(raw: unknown): ChartView | null {
+export function parseChartView(raw: unknown): ChartView | null {
   if (typeof raw !== 'object' || raw === null || !('sweepRange' in raw) || !('yRanges' in raw)) return null;
   const sweepRange = parseRange(raw.sweepRange);
   if (sweepRange === null || typeof raw.yRanges !== 'object' || raw.yRanges === null) return null;

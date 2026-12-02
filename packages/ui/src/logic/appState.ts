@@ -893,7 +893,7 @@ export function createAppState(deps: AppStateDeps): AppState {
    *  text, not through this door. */
   function applyViewSnapshot(v: ViewSnapshot): void {
     if (v.ui) {
-      Object.assign(presentation.ui, v.ui);   // the whole view context is carried by a share link (stateToUrl) — nothing in it is stripped
+      Object.assign(presentation.ui, v.ui);   // a share link's view arrives without the sender's own settings (the Username): the repo leaves them out
       const toneFrequency = v.ui.toneFrequencyHz;
       if (typeof toneFrequency !== 'number' || !Number.isFinite(toneFrequency)) delete presentation.ui.toneFrequencyHz;
       presentation.ui.unitTokens = {...parseUnitRotation(v.ui.unitTokens)};   // an older save's short-named unit choices move to their field

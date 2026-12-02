@@ -2,9 +2,11 @@
  * A share link opens as a project of its own. It never takes the place of the project that was
  * focused, whose unsaved edits would go with it unasked.
  */
-import {describe, expect, it} from 'vitest';
+import {afterEach, describe, expect, it, vi} from 'vitest';
+import {createFileStorage, createMemoryStorage} from '@openisd/persistence';
 import {OpenISDProject, ProjectBuilder} from '@openisd/design';
 import {createAppStateFixture} from '../fixtures/appStateFixture.js';
+import {projectRepoOn} from '../fixtures/repoOn.js';
 
 function named(engine: Parameters<typeof ProjectBuilder.empty>[0], name: string): OpenISDProject {
   const p = ProjectBuilder.empty(engine);
@@ -43,5 +45,32 @@ describe('applying a share link while projects are open', () => {
 
     expect(appState.openProjects()).toHaveLength(2);
     expect(appState.focusedProject()).toBe(mine);
+  });
+});
+
+describe('a share link opened by someone else', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('shows the charts as the sender had them and leaves the recipient\'s Username as it was', async () => {
+    const sender = createAppStateFixture();
+    sender.presentation.ui.username = 'probe-sender-303030';
+    sender.presentation.sweepRange = {min: 2.5, max: 4321};
+    sender.presentation.yRanges = {SPL: {min: 61, max: 97}};
+    sender.appState.addProject(named(sender.appState.engine, 'shared'));
+    vi.stubGlobal('location', {origin: 'https://openisd.test', pathname: '/', hash: ''});
+    const url = await projectRepoOn(sender.appState.engine, createFileStorage(), createMemoryStorage(), 'http://localhost')
+      .stateToUrl(sender.appState.requireFocusedProject(), sender.appState.currentViewSnapshot());
+
+    const recipient = createAppStateFixture();
+    recipient.presentation.ui.username = 'probe-recipient-313131';
+    vi.stubGlobal('location', {origin: 'https://openisd.test', pathname: '/', hash: url.slice(url.indexOf('#'))});
+    const loaded = await projectRepoOn(recipient.appState.engine, createFileStorage(), createMemoryStorage(), 'http://localhost').loadFromHash();
+    if (loaded === null || Array.isArray(loaded)) throw new Error('the link must load');
+    recipient.appState.applyState(loaded);
+
+    expect(recipient.appState.focusedProject()?.name.value).toBe('shared');
+    expect(recipient.presentation.ui.username).toBe('probe-recipient-313131');
+    expect(recipient.presentation.sweepRange).toEqual({min: 2.5, max: 4321});
+    expect(recipient.presentation.yRanges).toEqual({SPL: {min: 61, max: 97}});
   });
 });
