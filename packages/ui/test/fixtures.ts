@@ -239,9 +239,15 @@ async function libraryContents(page: Page): Promise<Record<keyof typeof LIBRARY_
  *  the next, so whatever a test imported, saved or starred would otherwise be in the next test's lists. This
  *  does not depend on the test having registered what it made (T922). */
 async function emptyLibraries(page: Page): Promise<void> {
-  const held = await libraryContents(page);
-  if (held.drivers > 0 || held.starredDrivers > 0) await emptyDriverLibrary(page, held.starredDrivers);
-  if (held.radiators > 0 || held.starredRadiators > 0) await emptyRadiatorLibrary(page, held.starredRadiators);
+  // A removal can be lost when the machine is busy and the page redraws under the click: look again and remove what is left,
+  // up to three times, before judging the result.
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const held = await libraryContents(page);
+    if (Object.values(held).every(n => n === 0)) break;
+    if (held.drivers > 0 || held.starredDrivers > 0) await emptyDriverLibrary(page, held.starredDrivers);
+    if (held.radiators > 0 || held.starredRadiators > 0) await emptyRadiatorLibrary(page, held.starredRadiators);
+    for (let wait = 0; wait < 20 && Object.values(await libraryContents(page)).some(n => n > 0); wait++) await page.waitForTimeout(100);
+  }
   // The last removal reaches storage a moment after its click; on a busy machine that moment can be long. Wait for it, then judge.
   let after = await libraryContents(page);
   for (let wait = 0; wait < 40 && Object.values(after).some(n => n > 0); wait++) {
