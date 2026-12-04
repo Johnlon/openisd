@@ -27,6 +27,13 @@ export interface CaretSpin {
 
 const NUMBER_TEXT = /^(-?)(\d*)(?:[.,](\d*))?$/;
 
+/** Decimal places needed to show a number's shortest decimal form without rounding it away. */
+function decimalsNeeded(value: number): number {
+  const [mantissa, exponentText] = value.toString().toLowerCase().split('e');
+  const fractionDigits = mantissa.split('.')[1]?.length ?? 0;
+  return Math.max(0, fractionDigits - Number(exponentText ?? 0));
+}
+
 /** The power of ten of the digit at `index` in text whose decimal mark is at `pointIndex`. */
 function exponentAt(index: number, pointIndex: number): number {
   return index < pointIndex ? pointIndex - 1 - index : -(index - pointIndex);
@@ -77,12 +84,13 @@ export function caretSpin(text: string, caret: number, dir: SpinDirection, bound
  *  had, or as `exp` needs when it has fewer. The caret sits just right of the stepped digit; mark and
  *  caret go to the leading digit when the place no longer exists after the step. */
 function stepAtPlace(negative: boolean, whole: string, fraction: string, exp: number, dir: SpinDirection, bounds: SpinBounds): CaretSpin {
-  const decimals = Math.max(fraction.length, -exp);
+  let decimals = Math.max(fraction.length, -exp);
   const units = Number(`${whole}${fraction.padEnd(decimals, '0')}`) * (negative ? -1 : 1);
   const stepped = units + dir * Number(`1e${exp + decimals}`);
   let value = Number(`${stepped}e-${decimals}`);
   if (value < bounds.min) value = bounds.min;
   if (bounds.max !== undefined && value > bounds.max) value = bounds.max;
+  decimals = Math.max(decimals, decimalsNeeded(value));
   let out = value.toFixed(decimals);
   if (Number(out) === 0) out = out.replace('-', '');
 

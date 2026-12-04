@@ -151,6 +151,11 @@ describe('caretSpin: negatives', () => {
 });
 
 describe('caretSpin: limits', () => {
+  it('shows a fractional minimum after stepping down from a whole litre', () => {
+    const result = spinStep('1', caretAt(1), null, -1, {min: 0.1, max: undefined});
+    expect(result?.text).toBe('0.1');
+    expect(result?.value).toBe(0.1);
+  });
   it('clamps to the minimum and the maximum', () => {
     expect(spin('0.5|', -1, {min: 0.5, max: undefined})).toBe('0.5|');
     expect(caretSpin('9.5', 3, 1, {min: 0, max: 9.8})?.value).toBe(9.6);
