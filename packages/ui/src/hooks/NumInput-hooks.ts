@@ -170,8 +170,10 @@ export function useNumInput(props: Readonly<NumInputProps>, emit: NumInputEmit, 
     badEntry.value = false;
     emptied.value = false;
     entryValue.value = props.modelValue;
-    // Switch to unformatted string so toPrecision doesn't fight the user's keystrokes
-    display.value = fmtForEdit(props.modelValue);
+    // Keep the phone's compact shown value through focus. Expanding it here changes the input's
+    // length during the browser's focus/select sequence, which can collapse a select-all and make
+    // replacement text append to the old value. Desktop retains its full precision edit string.
+    if (presentationState.shownSkin() !== 'mobile') display.value = fmtForEdit(props.modelValue);
   }
 
   /** Desktop: horizontal text selection, vertical spinning. Touch: horizontal spinning, vertical scrolling. */
