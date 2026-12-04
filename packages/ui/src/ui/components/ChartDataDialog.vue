@@ -3,10 +3,12 @@
 // (title and ✕ over the table, buttons in a footer), the classic phone Graph page's Data sheet.
 import type {ChartData} from '@openisd/design/chart';
 import {useApp} from '../../logic/app.js';
+import {useEscToClose} from '../../logic/useEscToClose.js';
 
 const props = defineProps<{ data: ChartData; phone?: boolean }>();
 const emit = defineEmits<{ close: [] }>();
 const { designIO } = useApp();
+useEscToClose(() => true, () => emit('close')); 
 </script>
 
 <template>
