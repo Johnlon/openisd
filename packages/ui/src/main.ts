@@ -3,6 +3,7 @@ import {reloadLosses, type ReloadFacts} from './logic/reloadLosses.js';
 import {ScriptedUpdateHost} from './logic/scriptedUpdateHost.js';
 import {createLoadingOverlay, type LoadingOverlay} from './logic/loadingOverlay.js';
 import {createStoreGateSession} from './logic/storeGate.js';
+import {handleStaleStoreWrite} from './logic/staleStoreWrite.js';
 import StoreGate from './ui/components/StoreGate.vue';
 import {createApp} from 'vue';
 import App from './ui/App.vue';
@@ -293,7 +294,8 @@ function startApp(store: OpenStore, overlay: LoadingOverlay | null, recordedProj
   const backup = createBackupRepo(storage, storageBackup, Date.now, layoutRules, forgetCloudSyncRecord);
   const storageHistory = createStorageHistory(storageBackup, backup, layoutRules, projectRepo);
   const storageUsage = createStorageUsage(storage, projectBin);
-  const designIO = createApplicationIO({ engine, logging, fileStorage, fileOpen: createFileOpen(), projectRepo, files: designFiles, backup, storageUsage, confirmPort: confirmPort.port, appState, presentation, telemetry, featureUse, actions: recentActions });
+  const handleStaleWrite = handleStaleStoreWrite({ask: confirmPort.port.ask, reload: () => window.location.reload()});
+  const designIO = createApplicationIO({ engine, logging, fileStorage, fileOpen: createFileOpen(), projectRepo, files: designFiles, backup, storageUsage, confirmPort: confirmPort.port, onStaleStoreWrite: handleStaleWrite, appState, presentation, telemetry, featureUse, actions: recentActions });
 
   // The running build's version is baked in at build time; a dev server has none, which turns the
   // check off. Narrowed, not cast: the env value is untyped.
@@ -522,6 +524,7 @@ function startApp(store: OpenStore, overlay: LoadingOverlay | null, recordedProj
   // shell already shows "No project open". Anything else gets the flash and the crash screen.
   app.config.errorHandler = (err, instance, info) => {
     console.error('[app] uncaught error', err, info, instance);
+    if (handleStaleWrite(err)) return;
     // No project open is a state the shell shows, never a crash: the reader that
     // asked is logged above, and the no-project screen stays.
     if (err instanceof NoFocusedProjectError) {

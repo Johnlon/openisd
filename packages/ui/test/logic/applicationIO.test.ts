@@ -7,7 +7,7 @@ import {dirname, join} from 'node:path';
 import {createLogging, type Logging} from '../../src/logging/flash.js';
 import {createApplicationIO, type DesignIO} from '../../src/logic/applicationIO.js';
 import {DesignFiles} from '../../src/logic/fileImportExport.js';
-import {createFileOpen, createFileStorage, createMemoryStorage, type FileOpen, type FilePick, type FileStorage} from '@openisd/persistence';
+import {createFileOpen, createFileStorage, createMemoryStorage, OPENISD_PROJECTS_KEY, type FileOpen, type FilePick, type FileStorage} from '@openisd/persistence';
 import {createEngine} from '@openisd/design/engine';
 import {ensureSampleProject, OLD_BASKET_PROJECT_OWPR, SAMPLE_PROJECT_OWPR} from '../fixtures/sampleProject.js';
 import type {ConfirmPort} from '../../src/logic/confirmPort.js';
@@ -15,6 +15,7 @@ import {createAppStateFixture} from '../fixtures/appStateFixture.js';
 import type {AppState} from '../../src/logic/appState.js';
 import type {PresentationState} from '../../src/logic/presentationState.js';
 import {backupRepoOn, projectRepoOn, exportedFilesOn, storageUsageOn} from '../fixtures/repoOn.js';
+import {handleStaleStoreWrite} from '../../src/logic/staleStoreWrite.js';
 import type {TelemetryEvent} from '../../src/logic/telemetry/events.js';
 import {ChartData, ChartLayout, FrequencyAxis, LevelAxis} from '@openisd/design/chart';
 import {dqOfCell} from '../../src/logic/cellDataQuality.js';
@@ -248,6 +249,38 @@ describe('.wpr import syncs state.project from the file, and export round-trips 
 
     assert.equal(saved, false);
     assert.equal(project.isModified(), true, 'the project still has unsaved changes');
+  });
+
+  it('a stale-tab Save prompts once to reload and keeps the newer project list', async () => {
+    const engine = appState.engine;
+    const raw = createMemoryStorage();
+    const newerRepo = projectRepoOn(engine, createFileStorage(), raw, 'http://localhost');
+    const newer = appState.newProject();
+    newer.name.set('Newer saved project');
+    expect(newerRepo.saveToStorage(newer).kind).toBe('saved');
+    const newerList = raw.get(OPENISD_PROJECTS_KEY);
+    vi.spyOn(newerRepo, 'saveToStorage').mockReturnValue({kind: 'failed', reason: String(new Error("A newer OpenISD has updated this browser's saved data. Reload this tab to keep working; nothing was lost."))});
+    const askToReload = vi.fn().mockResolvedValue(false);
+    const reload = vi.fn();
+    const onStaleStoreWrite = handleStaleStoreWrite({ask: askToReload, reload});
+    const fullStoragePrompt = vi.fn().mockResolvedValue(false);
+    const io = createApplicationIO({
+      engine, logging: createLogging(), fileStorage: createFileStorage(), fileOpen: createFileOpen(),
+      projectRepo: newerRepo, files: new DesignFiles(engine, newerRepo, exportedFilesOn()), backup,
+      storageUsage: storageUsageOn(createMemoryStorage()), confirmPort: {ask: fullStoragePrompt}, onStaleStoreWrite,
+      appState, presentation: presentationState,
+    });
+
+    const oldTabEdit = appState.newProject();
+    oldTabEdit.name.set('Old tab edit');
+    expect(await io.saveProject()).toBe(false);
+    expect(await io.saveProject()).toBe(false);
+
+    expect(askToReload).toHaveBeenCalledTimes(1);
+    expect(fullStoragePrompt).not.toHaveBeenCalled();
+    expect(reload).not.toHaveBeenCalled();
+    expect(oldTabEdit.isModified()).toBe(true);
+    expect(raw.get(OPENISD_PROJECTS_KEY)).toBe(newerList);
   });
 
   it('Save all commits every open project with unsaved edits, the unfocused ones too', async () => {

@@ -123,6 +123,8 @@ export function createApplicationIO(deps: {
   backup: BackupRepo;
   storageUsage: StorageUsage;
   confirmPort: ConfirmPort;
+  /** A stale browser-store refusal is handled by the composition root's one-time reload prompt. */
+  onStaleStoreWrite?: (error: unknown) => boolean;
   appState: AppState;
   presentation: PresentationState;
   telemetry?: Telemetry;
@@ -189,7 +191,8 @@ export function createApplicationIO(deps: {
 
   /** A save the store refused: the project keeps its stored version and its unsaved changes,
    *  and the user is told, with an offer to export every project. */
-  async function handleSaveFailure(): Promise<void> {
+  async function handleSaveFailure(reason: string): Promise<void> {
+    if (deps.onStaleStoreWrite?.(new Error(reason))) return;
     const confirmed = await deps.confirmPort.ask({
       title: 'Could not save',
       message: 'Browser storage is full. Export all projects to a file?',
@@ -228,7 +231,7 @@ export function createApplicationIO(deps: {
     // project as saved (no unsaved layer): Cloud sync sends that checkpoint, and Revert returns to it (QO946.c248).
     const result = deps.projectRepo.saveToStorage(project.committedSnapshot());
     if (result.kind === 'failed') {
-      await handleSaveFailure();
+      await handleSaveFailure(result.reason);
       return false;
     }
     project.save();
@@ -247,7 +250,7 @@ export function createApplicationIO(deps: {
       project.cancelWhatIf();
       const result = deps.projectRepo.saveToStorage(project.committedSnapshot());
       if (result.kind === 'failed') {
-        await handleSaveFailure();
+        await handleSaveFailure(result.reason);
         return savedCount; // stop saving on failure; this project still shows its unsaved changes
       }
       project.save();

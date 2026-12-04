@@ -109,7 +109,7 @@ export function createStoreOpening(
     const log = createStorageLog(raw, deps.now);
     const lostKeys = log.recordStart();
     const storage = createStampedStore(log.observe(raw), stamp, false);
-    return {kind: 'ready', storage, backup: createStorageBackup(raw, deps.now), log, lostKeys, readOnly: false};
+    return {kind: 'ready', storage, backup: createStorageBackup(raw, deps.now, storage), log, lostKeys, readOnly: false};
   }
 
   /** Write `next` over the store's data, removing keys it lacks. */
