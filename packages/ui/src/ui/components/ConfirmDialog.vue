@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import {computed, nextTick, onMounted, onUnmounted, watch} from 'vue';
+import {computed, nextTick, watch} from 'vue';
 import type {ConfirmDialogState} from '../../logic/confirmPort.js';
+import {useModalClose} from '../../logic/modalClose.js';
 
 interface Props {
   state: ConfirmDialogState;
@@ -16,17 +17,7 @@ function dismiss(): void {
   props.state.answer(false);
 }
 
-function handleKeydown(e: KeyboardEvent): void {
-  if (e.key === 'Escape') dismiss();
-}
-
-onMounted(() => {
-  window.addEventListener('keydown', handleKeydown);
-});
-
-onUnmounted(() => {
-  window.removeEventListener('keydown', handleKeydown);
-});
+const modalClose = useModalClose(() => currentRequest.value !== undefined, dismiss);
 
 watch(() => props.state.current.value, (current) => {
   if (current) {
@@ -39,7 +30,7 @@ watch(() => props.state.current.value, (current) => {
 </script>
 
 <template>
-  <div v-if="currentRequest" class="confirm-overlay" @click.self="dismiss()">
+  <div v-if="currentRequest" class="confirm-overlay" @pointerdown="modalClose.onPointerDown" @pointerup="modalClose.onPointerUp">
     <div class="confirm-modal" role="alertdialog" aria-labelledby="confirm-title" aria-modal="true">
       <h2 id="confirm-title">{{ currentRequest.title }}</h2>
       <p>{{ currentRequest.message }}</p>

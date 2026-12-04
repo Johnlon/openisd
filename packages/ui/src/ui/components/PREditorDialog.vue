@@ -14,7 +14,7 @@ import UIField from './UIField.vue';
 import {inputFrom, inputValue} from '../../logic/domEvents.js';
 import {provideCellScope} from './cellScope.js';
 import {PHONE_DRIVER_EDITOR_SKIN} from './driverEditorSkin.js';
-import {useEscToClose} from '../../logic/useEscToClose.js';
+import {useModalClose} from '../../logic/modalClose.js';
 
 const props = defineProps<{ editor: PassiveRadiatorEditorView; cells: PassiveRadiatorStepCells; phone?: boolean; initialField?: string | null }>();
 const {title, name, savedNote, autoCalculate, inspect, provenance, identity, setIdentity, ok, cancel, reset, saveToMyPRs,
@@ -36,7 +36,8 @@ onMounted(() => {
 });
 const more = ref(false);
 function fromMore(action: () => void): void { more.value = false; action(); }
-useEscToClose(() => true, cancel);
+// Cancel discards the editor's draft without a confirmation, so backdrop dismissal is unsafe.
+const modalClose = useModalClose(() => true, cancel, false);
 
 const fileEl = ref<HTMLInputElement | null>(null);
 function pickImport(): void { fileEl.value?.click(); }
@@ -73,9 +74,9 @@ const radiatorChartInputs = ChartInputs.RADIATOR;
 </script>
 
 <template>
-  <div class="prd-scrim" :class="{'prd-phone-scrim': phone}" @click.self="cancel">
+  <div class="prd-scrim" :class="{'prd-phone-scrim': phone}">
     <div ref="panelEl" class="prd-panel" :class="{'prd-phone': phone, 'mob-classic': phone}" role="dialog" :aria-label="title" :style="props.phone ? PHONE_DRIVER_EDITOR_SKIN.rowVars : undefined">
-      <div class="prd-head"><h3>{{ title }}</h3><button type="button" class="prd-x" aria-label="Close" title="Discard edits made in this session and close" @click="cancel">&#10005;</button></div>
+      <div class="prd-head"><h3>{{ title }}</h3><button type="button" class="prd-x" aria-label="Close" title="Discard edits made in this session and close" @click="modalClose.close">&#10005;</button></div>
       <div class="prd-tabs" role="tablist">
         <button type="button" role="tab" :aria-selected="tab === 'general'" :class="{on: tab === 'general'}" @click="tab = 'general'">General</button>
         <button type="button" role="tab" :aria-selected="tab === 'parameters'" :class="{on: tab === 'parameters'}" @click="tab = 'parameters'">Parameters</button>
@@ -124,11 +125,11 @@ const radiatorChartInputs = ChartInputs.RADIATOR;
         <span class="prd-gap"></span>
         <button type="button" class="pri prd-ok" title="Apply changes and close the editor" @click="ok">OK</button>
         <button type="button" title="Put back what the editor opened with" @click="reset">Reset</button>
-        <button type="button" class="prd-cancel" title="Discard edits made in this session and close" @click="cancel">Cancel</button>
+        <button type="button" class="prd-cancel" title="Discard edits made in this session and close" @click="modalClose.close">Cancel</button>
       </div>
       <div v-else class="prd-foot">
         <button type="button" class="pri prd-ok mob-btn mob-btn-primary" @click="ok">OK</button>
-        <button type="button" class="prd-cancel mob-btn mob-btn-plain" @click="cancel">Cancel</button>
+        <button type="button" class="prd-cancel mob-btn mob-btn-plain" @click="modalClose.close">Cancel</button>
         <button type="button" class="prd-more mob-btn mob-btn-secondary" aria-haspopup="menu" :aria-expanded="more" @click="more = !more">More &#9650;</button>
         <template v-if="more">
           <div class="prd-more-scrim" @click="more = false"></div>

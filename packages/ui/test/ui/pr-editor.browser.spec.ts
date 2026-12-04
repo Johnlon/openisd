@@ -174,6 +174,18 @@ function suite(skin: 'desktop' | 'phone') {
     await editor.getByRole('button', {name: 'Cancel', exact: true}).click();
   });
 
+  if (skin === 'desktop') test('a backdrop press cannot silently discard the passive-radiator draft', async ({appPage: page}) => {
+    const editor = await openEditor(page);
+    const before = await page.locator('#og-pr-name').inputValue();
+    await tab(editor, 'General');
+    await editor.locator('#pr-editor-name').fill('Backdrop draft');
+    await page.mouse.click(2, 2);
+    await expect(editor).toBeVisible();
+    await expect(editor.locator('#pr-editor-name')).toHaveValue('Backdrop draft');
+    await editor.getByRole('button', {name: 'Cancel', exact: true}).click();
+    await expectProjectName(page, before);
+  });
+
   test('Copy to My PRs files the radiator in My passive radiators and says so; the project changes only on OK', async ({appPage: page}) => {
     const editor = await openEditor(page);
     await tab(editor, 'General');

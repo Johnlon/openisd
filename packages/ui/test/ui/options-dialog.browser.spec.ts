@@ -227,11 +227,32 @@ test.describe('Options dialog', () => {
         await expect(unit).toHaveText('g');             // reverted at once, before OK
         await page.locator('.opt-modal').getByRole('button', { name: 'Cancel' }).click();
 
-        await expect(unit).toHaveText('g');             // Cancel does not bring the old unit back
-        // The stored value is untouched by the unit switch and the metric reset: flip back to kg and the
-        // same number is there. A reset changes which unit is SHOWN, never what is held.
-        await unit.click(); // flip back to kg
+        await expect(unit).toHaveText('kg');            // Cancel restores the saved unit choice
+        // The stored value is untouched by the unit switch and the metric reset.
         expect(await readMaddSi()).toBeCloseTo(siBefore, 6);
+
+        await page.locator('.tb-btn[title="Options"]').click();
+        await page.getByRole('button', { name: 'Reset to Metric (l, mm, …)' }).click();
+        await page.locator('[data-testid="settings-apply"]').click();
+        await expect(unit).toHaveText('g');
+        expect(Number(await amc.inputValue())).toBe(75);
+      });
+
+      test('backdrop dismissal follows Cancel and only a press that starts and ends on the backdrop closes', async ({ page }) => {
+        await page.locator('.tb-btn[title="Options"]').click();
+        await page.locator('.opt-input').fill('Draft only');
+        const box = (await page.locator('.opt-modal').boundingBox())!;
+        await page.mouse.move(box.x + 10, box.y + 10);
+        await page.mouse.down();
+        await page.mouse.move(2, 2);
+        await page.mouse.up();
+        await expect(page.locator('.opt-modal')).toBeVisible();
+
+        await page.locator('.opt-input').fill('Discard me');
+        await page.mouse.click(2, 2);
+        await expect(page.locator('.opt-modal')).toHaveCount(0);
+        await page.locator('.tb-btn[title="Options"]').click();
+        await expect(page.locator('.opt-input')).not.toHaveValue('Discard me');
       });
     });
 

@@ -261,6 +261,9 @@ test.describe('Original Passive Radiator tab', () => {
       const name = dialog.locator('#pr-editor-name');
       await expect(name).toHaveValue('Bench PR');
       await name.fill('Library Bench PR');
+      await page.mouse.click(2, 2);
+      await expect(dialog).toBeVisible();
+      await expect(name).toHaveValue('Library Bench PR');
       await dialog.getByRole('button', { name: 'Copy to My PRs' }).click();
       await expect(dialog.getByRole('status')).toContainText('Library Bench PR');
       await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();

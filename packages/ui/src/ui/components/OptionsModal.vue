@@ -46,7 +46,7 @@
 import {usableLevelRange} from '../../logic/plotWindow.js';
 import {ImportChoiceText, NumberField, PhoneDialogHelp} from '@openisd/design/fields';
 import {computed, reactive, ref} from 'vue';
-import {useEscToClose} from '../../logic/useEscToClose.js';
+import {useModalClose} from '../../logic/modalClose.js';
 import {LIMIT_ROWS, type LimitRow, useOptionsModal} from '../../hooks/OptionsModal-hooks.js';
 import {useBackupSettings} from '../../hooks/useBackupSettings.js';
 import {useApp} from '../../logic/app.js';
@@ -60,15 +60,19 @@ import PhoneBand from '../shells/mobile/PhoneBand.vue';
 import {inputValue} from '../../logic/domEvents.js';
 
 const emit = defineEmits<{ close: [] }>();
-function close() { emit('close'); }
-function onBackdrop(e: MouseEvent) { if (e.target === e.currentTarget) close(); }
-useEscToClose(() => true, close);
+const app = useApp();
+const { resetUnitTokens } = app.presentation;
+const savedUnitTokens = { ...app.presentation.ui.unitTokens };
+function cancel() {
+  app.presentation.ui.unitTokens = { ...savedUnitTokens };
+  emit('close');
+}
+const modalClose = useModalClose(() => true, cancel);
 
 const { confirmPort, presentation: presentationState } = useApp();
 /** The phone draws this dialog as a classic full-screen dialog (PHONE_CLASSIC_BUILD_SPEC row 20); the desktop is unchanged. */
 /** The label column the dialogs' rows use (their labels are longer than a project page's). */
 const phone = computed(() => presentationState.shownSkin() === 'mobile');
-const { resetUnitTokens } = presentationState;
 const { downloadBackup, restoreFromFile } = useBackupSettings();
 const backupFileInput = ref<HTMLInputElement | null>(null);
 // Off by default: a restore keeps whatever the file does not hold. Ticked, the browser becomes
@@ -132,8 +136,6 @@ function onFreqChange() {
   setFreqRange(draft.P.fmin, draft.P.fmax);
 }
 
-const unitsResetPending = ref(false);
-
 function resetUnitsDraft() {
   draft.unitTokens = {};
   resetUnitTokens();
@@ -149,7 +151,7 @@ function restoreDefaults() {
   draft.yRanges = {};
   draft.P = { fmin: NumberField.PLOT_RANGE_DEFAULT_HZ.min, fmax: NumberField.PLOT_RANGE_DEFAULT_HZ.max };
   onFreqChange();
-  unitsResetPending.value = true;
+  resetUnitTokens();
 }
 
 function saveAndClose() {
@@ -157,13 +159,9 @@ function saveAndClose() {
   applyAppSettings();
   presentationState.ui.username = draft.username;
   presentationState.ui.chartColors = { ...draft.chartColors };
-  presentationState.ui.unitTokens = { ...draft.unitTokens };
   presentationState.yRanges = { ...draft.yRanges };
   presentationState.sweepRange = { min: draft.P.fmin, max: draft.P.fmax };
-  if (unitsResetPending.value) {
-    resetUnitTokens();
-  }
-  close();
+  emit('close');
 }
 
 function colorValue(key: ChartColorKey): string {
@@ -207,7 +205,7 @@ function limitShown(row: LimitRow, key: 'min' | 'max'): number {
 </script>
 
 <template>
-  <MobilePaneDialog v-if="phone" title="Options" class="opt-phone" @close="close">
+  <MobilePaneDialog v-if="phone" title="Options" class="opt-phone" @close="modalClose.close">
     <template #sub>
       <div class="opt-phone-tabs" role="tablist">
         <button v-for="t in (['General', 'Plot Window', 'Your data'] as const)" :key="t" type="button" role="tab" :aria-selected="tab.v === t" :class="{ on: tab.v === t }" @click="tab.v = t">{{ t }}</button>
@@ -312,12 +310,12 @@ function limitShown(row: LimitRow, key: 'min' | 'max'): number {
       <button type="button" class="mob-dlg-btn" @click="restoreDefaults">Defaults</button>
       <span class="mob-dlg-spacer"></span>
       <button type="button" class="mob-dlg-btn pri" data-testid="settings-apply" :disabled="!canApply" :title="canApply ? 'Apply and close' : 'Resolve the error before applying'" @click="saveAndClose">OK</button>
-      <button type="button" class="mob-dlg-btn" @click="close">Cancel</button>
+      <button type="button" class="mob-dlg-btn" @click="modalClose.close">Cancel</button>
     </template>
   </MobilePaneDialog>
-  <div v-else class="opt-overlay" @click="onBackdrop">
+  <div v-else class="opt-overlay" @pointerdown="modalClose.onPointerDown" @pointerup="modalClose.onPointerUp">
     <div class="opt-modal">
-      <h2 class="opt-h2">Options<button class="opt-x" @click="close" title="Close">✕</button></h2>
+      <h2 class="opt-h2">Options<button class="opt-x" @click="modalClose.close" title="Close">✕</button></h2>
 
       <div class="opt-tabs">
         <button class="opt-tab" :class="{ on: tab.v === 'General' }" @click="tab.v = 'General'">General</button>
@@ -452,7 +450,7 @@ function limitShown(row: LimitRow, key: 'min' | 'max'): number {
         <div v-if="limitsError || freqError" class="opt-error opt-footer-error" data-testid="settings-error">{{ limitsError ?? freqError }}</div>
         <button class="opt-defaults-btn" @click="restoreDefaults">Defaults</button>
         <button class="opt-ok" data-testid="settings-apply" :disabled="!canApply" :title="canApply ? 'Apply and close' : 'Resolve the error before applying'" @click="saveAndClose">OK</button>
-        <button @click="close">Cancel</button>
+        <button @click="modalClose.close">Cancel</button>
       </div>
     </div>
   </div>

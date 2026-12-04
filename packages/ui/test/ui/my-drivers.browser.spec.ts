@@ -291,6 +291,21 @@ test('Load File… puts the driver in My Drivers, not in the project', async ({ 
   await expect(page.locator('.wb-modal h2')).toContainText('From Disk');
 });
 
+test('Escape closes the legacy import confirmation above the driver editor only', async ({ appPage: page }) => {
+  await seed(page);
+  await openPicker(page);
+  await page.locator(MY_ROWS).filter({ hasText: SEEDED_MODEL }).locator('.my-edit').click();
+  await page.locator(`${EDITOR} input[type="file"]`).setInputFiles({
+    name: 'bench.wdr', mimeType: 'application/x-winisd-driver', buffer: Buffer.from(DISK_WDR),
+  });
+  await expect(page.locator('.confirm-modal')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.confirm-modal')).toHaveCount(0);
+  await expect(page.locator(EDITOR)).toBeVisible();
+  await editorTab(page, 'General');
+  await expect(page.locator(`${EDITOR} .de-general .de-model`)).toHaveValue(SEEDED_MODEL);
+});
+
 test('a loaded driver comment stays in the General tab comment field', async ({ appPage: page }) => {
   await seed(page);
   await openPicker(page);
