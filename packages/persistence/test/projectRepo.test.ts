@@ -10,6 +10,7 @@ import {describe, expect, it, vi} from 'vitest';
 import assert from 'node:assert/strict';
 import {createProjectRepo, type ProjectRepairReport, storedProjectsPayload} from '../src/repos/projectRepo.js';
 import {isStoredDataFault} from '../src/repos/storedDataFault.js';
+import {STORAGE_LAYOUT} from '../src/storageLayout.js';
 import type {FileStorage} from '../src/storage/fileStorage.js';
 import {createMemoryStorage, createSharedMemoryStorage, type ListableStorage} from '../src/storage/keyValueStorage.js';
 import {
@@ -566,7 +567,7 @@ describe('projectRepo', () => {
       assert.ok(isRecord(parsed));
       const {id: _lost, ...withoutId} = parsed;
       const text = JSON.stringify(withoutId);
-      expect(text).toContain('"layout":6');
+      expect(text).toContain(`"layout":${STORAGE_LAYOUT}`);
       const opened = repo.readProjectText(text);
       assert.ok(!Array.isArray(opened), Array.isArray(opened) ? opened.join('; ') : '');
       expect(opened.uuid()).not.toBe('');
