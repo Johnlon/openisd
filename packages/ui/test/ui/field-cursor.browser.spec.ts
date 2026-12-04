@@ -47,6 +47,7 @@ for (const host of hosts) {
       await host.open(page, COMPLETE_DRIVER_PROJECT_OWPR);
     });
 
+
     const views = host.skin === 'phone' ? ['Box', 'Driver', 'Signal', 'Filters', 'Graph'] : ['Box', 'Driver', 'Signal', 'Filters', 'Advanced', 'Project'];
     for (const tab of views) {
       test(tab + ': every displayed numeric cursor preserves ordinary ink', async ({page}) => {
@@ -78,6 +79,48 @@ for (const host of hosts) {
     });
   });
 }
+
+test('desktop cursor Hz accepts decimal comma and refuses letters', async ({page}) => {
+  await page.setViewportSize({width: 1280, height: 900});
+  await page.goto('/');
+  await openAProject(page, COMPLETE_DRIVER_PROJECT_OWPR);
+  const input = page.locator('.ro-hz-input');
+  await input.focus();
+  await input.press('Control+A');
+  await input.pressSequentially('50,5');
+  await input.blur();
+  await expect(input).toHaveValue('50.50');
+  await input.focus();
+  await input.press('Control+A');
+  await input.pressSequentially('50x');
+  await expect(input).toHaveValue('50');
+  await input.blur();
+  await expect(input).toHaveValue('50.00');
+});
+
+test('read-only comparison: typing bananas in Qtc and two other numeric boxes', async ({page}) => {
+  await page.setViewportSize({width: 1280, height: 900});
+  await page.goto('/');
+  await openAProject(page, COMPLETE_DRIVER_PROJECT_OWPR);
+  await page.locator('#og-box-type').selectOption('sealed');
+  const observations: Array<{field: string; afterTyping: string; afterBlur: string}> = [];
+  for (const [field, selector] of [
+    ['Qtc', '.ui-field[data-field="box_Qtc_value"] input'],
+    ['box volume', '.ui-field[data-field="box_Vb_l"] input'],
+    ['sealed resonance', '.ui-field[data-field="box_Fsc_hz"] input'],
+  ]) {
+    const input = page.locator(selector);
+    await input.focus();
+    await input.press('Control+A');
+    await input.pressSequentially('bananas');
+    const afterTyping = await input.inputValue();
+    await input.blur();
+    const afterBlur = await input.inputValue();
+    observations.push({field, afterTyping, afterBlur});
+  }
+  console.log('bananas numeric-box observations:', JSON.stringify(observations));
+  await test.info().attach('bananas-numeric-box-observations', {body: JSON.stringify(observations), contentType: 'application/json'});
+});
 
 test('phone Advanced: every displayed numeric cursor preserves ordinary ink', async ({page}) => {
   await hosts[0]!.prepare(page);

@@ -455,6 +455,7 @@ export function useOriginalShell(options?: { sealedReadouts?: typeof createSeale
 
   const isHzInputFocused = ref(false);
   const hzInputText = ref('');
+  let hzInputTextOnFocus = '';
 
   /** The cursor frequency with its unit, in the rotated unit; a dash and the unit when there is none. */
   const cursorHzText = computed(() => {
@@ -472,16 +473,34 @@ export function useOriginalShell(options?: { sealedReadouts?: typeof createSeale
   function onHzInputFocus() {
     isHzInputFocused.value = true;
     hzInputText.value = cursorHz.value != null ? formatFixed(cursorHz.value, 2) : '';
+    hzInputTextOnFocus = hzInputText.value;
+  }
+
+  function onHzInput(event: Event | string) {
+    const input = typeof event === 'string' ? null : inputFrom(event);
+    if (typeof event !== 'string' && input === null) return;
+    const value = typeof event === 'string' ? event : input!.value;
+    // This box accepts decimal digits and one decimal separator only. Keep the comma in the
+    // draft so the user's input remains visible until blur commits it.
+    const allowed = value.replace(/[^0-9.,]/g, '');
+    const separator = allowed.search(/[.,]/);
+    const cleaned = separator < 0
+      ? allowed
+      : allowed.slice(0, separator + 1) + allowed.slice(separator + 1).replace(/[.,]/g, '');
+    hzInputText.value = cleaned;
+    if (input !== null && input.value !== cleaned) input.value = cleaned;
   }
 
   function onHzInputBlur() {
     isHzInputFocused.value = false;
-    commitHzInput();
+    if (hzInputText.value !== hzInputTextOnFocus) commitHzInput();
   }
 
   function commitHzInput() {
     if (!focusedProject()) return;
-    const f = new FrequencyAxis(fmin.value, fmax.value).clampTyped(parseFloat(hzInputText.value));
+    const text = hzInputText.value.trim().replace(',', '.');
+    const numeric = /^(?:\d+(?:\.\d*)?|\.\d+)$/.test(text) ? Number(text) : Number.NaN;
+    const f = new FrequencyAxis(fmin.value, fmax.value).clampTyped(numeric);
     const p = project.value;
     p.pinnedF.set(f);
     p.cursorF.set(f);
@@ -499,7 +518,9 @@ export function useOriginalShell(options?: { sealedReadouts?: typeof createSeale
   }
 
   function onHzKeydown(e: KeyboardEvent) {
-    if (e.key === 'Enter') {
+    if (e.key.length === 1 && !/[0-9.,]/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault();
+    } else if (e.key === 'Enter') {
       inputFrom(e)?.blur();
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
@@ -947,7 +968,7 @@ export function useOriginalShell(options?: { sealedReadouts?: typeof createSeale
     binRows, binTotal, binOpen, binLabel, moveToBin: binView.moveToBin, restoreFromBin: binView.restoreFromBin, deleteForever: binView.deleteForever, emptyBin: binView.emptyBin,
     saveProject: handleSaveProject, saveAllProjects: handleSaveAllProjects, anyUnsaved, resetProjectToGround, confirmDiscard, about, aboutLabel, bannerVersion, optionsOpen,
     chartLabel, chartItems, selectChart, toggleChart,
-    hzInputText, inputValue, onHzInputFocus, onHzInputBlur, onHzKeydown, onHzWheel,
+    hzInputText, inputValue, onHzInput, onHzInputFocus, onHzInputBlur, onHzKeydown, onHzWheel,
     startNudge, stopNudge, cursorHz, cursorVal, cursorHzText, unitTokens, chartMeta, inputChecked, selectValue, selectedOption,
     WINISD_TRACE, cycleColor, resetChartView, chartMax,
     mainEl, navCollapsed, bottomCollapsed, mainStyle, onNavSplitDown,

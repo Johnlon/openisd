@@ -72,6 +72,18 @@ function withEditedLayer(parsed: unknown): unknown {
     return isRecord(parsed) && isRecord(parsed.saved) && !('edited' in parsed) ? {...parsed, edited: null} : parsed;
 }
 
+/** Cursor text was briefly written by an unreleased build. Cursor position is transient, so
+ * discard that legacy draft on load; it is never a project field and is never written back. */
+function withoutLegacyCursorDraft(parsed: unknown): unknown {
+    if (!isRecord(parsed)) return parsed;
+    const strip = (state: unknown): unknown => {
+        if (!isRecord(state) || !('cursorDraft' in state)) return state;
+        const {cursorDraft: _discarded, ...project} = state;
+        return project;
+    };
+    return {...parsed, saved: strip(parsed.saved), edited: strip(parsed.edited)};
+}
+
 /** A stored or `.owpr` project text as `storedTextOf` writes it; null when the text is not a
  *  project session, which the repo that owns it reports and this leaves untouched. */
 export function compactedStoredText(text: string): string | null {
@@ -98,7 +110,7 @@ export function parseOwprSession(text: string, newId: () => string): { session: 
     } catch {
         return {errors: ['not valid JSON']};
     }
-    const upgraded = upgradeToCurrent(withEditedLayer(withProjectId(parsed, newId)));
+    const upgraded = upgradeToCurrent(withoutLegacyCursorDraft(withEditedLayer(withProjectId(parsed, newId))));
     if ('refusal' in upgraded) return {errors: [upgraded.refusal]};
     const result = openISDProjectSessionJsonSchema.safeParse(withMovedChamberQicl(upgraded.value));
     if (!result.success) {
@@ -122,7 +134,7 @@ export function parseOwprSessionRepairing(text: string, newId: () => string): Re
     } catch {
         return ['not valid JSON'];
     }
-    const upgraded = upgradeToCurrent(withEditedLayer(withProjectId(parsed, newId)));
+    const upgraded = upgradeToCurrent(withoutLegacyCursorDraft(withEditedLayer(withProjectId(parsed, newId))));
     if ('refusal' in upgraded) return [upgraded.refusal];
     const repaired = parseRepairing(openISDProjectSessionJsonSchema, withMovedChamberQicl(upgraded.value), sessionFieldDefault);
     if (Array.isArray(repaired)) return repaired;

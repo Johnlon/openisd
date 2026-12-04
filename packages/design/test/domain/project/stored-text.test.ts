@@ -83,6 +83,16 @@ describe('OpenISDProject.toStoredText', () => {
     expect(back.isModified()).toBe(true);
     expect(back.name.value).toBe('renamed');
   });
+
+  it('loads an invalid legacy cursor draft as blank and does not save it', () => {
+    const raw = JSON.parse(project().toOwprText()) as {saved: Record<string, unknown>; edited: Record<string, unknown> | null};
+    raw.saved.cursorDraft = 'bananas';
+    if (raw.edited) raw.edited.cursorDraft = 'bananas';
+    const back = loaded(JSON.stringify(raw));
+    expect(back.cursorF.value).toBeNull();
+    expect(back.pinnedF.value).toBeNull();
+    expect(JSON.stringify(JSON.parse(back.toOwprText()))).not.toContain('cursorDraft');
+  });
 });
 
 describe('compactedStoredText', () => {

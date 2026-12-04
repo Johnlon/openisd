@@ -387,6 +387,51 @@ describe('OriginalShell-hooks', () => {
     expect(() => app.runWithContext(() => useOriginalShell())).not.toThrow();
   });
 
+  describe('cursor frequency input', () => {
+    function shellOn(project: OpenISDProject) {
+      const app = createApp({render: () => null});
+      const logic = testAppLogic();
+      logic.appState.addProject(project);
+      app.provide(APP_LOGIC, logic);
+      app.provide(FOCUSED_PROJECT, computed(() => project));
+      app.provide(SplashModalKey, {
+        open: computed(() => false), driverCount: ref(null), passiveRadiatorCount: ref(null), versions: ref(null), bannerVersion: computed(() => ''), aboutLabel: computed(() => 'About OpenISD'),
+        dismiss: () => undefined, show: () => undefined,
+      });
+      provideCloudSync(app, null, createCloudUiStore(createMemoryStorage()));
+      return app.runWithContext(() => useOriginalShell());
+    }
+
+    it('parses decimal comma as a decimal point', () => {
+      const {project} = createCompleteProject();
+      const shell = shellOn(project);
+      shell.onHzInputFocus();
+      shell.onHzInput('50,5');
+      shell.onHzInputBlur();
+      expect(project.pinnedF.value).toBe(50.5);
+    });
+
+    it('removes letters from typed text before committing', () => {
+      const {project} = createCompleteProject();
+      const shell = shellOn(project);
+      shell.onHzInputFocus();
+      shell.onHzInput('50,5x');
+      expect(shell.hzInputText.value).toBe('50,5');
+      shell.onHzInputBlur();
+      expect(project.pinnedF.value).toBe(50.5);
+    });
+
+    it('does not lock the cursor when focus leaves an unchanged value', () => {
+      const {project} = createCompleteProject();
+      project.cursorF.set(50);
+      project.cursorLocked.set(false);
+      const shell = shellOn(project);
+      shell.onHzInputFocus();
+      shell.onHzInputBlur();
+      expect(project.cursorLocked.value).toBe(false);
+    });
+  });
+
   describe('frequency nudge buttons (startNudge)', () => {
     function shellOn(project: OpenISDProject) {
       const app = createApp({render: () => null});

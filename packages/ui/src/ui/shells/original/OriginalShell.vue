@@ -60,7 +60,7 @@ const {
   binRows, binTotal, binOpen, binLabel, moveToBin, restoreFromBin, deleteForever, emptyBin,
   saveProject, saveAllProjects, anyUnsaved, resetProjectToGround, confirmDiscard, about, aboutLabel, bannerVersion, optionsOpen,
   chartLabel, chartItems, selectChart, toggleChart,
-  hzInputText, inputValue, onHzInputFocus, onHzInputBlur, onHzKeydown, onHzWheel,
+  hzInputText, inputValue, onHzInput, onHzInputFocus, onHzInputBlur, onHzKeydown, onHzWheel,
   startNudge, stopNudge, cursorVal, cursorHzText, unitTokens, chartMeta, inputChecked, selectedOption,
   WINISD_TRACE, cycleColor, resetChartView, chartMax,
   mainEl, navCollapsed, bottomCollapsed, mainStyle, onNavSplitDown,
@@ -192,7 +192,7 @@ const radiatorChartInputs = ChartInputs.RADIATOR;
           <input class="ro-hz-input"
                  type="text"
                  :value="hzInputText"
-                 @input="hzInputText = inputValue($event)"
+                 @input="onHzInput($event)"
                  @focus="onHzInputFocus"
                  @blur="onHzInputBlur"
                  @keydown="onHzKeydown"
