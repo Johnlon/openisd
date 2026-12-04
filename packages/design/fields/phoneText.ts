@@ -501,7 +501,7 @@ export class PhoneEditorText {
   static readonly FX_MARK = 'ƒ';
   /** The More menu's two hint lines. */
   static readonly HINT_UNIT = 'Tap a unit to change it.';
-  static readonly HINT_SPIN = 'Arrow keys spin a value.';
+  static readonly HINT_SPIN = 'Tap + or − to change a value.';
 
   /** What a tap on the bar says while the inspector is open (the list would sit on the card). */
   static readonly CLOSE_PROVENANCE_FIRST = 'Close provenance to open this list';

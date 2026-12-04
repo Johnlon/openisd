@@ -106,6 +106,11 @@ describe('phone text', () => {
     expect(PhoneEditorText.disagreeHeading(1)).toBe('1 value disagrees');
   });
 
+  it('the phone editor hint describes a touch action instead of arrow keys', () => {
+    expect(PhoneEditorText.HINT_SPIN).toMatch(/tap|touch/i);
+    expect(PhoneEditorText.HINT_SPIN).not.toMatch(/arrow keys/i);
+  });
+
   it('an inspector badge shows the label, the value to the field\'s precision and its unit', () => {
     expect(PhoneEditorText.valueBadge('Qes', 0.42)).toBe('Qes = 0.42');
     expect(PhoneEditorText.valueBadge('Fs_hz', 45)).toBe('Fs = 45.00 Hz');
