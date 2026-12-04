@@ -61,7 +61,7 @@ const {
   saveProject, saveAllProjects, anyUnsaved, resetProjectToGround, confirmDiscard, about, aboutLabel, bannerVersion, optionsOpen,
   chartLabel, chartItems, selectChart, toggleChart,
   hzInputText, inputValue, onHzInputFocus, onHzInputBlur, onHzKeydown, onHzWheel,
-  startNudge, stopNudge, cursorVal, cursorHzText, hzInputInvalid, chartCursorNote, unitTokens, chartMeta, inputChecked, selectedOption,
+  startNudge, stopNudge, cursorVal, cursorHzText, unitTokens, chartMeta, inputChecked, selectedOption,
   WINISD_TRACE, cycleColor, resetChartView, chartMax,
   mainEl, navCollapsed, bottomCollapsed, mainStyle, onNavSplitDown,
   setTraceVisible, projectDisplayName, project, projectOpen,
@@ -192,15 +192,13 @@ const radiatorChartInputs = ChartInputs.RADIATOR;
           <input class="ro-hz-input"
                  type="text"
                  :value="hzInputText"
-                 :aria-invalid="hzInputInvalid ? 'true' : undefined"
-                 :title="hzInputInvalid ? 'Enter a valid frequency in Hz. The text is kept as typed.' : 'Cursor frequency in Hz (XXXXX.XX). Type or use ArrowUp/ArrowDown/wheel/◄► to spin logarithmically.'"
                  @input="hzInputText = inputValue($event)"
                  @focus="onHzInputFocus"
                  @blur="onHzInputBlur"
                  @keydown="onHzKeydown"
                  @wheel.prevent="onHzWheel"
                  placeholder="—"
-                 />
+                 title="Cursor frequency in Hz (XXXXX.XX). Type or use ArrowUp/ArrowDown/wheel/◄► to spin logarithmically." />
           <button class="nudge-btn"
                   @pointerdown="startNudge(1)"
                   @pointerup="stopNudge"
@@ -315,7 +313,6 @@ const radiatorChartInputs = ChartInputs.RADIATOR;
       <!-- top-right quadrant: graph -->
       <div class="graph-area">
         <div class="graph-wrap">
-          <p v-if="chartCursorNote" class="chart-cursor-note" role="status">{{ chartCursorNote }}</p>
           <div v-if="projectOpen && !pending" ref="chartStackEl" class="chart-stack" :style="chartStackStyle">
             <div v-for="id in openCharts" :key="id" class="chart-cell">
               <GraphPanel :chartId="id" :bare="true" :primaryColor="WINISD_TRACE" :overlays="overlays" />

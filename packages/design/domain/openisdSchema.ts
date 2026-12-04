@@ -930,8 +930,6 @@ export type OpenISDAdvancedJson = z.infer<typeof openISDAdvancedJsonSchema>;
 const openISDChartsJsonSchema = z.strictObject({
     N: z.number().optional(),
     graphs: z.array(z.string()).optional(),
-    /** Verbatim text refused by the cursor-frequency box, retained across save and reopen. */
-    cursorDraft: z.string().optional(),
     /** The project's trace/legend colour, a CSS colour; absent until the project is first opened. */
     traceColor: z.string().optional(),
 });
