@@ -241,6 +241,7 @@ const wiringDqReason = computed(() => {
   void trigger.value;
   return dqReason(dqOfCell(draftDriver.value.specs.VCCon));
 });
+const wiringDqOpen = ref(false);
 function setWiring(e: Event) {
   if (selectValue(e) === '') draft.clearWiring();
   else {
@@ -868,7 +869,10 @@ const {helpSection, showHelp, closeHelp} = useDriverEditorHelp();
                 <UIField class="de-fld" :chart-inputs="driverChartInputs" :class="[skin?.field, inspectClass('numVC')]" data-field-key="numVC" input-id="de-in-numVC" :style="getFieldStyle('numVC')" :field="NumberField.NUMVC" :cell="fieldOf('numVC')" />
                 <UIPickField class="de-fld de-conn" :class="skin?.field" data-field-key="VCCon" :title="EnumField.VCCON.description" :label="EnumField.VCCON.label" input-id="de-conn-sel">
                   <select id="de-conn-sel" class="de-conn-sel" :class="wiringClass" :value="driverRaw.VCCon ?? ''" @change="setWiring"><option value="">{{ WIRING_NOT_STATED }}</option><option v-for="o in WIRING_OPTIONS" :key="o.value" :value="o.value">{{ o.label }}</option></select>
-                  <template #dq><button v-if="wiringDqReason" type="button" class="ui-field-dq-btn" :title="wiringDqReason" aria-label="Why this value is flagged">&#9888;</button></template>
+                  <template #dq>
+                    <button v-if="wiringDqReason" type="button" class="ui-field-dq-btn" :title="wiringDqReason" aria-label="Why this value is flagged" :aria-expanded="wiringDqOpen" @click.stop="wiringDqOpen = !wiringDqOpen">&#9888;</button>
+                    <span v-if="wiringDqOpen && wiringDqReason" class="de-wiring-dq-note" role="note">{{ wiringDqReason }}</span>
+                  </template>
                 </UIPickField>
                 <UIField class="de-fld" :chart-inputs="driverChartInputs" :class="[skin?.field, inspectClass('power_peak_W')]" data-field-key="power_peak_W" input-id="de-in-power_peak_W" :style="getFieldStyle('power_peak_W')" :field="NumberField.POWER_PEAK_W" :cell="fieldOf('power_peak_W')" />
               </div>
@@ -1437,6 +1441,8 @@ input.value-n, .de-fld.value-n input, .de-modal select.value-n { color: var(--mu
 .de-phone h2 .x { min-width: var(--mob-touch-min); min-height: var(--mob-touch-min); }
 /* The unit toggle and the ⚠ are buttons: as tall as the row's box, so a finger finds them. */
 .de-phone :deep(.ui-field-unit), .de-phone :deep(.ui-field-dq-btn) { min-height: var(--mob-input-h); display: inline-flex; align-items: center; }
+.de-conn { position: relative; }
+.de-wiring-dq-note { position: absolute; top: 100%; left: 0; z-index: 20; margin-top: 2px; width: max-content; max-width: min(320px, 90vw); box-sizing: border-box; white-space: normal; overflow-wrap: anywhere; box-shadow: 0 2px 8px rgb(0 0 0 / 25%); padding: 4px 6px; border: 1px solid var(--acc2); border-radius: 4px; background: var(--panel); color: var(--fg); font-size: 11px; line-height: 1.3; }
 .de-phone .de-toolbar { gap: 6px; padding-left: 10px; padding-right: 10px; }
 .de-phone .de-provenance-chk { flex: 1 1 0; min-width: 0; min-height: var(--mob-input-h); box-sizing: border-box; font-size: 12px; }
 .de-phone .de-provenance-chk input { width: 18px; height: 18px; }
