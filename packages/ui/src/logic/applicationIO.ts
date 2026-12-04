@@ -330,9 +330,9 @@ export function createApplicationIO(deps: {
     if (!bytes) { flash(`Could not export ${fileName}: ${errors[0]?.message ?? 'the project is incomplete'}`); return; }
     download(fileName, bytes, ProjectFileFormat.Wpr.mime);
     recordSave('wpr', requireFocusedProject());
-    // What the export changed to keep WinISD working (e.g. a filter order clamped to 10).
-    const filterWarnings = errors.filter(e => e.field === 'Filters');
-    flash(`Project exported as ${fileName}` + (filterWarnings.length ? `: ${filterWarnings.map(e => e.message).join('; ')}` : ''));
+    // Report existing filter adjustments and series wiring, which WinISD cannot represent.
+    const exportWarnings = errors.filter(e => e.field === 'Filters' || e.field === 'Box driver wiring');
+    flash(`Project exported as ${fileName}` + (exportWarnings.length ? `: ${exportWarnings.map(e => e.message).join('; ')}` : ''));
   }
 
   /** Load a driver/design from a picked File. */

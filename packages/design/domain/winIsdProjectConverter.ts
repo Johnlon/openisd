@@ -368,6 +368,12 @@ export class WinIsdProjectConverter {
     const wdrDriver = openIsdDriverToWinIsdDriver(project.coilWiring.driverAtMine(), driverErrors);
     errors.push(...driverErrors);
 
+    // WinISD's [Box] has a driver count and an isobaric flag, but no array wiring field. Its
+    // default connection is parallel, so a series array cannot be represented faithfully.
+    if (project.nDrivers.value > 1 && project.driverWiring.value === 'series') {
+      errors.push({level: 'warn', field: 'Box driver wiring', message: 'Series driver wiring is not represented in WinISD .wpr files; WinISD will use its default parallel wiring'});
+    }
+
     const box = project.box;
     const boxType = box.boxType.value;
     const boxValues = boxSectionValues(box, boxType, errors);

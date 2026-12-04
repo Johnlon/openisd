@@ -415,8 +415,9 @@ describe('every import and export says what it did', () => {
     const logging: Logging = { message: ref(''), flash: vi.fn() };
     const engine = createEngine();
     const repo = projectRepoOn(engine, fileStorage, createMemoryStorage(), 'http://localhost');
-    const io = createApplicationIO({ engine,  logging, fileStorage, fileOpen: createFileOpen(), projectRepo: repo, files: new DesignFiles(engine, repo, exportedFilesOn()), backup, storageUsage: storageUsageOn(createMemoryStorage()), confirmPort: fakeConfirmPort, appState, presentation: presentationState });
-    return { io, flash: logging.flash };
+    const files = new DesignFiles(engine, repo, exportedFilesOn());
+    const io = createApplicationIO({ engine,  logging, fileStorage, fileOpen: createFileOpen(), projectRepo: repo, files, backup, storageUsage: storageUsageOn(createMemoryStorage()), confirmPort: fakeConfirmPort, appState, presentation: presentationState });
+    return { io, flash: logging.flash, files };
   }
 
   function fakeFileStorage(result: { name: string | null; cancelled: boolean; written: boolean }): FileStorage {
@@ -481,6 +482,26 @@ describe('every import and export says what it did', () => {
 
       io.exportBackup();
       expect(flash).toHaveBeenLastCalledWith(expect.stringMatching(/^Backup downloaded as openisd-backup-\d{4}-\d{2}-\d{2}\.json$/));
+    } finally { restoreGlobals(); }
+  });
+
+  it('warns that a .wpr export cannot preserve series driver wiring', async () => {
+    stubDom([]);
+    try {
+      const {io, flash, files} = ioWith(createFileStorage());
+      await importGolden(io);
+      vi.spyOn(files, 'projectToWprBytes').mockReturnValue({
+        value: new Uint8Array(),
+        errors: [
+          {level: 'warn', field: 'Box driver wiring', message: 'Series driver wiring is not represented in WinISD .wpr files; WinISD will use its default parallel wiring'},
+          {level: 'warn', field: 'SignalSource P', message: 'P not written: the driver has no usable Re'},
+        ],
+      });
+
+      io.exportWpr();
+      expect(flash).toHaveBeenLastCalledWith(
+        'Project exported as Tang_Band_W5-1138SMF.wpr: Series driver wiring is not represented in WinISD .wpr files; WinISD will use its default parallel wiring',
+      );
     } finally { restoreGlobals(); }
   });
 
