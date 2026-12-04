@@ -9,7 +9,7 @@ import {
   type GraphPanelAPI,
   type GraphPanelProps,
 } from '../../src/hooks/GraphPanel-hooks.js';
-import {DPAL, TAB_META} from '@openisd/design/chart';
+import {DPAL, TAB_META, rangeStatsOf, snapFrequency} from '@openisd/design/chart';
 import {runHook} from './runHook.js';
 import {testAppLogic} from './testAppLogic.js';
 import {APP_LOGIC, type AppLogic} from '../../src/logic/app.js';
@@ -109,6 +109,29 @@ describe('GraphPanel-hooks', () => {
       expect(api.currentDesign.value.box).toBe('sealed');
       project.box.boxType.set('vented');
       expect(api.currentDesign.value.box).toBe('vented');
+    });
+
+    it('band statistics and snap selection use the focused trace when an overlay sorts before it', async () => {
+      const focused = createTestProject();
+      focused.driver.specs.Sd_m2.set(0.0094);
+      focused.driver.specs.Re_ohm.set(3.4);
+      focused.driver.specs.Le_H.set(0.34e-3);
+      focused.driver.specs.Xmax_m.set(0.00925);
+      focused.driver.specs.Pe_W.set(80);
+      focused.name.set('focused');
+      const before = appState.curvesData.value;
+      appState.addProject(focused);
+      await vi.waitFor(() => expect(appState.curvesData.value).not.toBe(before), {timeout: 30_000});
+      const source = appState.curvesData.value!;
+      const overlayCurves = {...source, spl: source.spl.map(value => value + 20)};
+      const base = runHook(computed(() => focused), () => useGraphPanel({chartId: 'SPL'}, logic.engine), logic);
+      const overlay = {...base.currentDesign.value, curves: overlayCurves, sortIndex: -1};
+      const graph = runHook(computed(() => focused), () => useGraphPanel({chartId: 'SPL', overlays: [overlay]}, logic.engine), logic);
+      const plotted = graph.plotData.value!;
+      const expected = plotted.series.find(s => s.current && !s.dash && !s.phantom)!;
+      expect(plotted.series[0]!.current).not.toBe(true);
+      expect(graph.rangeStats(100, 1000)).toEqual(rangeStatsOf(expected, 100, 1000));
+      expect(graph.snapFrequency(100, 'left', 'max')).toBe(snapFrequency(expected.xs, expected.ys, 100, 'left', 'max'));
     });
 
     it('the All button exports every chart through the one IO function', () => {

@@ -162,12 +162,16 @@ export function useGraphPanel(props: GraphPanelProps, chartEngine: ChartEngineAr
   }
 
   function rangeStats(fLo: number, fHi: number): RangeStats | null {
-    const s = plotData.value?.series.find(x => !x.dash && !x.phantom);
+    const series = plotData.value?.series ?? [];
+    const s = series.find(x => x.current && !x.dash && !x.phantom)
+      ?? series.find(x => !x.dash && !x.phantom);
     return s ? rangeStatsOf(s, fLo, fHi) : null;
   }
 
   function snapFrequencyOnTrace(f: number | null, direction: SnapDirection, extremum: SnapExtremum): number | null {
-    const s = plotData.value?.series.find(x => !x.dash);
+    const series = plotData.value?.series ?? [];
+    const s = series.find(x => x.current && !x.dash && !x.phantom)
+      ?? series.find(x => !x.dash && !x.phantom);
     return s ? snapFrequency(s.xs, s.ys, f, direction, extremum) : null;
   }
 
