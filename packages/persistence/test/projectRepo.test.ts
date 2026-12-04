@@ -147,6 +147,19 @@ describe('projectRepo', () => {
       expect(onRepaired).not.toHaveBeenCalled();
       expect(backupOn(storage).readPreRepairCopy('state')).toBeNull();
     });
+
+    it('reports a repair when opening a project file without a stored source', () => {
+      const onRepaired = vi.fn<(report: ProjectRepairReport) => void>();
+      const text = exportedFilesOn().stamp(projectWithABadField('from file'));
+      const opened = projectRepoOn(engine, noFiles, createMemoryStorage(), 'http://localhost', onRepaired).readProjectText(text);
+
+      expect(Array.isArray(opened)).toBe(false);
+      expect(onRepaired).toHaveBeenCalledWith({
+        projectName: 'from file',
+        repaired: [['saved', 'box', 'portVelocityLimit_m_per_s']],
+        backupKey: null,
+      });
+    });
   });
 
   // bugs/archive/BUG_20261001_boot-rewrites-open-sessions-and-other-tabs-rebuild.md

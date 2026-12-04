@@ -326,7 +326,7 @@ export function createProjectRepo(
   /** Upgrade and parse `text`, resetting any field the schema refuses. When a field was reset,
    *  the stored record it came from is backed up (before anything can write over it) and the
    *  repair is reported. `source` is null for a file or a link, which still hold the original. */
-  function readRepairing(text: string, source: StoredSource | null): OpenISDProject | string[] {
+  function readRepairing(text: string, source: StoredSource | null, reportWithoutStoredSource = false): OpenISDProject | string[] {
     let parsed: unknown;
     try { parsed = JSON.parse(text); } catch { return ['not valid JSON']; }
     // The same upgrade every door applies, so a design saved by an older build opens anywhere.
@@ -334,13 +334,13 @@ export function createProjectRepo(
     if (Array.isArray(current)) return current;
     const result = OpenISDProject.fromOwprTextRepairing(current, engine);
     if (Array.isArray(result)) return result;
-    if (result.repaired.length > 0 && source !== null) {
-      const original = storage.get(source.key);
-      if (original !== null) backup.guard('repair', () => backup.keepPreRepairCopy(source.copy, original));
+    if (result.repaired.length > 0 && (source !== null || reportWithoutStoredSource)) {
+      const original = source === null ? null : storage.get(source.key);
+      if (source !== null && original !== null) backup.guard('repair', () => backup.keepPreRepairCopy(source.copy, original));
       onRepaired({
         projectName: result.project.name.value,
         repaired: result.repaired,
-        backupKey: original === null ? null : source.backupKey,
+        backupKey: source === null || original === null ? null : source.backupKey,
       });
     }
     return result.project;
@@ -352,7 +352,7 @@ export function createProjectRepo(
     if (opened.kind === 'newer') {
       return [`this file was saved by a newer OpenISD (its layout ${opened.layout}; this OpenISD reads up to layout ${opened.reads}). The file is unchanged: reload this page to get the latest OpenISD, then open it again`];
     }
-    const result = readRepairing(opened.text, null);
+    const result = readRepairing(opened.text, null, true);
     if (!Array.isArray(result)) claimId(result);
     return result;
   }
