@@ -94,6 +94,13 @@ export function useNumInput(props: Readonly<NumInputProps>, emit: NumInputEmit, 
     return formatFixed(v, minDp);
   }
 
+  /** Phone exponent notation is a compact readout, not editable text. Use the field's
+   *  full decimal format while focused so digit edits and caret stepping stay meaningful. */
+  function fmtForEdit(v: number | null | undefined): string {
+    if (v == null || !isFinite(v)) return '';
+    return props.field ? props.field.format(v, props.halfWidth, activeToken.value) : fmt(v);
+  }
+
   const focused = ref(false);
   let pointerEntering = false;
   // A Tab or Shift+Tab pressed on the unit or a spinner button: the focus it moves back into the
@@ -164,7 +171,7 @@ export function useNumInput(props: Readonly<NumInputProps>, emit: NumInputEmit, 
     emptied.value = false;
     entryValue.value = props.modelValue;
     // Switch to unformatted string so toPrecision doesn't fight the user's keystrokes
-    showStored(props.modelValue);
+    display.value = fmtForEdit(props.modelValue);
   }
 
   /** Desktop: horizontal text selection, vertical spinning. Touch: horizontal spinning, vertical scrolling. */
@@ -606,6 +613,14 @@ export function useNumInput(props: Readonly<NumInputProps>, emit: NumInputEmit, 
   function stepFrom(at: StepAt, dir: SpinDirection): void {
     nativeTextSelection = false;
     const el = inputEl.value;
+    // Compact phone readouts use exponent notation, whose characters are not decimal
+    // places. Expand them before applying the field's digit-step rule.
+    if (/[eE]/.test(display.value)) {
+      display.value = fmtForEdit(liveValue.value ?? props.modelValue);
+      if (el !== null) el.value = display.value;
+      lastStep = null;
+      at = {kind: 'none'};
+    }
     const bounds = {min: dispMin.value, max: dispMax.value};
     const rule = props.field === undefined ? undefined : props.field.spinRule(activeToken.value, props.spin);
     const spun = spinStep(display.value, at, lastStep, dir, bounds, rule);
