@@ -90,6 +90,27 @@ describe('OriginalShell-hooks', () => {
     return {shell: app.runWithContext(() => useOriginalShell()), events};
   }
 
+  it('a cancelled touch drag stops resizing the navigation panel', () => {
+    const {shell} = recordedShell('box');
+    vi.stubGlobal('HTMLElement', class extends EventTarget {});
+    vi.stubGlobal('PointerEvent', class extends Event {});
+    const handle = new HTMLElement();
+    Object.defineProperty(handle, 'setPointerCapture', {value: vi.fn()});
+    shell.mainEl.value = new HTMLElement();
+    Object.defineProperty(shell.mainEl.value, 'getBoundingClientRect', {value: () => ({left: 0})});
+    const down = new PointerEvent('pointerdown');
+    Object.defineProperties(down, {
+      currentTarget: {value: handle}, pointerId: {value: 7}, preventDefault: {value: vi.fn()},
+    });
+    shell.onNavSplitDown(down);
+    handle.dispatchEvent(new Event('pointercancel'));
+    const move = new Event('pointermove');
+    Object.defineProperty(move, 'clientX', {value: 420});
+    handle.dispatchEvent(move);
+    expect(shell.mainStyle.value.gridTemplateColumns).toBe('200px 7px 1fr');
+    vi.unstubAllGlobals();
+  });
+
   // The tab remembered from last time
   // is not a use of the tab: only a tab the user opens counts.
   it('counts Filters when the user opens it, not when the app starts on it', async () => {

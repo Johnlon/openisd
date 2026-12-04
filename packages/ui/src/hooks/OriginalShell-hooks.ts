@@ -624,9 +624,16 @@ export function useOriginalShell(options?: { sealedReadouts?: typeof createSeale
     const rect = mainEl.value!.getBoundingClientRect();
     el.setPointerCapture(e.pointerId);
     const move = (ev: PointerEvent) => apply(rect, ev);
-    const up = () => { el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); };
+    const up = () => {
+      el.removeEventListener('pointermove', move);
+      el.removeEventListener('pointerup', up);
+      el.removeEventListener('pointercancel', up);
+      el.removeEventListener('lostpointercapture', up);
+    };
     el.addEventListener('pointermove', move);
     el.addEventListener('pointerup', up);
+    el.addEventListener('pointercancel', up);
+    el.addEventListener('lostpointercapture', up);
     e.preventDefault();
   }
   function onNavSplitDown(e: PointerEvent): void {
