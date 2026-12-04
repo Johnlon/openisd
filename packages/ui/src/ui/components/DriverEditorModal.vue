@@ -953,7 +953,7 @@ const {helpSection, showHelp, closeHelp} = useDriverEditorHelp();
       <div class="de-strips">
         <div v-if="identityStripReasons.length" class="de-incomplete"
              :title="reasonTitle(identityStripReasons)">
-          <span class="de-incomplete-hd">⚠ Saves fine, but can’t be filed under a name because:</span>
+          <span class="de-incomplete-hd">⚠ Cannot be filed under a name because Brand or Model is missing:</span>
           <ul class="de-incomplete-list">
             <li v-for="r in identityStripReasons" :key="r.subject + r.text"><strong class="de-incomplete-subject">{{ r.subject }}</strong> {{ r.text }}</li>
           </ul>

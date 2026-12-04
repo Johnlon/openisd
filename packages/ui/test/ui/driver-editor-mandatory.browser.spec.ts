@@ -210,6 +210,8 @@ test('a missing Brand raises the IDENTITY strip only, and blanks no chart', asyn
   const identity = page.locator('.de-incomplete', { hasText: 'filed under a name' });
   await expect(identity).toBeVisible();
   await expect(identity).toContainText('Brand is not set');
+  await expect(identity).not.toContainText('Saves fine');
+  await expect(identity).toContainText('Cannot be filed under a name');
 
   // The clean fixture driver has its T/S values, so nothing blanks a chart. If this strip
   // appears here, the two lists have been merged and a naming problem is being reported as a
