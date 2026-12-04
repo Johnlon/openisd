@@ -43,6 +43,19 @@ describe('project problems', () => {
     expect(project.problems().some(problem => problem.destinations.some(d => d.area === 'box' && d.field === 'losses.whole.Ql'))).toBe(true);
     expect(project.problems().some(problem => problem.destinations.some(d => d.area === 'box' && d.field === 'volume'))).toBe(false);
   });
+  it('keeps the numeric range sentence when a shared air note names the same field', () => {
+    const project = ProjectBuilder.empty(createEngine());
+    project.envTempK.set(410);
+    project.envRoo_kg_per_m3.set(2);
+
+    expect(project.envTempK.value).toBe(410);
+
+    const problems = project.problems().filter(problem => problem.destinations.some(d => d.area === 'advanced' && d.field === 'temperature'));
+    expect(problems.some(problem => problem.kind === 'inconsistent-inputs')).toBe(true);
+    expect(problems.some(problem => problem.kind === 'numeric-entry'
+      && problem.text === 'Temperature is 410 K. The usual range is 174.00 to 373.00 K.')).toBe(true);
+  });
+
   it('reports an unusual air setting on the Advanced page', () => {
     const project = ProjectBuilder.empty(createEngine());
     project.envTempK.set(410);
