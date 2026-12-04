@@ -19,6 +19,7 @@ const VENT_COUNT_OPTIONS = NumberField.VENT_COUNT.countOptions();
     <label class="vpf-label">Number of Vents</label>
     <select class="vpf-select" :value="port.count"
             @change="e => { const n = selectedOption(e, VENT_COUNT_OPTIONS); if (n !== null) port.setCount(n); }">
+      <option v-if="!VENT_COUNT_OPTIONS.some(o => o.value === port.count)" :value="port.count">{{ port.count }}</option>
       <option v-for="o in VENT_COUNT_OPTIONS" :key="o.value" :value="o.value">{{ o.label }}</option>
     </select>
   </div>

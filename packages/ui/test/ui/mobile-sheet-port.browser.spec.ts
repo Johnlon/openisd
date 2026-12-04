@@ -1,4 +1,5 @@
 import {pasteNumber} from '../fixtures/numField.js';
+import {readFileSync, writeFileSync} from 'node:fs';
 import {expect, focusedIsModified, openAMobileProject, test} from '../fixtures.js';
 import {forceMobileSkin} from '../fixtures/mobileSkin.js';
 import type {Page, TestInfo} from '@playwright/test';
@@ -78,6 +79,31 @@ test('vented What-if: a tap opens port fields, an edit moves the area, Close ret
 
   await expect(port).toHaveCount(0);
   await expect.poll(async () => Number(await area.inputValue())).toBeGreaterThan(before);
+});
+
+async function expectOpenedWhatIfPortCount(page: Page, testInfo: TestInfo, stated: number): Promise<void> {
+  const fixture = new URL('../fixtures/loadedWpr/p4_vented_tuning0_len0.2.wpr', import.meta.url);
+  const original = readFileSync(fixture, 'utf8');
+  const file = testInfo.outputPath(`what-if-vent-count-${stated}.wpr`);
+  writeFileSync(file, original.replace('[VentRear]\nNum=1', `[VentRear]\nNum=${stated}`));
+  await forceMobileSkin(page);
+  await page.goto('/');
+  await openAMobileProject(page, file);
+  await page.locator('.mob-tab', {hasText: 'Graph'}).click();
+  await page.getByRole('button', {name: 'Open What-if'}).click();
+  const area = cell(page, 'Port area').locator('input');
+  await area.tap();
+  const port = page.getByRole('dialog', {name: 'Port'});
+  await expect(port).toBeVisible();
+  await expect(port.locator('.vpf-select').first()).toHaveValue(String(stated));
+}
+
+test('What-if port editor shows 0 vents stated by an opened project', async ({page}, testInfo) => {
+  await expectOpenedWhatIfPortCount(page, testInfo, 0);
+});
+
+test('What-if port editor shows 5 vents stated by an opened project', async ({page}, testInfo) => {
+  await expectOpenedWhatIfPortCount(page, testInfo, 5);
 });
 
 async function enterNegativePortLength(page: Page, mode: 'tune' | 'whatIf', testInfo: TestInfo) {
