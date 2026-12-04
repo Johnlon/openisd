@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import {computed, onMounted, onUnmounted, ref, shallowRef, watch, type CSSProperties} from 'vue';
+import {computed, nextTick, onMounted, onUnmounted, ref, shallowRef, watch, type CSSProperties} from 'vue';
 import {useFocusedProject} from '../../logic/focusedProjectContext.js';
 import type {Design, FrequencyAxis, FrequencyDragMode, LevelAxis, LevelDragMode, SnapDirection, SnapExtremum} from '@openisd/design/chart';
 import type {Geo} from '../../types.js';
@@ -227,12 +227,20 @@ function onPointerCancel() {
 
 // ── context menu ──────────────────────────────────────────────
 const ctxMenu = ref<{ visible: boolean; x: number; y: number; f: number | null }>({ visible: false, x: 0, y: 0, f: null });
+const ctxMenuEl = ref<HTMLDivElement | null>(null);
 
 function onContextMenu(e: MouseEvent) {
   e.preventDefault();
   const p = project.value;
   const f = p.cursorF.value ?? p.pinnedF.value;
   ctxMenu.value = { visible: true, x: e.clientX, y: e.clientY, f };
+  void nextTick(() => {
+    const menu = ctxMenuEl.value;
+    if (!menu || !ctxMenu.value.visible) return;
+    const rect = menu.getBoundingClientRect();
+    ctxMenu.value.x = Math.max(0, Math.min(e.clientX, window.innerWidth - rect.width));
+    ctxMenu.value.y = Math.max(0, Math.min(e.clientY, window.innerHeight - rect.height));
+  });
 }
 
 function closeMenu() { ctxMenu.value.visible = false; }
@@ -265,6 +273,10 @@ function onDocClick() {
   if (ctxMenu.value.visible) closeMenu();
 }
 
+function onDocContextMenu(e: MouseEvent) {
+  if (!canvasEl.value?.contains(e.target as Node)) closeMenu();
+}
+
 let ro: ResizeObserver | undefined;
 onMounted(() => {
   // Draw the mounted canvas before it can receive pointer input. The observer's first
@@ -275,6 +287,7 @@ onMounted(() => {
   ro = new ResizeObserver(() => requestAnimationFrame(redraw));
   ro.observe(canvasEl.value!);
   document.addEventListener('click', onDocClick);
+  document.addEventListener('contextmenu', onDocContextMenu);
   document.addEventListener('keydown', onDocKey);
   // Canvas text is rasterized at draw time — a draw made before its font is in used a fallback
   // font. Redraw whenever a font finishes loading: a draw itself can start a font's download.
@@ -284,6 +297,7 @@ onUnmounted(() => {
   ro?.disconnect();
   document.fonts.removeEventListener('loadingdone', redraw);
   document.removeEventListener('click', onDocClick);
+  document.removeEventListener('contextmenu', onDocContextMenu);
   document.removeEventListener('keydown', onDocKey);
 });
 
@@ -386,6 +400,7 @@ watch([viewPlot, effectiveF, localDragRange, blocked, canvasStyles], redraw, { f
 
   <Teleport to="body">
     <div v-if="ctxMenu.visible"
+         ref="ctxMenuEl"
          class="ctx-menu"
          :style="{ left: ctxMenu.x + 'px', top: ctxMenu.y + 'px' }"
          @click.stop>
