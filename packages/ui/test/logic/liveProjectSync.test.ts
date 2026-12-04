@@ -166,6 +166,28 @@ function onDrive(drive: DriveEmulator, side: 'saved' | 'edited'): unknown {
 }
 
 describe('an edit is sent with the project, unsaved', () => {
+  it('does not make a conflict copy when Cloud Sync follows a trace colour change', async () => {
+    const {drive, desk, id} = await bothOpen();
+    const open = desk.open();
+    open.traceColor.set('#123456');
+    const stored = desk.projectRepo.loadStoredProject(id);
+    if (Array.isArray(stored)) throw new Error(stored.join('; '));
+    stored.traceColor.set(open.traceColor.value);
+    // This is the chart-only write performed by the UI after the user changes a trace colour.
+    expect(desk.projectRepo.saveChartView(stored, id).kind).toBe('saved');
+
+    open.portVelocityLimit_m_per_s.set(20);
+    await desk.wait(SYNC_AFTER_EDIT_MS);
+
+    expect(desk.projectRepo.listStoredProjects()).toHaveLength(1);
+    expect(desk.wiring.cloudSync.conflicts()).toEqual([]);
+    expect(drive.bodyOf('project-')).toContain('#123456');
+    const saved = desk.projectRepo.loadStoredProject(id);
+    expect(Array.isArray(saved) ? null : saved.traceColor.value).toBe('#123456');
+    expect(Array.isArray(saved) ? null : saved.portVelocityLimit_m_per_s.value).toBe(20);
+    expect(open.portVelocityLimit_m_per_s.value).toBe(20);
+  });
+
   it('reaches Drive SYNC_AFTER_EDIT_MS after the last edit, the saved checkpoint unchanged and the edit as the unsaved layer', async () => {
     const {drive, desk} = await bothOpen();
     desk.open().portVelocityLimit_m_per_s.set(19);

@@ -360,7 +360,7 @@ export function useOriginalShell(options?: { sealedReadouts?: typeof createSeale
     if (Array.isArray(stored)) {logging.flash('Could not read saved chart settings: ' + stored.join('; ')); return false;}
     copyChartDefinition(project, stored);
     stored.traceColor.set(project.traceColor.value);
-    const result = projectRepo.saveToStorageAs(stored, id);
+    const result = projectRepo.saveChartView(stored, id);
     if (result.kind === 'failed') {logging.flash('Could not save chart settings: ' + result.reason); return false;}
     return true;
   }

@@ -85,6 +85,8 @@ export interface ProjectRepo {
   storeNew(project: OpenISDProject): StorageSaveResult;
   /** Save `project` to browser storage as the stored project `id` (a new id makes a new entry). */
   saveToStorageAs(project: OpenISDProject, id: string): StorageSaveResult;
+  /** Save chart-only state without changing the saved design's timestamp or sync lineage. */
+  saveChartView(project: OpenISDProject, id: string): StorageSaveResult;
   /** Imports projects from an archive, merging by unique name. */
   importArchive(imported: readonly OpenISDProject[]): { added: number };
   /** Restore the committed project from browser storage, or return null when none exists. */
@@ -698,6 +700,16 @@ function migrateEntries<T extends { text: string }>(entries: readonly T[]): { en
 
     saveToStorageAs(project: OpenISDProject, id: string): StorageSaveResult {
       return saveToStorage(asEntry(project, id));
+    },
+
+    saveChartView(project: OpenISDProject, id: string): StorageSaveResult {
+      if (project.uuid() !== id) return {kind: 'failed', reason: 'project id does not match the stored entry'};
+      const result = rewriteEntry(id, project.toStoredText());
+      if (result === 'written') {
+        onSaved();
+        return {kind: 'saved'};
+      }
+      return {kind: 'failed', reason: result === 'notStored' ? 'saved project no longer exists' : 'browser storage refused the write'};
     },
 
     importArchive(imported: readonly OpenISDProject[]): { added: number } {
