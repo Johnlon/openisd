@@ -104,6 +104,35 @@ describe('OriginalShell-hooks', () => {
     expect(events).toContainEqual({kind: 'feature', name: 'filters'});
   });
 
+  it('keeps pre-existing edits unsaved when filling blank project metadata', async () => {
+    const logic = testAppLogic();
+    const {project} = createCompleteProject();
+    project.creator.set('');
+    project.created.set('');
+    project.modified.set('');
+    project.save();
+    project.name.set('Unsaved edit');
+    logic.presentation.ui.username = 'Test user';
+    logic.appState.addProject(project);
+    const app = createApp({render: () => null});
+    app.provide(APP_LOGIC, logic);
+    app.provide(FOCUSED_PROJECT, computed(() => project));
+    app.provide(SplashModalKey, {
+      open: computed(() => false), driverCount: ref(null), passiveRadiatorCount: ref(null), versions: ref(null), bannerVersion: computed(() => ''), aboutLabel: computed(() => 'About OpenISD'),
+      dismiss: () => undefined, show: () => undefined,
+    });
+    provideCloudSync(app, null, createCloudUiStore(createMemoryStorage()));
+
+    app.runWithContext(() => useOriginalShell());
+    await nextTick();
+
+    expect(project.creator.value).toBe('Test user');
+    expect(project.created.value).not.toBe('');
+    expect(project.modified.value).not.toBe('');
+    expect(project.name.value).toBe('Unsaved edit');
+    expect(project.isModified()).toBe(true);
+  });
+
   it('counts the Driver Editor opened and a skin switch', () => {
     const {shell, events} = recordedShell('box');
     shell.startEdit();

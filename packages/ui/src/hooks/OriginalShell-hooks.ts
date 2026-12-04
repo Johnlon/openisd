@@ -285,7 +285,8 @@ export function useOriginalShell(options?: { sealedReadouts?: typeof createSeale
   watch(() => focusedProject(), (p) => {
     if (p && !metaFilled) {
       metaFilled = true;
-      if (fillBlankMeta(p, presentationState.ui.username ?? null, dateStamp(new Date()))) {
+      const hadUnsavedEdits = p.isModified();
+      if (fillBlankMeta(p, presentationState.ui.username ?? null, dateStamp(new Date())) && !hadUnsavedEdits) {
         markProjectSaved();
       }
     }
