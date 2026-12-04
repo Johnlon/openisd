@@ -483,11 +483,11 @@ function limitShown(row: LimitRow, key: 'min' | 'max'): number {
       .opt-body's own border-top still draws under the tab's width unless covered like this. */
 .opt-tab.on { background: var(--panel); color: var(--fg); font-weight: 600;
   border-bottom: none; padding-bottom: 7px; margin-bottom: -1px; position: relative; z-index: 2; }
-.opt-body { min-height: 90px; border-top: 1px solid var(--line); padding: 12px 14px; overflow-y: auto;
-  display: flex; flex-direction: column; gap: 10px; }
-.opt-group { border: 1px solid var(--line); border-radius: 5px; padding: 10px 12px; margin: 0; }
+.opt-body { min-height: 90px; border-top: 1px solid var(--line); padding: 6px 14px; overflow-y: auto;
+  display: flex; flex-direction: column; gap: 4px; }
+.opt-group { border: 1px solid var(--line); border-radius: 5px; padding: 3px 12px; margin: 0; }
 .opt-group legend { padding: 0 6px; font-size: 11px; color: var(--mut); }
-.opt-help { margin: 0 0 8px; font-size: 11px; color: var(--mut); line-height: 1.4; }
+.opt-help { margin: 0 0 3px; font-size: 11px; color: var(--mut); line-height: 1.35; }
 .opt-more-btn { background: none; border: 0; padding: 0; font: inherit; color: var(--acc, #36c); text-decoration: underline; cursor: pointer; }
 .opt-popup { margin: 0 0 8px; padding: 8px 10px; font-size: 11px; line-height: 1.4; border: 1px solid var(--bdr, #888); border-radius: 4px; background: var(--bg, #fff); }
 .opt-popup p { margin: 0 0 6px; }
@@ -499,8 +499,8 @@ function limitShown(row: LimitRow, key: 'min' | 'max'): number {
   .opt-body { padding: 12px 8px; }
   .opt-group { padding: 10px 6px; min-width: 0; }
 }
-.opt-group-actions { display: flex; justify-content: flex-end; margin-top: 8px; }
-.opt-reset-btn { width: max-content; padding: 4px 12px; cursor: pointer; }
+.opt-group-actions { display: flex; justify-content: flex-end; margin-top: 2px; }
+.opt-reset-btn { width: max-content; padding: 2px 12px; cursor: pointer; }
 .opt-reset-btn:disabled { cursor: default; opacity: 0.5; }
 .opt-footer { display: flex; justify-content: flex-end; align-items: center; gap: 8px; padding: 10px 14px; border-top: 1px solid var(--line); }
 .opt-footer-error { margin-right: auto; }
@@ -513,8 +513,10 @@ function limitShown(row: LimitRow, key: 'min' | 'max'): number {
 
 /* One column of field rows: the three editable and two calculated environment values, or the four
    vented limits. A field row is wider than the old two-column pair could hold in this dialog. */
-.opt-env-grid { display: flex; flex-direction: column; gap: 6px; }
+.opt-env-grid { display: flex; flex-direction: column; gap: 0; }
 .opt-fld { font-size: 12px; min-width: 0; }
+.opt-fld :deep(.ui-field) { height: 30px !important; min-height: 30px !important; }
+.opt-fld :deep(.num-stepper-btn) { height: 24px !important; min-height: 24px !important; }
 .opt-checkbox-row { grid-column: 1 / -1; }
 .opt-check-label { display: flex; align-items: center; gap: 6px; color: var(--mut); }
 
