@@ -60,6 +60,12 @@ describe('percent unit group — one unit, the ONE place a fraction becomes a pe
       'nextToken must return the same token — a single-unit group has nowhere to rotate to');
   });
 
+  it('driver efficiency and gravity sag stop at a 100% fraction', () => {
+    for (const f of [NumberField.NO, NumberField.GLOSS]) {
+      assert.equal(f.limits.max, 1, `${f.value} is stored as a fraction, so 1 is 100%`);
+    }
+  });
+
   it('no and Gloss declare the percent group on their display', () => {
     for (const f of [NumberField.NO, NumberField.GLOSS]) {
       assert.equal(f.display.kind, 'switchable', `${f.value} is not a switchable display`);
