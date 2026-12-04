@@ -94,9 +94,13 @@ export function compactedStoredText(text: string): string | null {
         return null;
     }
     if (!isRecord(parsed) || !isRecord(parsed.saved)) return null;
-    const upgraded = upgradeToCurrent(parsed);
+    const upgraded = upgradeToCurrent(withoutLegacyCursorDraft(parsed));
     if ('refusal' in upgraded) return null;
-    const canonical = canonicalOrNull(upgraded.value) ?? withSlimModel(parsed);
+    const canonical = canonicalOrNull(upgraded.value) ?? withSlimModel(
+        typeof parsed.id === 'string' && typeof parsed.label === 'string' && 'edited' in parsed
+            ? upgraded.value
+            : parsed,
+    );
     return stringifyWithOverflow(canonical, {replacer: withoutDerivedMarks});
 }
 

@@ -5,7 +5,7 @@ import type { DqIssue, NamedValue } from '../../engine/index.js';
 import { NumberField } from '../../fields/field.js';
 
 /** The names of `PassiveRadiatorSpecsSection`'s spec-entry fields. */
-type PassiveRadiatorFieldName = keyof PassiveRadiatorSpecsSection;
+type PassiveRadiatorFieldName = Exclude<keyof PassiveRadiatorSpecsSection, 'Xmax_convention' | 'Xlim_convention'>;
 
 /** One field of a radiator's section, entry-backed like a driver's: absent reads not-available,
  *  `E` reads entered, `C` reads calculated. A typed figure moves no other figure: the box keeps
@@ -20,8 +20,12 @@ export function prSpec(
     const slot: SimpleField<SpecEntryJson | undefined> = {
         get value() { return section.value[key]; },
         set: (entry) => {
-            const {[key]: _removed, ...rest} = section.value;
-            section.set(entry === undefined ? rest : {...section.value, [key]: entry});
+            const {[key]: _removed, ...next} = section.value;
+            const conventionKey = key === 'Xmax_m' ? 'Xmax_convention' : key === 'Xlim_m' ? 'Xlim_convention' : null;
+            if (conventionKey !== null && entry?.state === 'E' && next[conventionKey]?.state === 'L') {
+                delete next[conventionKey];
+            }
+            section.set(entry === undefined ? next : {...next, [key]: entry});
         },
     };
     // A bad figure is named by its own box ("Passive radiator Mms is 0..."), never as "This value".

@@ -281,21 +281,26 @@ export class OpenIsdDriverSpec {
             },
             set: (v) => {
                 const spec = withoutStaleInferredWiring(sectionLens.value, key, v);
-                const {[key]: _removed, ...rest} = spec;
                 if (v === undefined) {
+                    const {[key]: _removed, ...rest} = spec;
                     if (spec[key]?.state === 'E') context.whatIfReference?.(null);
                     sectionLens.set(rest);
                     return;
+                }
+                const updated = {...spec, [key]: v};
+                const conventionKey = key === 'Xmax_m' ? 'Xmax_convention' : key === 'Xlim_m' ? 'Xlim_convention' : null;
+                if (conventionKey !== null && v.state === 'E' && spec[conventionKey]?.state === 'L') {
+                    delete updated[conventionKey];
                 }
                 if (v.state === 'E' && context.inWhatIf()) {
                     // A What-if edit moves its dependent figures in the same write, preserving their states (QO535).
                     const figure = this.#driver.whatIfFigures.find(name => name === key);
                     if (figure === undefined) context.whatIfReference?.(null);
                     const moved = figure === undefined ? {} : this.#whatIfEntries(figure, v.value);
-                    sectionLens.set({...spec, ...moved, [key]: v});
+                    sectionLens.set({...updated, ...moved, [key]: v});
                     return;
                 }
-                sectionLens.set({...spec, [key]: v});
+                sectionLens.set(updated);
             },
         });
         /** The `VCCon` slot: a wiring entry, not a numeric one. */

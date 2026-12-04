@@ -87,7 +87,7 @@ describe('schema version step (plan 4.2)', () => {
 
   it('the step from 5 to 6 is the identity on a version 5 file except schemaVersion', () => {
     const file = v5File();
-    const result = upgradeToCurrent(file);
+    const result = upgradeToCurrent(file, 6);
     if ('refusal' in result) throw new Error(result.refusal);
     const {schemaVersion: was, ...before} = file;
     expect(was).toBe(5);

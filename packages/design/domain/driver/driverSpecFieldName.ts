@@ -1,7 +1,7 @@
 import type { DriverSpecsSection } from '../openisdSchema.js';
 
 /** The names of a driver's spec fields — the schema's own keys. */
-export type DriverSpecFieldName = keyof DriverSpecsSection;
+export type DriverSpecFieldName = Exclude<keyof DriverSpecsSection, 'Xmax_convention' | 'Xlim_convention'>;
 
 /** The numeric spec names. `VCCon` is a wiring name, never a number, and has its own dropdown —
  *  excluding it by TYPE is what makes `OpenISDDriver.specField` total, with no null to check
