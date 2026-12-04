@@ -21,6 +21,19 @@ function opened(name: ProjectName, change: (record: OpenISDProjectJson) => OpenI
 }
 
 describe('a port tuning at or below zero with a saved port length', () => {
+  it('reports one invalid-value warning and one chart note for a tuning of 0 Hz', () => {
+    const project = opened('vented', r => ({...r, box: {...r.box, vented: {
+      ...r.box.vented,
+      chamber: {...r.box.vented.chamber, tuning_goal_hz: {state: 'E', value: 0}},
+      vent: {...r.box.vented.vent, length_m: undefined},
+    }}}));
+
+    const tuningNotes = project.sweep(DEFAULT_GRID).issues.filter(issue => /Tuning freq \(Fb\)/.test(issue.text));
+    expect(tuningNotes).toHaveLength(2);
+    expect(tuningNotes.filter(issue => issue.text.startsWith('Tuning freq (Fb) is 0 Hz. The dashed curve is for '))).toHaveLength(1);
+    expect(tuningNotes.filter(issue => issue.text === 'Tuning freq (Fb) is 0 Hz. It must be greater than 0. Change it to a number above 0.')).toHaveLength(1);
+  });
+
   it('a calculated saved length of 0.2 m supplies the tuning, as an entered one does', () => {
     const project = opened('vented', r => ({...r, box: {...r.box, vented: {
       ...r.box.vented,

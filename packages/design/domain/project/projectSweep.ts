@@ -637,7 +637,12 @@ export function sweepPlanOf(source: ProjectSweepSource, P: FrequencyGrid): Sweep
         const issue = source.engine.filters.issue(filter);
         if (issue !== null && filter.enabled) issues.push(checks.approximateCharts('filters', ['filters'], issue.text));
     }
-    for (const note of source.numericNotes()) issues.push(checks.approximateCharts('numeric-entry', ['numeric-entry'], note));
+    const hasUnusablePortTuning = (box === 'vented' || box === 'bandpass4' || box === 'bandpass6' || box === 'abc')
+        && unusableTuningPorts(source.box, box) > 0;
+    for (const note of source.numericNotes()) {
+        if (hasUnusablePortTuning && note.startsWith('Tuning freq ')) continue;
+        issues.push(checks.approximateCharts('numeric-entry', ['numeric-entry'], note));
+    }
     for (const note of source.signalNotes) issues.push(checks.approximateCharts('eg', ['eg'], note));
     workingLosses(checks, maxCurves);
     workingDriverInputs(checks, maxCurves);
