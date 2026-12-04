@@ -5,12 +5,14 @@ import {fillAndBlur, typeInto} from '../fixtures/numField.js';
 import {dialogProblemBar, PROBLEM_RED} from '../fixtures/problemBar.js';
 import {ensureSampleProject, OLD_BASKET_PROJECT_OWPR} from '../fixtures/sampleProject.js';
 
+const basketAboveMaximum = 'Basket Diameter is above its maximum — enter a value between 10.00 and 1000.00 mm.';
+
 async function openDimensions(page: Page): Promise<void> {
   await openDriverEditor(page);
   await page.getByRole('button', {name: 'Dimensions', exact: true}).click();
 }
 
-test('Basket Diameter stores 2380 mm and saves 750 mm with a warning', async ({page}) => {
+test('Basket Diameter saves 2380 mm with an error and 750 mm with a caution', async ({page}) => {
   await page.goto('/');
   await openAProject(page);
   await openDimensions(page);
@@ -25,15 +27,14 @@ test('Basket Diameter stores 2380 mm and saves 750 mm with a warning', async ({p
   await expect(input).toHaveValue('165.00');
   await typeInto(input, '2380');
   await expect(input).toHaveValue('2380');
-  // An impossible value is one sentence in the dialog's bar and a red outline on its box: no note, no triangle.
-  await expect(dialogProblemBar(page).locator('.problem-bar-text')).toHaveText(/Basket diameter 2380\.00 mm is outside the normal range/);
+  await expect(dialogProblemBar(page).locator('.problem-bar-text')).toHaveText(`Basket Diameter is 2380 mm. ${basketAboveMaximum}`);
   await expect(input).toHaveCSS('outline-color', PROBLEM_RED);
   await expect(basket.getByRole('note')).toHaveCount(0);
   await ok.click();
 
   await openDimensions(page);
   expect(Number(await input.inputValue())).toBe(2380);
-  await expect(dialogProblemBar(page).locator('.problem-bar-text')).toHaveText(/Basket diameter 2380\.00 mm is outside the normal range/);
+  await expect(dialogProblemBar(page).locator('.problem-bar-text')).toHaveText(`Basket Diameter is 2380 mm. ${basketAboveMaximum}`);
   await expect(input).toHaveCSS('outline-color', PROBLEM_RED);
   await expect(basket.getByRole('button', {name: 'Why this value is flagged'})).toHaveCount(0);
   await fillAndBlur(input, '750');
@@ -47,10 +48,14 @@ test('Basket Diameter stores 2380 mm and saves 750 mm with a warning', async ({p
 
   await openDimensions(page);
   await expect(input).toHaveValue('750.00');
+  await expect(dialogProblemBar(page)).toHaveCount(0);
   await expect(warning).toBeVisible();
+  await warning.click();
+  await expect(note).toHaveText('Basket diameter 750.00 mm is outside the normal range (10.00 to 610.00 mm).');
+  await expect(note).toHaveAttribute('data-severity', 'caution');
 });
 
-test('an old Dayton project displays its loaded basket with a warning and draws a chart', async ({page}) => {
+test('an old Dayton project displays its loaded basket with an error and draws a chart', async ({page}) => {
   await page.goto('/');
   await openAProject(page, OLD_BASKET_PROJECT_OWPR);
   const toast = page.locator('.flash').filter({hasText: 'Project imported from old-basket-project.owpr'});
@@ -65,7 +70,7 @@ test('an old Dayton project displays its loaded basket with a warning and draws 
   const input = basket.getByRole('textbox');
   await expect(input).toHaveValue('2377.44');
   await input.focus();
-  await expect(dialogProblemBar(page).locator('.problem-bar-text')).toHaveText(/2377\.44 mm is outside the normal range.*610\.00 mm/);
+  await expect(dialogProblemBar(page).locator('.problem-bar-text')).toHaveText(`Basket Diameter is 2377.44 mm. ${basketAboveMaximum}`);
   await expect(input).toHaveCSS('outline-color', PROBLEM_RED);
   await expect(basket.getByRole('button', {name: 'Why this value is flagged'})).toHaveCount(0);
   await expect(input).toHaveValue('2377.44');
