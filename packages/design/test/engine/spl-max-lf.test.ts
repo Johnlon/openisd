@@ -86,6 +86,11 @@ describe('SPLmaxLF', () => {
       assert.equal(solve({ Fs_hz: 40, Re_ohm: 6, Qes: 0.4 }).SPLmaxLF_dB, undefined);
     });
 
+    it('keeps SPLmaxLF available for the smallest positive displacement', () => {
+      const result = solve({Vd_m3: Number.MIN_VALUE});
+      assert.ok(Number.isFinite(result.SPLmaxLF_dB), `SPLmaxLF_dB = ${result.SPLmaxLF_dB}`);
+    });
+
     it('never overwrites an entered value', () => {
       assert.equal(solve({ ...ORACLE_INPUTS, SPLmaxLF_dB: 42 }).SPLmaxLF_dB, 42);
     });
