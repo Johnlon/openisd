@@ -8,7 +8,7 @@ import {useEscToClose} from '../../logic/useEscToClose.js';
 const props = defineProps<{ data: ChartData; phone?: boolean }>();
 const emit = defineEmits<{ close: [] }>();
 const { designIO } = useApp();
-useEscToClose(() => true, () => emit('close')); 
+useEscToClose(() => true, () => emit('close'));
 </script>
 
 <template>
