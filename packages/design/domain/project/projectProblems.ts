@@ -229,6 +229,10 @@ export function projectProblemsOf(project: OpenISDProject, issues: IssueEngine, 
   const type = project.box.boxType.value;
   cell(project.box.volumeOf(type), 'box', 'volume');
   cell(project.box.frontVolumeOf(type), 'box', 'frontVolume');
+  if (type === 'sealed') {
+    cell(project.box.sealed.resonance_hz, 'box', 'resonance');
+    cell(project.box.sealed.q_tc, 'box', 'qtc');
+  }
   cell(project.box.rearTuningOf(type), 'box', 'rearTuning');
   for (const port of project.box.ventPortsOf(type)) {
     cell(port.tuning_goal_hz, 'enclosure', `${port.name}.tuning`);

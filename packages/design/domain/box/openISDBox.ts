@@ -207,7 +207,7 @@ export class OpenISDBox implements Box {
         const sealedVolumeStored = volumeField(sealedLens, () => null, (v) => engine.issues.requiredPositiveIssue('Box volume', v, 'alignment', shownVolume(v)));
         const sealedLosses = new SealedLossesWindow(focus(sealedLens, 'losses'));
         const sealedQtcEntry = entryField(focus(sealedLens, 'Qtc'), 'q_tc', () => groupDq(issues().sealed));
-        const sealedFscEntry = entryField(focus(sealedLens, 'Fsc'), 'resonance_hz');
+        const sealedFscEntry = entryField(focus(sealedLens, 'Fsc'), 'resonance_hz', () => groupDq(issues().sealed));
         // Vb, Fsc and Qtc each fix the other two for a driver, so exactly one of them is entered (E) and the
         // other two are calculated (C). The entered one is stored; Vb is calculated from an entered Qtc or Fsc
         // when none is stated. Entering one drops the others' entries. Clearing the entered Qtc or Fsc makes

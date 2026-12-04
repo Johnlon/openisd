@@ -179,6 +179,7 @@ export function resolveProject(ctx: ProjectResolveContext): ProjectIssues {
             Qts: inputOf(() => feed?.Qts ?? null),
             Vas_m3: inputOf(() => feed?.Vas ?? null),
             Fs_hz: inputOf(() => feed?.Fs ?? null),
+            Fsc_hz: inputOf(() => box.sealed.resonance_hz.value),
             Ql: inputOf(() => lossQl),
             Qa: inputOf(() => lossQa),
             Qtc: box.sealed.q_tc,

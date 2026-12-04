@@ -8,7 +8,7 @@ import type {SealedAlignmentOption} from '../types.js';
 import type {SealedParams} from '../sealedResonance.js';
 import {arrayVas, sealedResonanceLossless, sealedResonanceWinisd} from '../sealedResonance.js';
 import type {SealedAlignmentSolverParams} from '../solverTypes.js';
-import {missingDependencies} from '../consistency.js';
+import {missingDependencies, resultRefused} from '../consistency.js';
 import type {CalculationIssue} from '../consistency.js';
 
 /** The source resistance WinISD's sealed picker folds into Qes, whatever the project's Rg is. */
@@ -155,10 +155,12 @@ export class SealedEngineImpl implements SealedEngine {
   }
 
   solve(params: SealedAlignmentSolverParams): SealedAlignmentIssue[] {
+    const issues: SealedAlignmentIssue[] = [];
     const Qts = params.Qts.value;
     const Vas = params.Vas_m3.value;
     const Qtc = params.Qtc.value;
     const Vb = params.Vb_m3.value;
+    const Fsc = params.Fsc_hz?.value;
 
     const Fs = params.Fs_hz.value;
     if (Qtc != null && !params.Vb_m3.entered) {
@@ -171,6 +173,9 @@ export class SealedEngineImpl implements SealedEngine {
           params.Vb_m3.setCalculated(v);
         } else {
           params.Vb_m3.setNotAvailable();
+          issues.push(resultRefused('Vb_m3', Qtc <= Qts
+            ? `Target Qtc ${Qtc} cannot be reached by a sealed box: Qtc must be greater than driver Qts ${Qts}.`
+            : `Target Qtc ${Qtc} cannot be reached by a sealed box with these driver values and losses.`));
         }
       } else {
         params.Vb_m3.setNotAvailable();
@@ -199,12 +204,25 @@ export class SealedEngineImpl implements SealedEngine {
       params.Qtc.setNotAvailable();
     }
 
+    // The project derives Vb from entered Fsc in its box window. It still comes through this
+    // solve so the same problem channel can explain a target that leaves that volume blank.
+    if (Fsc != null && params.Fsc_hz?.entered && params.Vb_m3.value == null && Qts != null && Vas != null) {
+      issues.push(resultRefused('Vb_m3', Fs != null && Fsc <= Fs
+        ? `Target Fsc ${Fsc} Hz cannot be reached by a sealed box: Fsc must be greater than driver Fs ${Fs} Hz.`
+        : `Target Fsc ${Fsc} Hz cannot be reached by a sealed box with these driver values and losses.`));
+    } else if (Qtc != null && params.Qtc.entered && params.Vb_m3.value == null && Qts != null && Vas != null
+      && !issues.some(issue => issue.target === 'Vb_m3')) {
+      issues.push(resultRefused('Vb_m3', Qtc <= Qts
+        ? `Target Qtc ${Qtc} cannot be reached by a sealed box: Qtc must be greater than driver Qts ${Qts}.`
+        : `Target Qtc ${Qtc} cannot be reached by a sealed box with these driver values and losses.`));
+    }
+
     const solved: SealedAlignmentWorkingSet = {
       Qts: Qts ?? undefined,
       Vas_m3: Vas ?? undefined,
       Qtc: params.Qtc.value ?? undefined,
       Vb_m3: params.Vb_m3.value ?? undefined,
     };
-    return checkSealedAlignment(solved);
+    return [...issues, ...checkSealedAlignment(solved)];
   }
 }

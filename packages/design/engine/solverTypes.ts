@@ -84,6 +84,8 @@ export interface SealedAlignmentSolverParams {
   Qts: SolverInput;
   Vas_m3: SolverInput;
   Fs_hz: SolverInput;
+  /** A sealed-box system resonance target, when entered; used to report an unreachable target. */
+  Fsc_hz?: SolverInput;
   Ql: SolverInput;
   Qa: SolverInput;
   Qtc: SolverField;
