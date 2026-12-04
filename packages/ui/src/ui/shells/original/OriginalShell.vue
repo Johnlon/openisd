@@ -1260,6 +1260,12 @@ button.bar-note { cursor: pointer; text-decoration: underline; }
 .save-rail .revert-btn { background:#e0a800; border-color:#b88a00; color:#3a2600; font-weight:600; }
 .save-rail .revert-btn:hover:not(:disabled) { background:#f0b80c; }
 .save-rail .revert-btn:disabled { background:#e8e8e8; border-color:#ccc; color:#999; font-weight:normal; cursor:default; }
+@media (max-width: 900px) {
+  .content-panel { flex-wrap:wrap; align-content:flex-start; gap:6px 8px; }
+  .save-rail { order:0; flex-direction:row; align-self:auto; width:100%; }
+  .save-rail > .tab-help-btn { margin-left:auto; }
+  .content-tabs { order:1; flex:1 1 100%; }
+}
 /* Every tab stacks in ONE grid cell and only the active one is visible, so the panel is as deep as
    the tallest tab shown and stays that deep while the tab is switched. `.content-panel` min-height is
    the tallest tab of any box type (bandpass6 or ABC, slotted, 267 px, measured by original-bottom-panel-height), so

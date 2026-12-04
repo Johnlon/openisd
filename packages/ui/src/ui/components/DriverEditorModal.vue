@@ -1411,7 +1411,8 @@ input.value-n, .de-fld.value-n input, .de-modal select.value-n { color: var(--mu
 .de-phone .de-tab { flex: 1 1 0; min-width: 0; min-height: var(--mob-touch-min); padding-left: 2px; padding-right: 2px; font-size: 13px; white-space: nowrap; }
 /* The selected tab owns the strip's bottom line: it sits 1 px over it, so the line never shows across the tab (at any pixel density), and the others keep it under them. */
 .de-phone .de-tab.on { position: relative; margin-bottom: -1px; }
-.de-desktop .de-scroll { display: contents; }
+.de-desktop .de-scroll { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; overflow: auto; }
+.de-desktop .de-scroll > .de-body { flex: 0 0 auto !important; }
 .de-desktop .de-toolbar { order: 1; }
 .de-desktop .de-strips { order: 2; }
 .de-desktop .de-problem-bar { order: 3; }

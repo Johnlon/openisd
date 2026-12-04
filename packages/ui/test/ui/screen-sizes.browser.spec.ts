@@ -46,9 +46,7 @@ type ScreenKind = BoxTypeName | 'options' | 'driver-editor';
 /** A fault found by this gate and not yet fixed: its test expects the fault (test.fail) and turns red when the app is fixed; delete the entry then. */
 interface KnownFault {readonly group: 'must-fit' | 'may-scroll'; readonly skin: SizeSkin; readonly size: string; readonly screens: readonly ScreenKind[]; readonly bug: string}
 const KNOWN: readonly KnownFault[] = [
-  {group: 'may-scroll', skin: 'desktop', size: '800x600', screens: ['vented', 'box-passive-radiator'], bug: 'BUG_20261108_desktop-800x600-driver-tab-buttons-overlap-fields'},
-  {group: 'may-scroll', skin: 'desktop', size: '800x600', screens: ['driver-editor'], bug: 'BUG_20261108_desktop-800x600-driver-editor-footer-overlaps-fields'},
-  {group: 'may-scroll', skin: 'desktop', size: 'text zoom 200% (640x360 window)', screens: ['vented', 'box-passive-radiator', 'options', 'driver-editor'], bug: 'BUG_20261108_desktop-640x360-save-revert-cut-off-and-unreachable'},
+  {group: 'may-scroll', skin: 'desktop', size: 'text zoom 200% (640x360 window)', screens: ['vented', 'box-passive-radiator'], bug: 'BUG_20261108_desktop-640x360-save-revert-cut-off-and-unreachable'},
 ];
 
 /** How a user opens the Options dialog in each skin. */

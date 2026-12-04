@@ -113,6 +113,12 @@ canvas { display:block; width:100%; height:100% }
   pointer-events: auto;
 }
 .flash-dismiss::before { content: '×'; }
+@media (hover: hover) and (pointer: fine) {
+  .flash-dismiss { width: 36px; height: 36px; }
+}
+@media (min-width: 700px) and (max-height: 700px) {
+  .flash { top: 20%; }
+}
 fieldset { border:1px solid var(--line); border-radius:6px; margin:0 0 10px; padding:8px 10px }
 legend { color:var(--acc); font-weight:600; font-size:11px; text-transform:uppercase; letter-spacing:.5px; padding:0 4px }
 /* A box type OpenISD has not finished (`IMPLEMENTED_BOX_TYPES`): dim grey, still selectable. */
