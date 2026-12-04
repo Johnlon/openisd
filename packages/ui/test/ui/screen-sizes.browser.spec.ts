@@ -21,6 +21,9 @@ function modeFor(group: 'must-fit' | 'may-scroll', skin: SizeSkin): AuditMode {
 }
 
 async function audit(page: Page, label: string, mode: AuditMode): Promise<string[]> {
+  // Loading a project can show a short-lived status message. Let it clear before checking
+  // persistent controls, since the message intentionally sits above the screen content.
+  await page.locator('.flash').waitFor({state: 'hidden'});
   return (await page.evaluate(auditScreen, mode)).map(fault => `${label}: ${fault}`);
 }
 
@@ -46,7 +49,6 @@ type ScreenKind = BoxTypeName | 'options' | 'driver-editor';
 /** A fault found by this gate and not yet fixed: its test expects the fault (test.fail) and turns red when the app is fixed; delete the entry then. */
 interface KnownFault {readonly group: 'must-fit' | 'may-scroll'; readonly skin: SizeSkin; readonly size: string; readonly screens: readonly ScreenKind[]; readonly bug: string}
 const KNOWN: readonly KnownFault[] = [
-  {group: 'may-scroll', skin: 'desktop', size: 'text zoom 200% (640x360 window)', screens: ['vented', 'box-passive-radiator'], bug: 'BUG_20261108_desktop-640x360-save-revert-cut-off-and-unreachable'},
 ];
 
 /** How a user opens the Options dialog in each skin. */

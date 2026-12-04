@@ -1107,7 +1107,7 @@ button.bar-note { cursor: pointer; text-decoration: underline; }
    0px when a panel is collapsed; the bottom track is always `auto`: the tallest tab, never dragged); these template values are only the no-JS fallback. */
 .main { position:relative; display:grid; grid-template-columns:175px 7px 1fr; grid-template-rows:1fr 7px auto;
   grid-template-areas:"nav vsplit graph" "hsplit hsplit hsplit" "rail rail content";
-  flex:1 1 auto; min-height:0; overflow:hidden; }
+  flex:1 1 auto; min-height:0; overflow-x:hidden; overflow-y:auto; }
 .quad-topleft { grid-area:nav; background:#f7f7f7; display:flex; flex-direction:column; padding:10px; gap:10px; overflow-y:auto; overflow-x:hidden; min-height:0; min-width:0; }
 /* splitters — the drag handles between the panels; each carries a collapse toggle */
 /* The collapse toggle is a small rounded chevron tab protruding from the splitter,
@@ -1260,6 +1260,11 @@ button.bar-note { cursor: pointer; text-decoration: underline; }
 .save-rail .revert-btn { background:#e0a800; border-color:#b88a00; color:#3a2600; font-weight:600; }
 .save-rail .revert-btn:hover:not(:disabled) { background:#f0b80c; }
 .save-rail .revert-btn:disabled { background:#e8e8e8; border-color:#ccc; color:#999; font-weight:normal; cursor:default; }
+@media (max-width: 700px) {
+  .save-rail { flex-direction:row; align-items:center; flex-wrap:wrap; }
+  .save-rail .project-save-btn { margin-top:0; }
+  .save-rail > .tab-help-btn { align-self:center; }
+}
 @media (max-width: 900px) {
   .content-panel { flex-wrap:wrap; align-content:flex-start; gap:6px 8px; }
   .save-rail { order:0; flex-direction:row; align-self:auto; width:100%; }
