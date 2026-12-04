@@ -95,11 +95,13 @@ for (const shell of ['desktop', 'phone'] as const) {
     const size = Number.parseFloat(await rows.first().evaluate(el => getComputedStyle(el).fontSize));
     expect(size).toBeGreaterThanOrEqual(shell === 'phone' ? 16 : 14);
 
-    // The list is in the middle of the chart area.
+    // Centre the list when it fits. A taller list starts at the top so its heading and first row can be reached.
     const areaBox = (await area.boundingBox())!;
     const listBox = (await area.locator('.refused-box').boundingBox())!;
     expect(Math.abs(listBox.x + listBox.width / 2 - (areaBox.x + areaBox.width / 2))).toBeLessThan(areaBox.width * 0.1);
-    expect(Math.abs(listBox.y + listBox.height / 2 - (areaBox.y + areaBox.height / 2))).toBeLessThan(areaBox.height * 0.15);
+    const freeHeight = areaBox.height - listBox.height;
+    const expectedTop = areaBox.y + Math.max(freeHeight / 2, 0);
+    expect(Math.abs(listBox.y - expectedTop)).toBeLessThan(freeHeight < 0 ? 1 : areaBox.height * 0.15);
 
     // Each row goes where the bar goes for that sentence.
     for (const sentence of await rows.allInnerTexts()) await clickRowAndExpectBox(page, shell, sentence);
