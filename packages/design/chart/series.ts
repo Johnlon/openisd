@@ -13,6 +13,7 @@ export interface ChartEngineAreas {
 import {crossingFrequency, wrapSegments} from './sample.js';
 import type {Design, PlotData, PlotParams, Rolloff, Series} from './types.js';
 import {FrequencyAxis, LevelAxis} from './axis.js';
+import {disambiguateNames} from './disambiguateNames.js';
 
 /**
  * `ChartId` (`Engine.chartsFor`, bugs/archive/BUG_20260927_winisd-charts-missing.md) is the
@@ -590,6 +591,8 @@ export function buildPlotData(
   }
   if (!out) return { value: null, errors: chartErrors };
   out.series.push(...references);
+  const names = disambiguateNames(out.series.map(s => s.name));
+  out.series.forEach((series, i) => { series.name = names[i] ?? series.name; });
   const trace: Series | null = currentTrace;
   const rolloffs: Rolloff[] = chartId === 'TFMag' && trace ? TF_ROLLOFFS.map(r => rolloffOf(trace, r.label, r.dropDb)) : [];
   const value: PlotData = {

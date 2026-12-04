@@ -1,5 +1,6 @@
 export type {ChartEngineAreas, RangeStats} from './series.js';
 export {ChartData} from './chartData.js';
+export {disambiguateNames} from './disambiguateNames.js';
 export {AllChartData} from './allChartData.js';
 export {ZipArchive, type ZipEntry} from './zipArchive.js';
 export {CHART_COLOR_ROWS, chartColorDefault, type ChartColorKey, type ChartColorRow} from './chartColorRows.js';

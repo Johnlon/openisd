@@ -16,6 +16,7 @@ import {CHARTS_HIGH_OPTIONS, MOBILE_CHARTS_HIGH} from './chartGrid.js';
 import {offeredChartsHigh, useChartStack} from './chartStack.js';
 import {selectedOption} from '../logic/domEvents.js';
 import type {ChartId} from '@openisd/design/engine';
+import {disambiguateNames} from '@openisd/design/chart';
 import {ChartPageHelp, ChartPageSizes, SheetMode} from '@openisd/design/fields';
 
 /** One curve of the shared legend. */
@@ -88,7 +89,8 @@ export function useMobileChartView() {
     const own = {name: project.value.name.value || driverName.value, color: traceColour.value, sortIndex: appState.openProjects().indexOf(project.value)};
     const items = [own, ...overlays.value.filter(d => d.visible !== false).map(d => ({name: d.name ?? '', color: d.color ?? own.color, sortIndex: d.sortIndex ?? 0}))]
       .sort((a, b) => a.sortIndex - b.sortIndex);
-    return items.length > 1 ? items.map(({name, color}) => ({name, color})) : [];
+    const names = disambiguateNames(items.map(item => item.name));
+    return items.length > 1 ? items.map(({color}, i) => ({name: names[i] ?? '', color})) : [];
   });
 
   return { openCharts, legendItems, sizeVars: Object.fromEntries(ChartPageSizes.CLASSIC.cssVars()), helpFor: ChartPageHelp.forChart, chartItems, chartLabel, pickerOpen, pickerButton, pickerList, togglePicker, closePicker, showOnly, toggle,

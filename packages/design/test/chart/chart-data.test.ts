@@ -38,6 +38,13 @@ describe('ChartData — a chart\'s plotted curves as a text table', () => {
     expect(data.headers).toEqual(['Frequency (Hz)', 'Sub (dB)', 'Unlimited (dB)']);
   });
 
+  it('gives repeated curve names distinct column headings', () => {
+    const duplicate: Series = {...sub, ys: [1, 2, 3]};
+    const data = ChartData.of('SPL', plot([sub, duplicate]));
+    expect(data.headers).toEqual(['Frequency (Hz)', 'Sub (dB)', 'Sub (2) (dB)']);
+    expect(data.rows[0]).toEqual(['10.00', '-12.346', '1.000']);
+  });
+
   it('a unitless chart has no unit in its headers', () => {
     expect(ChartData.of('X', plot([sub], '')).headers).toEqual(['Frequency (Hz)', 'Sub']);
   });

@@ -79,6 +79,11 @@ describe('buildPlotData — comparing two or more designs', () => {
     assert.equal(out.series[0].name, 'W5 sealed');
   });
 
+  it('gives projects with the same name distinct chart labels', () => {
+    const out = buildPlotData(engine, 'Zmag', 10, 2000, design('Same', '#4fb0ff'), [design('Same', '#ffb454')]).value!;
+    assert.deepEqual(out.series.map(s => s.name), ['Same', 'Same (2)']);
+  });
+
   it('orders series by sortIndex, not by current-first — matches the sidebar project list', () => {
     // Focused project sits below the overlay in the sidebar (sortIndex 1 vs 0): its own
     // trace must draw/legend second, matching that list, not first just because it's focused.

@@ -1,5 +1,6 @@
 import {ReadoutFormat} from '../fields/index.js';
 import type {PlotData} from './types.js';
+import {disambiguateNames} from './disambiguateNames.js';
 
 /** Characters a file name cannot hold on Windows, macOS or Linux. */
 const NOT_IN_FILE_NAME = /[\\/:*?"<>|]+/g;
@@ -29,7 +30,7 @@ export class ChartData {
   static of(chartName: string, plot: PlotData): ChartData {
     const curves = plot.series.filter(s => !s.reference && !s.phantom);
     const unit = plot.unit === '' ? '' : ` (${plot.unit})`;
-    const headers = ['Frequency (Hz)', ...curves.map(s => s.name + unit)];
+    const headers = ['Frequency (Hz)', ...disambiguateNames(curves.map(s => s.name)).map(name => name + unit)];
     const byCurve = curves.map(s => new Map(s.xs.map((x, i) => [x, s.ys[i]])));
     const frequencies = [...new Set(curves.flatMap(s => s.xs))].sort((a, b) => a - b);
     const rows = frequencies.map(f => [
