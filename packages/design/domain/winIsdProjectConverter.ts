@@ -326,20 +326,28 @@ export class WinIsdProjectConverter {
     private readonly driverFromRecord: DriverFromRecord = OpenISDDriver.fromConformingRecord,
   ) {}
 
-  /** A port tuning the file states that no design can use (0 Hz) is kept beside the saved port length: writing the
-   *  length through the project's fields takes the tuning's entry, so both are stated through the saved record. */
-  #keepUnusableTuningBesideLength(project: OpenISDProject, wpr: WinISDProject, port: TunedPort, tuning_hz: number): OpenISDProject {
+  /** When a tuning cannot determine a positive port length, retain the file's tuning beside its saved length:
+   *  writing the length through the project's fields takes the tuning's entry, so both are stated through the saved record. */
+  #keepUnusableTuningBesideLength(project: OpenISDProject, wpr: WinISDProject, port: TunedPort, tuning_hz: number, tuningCanSetLength: boolean, errors: DriverError[]): OpenISDProject {
     const length = wpr.number(port.section, 'len');
-    if (length == null || (Number.isFinite(tuning_hz) && tuning_hz > 0) || !(Number.isFinite(length) && length > 0)) return project;
+    if (length == null || !(Number.isFinite(length) && length > 0)) return project;
+    if (tuningCanSetLength) return project;
     if (port.vent(project).length_m.value !== length) return project;
+    errors.push({
+      level: 'warn', field: `${port.section} Fr`,
+      message: `${tuning_hz} Hz cannot determine a positive port length; the stated tuning and saved port length were kept.`,
+    });
     return OpenISDProject.wrapSession(withTuningAndLength(project.cloneSession(), port, tuning_hz, length), this.engine);
   }
 
   /** The saved length of a tuned port whose tuning gives none, and an unusable tuning kept beside it: the two steps
    *  every tuned port's import ends with, after its geometry and count are in. */
-  #withSavedPortLength(project: OpenISDProject, wpr: WinISDProject, port: TunedPort, tuning_hz: number): OpenISDProject {
+  #withSavedPortLength(project: OpenISDProject, wpr: WinISDProject, port: TunedPort, tuning_hz: number, errors: DriverError[]): OpenISDProject {
+    const derivedLength = port.vent(project).length_m.value;
+    const tuningCanSetLength = Number.isFinite(tuning_hz) && tuning_hz > 0
+      && derivedLength !== null && Number.isFinite(derivedLength) && derivedLength > 0;
     keepSavedLengthWithoutTuning(wpr, port.section, port.vent(project));
-    return this.#keepUnusableTuningBesideLength(project, wpr, port, tuning_hz);
+    return this.#keepUnusableTuningBesideLength(project, wpr, port, tuning_hz, tuningCanSetLength, errors);
   }
 
   /**
@@ -505,7 +513,7 @@ export class WinIsdProjectConverter {
         importVentGeometry(wpr, 'VentRear', project.box.vented.vent, errors);
         const Num = wpr.number('VentRear', 'Num');
         if (Num != null) project.box.vented.vent.count.set(Num);
-        project = this.#withSavedPortLength(project, wpr, VENTED_PORT, Fr);
+        project = this.#withSavedPortLength(project, wpr, VENTED_PORT, Fr, errors);
         break;
       }
       case 2: {
@@ -538,7 +546,7 @@ export class WinIsdProjectConverter {
         importVentGeometry(wpr, 'VentFront', project.box.bandpass4.vents.front, errors);
         const Num = wpr.number('VentFront', 'Num');
         if (Num != null) project.box.bandpass4.vents.front.count.set(Num);
-        project = this.#withSavedPortLength(project, wpr, BANDPASS4_FRONT_PORT, Ff);
+        project = this.#withSavedPortLength(project, wpr, BANDPASS4_FRONT_PORT, Ff, errors);
         break;
       }
       case 4: {
@@ -623,8 +631,8 @@ export class WinIsdProjectConverter {
         const NumR = wpr.number('VentRear', 'Num'); if (NumR != null) project.box.bandpass6.vents.rear.count.set(NumR);
         importVentGeometry(wpr, 'VentFront', project.box.bandpass6.vents.front, errors);
         const NumF = wpr.number('VentFront', 'Num'); if (NumF != null) project.box.bandpass6.vents.front.count.set(NumF);
-        project = this.#withSavedPortLength(project, wpr, BANDPASS6_REAR_PORT, Fr);
-        project = this.#withSavedPortLength(project, wpr, BANDPASS6_FRONT_PORT, Ff);
+        project = this.#withSavedPortLength(project, wpr, BANDPASS6_REAR_PORT, Fr, errors);
+        project = this.#withSavedPortLength(project, wpr, BANDPASS6_FRONT_PORT, Ff, errors);
         break;
       }
       case 5: {
@@ -665,8 +673,8 @@ export class WinIsdProjectConverter {
         // display-only until that follow-up wiring lands, same as `RearPort`'s own chart-menu gap).
         const lenIntra = wpr.number('VentIntra', 'len');
         if (lenIntra != null) project.box.abc.vents.intra.length_m.set(lenIntra);
-        project = this.#withSavedPortLength(project, wpr, ABC_REAR_PORT, Fr);
-        project = this.#withSavedPortLength(project, wpr, ABC_FRONT_PORT, Ff);
+        project = this.#withSavedPortLength(project, wpr, ABC_REAR_PORT, Fr, errors);
+        project = this.#withSavedPortLength(project, wpr, ABC_FRONT_PORT, Ff, errors);
         break;
       }
       default: {
