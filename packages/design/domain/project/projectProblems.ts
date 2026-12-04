@@ -117,7 +117,7 @@ export function numericProjectProblems(project: OpenISDProject): ProjectProblem[
     const area = vent.area_m2.value;
     const areaField = NumberField.VENT_CROSSAREA_M2;
     const areaNote = area !== null && area > 0 && Number.isFinite(area)
-      ? ` The charts use a vent area of ${areaField.toDisplay(area)} ${areaField.unitLabel()}.` : '';
+      ? ` The charts use a vent area of ${areaField.format(area)} ${areaField.unitLabel()}.` : '';
     if (vent.shape.value === 'round') {
       check('enclosure', `${name}.diameter_m`, NumberField.VENT_D_CM, vent.diameter_m, areaNote);
     } else {

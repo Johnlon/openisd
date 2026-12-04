@@ -25,6 +25,15 @@ describe('project problems', () => {
     expect(project.problems().some(problem => problem.destinations.some(d => d.area === 'driver' && d.field === 'weight_kg'))).toBe(true);
   });
 
+  it('shows the chart vent area rounded in the unit named by the note', () => {
+    const project = ProjectBuilder.empty(createEngine());
+    project.box.boxType.set('vented');
+    project.box.vented.vent.diameter_m.set(3);
+    const problems = project.problems();
+    const problem = problems.find(item => item.text.includes('charts use a vent area'));
+    expect(problem?.text).toContain('The charts use a vent area of 70685.83 cm².');
+  });
+
   it('finds the active box loss without including inactive box fields', () => {
     const project = ProjectBuilder.empty(createEngine());
     project.box.boxType.set('sealed');
