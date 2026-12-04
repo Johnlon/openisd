@@ -629,9 +629,9 @@ function migrateEntries<T extends { text: string }>(entries: readonly T[]): { en
     
     try {
       writeStoredEntries([entry, ...entries.filter(candidate => candidate.id !== id)]);
-      if (!backup.write(PROJECT_STORAGE_KEY, entry.text)) {
-        throw new Error('browser storage is full');
-      }
+      // The saved-project list is the user's requested save. The autosave copy is a convenience;
+      // storage may have room for the list but not both copies.
+      backup.write(PROJECT_STORAGE_KEY, entry.text);
     } catch (e) {
       return { kind: 'failed', reason: String(e) };
     }

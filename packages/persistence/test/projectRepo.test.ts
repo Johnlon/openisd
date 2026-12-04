@@ -745,6 +745,18 @@ describe('projectRepo', () => {
         expect(result.reason).toContain('Quota full');
       }
     });
+
+    it('reports a saved project when the autosave copy cannot be written', () => {
+      const memory = createMemoryStorage();
+      const storage: ListableStorage = {
+        ...memory,
+        set(key, value) { if (key === OPENISD_STATE_KEY) return; memory.set(key, value); },
+      };
+      const repo = projectRepoOn(engine, noFiles, storage, 'http://localhost');
+      const result = repo.saveToStorage(project('saved list only'));
+      expect(result).toEqual({kind: 'saved'});
+      expect(repo.listStoredProjects().map(entry => entry.name)).toContain('saved list only');
+    });
   });
 
   describe('stored docs (cloud sync support)', () => {
