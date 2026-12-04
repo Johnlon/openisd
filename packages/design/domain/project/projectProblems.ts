@@ -198,13 +198,16 @@ function problemCollector(): {problems: ProjectProblem[]; add: (issue: DqIssue, 
   return {problems, add, cell};
 }
 
-/** Keep one error for a field's invalid value or air range, and keep shared notes alongside it. */
+/** Keep one error for an invalid value, negative port length or air range, and keep shared notes alongside it. */
 function mergeNumericProblem(problems: ProjectProblem[], problem: ProjectProblem): void {
   const destination = problem.destinations[0]!;
   const sameField = (d: ProjectProblemDestination): boolean => d.area === destination.area && d.field === destination.field;
-  if (problem.severity === 'error' && problems.some(p => p.severity === 'error'
-    && (p.kind === 'invalid-value' || (destination.area === 'advanced' && p.kind === 'out-of-range'))
-    && p.destinations.length === 1 && p.destinations.some(sameField))) return;
+  if (problem.severity === 'error' && problems.some(p => {
+    if (p.severity !== 'error' || !sameField(p.destinations[0]!)) return false;
+    // A negative length can also prevent the tuning from being calculated. The length is its primary field.
+    return p.kind === 'negative-port-length' || (p.destinations.length === 1
+      && (p.kind === 'invalid-value' || (destination.area === 'advanced' && p.kind === 'out-of-range')));
+  })) return;
   const covering = problems.findIndex(p => p.destinations.some(sameField)
     && !(p.kind === 'inconsistent-inputs' && p.destinations.length > 1 && / differs by /.test(p.text)));
   if (covering < 0) problems.push(problem);
