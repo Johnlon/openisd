@@ -63,11 +63,13 @@ export function requiredParamSentence(p: RequiredParam, value: number | undefine
  *
  * A TOTAL map over `BoxType` (../AGENTS.md §"A CLOSED SET IS AN ENUM"): giving the
  * circuit a new topology is a compile error here rather than a silent hole in the precondition.
- * `Sp` is required for `bandpass4` as well as `vented` — the bandpass front chamber calls the
- * same `portImpedance()` (circuit.ts), so it divides by `Sp` identically.
+ * `Sp` is required wherever the simulation reports a vent speed: vented and all bandpass/ABC
+ * boxes. The bandpass6 and ABC port masses come from chamber tuning, but their port velocity still
+ * divides by the stated vent area.
  *
  * Why each is needed: Vb and Vf give the chamber compliances (zero makes the impedance infinite at every
- * frequency); Sp gives the port mass; prSd, prCms and prMmd give the radiator branch.
+ * frequency); Sp gives port area for the port mass or air-speed calculation; prSd, prCms and
+ * prMmd give the radiator branch.
  */
 export function requiredParamsFor(box: BoxType): readonly RequiredParam[] {
   const VB: RequiredParam = {field: 'Vb', label: 'Box volume', box: NumberField.BOX_VB_L};
@@ -82,12 +84,8 @@ export function requiredParamsFor(box: BoxType): readonly RequiredParam[] {
     vented:                 [VB, SP],
     'box-passive-radiator': [VB, PR_SD, PR_CMS, PR_MMD],
     bandpass4:              [VB, VF, SP],
-    // `Bandpass6Box`/`AbcBox` never call `port.ts`'s `portImpedance()` (their port masses come
-    // from `Fr`/`Ff`, not from `Sp`/`Leff` geometry — `SweepParams.Spr`'s own doc), so unlike
-    // `bandpass4`'s front chamber neither needs `Sp` here: only the two chamber volumes are a
-    // genuine divide-by-zero (`Cabr = Vb/(ρc²)`, `Cabf = Vf/(ρc²)`, both denominators elsewhere).
-    bandpass6:              [VB, VF],
-    abc:                    [VB, VF],
+    bandpass6:              [VB, VF, SP],
+    abc:                    [VB, VF, SP],
   };
 
   return REQUIRED_BY_BOX[box];

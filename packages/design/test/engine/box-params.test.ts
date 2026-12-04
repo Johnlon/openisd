@@ -15,9 +15,8 @@ const P_PR: SweepParams = { ...P_SEALED, prSd: 0.0133, prNum: 1, prMmd: 0.030, p
 
 const P_BP4: SweepParams = { ...P_VENTED, Vf: 0.020 };
 
-// `bandpass6`/`abc` read Fr/Ff (chamber tuning) for their port mass in every lossMode, never
-// Leff/Sp geometry (`Bandpass6Box.ts`'s own doc) — see `boxModel.test.ts`'s own P_BP6/P_ABC.
-const P_BP6: SweepParams = { ...P_SEALED, Vf: 0.020, Fr: 45, Ff: 60 };
+// `bandpass6`/`abc` read Fr/Ff for port mass, and Sp for their port-speed result.
+const P_BP6: SweepParams = { ...P_SEALED, Vf: 0.020, Fr: 45, Ff: 60, Sp: Math.PI * 0.02 ** 2 };
 
 const P_ABC: SweepParams = { ...P_BP6, SpIntra: Math.PI * 0.02 ** 2, LeffIntra: 0.05 };
 
@@ -162,7 +161,15 @@ describe('Engine.solveBoxParams', () => {
       for (const box of ['bandpass6', 'abc'] as const) {
         const result = engine.simulation.solveBoxParams(box, {});
         expect(result.values).toBeNull();
-        expect(result.issues.map(i => i.target).sort()).toEqual(['Vb', 'Vf']);
+        expect(result.issues.map(i => i.target).sort()).toEqual(['Sp', 'Vb', 'Vf']);
+      }
+    });
+
+    it('requires vent area for bandpass6/abc port-speed calculations', () => {
+      for (const [box, params] of [['bandpass6', P_BP6], ['abc', P_ABC]] as const) {
+        const result = engine.simulation.solveBoxParams(box, { ...params, Sp: undefined });
+        expect(result.values).toBeNull();
+        expect(result.issues.map(i => i.target)).toEqual(['Sp']);
       }
     });
   });
