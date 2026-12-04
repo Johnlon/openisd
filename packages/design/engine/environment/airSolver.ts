@@ -28,10 +28,11 @@ import type {ValueFloor} from '../../fields/field.js';
 import {GAMMA, soundSpeedAt, temperatureIssues} from '../air.js';
 import type {AppAir} from '../air.js';
 import {inconsistentInputs, missingDependencies, outsideNormalBand} from '../consistency.js';
-import type {CalculationIssue, NormalBandIssue} from '../consistency.js';
+import type {CalculationIssue, NormalBandIssue, OutOfRangeIssue} from '../consistency.js';
 
 export type AirQuantityName = 'tempK' | 'humidityPct' | 'pressurePa' | 'c' | 'rho';
-export type AirIssue = CalculationIssue<AirQuantityName> | NormalBandIssue<AirQuantityName>;
+export type AirIssue = CalculationIssue<AirQuantityName> | NormalBandIssue<AirQuantityName>
+  | (OutOfRangeIssue & {readonly target: AirQuantityName; readonly fields: readonly AirQuantityName[]});
 
 /** One air quantity as the caller states it: typed, with the half-width (SI) that typing states,
  *  or open to be calculated. */
@@ -458,13 +459,14 @@ export function solveAir(inputs: AirInputs, appAir: AppAir): AirSolution {
       continue;
     }
     if (Number.isFinite(typed.value) && typed.value >= min && typed.value <= max) continue;
-    const base = missingDependencies(name, [{formula: `${SAYS[name]} between ${min} and ${max}`, required: [name], missing: [name]}]);
     const field = AIR_FIELDS[name];
     const shownAt = (v: number): string => `${field.toDisplay(v)} ${field.unitLabel()}`.trim();
+    const above = typed.value > max;
     const text = !Number.isFinite(typed.value) ? `${field.fullLabel} is not a number. Type a number.`
-      : typed.value > max ? `${airShown(name, typed.value)}. It can't be above ${shownAt(max)}. Change it to ${shownAt(max)} or less.`
+      : above ? `${airShown(name, typed.value)}. It can't be above ${shownAt(max)}. Change it to ${shownAt(max)} or less.`
         : `${airShown(name, typed.value)}. It can't be below ${shownAt(min)}. Change it to ${shownAt(min)} or more.`;
-    issues.push({...base, fields: [name], text});
+    issues.push({kind: 'out-of-range', field: name, target: name, fields: [name], value: typed.value,
+      side: above ? 'above' : 'below', limit: above ? max : min, text});
   }
 
   return {

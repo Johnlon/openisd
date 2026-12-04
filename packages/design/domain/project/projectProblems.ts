@@ -198,11 +198,14 @@ function problemCollector(): {problems: ProjectProblem[]; add: (issue: DqIssue, 
   return {problems, add, cell};
 }
 
-/** The numeric check of a box either raises or upgrades the first problem that already speaks about it. A note that two or more values
- *  differ ("Fs differs by 7.8 %") is about the group: it never takes this box's severity, and this box's own sentence is listed. */
+/** Keep one error for a field's invalid value or air range, and keep shared notes alongside it. */
 function mergeNumericProblem(problems: ProjectProblem[], problem: ProjectProblem): void {
   const destination = problem.destinations[0]!;
-  const covering = problems.findIndex(p => p.destinations.some(d => d.area === destination.area && d.field === destination.field)
+  const sameField = (d: ProjectProblemDestination): boolean => d.area === destination.area && d.field === destination.field;
+  if (problem.severity === 'error' && problems.some(p => p.severity === 'error'
+    && (p.kind === 'invalid-value' || (destination.area === 'advanced' && p.kind === 'out-of-range'))
+    && p.destinations.length === 1 && p.destinations.some(sameField))) return;
+  const covering = problems.findIndex(p => p.destinations.some(sameField)
     && !(p.kind === 'inconsistent-inputs' && p.destinations.length > 1 && / differs by /.test(p.text)));
   if (covering < 0) problems.push(problem);
   else if (problem.kind === 'numeric-entry' && problems[covering]!.text !== problem.text) problems.push(problem);
