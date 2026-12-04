@@ -2,7 +2,7 @@ import {pasteNumber} from '../fixtures/numField.js';
 import {readFileSync, writeFileSync} from 'node:fs';
 import {expect, focusedIsModified, openAMobileProject, test} from '../fixtures.js';
 import {forceMobileSkin} from '../fixtures/mobileSkin.js';
-import type {Page, TestInfo} from '@playwright/test';
+import type {Locator, Page, TestInfo} from '@playwright/test';
 import {expectProblemBox, goToBarProblem, problemBar, problemBarText} from '../fixtures/problemBar.js';
 
 /**
@@ -81,7 +81,7 @@ test('vented What-if: a tap opens port fields, an edit moves the area, Close ret
   await expect.poll(async () => Number(await area.inputValue())).toBeGreaterThan(before);
 });
 
-async function expectOpenedWhatIfPortCount(page: Page, testInfo: TestInfo, stated: number): Promise<void> {
+async function openWhatIfPortCount(page: Page, testInfo: TestInfo, stated: number): Promise<Locator> {
   const fixture = new URL('../fixtures/loadedWpr/p4_vented_tuning0_len0.2.wpr', import.meta.url);
   const original = readFileSync(fixture, 'utf8');
   const file = testInfo.outputPath(`what-if-vent-count-${stated}.wpr`);
@@ -95,15 +95,15 @@ async function expectOpenedWhatIfPortCount(page: Page, testInfo: TestInfo, state
   await area.tap();
   const port = page.getByRole('dialog', {name: 'Port'});
   await expect(port).toBeVisible();
-  await expect(port.locator('.vpf-select').first()).toHaveValue(String(stated));
+  return port.locator('.vpf-select').first();
 }
 
 test('What-if port editor shows 0 vents stated by an opened project', async ({page}, testInfo) => {
-  await expectOpenedWhatIfPortCount(page, testInfo, 0);
+  await expect(await openWhatIfPortCount(page, testInfo, 0)).toHaveValue('0');
 });
 
 test('What-if port editor shows 5 vents stated by an opened project', async ({page}, testInfo) => {
-  await expectOpenedWhatIfPortCount(page, testInfo, 5);
+  await expect(await openWhatIfPortCount(page, testInfo, 5)).toHaveValue('5');
 });
 
 async function enterNegativePortLength(page: Page, mode: 'tune' | 'whatIf', testInfo: TestInfo) {

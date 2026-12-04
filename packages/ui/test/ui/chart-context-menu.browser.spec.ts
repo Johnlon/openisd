@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import {expect, openAProject, test} from '../fixtures.js';
 
 async function rightClickChart(page: import('@playwright/test').Page, chart: import('@playwright/test').Locator, nearEdge: boolean): Promise<void> {
@@ -20,7 +21,7 @@ test('chart context menus stay inside the viewport and only one stays open', asy
   const chartOptions = page.locator('.chart-item');
   const options = await chartOptions.allTextContents();
   const secondChartName = options.find(name => name.trim() !== 'SPL response')?.trim();
-  if (!secondChartName) throw new Error('A second chart option is not available');
+  assert.ok(secondChartName, 'A second chart option is not available');
   await chartOptions.filter({hasText: secondChartName}).first().locator('input[type=checkbox]').check();
   await page.keyboard.press('Escape');
 
@@ -31,7 +32,7 @@ test('chart context menus stay inside the viewport and only one stays open', asy
   await expect(menus).toHaveCount(1);
   const firstMenu = await menus.boundingBox();
   const viewport = page.viewportSize();
-  if (!firstMenu || !viewport) throw new Error('The first context menu is not visible');
+  assert.ok(firstMenu && viewport, 'The first context menu is not visible');
   expect(firstMenu.x).toBeGreaterThanOrEqual(0);
   expect(firstMenu.y).toBeGreaterThanOrEqual(0);
   expect.soft(firstMenu.x + firstMenu.width).toBeLessThanOrEqual(viewport.width);
