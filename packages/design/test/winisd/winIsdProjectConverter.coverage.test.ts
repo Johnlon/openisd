@@ -138,6 +138,16 @@ describe('WinIsdProjectConverter import — a key the file does not state leaves
   });
 });
 
+describe('WinIsdProjectConverter import — signal power with unusable Re', () => {
+  it('warns and preserves stated power when driver Re is zero', () => {
+    const text = withKey(withKey(fixture('bp4-w5-1.wpr'), 'SignalSource', 'P', '120'), 'Driver', 'Re', '0');
+    const {value, errors} = converter.winIsdProjectToOpenIsdProject(text);
+    expect(value).not.toBeNull();
+    expect(value!.powerDrive_W.value).toBe(120);
+    expect(errors.some(error => error.level === 'warn' && error.field === 'Signal power' && /Re.*0 Ω/i.test(error.message))).toBe(true);
+  });
+});
+
 describe('WinIsdProjectConverter import — odd box and vent entries', () => {
   it('refuses a box type code it does not read', () => {
     const text = '[ProjectInfo]\n[Driver]\nBrand=Test\nModel=Driver\n[Box]\nBType=9\n';

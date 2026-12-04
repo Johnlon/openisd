@@ -705,9 +705,14 @@ export class WinIsdProjectConverter {
     if (TLPorts != null) project.useTransmissionLinePortModel.set(TLPorts === 1);
 
     const P = wpr.number('SignalSource', 'P');
-    // P can be stated only against a usable Re; without one the voltage stands alone.
+    // Preserve the file's stated power even when Re prevents calculations from using it.
     const Re_ohm = project.driver.specs.Re_ohm.value;
-    if (P != null && Re_ohm !== null && Re_ohm > 0) project.loadPowerDrive_W(P);
+    if (P != null) {
+      project.loadPowerDrive_W(P);
+      if (Re_ohm === null || Re_ohm <= 0) {
+        errors.push({level: 'warn', field: 'Signal power', message: `Signal power was ${P} W, but cannot be used because driver Re is ${Re_ohm ?? 'blank'} Ω; the stated power was preserved.`});
+      }
+    }
     const description = wpr.value('ProjectInfo', 'Description');
     const creator = wpr.value('ProjectInfo', 'Creator');
     const created = wpr.value('ProjectInfo', 'CreateDate');
