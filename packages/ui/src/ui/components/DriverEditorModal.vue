@@ -8,7 +8,7 @@ import {useFocusedProject} from '../../logic/focusedProjectContext.js';
 import {useApp} from '../../logic/app.js';
 import {wiringNotStatedLabel, wiringOptions} from '../../logic/driverDraft.js';
 import {readDriverFileText} from '../../logic/driverFileText.js';
-import {driverToWdrBytes} from '../../logic/fileImportExport.js';
+import {driverImportNote, driverToWdrBytes} from '../../logic/fileImportExport.js';
 import {cellClassOf} from '../../logic/driverCells.js';
 import {dqOfCell, dqReason} from '../../logic/cellDataQuality.js';
 import {chartQualityOf, commitMyDriver, useDriverDimensionLabels, useDriverEditorHelp} from '../../hooks/DriverEditorModal-hooks.js';
@@ -724,7 +724,7 @@ async function handleFileLoaded(e: Event) {
       if (!read) { failed(errors[0]?.message ?? 'unreadable'); return; }
       draft.replace(read);
       forceUpdate();
-      logging.flash(`Driver imported from ${file.name}`);
+      logging.flash(`Driver imported from ${file.name}${driverImportNote(format, errors)}`);
     } catch (err) {
       failed(err instanceof Error ? err.message : String(err));
     }

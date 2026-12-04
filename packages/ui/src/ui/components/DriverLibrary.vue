@@ -2,7 +2,8 @@
 import {onMounted, ref} from 'vue';
 import {useApp} from '../../logic/app.js';
 import {DriverFileFormat} from '../../fileFormat.js';
-import {NumberField, PhoneDriverListText, PhoneHelp, PhoneRowSizes} from '@openisd/design/fields';
+import {NUMBER_TEXT, NumberField, PhoneDriverListText, PhoneHelp, PhoneRowSizes, pastedEdit, typedEdit} from '@openisd/design/fields';
+import {inputFrom} from '../../logic/domEvents.js';
 import PhoneButton from '../shells/mobile/PhoneButton.vue';
 import PhoneBand from '../shells/mobile/PhoneBand.vue';
 
@@ -57,6 +58,72 @@ const {
   driverHasDqIssues,
   myDriversRead, exportedThisSession, exportBrokenEntry, removeBrokenEntry,
 } = driverBrowsing;
+
+const numericFilters = {fsMin, fsMax, rangeFrom, rangeTo, sdMin, sdMax};
+
+function numberBox(input: HTMLInputElement) {
+  return {
+    text: input.value,
+    selectionStart: input.selectionStart ?? input.value.length,
+    selectionEnd: input.selectionEnd ?? input.value.length,
+  };
+}
+
+function filterInput(field: keyof typeof numericFilters) {
+  const model = numericFilters[field];
+
+  function update(input: HTMLInputElement) {
+    const raw = input.value;
+    if (!NUMBER_TEXT.test(raw)) {
+      input.value = model.value;
+      return;
+    }
+    const decimal = raw.replace(',', '.');
+    model.value = Number.isFinite(parseFloat(decimal)) ? decimal : '';
+  }
+
+  function paste(input: HTMLInputElement, text: string) {
+    const edit = pastedEdit(numberBox(input), text);
+    if (edit.kind === 'refuse') return;
+    input.value = edit.text;
+    input.setSelectionRange(edit.caret, edit.caret);
+    update(input);
+  }
+
+  return {
+    beforeinput(e: InputEvent) {
+      const input = inputFrom(e);
+      if (input === null) return;
+      if (e.inputType === 'insertFromDrop' && e.dataTransfer) {
+        e.preventDefault();
+        paste(input, e.dataTransfer.getData('text'));
+      } else if (e.data !== null && typedEdit(numberBox(input), e.data).kind === 'refuse') {
+        e.preventDefault();
+      }
+    },
+    paste(e: ClipboardEvent) {
+      const input = inputFrom(e);
+      if (input === null || !e.clipboardData) return;
+      e.preventDefault();
+      paste(input, e.clipboardData.getData('text'));
+    },
+    input(e: Event) {
+      const input = inputFrom(e);
+      if (input !== null) update(input);
+    },
+    blur(e: Event) {
+      const input = inputFrom(e);
+      if (input !== null) input.value = model.value;
+    },
+  };
+}
+
+const fsMinEvents = filterInput('fsMin');
+const fsMaxEvents = filterInput('fsMax');
+const rangeFromEvents = filterInput('rangeFrom');
+const rangeToEvents = filterInput('rangeTo');
+const sdMinEvents = filterInput('sdMin');
+const sdMaxEvents = filterInput('sdMax');
 
 // The broken-row Delete CHALLENGES an un-exported session before acting (QO81: the user is
 // always offered their bytes first). Two-step, no cancel: every button is a real action.
@@ -137,17 +204,17 @@ onMounted(openedLibrary);
         <div class="param-row">
           <span class="pgroup pg-fs">
           <span class="plabel" :class="{ active: fsMin || fsMax }">Fs</span>
-          <input class="pnum" :class="{ active: fsMin }" type="text" v-model="fsMin" placeholder="min" title="Minimum Fs (Hz)">
+          <input class="pnum" :class="{ active: fsMin }" type="text" inputmode="decimal" :value="fsMin" v-on="fsMinEvents" placeholder="min" title="Minimum Fs (Hz)">
           <span class="pmid">–</span>
-          <input class="pnum" :class="{ active: fsMax }" type="text" v-model="fsMax" placeholder="max" title="Maximum Fs (Hz)">
+          <input class="pnum" :class="{ active: fsMax }" type="text" inputmode="decimal" :value="fsMax" v-on="fsMaxEvents" placeholder="max" title="Maximum Fs (Hz)">
           <span class="plabel" :class="{ active: fsMin || fsMax }">Hz</span>
           </span>
 
           <span class="pgroup pg-range">
           <span class="plabel" :class="{ active: rangeFrom || rangeTo }">Range</span>
-          <input class="pnum" :class="{ active: rangeFrom }" type="text" v-model="rangeFrom" placeholder="from" title="The maker's stated range must reach down to this frequency (Hz). The checkbox keeps or hides drivers that state no range.">
+          <input class="pnum" :class="{ active: rangeFrom }" type="text" inputmode="decimal" :value="rangeFrom" v-on="rangeFromEvents" placeholder="from" title="The maker's stated range must reach down to this frequency (Hz). The checkbox keeps or hides drivers that state no range.">
           <span class="pmid">–</span>
-          <input class="pnum" :class="{ active: rangeTo }" type="text" v-model="rangeTo" placeholder="to" title="The maker's stated range must reach up to this frequency (Hz). The checkbox keeps or hides drivers that state no range.">
+          <input class="pnum" :class="{ active: rangeTo }" type="text" inputmode="decimal" :value="rangeTo" v-on="rangeToEvents" placeholder="to" title="The maker's stated range must reach up to this frequency (Hz). The checkbox keeps or hides drivers that state no range.">
           <span class="plabel" :class="{ active: rangeFrom || rangeTo }">Hz</span>
           </span>
 
@@ -159,9 +226,9 @@ onMounted(openedLibrary);
 
           <span class="pgroup pg-sd">
           <span class="plabel" :class="{ active: sdMin || sdMax }">Sd</span>
-          <input class="pnum" :class="{ active: sdMin }" type="text" v-model="sdMin" placeholder="min" title="Minimum Sd (cm²)">
+          <input class="pnum" :class="{ active: sdMin }" type="text" inputmode="decimal" :value="sdMin" v-on="sdMinEvents" placeholder="min" title="Minimum Sd (cm²)">
           <span class="pmid">–</span>
-          <input class="pnum" :class="{ active: sdMax }" type="text" v-model="sdMax" placeholder="max" title="Maximum Sd (cm²)">
+          <input class="pnum" :class="{ active: sdMax }" type="text" inputmode="decimal" :value="sdMax" v-on="sdMaxEvents" placeholder="max" title="Maximum Sd (cm²)">
           <span class="plabel" :class="{ active: sdMin || sdMax }">cm²</span>
           </span>
 

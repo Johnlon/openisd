@@ -772,10 +772,10 @@ export class OpenISDProject {
     /** Like `fromOwprText`, but a field that fails the schema is removed so its default applies
      *  instead of refusing the project; `repaired` names every field that was reset, for the
      *  user to be told. Refused only when the text is not a project at all. */
-    static fromOwprTextRepairing(text: string, engine: Engine, appContext: AppServices = realAppContext): OpenedProject & { repaired: readonly FieldPath[] } | string[] {
+    static fromOwprTextRepairing(text: string, engine: Engine, appContext: AppServices = realAppContext): OpenedProject & { repaired: readonly FieldPath[]; blanked: readonly FieldPath[] } | string[] {
         const parsed = parseOwprSessionRepairing(text, () => appContext.newId());
         if (Array.isArray(parsed)) return parsed;
-        return { ...OpenISDProject.#restoreSession(parsed.value, engine, appContext), repaired: parsed.repaired };
+        return { ...OpenISDProject.#restoreSession(parsed.value, engine, appContext), repaired: parsed.repaired, blanked: parsed.blanked };
     }
 
     /** Serialises saved and ordinary edited states for persistence. The transient what-if is absent. */

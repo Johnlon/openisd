@@ -1,7 +1,7 @@
 import type {OpenISDDriverStandalone} from '@openisd/design';
 import type {AppState} from './appState.js';
 import type {PresentationState} from './presentationState.js';
-import type {DesignFiles} from './fileImportExport.js';
+import {driverImportNote, type DesignFiles} from './fileImportExport.js';
 import type {DriverFileFormat} from '../fileFormat.js';
 
 // The ONE implementation of "the user chose a driver" (ARCHITECTURE.md §7, "Components decide nothing").
@@ -45,7 +45,7 @@ export type SelectionResult =
 /** A driver read off the user's disk, or the reason the file could not be read. The driver is
  *  the public domain object — never the record shape. */
 export type FileReadResult =
-  | { ok: true; driver: OpenISDDriverStandalone }
+  | { ok: true; driver: OpenISDDriverStandalone; note: string }
   | { ok: false; error: string };
 
 /**
@@ -73,7 +73,7 @@ export function driverFromFileText(files: DesignFiles, text: string, format: Dri
     if (!base) return { ok: false, error: `${fileName} carries no brand or model, and its name gives none` };
     driver.model.set(base);
   }
-  return { ok: true, driver };
+  return { ok: true, driver, note: driverImportNote(format, parsed.errors) };
 }
 
 // ---- what the editor is editing --------------------------------------------------------

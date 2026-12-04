@@ -504,7 +504,11 @@ const specsJsonSchema = z.unknown().transform((value, ctx): DriverSpecsJson | Ra
     if (!member.success) {
         // Re-raised at the member's own path, so `specs.woofer.Fs_hz.…` survives the dispatch.
         for (const issue of member.error.issues) {
-            ctx.issues.push({code: 'custom', message: issue.message, path: [...issue.path], input: value});
+            if (issue.code === 'invalid_type' || issue.code === 'invalid_union') {
+                ctx.issues.push({...issue, input: value});
+            } else {
+                ctx.issues.push({code: 'custom', message: issue.message, path: [...issue.path], input: value});
+            }
         }
         return z.NEVER;
     }

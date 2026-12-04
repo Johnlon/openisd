@@ -80,8 +80,12 @@ function wdrDefault(key: string): string {
     return WDR_DEFAULT[key] ?? '0';
 }
 
+function isNonNumericRow(value: string | undefined): boolean {
+    return value !== undefined && Number.isNaN(Number(value));
+}
+
 /** One `.wdr` row, read from the file's raw section and ParState mark. A row the file omits is
- *  `0`/N (absent, not a value); a row present without a ParState line is E (the scraper-authored
+ *  blank/N, as is a row containing non-numeric text. A numeric row present without a ParState line is E (the scraper-authored
  *  shape, where presence itself means entered).
  *
  *  `slot` is the row's position in the 49-mark ParState row — named at every call site, so no
@@ -92,9 +96,12 @@ function readWdrRow(
     wdrKey: string,
     slot: number,
 ): readonly [string, WdrCell] {
-    if (!(wdrKey in raw)) return [wdrKey, {value: '', state: 'not-available'}];
+    const value = raw[wdrKey];
+    if (value === undefined || isNonNumericRow(value)) {
+        return [wdrKey, {value: '', state: 'not-available'}];
+    }
     const state: CellState = marks ? marks[slot] : 'entered';
-    return [wdrKey, {value: raw[wdrKey], state}];
+    return [wdrKey, {value: value.trim() === '' ? '' : value, state}];
 }
 
 
@@ -173,13 +180,17 @@ export class WinISDDriver {
 
     readonly #driverTypes: readonly string[] | undefined;
 
+    /** Rows whose file text was discarded because it did not represent a number. */
+    readonly blankedNumericRows: readonly string[];
+
     private constructor(
-        header: WdrHeader, cells: WdrCells, dqLines: readonly string[], env?: WdrEnv,
+        header: WdrHeader, cells: WdrCells, dqLines: readonly string[], blankedNumericRows: readonly string[], env?: WdrEnv,
         driverTypes?: readonly string[],
     ) {
         this.#header = header;
         this.#cells = cells;
         this.#dqLines = dqLines;
+        this.blankedNumericRows = blankedNumericRows;
         this.#env = env;
         this.#driverTypes = driverTypes;
     }
@@ -196,14 +207,14 @@ export class WinISDDriver {
         env?: WdrEnv,
         driverTypes?: readonly string[],
     ): WinISDDriver {
-        return new WinISDDriver(header, cells, dqLines, env, driverTypes);
+        return new WinISDDriver(header, cells, dqLines, [], env, driverTypes);
     }
 
     // ── IMPORT — `.wdr` text → WinISDDriver, as read (no derivation) ─────────────────────
 
     /**
      * Parse a `.wdr`'s `[Driver]` section into a `WinISDDriver` holding exactly what the file
-     * states — the raw text of every key, and its E/C/N mark taken directly from the source
+     * states — numeric text and its E/C/N mark taken directly from the source
      * ParState (or, for a file with none, presence ⇒ E, matching a scraper-authored file with
      * no ParState line). This performs NO derivation.
      */
@@ -309,8 +320,9 @@ export class WinISDDriver {
         // A key the file states that is neither a `.wdr` row nor a header line is discarded
         // (`.wdr` has no extension mechanism, so a foreign key is a corrupt or
         // non-WinISD file, not a field to preserve).
+        const blankedNumericRows = cells.flatMap(([key]) => key !== 'Xlim' && isNonNumericRow(raw[key]) ? [key] : []);
         return new WinISDDriver(
-            header, cells, [], envFromComment(header.comment), driverTypesFromComment(header.comment),
+            header, cells, [], blankedNumericRows, envFromComment(header.comment), driverTypesFromComment(header.comment),
         );
     }
 

@@ -87,12 +87,23 @@ export abstract class OpenISDDriver extends OpenISDDevice {
     /** `.owdr` text — openisd driver JSON — back to a driver, or the reasons it could not be
      *  read. The inverse of `toOwdrText()`. */
     static fromOwdrText(text: string, engine: Engine): OpenISDDriverStandalone | string[] {
+        const result = OpenISDDriver.readOwdrText(text, engine);
+        return Array.isArray(result) ? result : result.driver;
+    }
+
+    static readOwdrText(text: string, engine: Engine): {driver: OpenISDDriverStandalone; notes: DriverError[]} | string[] {
         const parsed = OpenISDDeviceJson.fromOpenisdDriverJson(text);
         if ('problems' in parsed) return parsed.problems;
 
         const driver = asDriverDevice(parsed.json);
         if (driver === null) return [NOT_A_DRIVER];
-        return OpenISDDriverStandalone.wrap(driver, engine, AppContext.of(engine));
+        return {
+            driver: OpenISDDriverStandalone.wrap(driver, engine, AppContext.of(engine)),
+            notes: parsed.blanked.map(path => {
+                const field = path.join('.');
+                return {level: 'warn', field, message: `${field} was not a number and was left blank.`};
+            }),
+        };
     }
 
     /** This driver's spec fields — the woofer section. Driver math is woofer-only in OpenISD; a

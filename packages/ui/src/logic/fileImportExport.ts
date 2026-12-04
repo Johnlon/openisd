@@ -15,6 +15,11 @@ import {DriverFileFormat, ProjectFileFormat} from '../fileFormat.js';
 import type {DriverError, Engine} from '@openisd/design/engine';
 import type {ExportedFiles, ProjectRepo} from '@openisd/persistence';
 
+export function driverImportNote(format: DriverFileFormat, notes: readonly DriverError[]): string {
+  if (format !== DriverFileFormat.Owdr || notes.length === 0) return '';
+  return ' ' + notes.map(note => note.message).join(' ');
+}
+
 export interface Bytes {
   value: Uint8Array<ArrayBuffer> | null;
   errors: DriverError[];
@@ -83,11 +88,11 @@ export class DesignFiles {
       const message = `this file was saved by a newer OpenISD (its layout ${opened.layout}; this OpenISD reads up to layout ${opened.reads}). The file is unchanged: reload this page to get the latest OpenISD, then open it again`;
       return { value: null, errors: [{ level: 'error', field: 'driver', message }] };
     }
-    const result = OpenISDDriver.fromOwdrText(opened.text, this.engine);
+    const result = OpenISDDriver.readOwdrText(opened.text, this.engine);
     if (Array.isArray(result)) {
       return { value: null, errors: result.map(message => ({ level: 'error', field: 'driver', message })) };
     }
-    return { value: result, errors: [] };
+    return { value: result.driver, errors: result.notes };
   }
 
   /** Project file text → a project, or the reasons it could not be read. A `.wpr` goes

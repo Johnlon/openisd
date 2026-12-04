@@ -110,6 +110,7 @@ function readSpecEntryInto(
     warnings: DriverError[],
 ): void {
     const cell = wdr.cell(wdrKey);
+    if (cell.value === '') return;
     const numValue = Number(cell.value);
     if (!Number.isFinite(numValue) && (Number.isNaN(numValue) || !isDriverDimension(schemaKey))) {
         // Text where a number belongs: a .wdr holds only a flag and a number, so
@@ -138,7 +139,9 @@ function readSpecEntryInto(
 export function winISDDriverToOpenISDDeviceJson(wdr: WinISDDriver):
     { record: OpenISDDeviceJson; warnings: DriverError[] } {
 
-    const warnings: DriverError[] = [];
+    const warnings: DriverError[] = wdr.blankedNumericRows.map(field => ({
+        level: 'warn', field, message: `${field} is not a number: left out`,
+    }));
     const named = (text: string | undefined) => text && text.length > 0 ? text : 'n/a';
     const brand = named(wdr.headerField('brand'));
     const model = named(wdr.headerField('model'));

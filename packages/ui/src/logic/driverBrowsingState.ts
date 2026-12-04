@@ -657,7 +657,7 @@ export function createDriverBrowsingState(deps: DriverBrowsingStateDeps): Driver
       if (!saved) { failed('saved drivers are read-only until the storage problem is resolved'); return; }
       statusErr.value = false;
       statusMsg.value = '';
-      logging.flash(`Driver imported to My Drivers: ${displayNameOf(res.driver)}`);
+      logging.flash(`Driver imported to My Drivers: ${displayNameOf(res.driver)}${res.note}`);
       previewDriver.value = res.driver;
     }, (err: Error) => {
       input.value = '';

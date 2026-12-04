@@ -159,6 +159,8 @@ export type StoredDocsResult =
 export interface ProjectRepairReport {
   readonly projectName: string;
   readonly repaired: readonly FieldPath[];
+  /** The subset of repairs that left a malformed number blank. */
+  readonly blanked?: readonly FieldPath[];
   readonly backupKey: string | null;
 }
 
@@ -342,6 +344,7 @@ export function createProjectRepo(
       onRepaired({
         projectName: result.project.name.value,
         repaired: result.repaired,
+        ...(result.blanked.length > 0 ? {blanked: result.blanked} : {}),
         backupKey: source === null || original === null ? null : source.backupKey,
       });
     }

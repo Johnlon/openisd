@@ -58,6 +58,41 @@ function writeAt(root: unknown, path: FieldPath, value: unknown): boolean {
     return false;
 }
 
+/** A number field, including a dimension that also accepts signed overflow. */
+function numericIssue(issue: z.core.$ZodIssue): boolean {
+    if (issue.code === 'invalid_type') return issue.expected === 'number';
+    return issue.code === 'invalid_union' && issue.errors.some(branch =>
+        branch.some(problem => problem.path.length === 0 && numericIssue(problem)));
+}
+
+/** Blank malformed values only where the existing format represents an empty number.
+ *  A required scalar with no empty representation is left to the caller's normal validation. */
+export function blankInvalidNumbers(
+    schema: z.ZodType, input: unknown, blankAt: (path: FieldPath) => boolean,
+): {value: unknown; blanked: FieldPath[]} {
+    const result = schema.safeParse(input);
+    if (result.success) return {value: input, blanked: []};
+    const value: unknown = structuredClone(input);
+    const blanked: FieldPath[] = [];
+    for (const issue of result.error.issues) {
+        const path = keysOf(issue.path);
+        if (path === null || path.length === 0 || !numericIssue(issue)) continue;
+        const supplied = valueAt(value, path);
+        if (supplied === undefined || typeof supplied === 'number') continue;
+        const entryPath = path.slice(0, -1);
+        const entry = valueAt(value, entryPath);
+        const key = path[path.length - 1];
+        const optionalNumber = entryPath.at(-1) === 'nominal_size_cm'
+            || (isRecord(entry) && (entry.state === 'E' || entry.state === 'C'));
+        if (key === 'value' && optionalNumber) {
+            if (removeAt(value, entryPath)) blanked.push(entryPath);
+        } else if (blankAt(path) && writeAt(value, path, null)) {
+            blanked.push(path);
+        }
+    }
+    return {value, blanked};
+}
+
 /** The value a field the record must hold is given when the stored one fails: `{value}`, or null
  *  where the field has none, so it is removed (and, when the record requires it, its parent with it).
  *  `'refuse'`: nothing can stand in for this field, and the record is refused with its messages. */

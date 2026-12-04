@@ -2,7 +2,10 @@
  * When a driver or project has been imported or exported, a short message says so. Opening a project file and exporting it as a WinISD .wpr each show a toast naming
  * the file, in both skins. The message wording for every path is proven in applicationIO.test.ts.
  */
-import {expect, openAMobileProject, openAProject, test} from '../fixtures.js';
+import {readFileSync} from 'node:fs';
+import type {Page} from '@playwright/test';
+import {chartPicture, driverEditorField, editorTab, expect, expectChartDrawn, openAMobileProject, openAProject, openDriverEditor, test} from '../fixtures.js';
+import {readCompleteDriverProject} from '../fixtures/sampleProject.js';
 import {forceMobileSkin, openMobileMenu} from '../fixtures/mobileSkin.js';
 
 test.describe('import and export messages', () => {
@@ -33,4 +36,77 @@ test.describe('import and export messages', () => {
     ]);
     await expect(page.getByTestId('flash-strip')).toHaveText(`Project exported as ${download.suggestedFilename()}`);
   });
+});
+
+async function exportFile(page: Page, label: string): Promise<string> {
+  await page.locator('.toolbar #btnExportMenu').click();
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', {name: label, exact: true}).click(),
+  ]);
+  return readFileSync(await download.path(), 'utf8');
+}
+
+async function expectBlankPowerAndChart(page: Page): Promise<void> {
+  await expectChartDrawn(page);
+  await page.locator('.gpanel canvas').first().hover();
+  await expect(page.locator('.cursor-readout .ro-val')).toHaveText(/^-?\d+(?:\.\d+)? dB$/);
+  await openDriverEditor(page);
+  await editorTab(page, 'Parameters');
+  await expect(page.locator('.de-modal [data-field-key="Pe_W"] input').first()).toHaveValue('');
+  await page.locator('.de-footer').getByRole('button', {name: 'Cancel', exact: true}).click();
+}
+
+test('a driver file with invalid power loads and exports blank power and still draws', async ({page}) => {
+  const driver = JSON.parse(readFileSync('packages/ui/public/drivers/dayton-audio/dsa115-8.json', 'utf8'));
+  driver.specs.woofer.Pe_W.value = 'bananas';
+  driver.specs.woofer.Basket_m = {state: 'E', value: 2.38};
+  await page.goto('/');
+  await openAProject(page);
+  await expectChartDrawn(page);
+  const previousChart = await chartPicture(page);
+  await page.locator('.project-nav li', {hasText: /^Driver$/}).click();
+  await page.getByRole('button', {name: 'Select Driver'}).click();
+  await page.locator('.driver-library input[type=file]').setInputFiles({
+    name: 'invalid-power.owdr', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(driver)),
+  });
+  await expect(page.locator('.driver-library .preview')).toBeVisible({timeout: 5000});
+  await expect(page.locator('.flash')).toContainText(/Pe_W.*left blank/i);
+  await page.locator('.driver-library .use-btn').click();
+  await expect.poll(() => chartPicture(page)).not.toBe(previousChart);
+  await expectBlankPowerAndChart(page);
+
+  await openDriverEditor(page);
+  await editorTab(page, 'Dimensions');
+  const basket = driverEditorField(page, 'Basket Diameter').getByRole('textbox');
+  await expect(basket).toHaveValue('2380.00');
+  await basket.focus();
+  await expect(page.locator('.de-modal .problem-bar-text')).toContainText(/Basket Diameter.*above its maximum/i);
+  await page.locator('.de-footer').getByRole('button', {name: 'Cancel', exact: true}).click();
+
+  const saved = JSON.parse(await exportFile(page, 'Export OpenISD Driver (.owdr)'));
+  expect(saved.specs.woofer.Pe_W?.value).toBeUndefined();
+  expect(saved.specs.woofer.Basket_m.value).toBe(2.38);
+});
+
+test('a project file with invalid driver power loads and exports blank power and still draws', async ({page}) => {
+  // Use the download fallback so the saved bytes can be read without a native file picker.
+  await page.addInitScript(() => Reflect.deleteProperty(window, 'showSaveFilePicker'));
+  const project = JSON.parse(readCompleteDriverProject().toString());
+  project.saved.driverEmbedding.device.specs.woofer.Pe_W.value = 'bananas';
+  project.saved.box.vented.vent.width_m = 'bananas';
+  await page.goto('/');
+  await page.locator('.original-root input[type=file]').setInputFiles({
+    name: 'invalid-power.owpr', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(project)),
+  });
+  await expect(page.locator('.project-nav')).toBeVisible({timeout: 5000});
+  const diagnostics = page.locator('.dg');
+  const blanked = diagnostics.getByText(/^Left blank:/);
+  await expect(blanked).toContainText('saved.driverEmbedding.device.specs.woofer.Pe_W', {timeout: 5000});
+  await expect(blanked).toContainText('saved.box.vented.vent.width_m');
+  await diagnostics.locator('.dg-x').click();
+  await expectBlankPowerAndChart(page);
+  const saved = JSON.parse(await exportFile(page, 'Save As OpenISD project (.owpr)'));
+  expect(saved.saved.driverEmbedding.device.specs.woofer.Pe_W?.value).toBeUndefined();
+  expect(saved.saved.box.vented.vent.width_m).toBeNull();
 });

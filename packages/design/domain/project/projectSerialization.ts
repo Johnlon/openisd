@@ -3,7 +3,7 @@ import { withSlimModel } from '../slimModel.js';
 import { withMovedChamberQicl } from './movedChamberQicl.js';
 import { CURRENT_SCHEMA_VERSION, upgradeToCurrent } from '../schemaVersion.js';
 import type { OpenISDProjectJson, OpenISDProjectSessionJson } from '../openisdSchema.js';
-import { parseRepairing, type Repaired } from '../schemaRepair.js';
+import { blankInvalidNumbers, parseRepairing, type FieldPath, type Repaired } from '../schemaRepair.js';
 import { withoutDerivedMarks } from '../derivedMarks.js';
 import { retireLossMode } from './retiredLossMode.js';
 import { singleEnteredVentPairs } from './singleEnteredVentPairs.js';
@@ -131,7 +131,7 @@ import {sessionFieldDefault} from './sessionFieldDefaults.js';
 /** `.owpr` text parsed with every failing field given its default (`sessionFieldDefault`), or removed so the
  *  schema's own applies, and which ones were; an unsaved layer that cannot be repaired is dropped, so the saved
  *  design still opens. Refused only when the text is not JSON or its saved design cannot be read at all. */
-export function parseOwprSessionRepairing(text: string, newId: () => string): Repaired<OpenISDProjectSessionJson> | string[] {
+export function parseOwprSessionRepairing(text: string, newId: () => string): (Repaired<OpenISDProjectSessionJson> & {blanked: readonly FieldPath[]}) | string[] {
     let parsed: unknown;
     try {
         parsed = JSON.parse(text);
@@ -140,10 +140,16 @@ export function parseOwprSessionRepairing(text: string, newId: () => string): Re
     }
     const upgraded = upgradeToCurrent(withoutLegacyCursorDraft(withEditedLayer(withProjectId(parsed, newId))));
     if ('refusal' in upgraded) return [upgraded.refusal];
-    const repaired = parseRepairing(openISDProjectSessionJsonSchema, withMovedChamberQicl(upgraded.value), sessionFieldDefault);
+    const {value, blanked} = blankInvalidNumbers(
+        openISDProjectSessionJsonSchema, withMovedChamberQicl(upgraded.value), path => {
+            const fallback = sessionFieldDefault(path);
+            return fallback !== null && fallback !== 'refuse' && fallback.value === null;
+        },
+    );
+    const repaired = parseRepairing(openISDProjectSessionJsonSchema, value, sessionFieldDefault);
     if (Array.isArray(repaired)) return repaired;
     const retired = retireLossMode(repaired.value);
     const paired = singleEnteredVentPairs(retired.session);
     const unstated = withoutImportSku(paired.session);
-    return {value: unstated.session, repaired: [...repaired.repaired, ...retired.repaired, ...paired.repaired, ...unstated.repaired]};
+    return {value: unstated.session, blanked, repaired: [...blanked, ...repaired.repaired, ...retired.repaired, ...paired.repaired, ...unstated.repaired]};
 }
