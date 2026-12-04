@@ -86,17 +86,21 @@ test('phone: the boxes and the checkbox fold under Filters and stay inside the s
   expect(overflow).toBeLessThanOrEqual(0);
 });
 
+/** How each skin reaches the Driver Library filters. */
+const OPEN_LIBRARY: Readonly<Record<'desktop' | 'phone', (page: Page) => Promise<void>>> = {
+  desktop: openLibrary,
+  phone: async page => {
+    await page.setViewportSize({width: 374, height: 705});
+    await forceMobileSkin(page);
+    await page.goto('/');
+    await page.getByText('New project').click();
+    await page.locator('.dl-filters-toggle').click();
+  },
+};
+
 for (const skin of ['desktop', 'phone'] as const) {
   test(`${skin}: all six library number filters refuse text and accept decimals`, async ({page}) => {
-    if (skin === 'phone') {
-      await page.setViewportSize({width: 374, height: 705});
-      await forceMobileSkin(page);
-      await page.goto('/');
-      await page.getByText('New project').click();
-      await page.locator('.dl-filters-toggle').click();
-    } else {
-      await openLibrary(page);
-    }
+    await OPEN_LIBRARY[skin](page);
 
     const fields = ['Minimum Fs', 'Maximum Fs', 'reach down', 'reach up', 'Minimum Sd', 'Maximum Sd'];
     for (const label of fields) {

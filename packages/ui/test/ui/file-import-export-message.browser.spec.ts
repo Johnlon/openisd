@@ -6,6 +6,28 @@ import {readFileSync} from 'node:fs';
 import type {Page} from '@playwright/test';
 import {chartPicture, driverEditorField, editorTab, expect, expectChartDrawn, openAMobileProject, openAProject, openDriverEditor, test} from '../fixtures.js';
 import {readCompleteDriverProject} from '../fixtures/sampleProject.js';
+
+type Obj = Record<string, unknown>;
+function isObj(v: unknown): v is Obj {
+  return typeof v === 'object' && v !== null && !Array.isArray(v);
+}
+/** The object found by following keys from v; fails the test if any step is not an object. */
+function at(v: unknown, ...keys: string[]): Obj {
+  let node = v;
+  for (const key of keys) {
+    if (!isObj(node)) throw new Error(`not an object before ${key}`);
+    node = node[key];
+  }
+  if (!isObj(node)) throw new Error(`not an object at ${keys.join('.')}`);
+  return node;
+}
+/** The stored value of an entry such as {state, value}; undefined when the entry or its value is absent. */
+function valueOf(entry: unknown): unknown {
+  return isObj(entry) ? entry.value : undefined;
+}
+function parsed(text: string): Obj {
+  return at(JSON.parse(text));
+}
 import {forceMobileSkin, openMobileMenu} from '../fixtures/mobileSkin.js';
 
 test.describe('import and export messages', () => {
@@ -58,9 +80,9 @@ async function expectBlankPowerAndChart(page: Page): Promise<void> {
 }
 
 test('a driver file with invalid power loads and exports blank power and still draws', async ({page}) => {
-  const driver = JSON.parse(readFileSync('packages/ui/public/drivers/dayton-audio/dsa115-8.json', 'utf8'));
-  driver.specs.woofer.Pe_W.value = 'bananas';
-  driver.specs.woofer.Basket_m = {state: 'E', value: 2.38};
+  const driver = parsed(readFileSync('packages/ui/public/drivers/dayton-audio/dsa115-8.json', 'utf8'));
+  at(driver, 'specs', 'woofer', 'Pe_W').value = 'bananas';
+  at(driver, 'specs', 'woofer').Basket_m = {state: 'E', value: 2.38};
   await page.goto('/');
   await openAProject(page);
   await expectChartDrawn(page);
@@ -84,17 +106,17 @@ test('a driver file with invalid power loads and exports blank power and still d
   await expect(page.locator('.de-modal .problem-bar-text')).toContainText(/Basket Diameter.*above its maximum/i);
   await page.locator('.de-footer').getByRole('button', {name: 'Cancel', exact: true}).click();
 
-  const saved = JSON.parse(await exportFile(page, 'Export OpenISD Driver (.owdr)'));
-  expect(saved.specs.woofer.Pe_W?.value).toBeUndefined();
-  expect(saved.specs.woofer.Basket_m.value).toBe(2.38);
+  const savedWoofer = at(parsed(await exportFile(page, 'Export OpenISD Driver (.owdr)')), 'specs', 'woofer');
+  expect(valueOf(savedWoofer.Pe_W)).toBeUndefined();
+  expect(at(savedWoofer, 'Basket_m').value).toBe(2.38);
 });
 
 test('a project file with invalid driver power loads and exports blank power and still draws', async ({page}) => {
   // Use the download fallback so the saved bytes can be read without a native file picker.
   await page.addInitScript(() => Reflect.deleteProperty(window, 'showSaveFilePicker'));
-  const project = JSON.parse(readCompleteDriverProject().toString());
-  project.saved.driverEmbedding.device.specs.woofer.Pe_W.value = 'bananas';
-  project.saved.box.vented.vent.width_m = 'bananas';
+  const project = parsed(readCompleteDriverProject().toString());
+  at(project, 'saved', 'driverEmbedding', 'device', 'specs', 'woofer', 'Pe_W').value = 'bananas';
+  at(project, 'saved', 'box', 'vented', 'vent').width_m = 'bananas';
   await page.goto('/');
   await page.locator('.original-root input[type=file]').setInputFiles({
     name: 'invalid-power.owpr', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(project)),
@@ -106,7 +128,7 @@ test('a project file with invalid driver power loads and exports blank power and
   await expect(blanked).toContainText('saved.box.vented.vent.width_m');
   await diagnostics.locator('.dg-x').click();
   await expectBlankPowerAndChart(page);
-  const saved = JSON.parse(await exportFile(page, 'Save As OpenISD project (.owpr)'));
-  expect(saved.saved.driverEmbedding.device.specs.woofer.Pe_W?.value).toBeUndefined();
-  expect(saved.saved.box.vented.vent.width_m).toBeNull();
+  const saved = parsed(await exportFile(page, 'Save As OpenISD project (.owpr)'));
+  expect(valueOf(at(saved, 'saved', 'driverEmbedding', 'device', 'specs', 'woofer').Pe_W)).toBeUndefined();
+  expect(at(saved, 'saved', 'box', 'vented', 'vent').width_m).toBeNull();
 });
