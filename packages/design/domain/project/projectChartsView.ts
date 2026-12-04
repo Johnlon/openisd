@@ -92,4 +92,13 @@ export class ProjectChartsView {
             set: (v) => charts.set({...charts.value, N: v ?? undefined}),
         };
     }
+
+    /** Verbatim refused cursor-frequency text; valid cursor positions remain transient. */
+    get cursorDraft(): SimpleField<string | null> {
+        const charts = this.#lens;
+        return {
+            get value() { return charts.value.cursorDraft ?? null; },
+            set: (text) => charts.set({...charts.value, cursorDraft: text ?? undefined}),
+        };
+    }
 }

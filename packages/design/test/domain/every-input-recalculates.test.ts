@@ -280,6 +280,7 @@ const PROJECT_SETTINGS: Readonly<Record<SettingKey, SettingCase>> = {
   winisdFlatModel: compat,
   winisdOneDriverImpedance: compat,
   graphs: exempt('which charts are open: view state'),
+  cursorDraft: exempt('refused cursor text: chart annotation state, not a numeric sweep input'),
   cursorF: exempt('chart cursor: view state'),
   pinnedF: exempt('chart cursor: view state'),
   cursorLocked: exempt('chart cursor: view state'),

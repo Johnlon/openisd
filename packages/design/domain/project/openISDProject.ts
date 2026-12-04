@@ -477,6 +477,11 @@ export class OpenISDProject {
         return this.#chartsView().graphs;
     }
 
+    /** Verbatim refused cursor-frequency text, persisted with this project's chart view. */
+    get cursorDraft(): SimpleField<string | null> {
+        return this.#chartsView().cursorDraft;
+    }
+
     /** Which charts this project's box type shows, in WinISD's own chart-menu order — a design
      *  decision, not a UI one (bugs/archive/BUG_20260927_winisd-charts-missing.md): port charts only
      *  for a ported box, PR charts only for a radiator, the ten system charts and the three
@@ -789,9 +794,10 @@ export class OpenISDProject {
      *  chart view state". Every other field still counts. */
     isModified(): boolean {
         if (!this.#edited) return false;
-        const {charts: _editedCharts, ...editedRest} = this.#edited;
-        const {charts: _savedCharts, ...savedRest} = this.#saved;
-        return stringifyWithOverflow(editedRest, {}) !== stringifyWithOverflow(savedRest, {});
+        const {charts: editedCharts, ...editedRest} = this.#edited;
+        const {charts: savedCharts, ...savedRest} = this.#saved;
+        return editedCharts.cursorDraft !== savedCharts.cursorDraft
+            || stringifyWithOverflow(editedRest, {}) !== stringifyWithOverflow(savedRest, {});
     }
 
     // ── THE SIGNAL ────────────────────────────────────────────────────────────────────────────

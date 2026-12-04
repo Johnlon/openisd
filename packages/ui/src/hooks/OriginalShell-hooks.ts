@@ -455,6 +455,8 @@ export function useOriginalShell(options?: { sealedReadouts?: typeof createSeale
 
   const isHzInputFocused = ref(false);
   const hzInputText = ref('');
+  const hzInputInvalid = ref(false);
+  let hzInputTextOnFocus = '';
 
   /** The cursor frequency with its unit, in the rotated unit; a dash and the unit when there is none. */
   const cursorHzText = computed(() => {
@@ -463,25 +465,53 @@ export function useOriginalShell(options?: { sealedReadouts?: typeof createSeale
       ? ReadoutFormat.CURSOR_FREQUENCY_HZ.text(cursorHz.value, '', unitTokens.value) + ' ' + label
       : '— ' + label;
   });
+  const chartCursorNote = computed(() => {
+    void projectChanged.value;
+    const draft = project.value.cursorDraft.value;
+    return draft === null ? '' : `Cursor frequency box contains invalid text: “${draft}”. The chart has no numeric cursor frequency to use.`;
+  });
+  if (focusedProject()) {
+    const initialCursorDraft = project.value.cursorDraft.value;
+    if (initialCursorDraft !== null) {
+      hzInputText.value = initialCursorDraft;
+      hzInputInvalid.value = true;
+    }
+  }
   watch(cursorHz, (newF) => {
-    if (!isHzInputFocused.value) {
+    if (!isHzInputFocused.value && !hzInputInvalid.value) {
       hzInputText.value = newF != null ? formatFixed(newF, 2) : '';
     }
   }, { immediate: true });
 
   function onHzInputFocus() {
     isHzInputFocused.value = true;
-    hzInputText.value = cursorHz.value != null ? formatFixed(cursorHz.value, 2) : '';
+    const draft = project.value.cursorDraft.value;
+    hzInputInvalid.value = draft !== null;
+    hzInputText.value = draft ?? (cursorHz.value != null ? formatFixed(cursorHz.value, 2) : '');
+    hzInputTextOnFocus = hzInputText.value;
   }
 
   function onHzInputBlur() {
     isHzInputFocused.value = false;
-    commitHzInput();
+    if (hzInputText.value !== hzInputTextOnFocus) commitHzInput();
   }
 
   function commitHzInput() {
     if (!focusedProject()) return;
-    const f = new FrequencyAxis(fmin.value, fmax.value).clampTyped(parseFloat(hzInputText.value));
+    const text = hzInputText.value.trim().replace(',', '.');
+    const value = text === '' ? Number.NaN : Number(text);
+    if (text !== '' && !Number.isFinite(value)) {
+      hzInputInvalid.value = true;
+      const p = project.value;
+      p.cursorDraft.set(hzInputText.value);
+      p.pinnedF.set(null);
+      p.cursorF.set(null);
+      p.cursorLocked.set(false);
+      return;
+    }
+    hzInputInvalid.value = false;
+    project.value.cursorDraft.set(null);
+    const f = new FrequencyAxis(fmin.value, fmax.value).clampTyped(value);
     const p = project.value;
     p.pinnedF.set(f);
     p.cursorF.set(f);
@@ -496,6 +526,8 @@ export function useOriginalShell(options?: { sealedReadouts?: typeof createSeale
     p.cursorF.set(f);
     p.cursorLocked.set(true);
     hzInputText.value = formatFixed(f, 2);
+    hzInputInvalid.value = false;
+    p.cursorDraft.set(null);
   }
 
   function onHzKeydown(e: KeyboardEvent) {
@@ -948,7 +980,7 @@ export function useOriginalShell(options?: { sealedReadouts?: typeof createSeale
     saveProject: handleSaveProject, saveAllProjects: handleSaveAllProjects, anyUnsaved, resetProjectToGround, confirmDiscard, about, aboutLabel, bannerVersion, optionsOpen,
     chartLabel, chartItems, selectChart, toggleChart,
     hzInputText, inputValue, onHzInputFocus, onHzInputBlur, onHzKeydown, onHzWheel,
-    startNudge, stopNudge, cursorHz, cursorVal, cursorHzText, unitTokens, chartMeta, inputChecked, selectValue, selectedOption,
+    startNudge, stopNudge, cursorHz, hzInputInvalid, chartCursorNote, cursorVal, cursorHzText, unitTokens, chartMeta, inputChecked, selectValue, selectedOption,
     WINISD_TRACE, cycleColor, resetChartView, chartMax,
     mainEl, navCollapsed, bottomCollapsed, mainStyle, onNavSplitDown,
     projectList, isTraceVisible, setTraceVisible, projectDisplayName, projectHasUnsavedChanges, selectProject, project, focused, projectOpen,
