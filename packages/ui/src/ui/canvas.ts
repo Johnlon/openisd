@@ -1,7 +1,7 @@
 import {NumberField} from '@openisd/design/fields';
 import type {FrequencyAxis, PlotData} from '@openisd/design/chart';
 import type {DragRange, Geo} from '../types.js';
-import {showReadout} from './readout.js';
+import {showReadout, type ReadoutPart} from './readout.js';
 
 /** How a chart is dressed. The phone Graph page shows its legend once above the charts and writes
  *  each reference line's words on the line, so its charts draw neither a legend nor a key. */
@@ -207,13 +207,17 @@ export function drawOne(
     if (readEl) {
       const u = plotData.unit;
       const st = dragRange.stats;
-      let html = `<b>${freqAxis.bandLabel(dragRange.fLo)} ${hz}</b> – <b>${freqAxis.bandLabel(dragRange.fHi)} ${hz}</b>`;
+      const parts: ReadoutPart[] = [
+        {bold: `${freqAxis.bandLabel(dragRange.fLo)} ${hz}`},
+        ' – ',
+        {bold: `${freqAxis.bandLabel(dragRange.fHi)} ${hz}`},
+      ];
       if (st) {
-        html += `  Δ <b>${levelAxis.statLabel(st.ripple)} ${u}</b>`;
-        html += `<br>peak <b>${levelAxis.statLabel(st.peak)} ${u}</b>  trough <b>${levelAxis.statLabel(st.trough)} ${u}</b>`;
+        parts.push('  Δ ', {bold: `${levelAxis.statLabel(st.ripple)} ${u}`});
+        parts.push({lineBreak: true}, 'peak ', {bold: `${levelAxis.statLabel(st.peak)} ${u}`},
+          '  trough ', {bold: `${levelAxis.statLabel(st.trough)} ${u}`});
       }
-      html += rolloffLine(plotData, freqAxis, hz);
-      showReadout(readEl, html);
+      showReadout(readEl, [...parts, ...rolloffLine(plotData, freqAxis, hz)]);
     }
   }
 
@@ -233,15 +237,14 @@ export function drawOne(
       }
     }
     ctx.setLineDash([]);
-    let html = `<b>${freqAxis.cursorLabel(fx)}${hz}</b>`;
+    const parts: ReadoutPart[] = [{bold: `${freqAxis.cursorLabel(fx)}${hz}`}];
     for (const s of plotData.series) {
       if (s.dash || s.phantom) continue;
       const y = s.ys[bi];
       ctx.fillStyle = s.color; ctx.beginPath(); ctx.arc(X(fx), Y(y), 2.6, 0, 7); ctx.fill();
-      html += ` <span style="color:${s.color}">${levelAxis.readout(y, plotData.unit)}</span>`;
+      parts.push(' ', {text: levelAxis.readout(y, plotData.unit), color: s.color});
     }
-    html += rolloffLine(plotData, freqAxis, hz);
-    if (readEl) showReadout(readEl, html);
+    if (readEl) showReadout(readEl, [...parts, ...rolloffLine(plotData, freqAxis, hz)]);
   } else if (readEl && !dragRange) {
     readEl.style.display = 'none';
   }
@@ -251,8 +254,12 @@ export function drawOne(
 
 /** The readout's F3/F10 line on the transfer function chart: `F3 52 Hz  F10 38 Hz`, or `not reached`
  *  for a level the trace never gets to; empty on every other chart. */
-function rolloffLine(plotData: PlotData, freqAxis: FrequencyAxis, hz: string): string {
-  if (!plotData.rolloffs.length) return '';
-  const parts = plotData.rolloffs.map(r => `${r.label} <b>${r.f === null ? 'not reached' : `${freqAxis.cursorLabel(r.f)} ${hz}`}</b>`);
-  return `<br>${parts.join('  ')}`;
+function rolloffLine(plotData: PlotData, freqAxis: FrequencyAxis, hz: string): ReadoutPart[] {
+  if (!plotData.rolloffs.length) return [];
+  const parts: ReadoutPart[] = [{lineBreak: true}];
+  for (const [index, rolloff] of plotData.rolloffs.entries()) {
+    const text = rolloff.f === null ? 'not reached' : `${freqAxis.cursorLabel(rolloff.f)} ${hz}`;
+    parts.push(`${index === 0 ? '' : '  '}${rolloff.label} `, {bold: text});
+  }
+  return parts;
 }

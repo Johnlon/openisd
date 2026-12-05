@@ -35,7 +35,7 @@ export function discoverMobileSources(root:string):MobileSourceInventory {
     if(path.endsWith('.css'))continue;
     if(path.endsWith('.ts')){
       source.split('\n').forEach((line,index)=>{
-        if(/createElement\(['"]dialog|setAttribute\(['"]role['"],\s*['"](?:dialog|alertdialog)|innerHTML\s*=|window\.(?:alert|prompt|confirm)\(/.test(line))record(surfaces,{path,line:index+1,title:'DOM-created or browser UI — '+basename(path),condition:line.trim().slice(0,220),kind:'imperative-ui',mobile});
+        if(/createElement\(['"]dialog|setAttribute\(['"]role['"],\s*['"](?:dialog|alertdialog)|innerHTML\s*=|\.replaceChildren\(|window\.(?:alert|prompt|confirm)\(/.test(line))record(surfaces,{path,line:index+1,title:'DOM-created or browser UI — '+basename(path),condition:line.trim().slice(0,220),kind:'imperative-ui',mobile});
       });continue;
     }
     let tree:RootNode,offset=0;

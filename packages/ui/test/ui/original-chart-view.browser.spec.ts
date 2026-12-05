@@ -1,4 +1,7 @@
+import {writeFileSync} from 'node:fs';
+import {openISDProjectSessionJsonSchema} from '../../../design/domain/openisdSchema.js';
 import {expect, openAProject, setFocusedBoxType, test} from '../fixtures.js';
+import {readSampleProject} from '../fixtures/sampleProject.js';
 import type {Page} from '@playwright/test';
 
 /**
@@ -48,6 +51,34 @@ async function graphCanvasDrawn(page: Page): Promise<boolean> {
     return false;
   });
 }
+
+test('the chart cursor renders an imported trace colour without writing HTML', async ({appPage: page}, testInfo) => {
+  const project = openISDProjectSessionJsonSchema.parse(JSON.parse(readSampleProject().toString('utf8')));
+  project.saved.charts = {...project.saved.charts, traceColor: '#1a6b92'};
+  const path = testInfo.outputPath('trace-colour.owpr');
+  writeFileSync(path, JSON.stringify(project, null, 2));
+  await page.goto('/');
+  await openAProject(page, path);
+  await expect.poll(() => graphCanvasDrawn(page)).toBe(true);
+
+  const readout = page.locator('.graph-wrap .gread');
+  // Observe assignments on this element while allowing the browser to render as usual.
+  await readout.evaluate(element => {
+    const html = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML')!;
+    Object.defineProperty(element, 'innerHTML', {
+      get: html.get,
+      set(value: string) {
+        element.dataset.htmlWritten = 'true';
+        html.set!.call(element, value);
+      },
+    });
+  });
+  await page.locator('.graph-wrap canvas').hover();
+  await expect(readout).toBeVisible();
+  await expect(readout).toContainText('Hz');
+  await expect(readout.locator('span')).toHaveCSS('color', 'rgb(26, 107, 146)');
+  expect(await readout.getAttribute('data-html-written')).toBeNull();
+});
 
 test.describe('Original chart view', () => {
   test.beforeEach(async ({ appPage: page }) => {
