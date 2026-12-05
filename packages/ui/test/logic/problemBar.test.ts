@@ -188,3 +188,17 @@ describe('refusedChartRows', () => {
     expect(refusedChartRows(problemBarEntries([problem({severity: 'note'})], [], () => {}))).toEqual([]);
   });
 });
+
+it('lists the unknown excursion convention once as a note after chart errors', () => {
+  const text = 'Driver Xmax convention is unknown.';
+  const entries = problemBarEntries([
+    problem({kind: 'excursion-convention', severity: 'note', text, boxId: 'de-in-Xmax_m'}),
+    problem({text: 'Box volume is blank.'}),
+  ], [], () => {});
+  expect(entries.map(entry => [entry.text, entry.note])).toEqual([
+    ['Box volume is blank.', undefined],
+    [text, true],
+  ]);
+  expect(refusedChartRows(entries).map(row => row.text)).toEqual(['Box volume is blank.']);
+  expect(problemBoxIds(entries).has('de-in-Xmax_m')).toBe(false);
+});

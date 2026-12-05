@@ -6,6 +6,7 @@
  */
 import type {Air, AirWorkingName} from '../air.js';
 import {airCompliance} from '../air.js';
+import {standardizedOneWayExcursion} from '../excursionConvention.js';
 import type {ConsistencyCheck, RouteFormulas, RouteGroup, RouteQuantity} from '../driver/routes/index.js';
 import {RADIATOR_ROUTE_FORMULAS} from '../driver/routes/index.js';
 import type {DriverWorkingSet} from '../solvers/driverQuantities.js';
@@ -52,6 +53,7 @@ export type PrSpecIssue = CalculationIssue<RouteQuantity>;
 
 /** `air` where taken is the PROJECT's own resolved `{ rho, c }` — see `vent/VentEngine.ts`. */
 export interface PrEngine {
+  readonly excursionLimit: typeof standardizedOneWayExcursion;
   /** Check per-radiator excursion and test larger counts using their own simulated responses. */
   assessExcursion(count: number, xmax_m: number, maxCount: number,
     sweep: (count: number) => PrExcursionCurve | null): PrExcursionAssessment | null;
@@ -114,6 +116,8 @@ const PLACEHOLDER_RADIATOR_XMAX_MULTIPLE = 2;
 const PR_GEOMETRY: readonly (keyof PrSolverParams)[] = Object.freeze(['Vb_m3', 'prMmd_kg', 'prSd_m2', 'prCms_m_per_N']);
 
 export class PrEngineImpl implements PrEngine {
+  readonly excursionLimit = standardizedOneWayExcursion;
+
   assessExcursion(count: number, xmax_m: number, maxCount: number,
     sweep: (count: number) => PrExcursionCurve | null): PrExcursionAssessment | null {
     if (!Number.isInteger(count) || count < 1 || !Number.isFinite(xmax_m) || !(xmax_m > 0)) return null;

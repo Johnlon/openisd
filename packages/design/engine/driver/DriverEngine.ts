@@ -13,6 +13,7 @@
  */
 
 import type {Air} from '../air.js';
+import {standardizedOneWayExcursion} from '../excursionConvention.js';
 import {WHAT_IF_FIGURES, whatIfMoves} from './whatIfMoves.js';
 import type {WhatIfFigure, WhatIfFigures, WhatIfMoves} from './whatIfMoves.js';
 import {
@@ -155,6 +156,7 @@ const ebp = efficiencyBandwidthProduct;
  *  source-loaded Qts), the terminal quantities of a multi-coil driver, and the physical-range
  *  check on one raw value. */
 export interface DriverEngine {
+  readonly excursionLimit: typeof standardizedOneWayExcursion;
   /** The one driver call to reach for (T10/T11): every entered T/S value's own handle, read
    *  into a private working set, solved and checked by the consistency group, with every derived
    *  value written back onto its handle via `setCalculated` (or `setNotAvailable`). Entered
@@ -242,6 +244,8 @@ export interface DriverEngine {
 const isPositive = (x: number | null | undefined): x is number => typeof x === 'number' && Number.isFinite(x) && x > 0;
 
 export class DriverEngineImpl implements DriverEngine {
+  readonly excursionLimit = standardizedOneWayExcursion;
+
   constructor(
     private readonly routes: RouteGroup,
     private readonly consistency: ConsistencyCheck,

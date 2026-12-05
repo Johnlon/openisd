@@ -1,6 +1,6 @@
 import type { Calculatable, Calculated, Clearable, Entered, Precise, Readable, SimpleField, Unsolvable, Writable } from '../cell.js';
 import type { Air, IssueEngine, PrEngine, PrSpecIssue, PrSpecPrecision, PrSpecValues } from '../../engine/index.js';
-import type { RadiatorDeviceJson } from '../openisdSchema.js';
+import type { PassiveRadiatorSpecsSection, RadiatorDeviceJson } from '../openisdSchema.js';
 import { prSpec } from '../box/prSpec.js';
 import { radiatorSection } from '../box/radiatorSection.js';
 
@@ -39,11 +39,13 @@ export class OpenIsdPassiveRadiatorSpec {
     readonly OuterY_m: Readable<number | null> & Entered & Calculated & Precise & Writable<number> & Clearable & Calculatable<number> & Unsolvable;
     readonly weight_kg: Readable<number | null> & Entered & Calculated & Precise & Writable<number> & Clearable & Calculatable<number> & Unsolvable;
 
+    readonly #section: SimpleField<PassiveRadiatorSpecsSection>;
+
     constructor(
         slot: SimpleField<RadiatorDeviceJson>, conflicts: () => readonly PrSpecIssue[] = () => [],
         checkPositive?: IssueEngine['positiveValueIssue'],
     ) {
-        const section = radiatorSection(slot);
+        const section = this.#section = radiatorSection(slot);
         const marks = (name: keyof PrSpecValues) => (): readonly PrSpecIssue[] =>
             conflicts().filter(issue => issue.fields.some(field => field === name));
         this.Fs_hz = prSpec(section, 'Fs_hz', marks('Fs_hz'), checkPositive);
@@ -67,11 +69,22 @@ export class OpenIsdPassiveRadiatorSpec {
         this.weight_kg = prSpec(section, 'weight_kg');
     }
 
-    /** The Xmax this radiator has once picked into a project: its own, else its Xlim ("Xmech"). A
-     *  radiator has no voice coil, so a record that states a mechanical limit and no Xmax has that
-     *  limit as its Xmax (QO327). Null when the record has neither; the box's starting rule then applies. */
+    excursionLimit(field: 'Xmax' | 'Xlim', pr: PrEngine) {
+        return pr.excursionLimit(this[`${field}_m`].value, this.#section.value[`${field}_convention`], field);
+    }
+
+    /** The printed excursion figure a picked radiator shows in its Xmax box. */
     get pickedXmax_m(): number | null {
         return this.Xmax_m.entered ? this.Xmax_m.value : (this.Xlim_m.entered ? this.Xlim_m.value : null);
+    }
+
+    displacement(pr: PrEngine): number | null {
+        return pr.displacement(this.Sd_m2.value, this.excursionLimit('Xmax', pr).value);
+    }
+
+    setStartingXmax(value: number): void {
+        const section = this.#section.value;
+        this.#section.set({...section, Xmax_m: {state: 'E', value}, Xmax_convention: {state: 'C', value: 'one-way'}});
     }
 
     /** The seven figures of the radiator's T/S set that were typed or loaded, without any that is not greater than zero. */
@@ -140,7 +153,14 @@ export class OpenIsdPassiveRadiatorSpec {
      *  entered, Cms, Mms and Rms included, and the charts use them as the boxes show them (an entered value is never
      *  overwritten with a calculated value). Where they disagree with each other, every box in the disagreeing set is marked. */
     adoptDatasheetFigures(): void {
+        const section = this.#section.value;
         const picked = this.pickedXmax_m;
-        if (!this.Xmax_m.entered && picked !== null) this.Xmax_m.set(picked, this.Xlim_m.precision ?? undefined);
+        if (this.Xmax_m.entered || picked === null) return;
+        const {Xmax_convention: _previous, ...rest} = section;
+        this.#section.set({
+            ...rest,
+            Xmax_m: {state: 'E', value: picked, precision: this.Xlim_m.precision ?? undefined},
+            ...(section.Xlim_convention === undefined ? {} : {Xmax_convention: section.Xlim_convention}),
+        });
     }
 }

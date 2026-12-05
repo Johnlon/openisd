@@ -431,7 +431,7 @@ export class WinIsdProjectConverter {
       const qms = radiator.spec.Qms.value;
       const fs = radiator.spec.Fs_hz.value;
       const sd = radiator.spec.Sd_m2.value;
-      const xmax = radiator.spec.Xmax_m.value;
+      const xmax = radiator.spec.excursionLimit('Xmax', this.engine.pr).value;
       if (vas != null) prValues.Vas = vas;
       if (qms != null) prValues.Qms = qms;
       if (fs != null) prValues.Fs = fs;
@@ -585,7 +585,7 @@ export class WinIsdProjectConverter {
               ...(qms != null ? {Qms: manual(qms)} : {}),
               ...(fs != null ? {Fs_hz: manual(fs)} : {}),
               ...(sd != null ? {Sd_m2: manual(sd)} : {}),
-              ...(xmax != null ? {Xmax_m: manual(xmax)} : {}),
+              ...(xmax != null ? {Xmax_m: manual(xmax), Xmax_convention: {state: 'L'}} : {}),
             },
           },
         };

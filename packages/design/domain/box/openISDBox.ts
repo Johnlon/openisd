@@ -691,10 +691,10 @@ export class OpenISDBox implements Box {
         if (spec.Sd_m2.value === null) spec.Sd_m2.set(driverSd !== null && driverSd > 0 ? driverSd : STARTING.radiatorSd_m2);
         const sd = spec.Sd_m2.value;
         // Sized by the engine to meet the engine's own "2×" rule shown under the radiator (T902).
-        const excursion = this.#engine.pr.placeholderRadiatorXmax(this.#driver.specs.Xmax_m.value, this.#driver.specs.Vd_m3.value,
+        const excursion = this.#engine.pr.placeholderRadiatorXmax(this.#driver.specs.excursionLimit('Xmax').value, this.#driver.specs.Vd_m3.value,
             this.#load().nDrivers, sd, pr.count.value);
-        if (excursion !== null && (spec.Xmax_m.value ?? 0) < excursion) spec.Xmax_m.set(excursion);
-        const displacement = this.#engine.pr.displacement(sd, spec.Xmax_m.value);
+        if (excursion !== null && (spec.excursionLimit('Xmax', this.#engine.pr).value ?? 0) < excursion) spec.setStartingXmax(excursion);
+        const displacement = spec.displacement(this.#engine.pr);
         if (displacement !== null) spec.Vd_m3.set(displacement);
         if (spec.Qms.value === null) spec.Qms.set(STARTING.radiatorQms);
         if (spec.Fs_hz.value === null) spec.Fs_hz.set(this.#engine.pr.fsWithMass(STARTING.radiatorMms_kg, 0, STARTING.radiatorCms_m_per_N));
@@ -739,11 +739,11 @@ export class OpenISDBox implements Box {
                 if (pr.radiator.model.value === '') pr.radiator.model.set(STARTING.radiatorModel);
                 const spec = pr.radiator.spec;
                 const driver = this.#driver.specs;
-                const driverSd = driver.Sd_m2.value, driverXmax = driver.Xmax_m.value;
+                const driverSd = driver.Sd_m2.value, driverXmax = driver.excursionLimit('Xmax').value;
                 if (spec.Sd_m2.value === null) spec.Sd_m2.set(driverSd !== null && driverSd > 0 ? driverSd : STARTING.radiatorSd_m2);
                 // Only a radiator with neither Xmax nor Xmech reaches here with Xmax blank (a picked record's
                 // Xmech is already its Xmax, `adoptDatasheetFigures`); that one gets twice the driver's Xmax (QO327).
-                if (spec.Xmax_m.value === null && driverXmax !== null && driverXmax > 0) spec.Xmax_m.set(driverXmax * STARTING.radiatorXmaxMultiple);
+                if (spec.excursionLimit('Xmax', this.#engine.pr).value === null && driverXmax !== null && driverXmax > 0) spec.setStartingXmax(driverXmax * STARTING.radiatorXmaxMultiple);
                 // The starting radiator as the figures WinISD asks for: its mass and compliance
                 // stated through Fs, Vas and the dummy mechanical Q. Mms, Cms and Rms follow by the solve.
                 // Supply damping only for our dummy; an unknown Qms on a real radiator stays unknown.

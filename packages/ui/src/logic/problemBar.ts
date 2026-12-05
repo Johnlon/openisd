@@ -3,8 +3,7 @@
  *
  * One problem is one sentence, and the sentence is the bar: red, with the first error's sentence and
  * "and N more" when there are several. A chart that cannot be drawn says why here ("Can't draw: ..."),
- * since its own area is left grey and empty. Cautions and notes never reach the red bar: each keeps the
- * amber mark on its box and a dot on its tab's name.
+ * since its own area is left grey and empty. Excursion convention notes can be read in the bar after errors.
  */
 import {errorsForChart, TAB_META} from '@openisd/design/chart';
 import type {ChartId, DriverError} from '@openisd/design/engine';
@@ -35,6 +34,7 @@ export interface BarEntry {
   readonly go: () => void;
   /** The id of the box the sentence is about, when it has one on a tab. */
   readonly boxId: string | null;
+  readonly note?: true;
 }
 
 /** Where a refusal that no project problem states is put right, when its shell knows better than the tab alone. */
@@ -113,7 +113,7 @@ function fixFor(key: string, onPhone: boolean): string {
 }
 
 /**
- * The bar's sentences, first to last: what stops a chart, then every other error. A refusal that a project
+ * The bar's sentences, first to last: what stops a chart, then other errors and excursion convention notes. A refusal that a project
  * error already states is that error's sentence, said once.
  */
 export function problemBarEntries(problems: readonly ProjectProblemAction[], refusals: readonly ChartRefusal[],
@@ -138,7 +138,9 @@ export function problemBarEntries(problems: readonly ProjectProblemAction[], ref
   }
   const others = errors.filter(problem => !stated.has(problem))
     .map(problem => projectEntry(problem, ventLengthToken));
-  return [...refused, ...others];
+  const notes = problems.filter(problem => problem.kind === 'excursion-convention' && !stated.has(problem))
+    .map(problem => ({...projectEntry(problem, ventLengthToken), note: true as const}));
+  return [...refused, ...others, ...notes];
 }
 
 function projectEntry(problem: ProjectProblemAction, ventLengthToken: string | undefined): BarEntry {
@@ -158,7 +160,7 @@ export interface RefusedRow {
  * bar's sentence without its "Can't draw ...:" lead-in. Built from the bar's entries so the two never disagree.
  */
 export function refusedChartRows(entries: readonly BarEntry[]): RefusedRow[] {
-  return entries.map(entry => ({text: entry.text.replace(/^Can[’']t draw[^:]*:\s*/, ''), entry}));
+  return entries.filter(entry => !entry.note).map(entry => ({text: entry.text.replace(/^Can[’']t draw[^:]*:\s*/, ''), entry}));
 }
 
 /**
@@ -190,5 +192,5 @@ export function noteAreas(problems: readonly ProjectProblemAction[]): ReadonlySe
 
 /** The ids of the boxes the bar's sentences are about: each is outlined red and carries no mark of its own. */
 export function problemBoxIds(entries: readonly BarEntry[]): ReadonlySet<string> {
-  return new Set(entries.flatMap(entry => entry.boxId === null ? [] : [entry.boxId]));
+  return new Set(entries.flatMap(entry => entry.note || entry.boxId === null ? [] : [entry.boxId]));
 }

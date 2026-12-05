@@ -50,7 +50,7 @@ export function useMobileEnclosureTab() {
     const spec = project.value.box.passiveRadiator.radiator.spec;
     return {
       Fs_hz: spec.Fs_hz.value, Mms_kg: spec.Mms_kg.value, Sd_m2: spec.Sd_m2.value, Xmax_m: spec.Xmax_m.value,
-      Vd_m3: engine.pr.displacement(spec.Sd_m2.value, spec.Xmax_m.value),
+      Vd_m3: spec.displacement(engine.pr),
     };
   });
 

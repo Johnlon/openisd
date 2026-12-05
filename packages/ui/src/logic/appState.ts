@@ -588,7 +588,7 @@ export function createAppState(deps: AppStateDeps): AppState {
     if (!p) return {fmin, fmax};
     const box = p.box.boxType.value;
     const prXmax = box === 'box-passive-radiator'
-      ? (p.box.passiveRadiator.radiator.spec.Xmax_m.value ?? undefined)
+      ? (p.passiveRadiatorOneWayXmax_m ?? undefined)
       : undefined;
     return {
       fmin, fmax,

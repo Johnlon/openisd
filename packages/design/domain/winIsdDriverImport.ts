@@ -228,7 +228,7 @@ export function winISDDriverToOpenISDDeviceJson(wdr: WinISDDriver):
         ...(providedBy ? {provided_by: providedBy} : {}),
         ...(comment ? {comment} : {}),
         ...(added ? {added} : {}),
-        specs: {woofer: specEntries},
+        specs: {woofer: {...specEntries, ...(specEntries.Xmax_m === undefined ? {} : {Xmax_convention: {state: 'L'}})}},
         // Re and BL as the file states them: a current-version record (QO900 R1).
         schemaVersion: CURRENT_SCHEMA_VERSION,
     };

@@ -38,7 +38,7 @@ export function useCompareOverlays(
       const box = p.box.boxType.value;
       if (!boxTypeIsSimulatable(box)) continue;
       const prXmax = box === 'box-passive-radiator'
-        ? (p.box.passiveRadiator.radiator.spec.Xmax_m.value ?? undefined)
+        ? (p.passiveRadiatorOneWayXmax_m ?? undefined)
         : undefined;
       const P: PlotParams = {
         fmin: workingFrequencyRange(presentationState.sweepRange).min,

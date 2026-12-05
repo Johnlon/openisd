@@ -35,6 +35,8 @@ import {winisdSafeText} from "../winisd/winisdSafeText.js";
 import type {CellState} from "../winisd/cellState.js";
 import {
   type DriverSpec,
+  type ExcursionConventionEntryJson,
+  excursionConventionValueSchema,
   readingJsonSchema,
   wiringReadingJsonSchema,
 } from "./openisdSchema.js";
@@ -44,9 +46,9 @@ import {sortKeysDeep} from "./openIsdDeviceJsonIo.js";
 import {slimmedDevice} from "./slimModel.js";
 import {MeasurementNote} from "./measurementNote.js";
 import {dqMarks} from "./specEntry.js";
-import {MANUAL_CANDIDATES_KEY, chooseFieldValue, selectOrigin, selectWiringOrigin} from "./selectOrigin.js";
+import {MANUAL_CANDIDATES_KEY, chooseFieldValue, selectExcursionConvention, selectOrigin, selectWiringOrigin} from "./selectOrigin.js";
 import {sourceRank} from "./sourceRank.js";
-import {Corroboration, ReaderAgreement, corroborate, isRecognisedRejection, isUsable, readerVerdict, type Reading} from "./corroboration.js";
+import {Corroboration, ReaderAgreement, corroborate, excursionFactorOfTwoPairs, isRecognisedRejection, isUsable, readerVerdict, type Reading} from "./corroboration.js";
 import {Reader} from "./reader.js";
 import {DriverRoundTripCheck, type DriverFromRecord} from "./driverRoundTripDiffs.js";
 import {printsUnderOtherDefinition} from "./printedDefinitions.js";
@@ -279,6 +281,29 @@ const scraperEntrySchema = z.strictObject({
 
 /** One scraper-supplied entry as the schema parsed it. */
 type ScraperEntry = z.infer<typeof scraperEntrySchema>;
+
+/** Source convention evidence belongs to the scraper's excursion readings. */
+const excursionReadingSchema = z.intersection(
+  z.preprocess(reading => {
+    if (!isKeyedObject(reading)) return reading;
+    const {convention: _convention, convention_wording: _wording, ...measurement} = reading;
+    return measurement;
+  }, readingJsonSchema),
+  z.object({convention: excursionConventionValueSchema.optional(), convention_wording: z.string().optional()}),
+);
+const excursionScraperEntrySchema = scraperEntrySchema.extend({
+  readings: z.record(z.string(), excursionReadingSchema).refine(
+    r => Object.keys(r).length > 0, "expected at least one reading"
+  ),
+});
+
+function hasPrintedExcursionReadings(entry: Record<string, unknown>): boolean {
+  if ("state" in entry || !isKeyedObject(entry.readings)) return false;
+  // The emitter's field definition identifies the as-printed format when all sources omit a convention.
+  return (typeof entry.definition === "string" &&
+    entry.definition.includes("each reading states whether its source printed it one-way, peak-to-peak or without saying"))
+    || Object.values(entry.readings).some(r => isKeyedObject(r) && ("convention" in r || "convention_wording" in r));
+}
 
 /** `scraperEntrySchema` for VCCon (QO914, #514): each reading names the wiring, or is rejected
  *  with no value read. */
@@ -614,7 +639,7 @@ export function openIsdDriverToWinIsdDriver(
     wdrRow(errors, spec.fLe_hz, false, "fLe"),
     wdrRow(errors, spec.KLe_H_sqrtHz, true, "KLe"),
     wdrRow(errors, spec.BL_Tm, true, "BL"),
-    wdrRow(errors, spec.Xmax_m, false, "Xmax"),
+    wdrRow(errors, {value: spec.excursionLimit("Xmax").value, entered: spec.Xmax_m.entered}, false, "Xmax"),
     wdrRow(errors, spec.Cms_m_per_N, true, "Cms"),
     wdrRow(errors, spec.Qms, true, "Qms"),
     wdrRow(errors, spec.Qes, true, "Qes"),
@@ -850,28 +875,66 @@ export class DriverRecordConverter {
       if (key === SCRAPER_ONLY_KEY || key === SCRAPER_PRINTED_KEY || key === MANUAL_CANDIDATES_KEY) continue;
       out[key] =
         key === "specs"
-          ? this.#projectSpecs(stripDefinitionField(value), makerOf(driverYml), warnings)
+          ? this.#projectSpecs(value, makerOf(driverYml), warnings)
           : stripDefinitionField(chooseFieldValue(key, value, candidates));
     }
     return stripMetadataOrigin(out);
   }
 
   #projectSpecs(specs: unknown, maker: string | null, warnings: DriverError[]): unknown {
-    if (!isKeyedObject(specs)) return specs;
+    if (!isKeyedObject(specs)) return stripDefinitionField(specs);
     const sections: Record<string, unknown> = {};
     for (const [sectionKey, section] of Object.entries(specs)) {
+      if (sectionKey === DEAD_KEY) continue;
       if (!isKeyedObject(section)) {
-        sections[sectionKey] = section;
+        sections[sectionKey] = stripDefinitionField(section);
         continue;
       }
       const fields: Record<string, unknown> = {};
+      const conventions: Record<string, ExcursionConventionEntryJson> = {};
       for (const [field, entry] of Object.entries(section)) {
-        const projected = this.#projectScraperEntry(entry, sectionKey, field, maker, warnings);
+        if (field === DEAD_KEY) continue;
+        const cleaned = stripDefinitionField(entry);
+        if ((field === "Xmax_m" || field === "Xlim_m") && isKeyedObject(entry) && hasPrintedExcursionReadings(entry)) {
+          const excursion = this.#projectExcursionEntry(cleaned, sectionKey, field, warnings);
+          if (excursion !== undefined) {
+            fields[field] = excursion.measurement;
+            conventions[field === "Xmax_m" ? "Xmax_convention" : "Xlim_convention"] = excursion.convention;
+            continue;
+          }
+        }
+        const projected = this.#projectScraperEntry(cleaned, sectionKey, field, maker, warnings);
         fields[field] = entryWithoutAppOnlyKeys(projected);
       }
-      sections[sectionKey] = withPerCoilFiguresForWiring(withSensitivityByCondition(fields), this.engine.driver);
+      sections[sectionKey] = withPerCoilFiguresForWiring(withSensitivityByCondition({...fields, ...conventions}), this.engine.driver);
     }
     return sections;
+  }
+
+  #projectExcursionEntry(
+    entry: unknown,
+    section: string,
+    field: string,
+    warnings: DriverError[],
+  ): {measurement: ProjectedEntry; convention: ExcursionConventionEntryJson} | undefined {
+    if (!isKeyedObject(entry)) return undefined;
+    const parsed = excursionScraperEntrySchema.safeParse(entryForScraperSchema(entry));
+    if (!parsed.success) return undefined;
+    const {readings} = parsed.data;
+    const measurements = Object.fromEntries(Object.entries(readings).map(([role, reading]) => {
+      const {convention: _convention, convention_wording: _wording, ...measurement} = reading;
+      return [role, measurement];
+    }));
+    const measurement = this.#projectParsedEntry({readings: measurements}, section, field, warnings);
+    const value = measurement.state === "E" ? selectExcursionConvention(readings, measurement.origin) : undefined;
+    const path = `${section}.${field}`;
+    if (value === undefined) {
+      warnings.push({level: "warn", field: path, message: "excursion convention is unknown"});
+    }
+    for (const [a, b] of excursionFactorOfTwoPairs(readings)) {
+      warnings.push({level: "warn", field: path, message: `${a} and ${b} differ by a factor of two; review their excursion readings`});
+    }
+    return {measurement, convention: value === undefined ? {state: "N"} : {state: "E", value}};
   }
 
   /** One scraper-supplied spec entry — `scraperEntrySchema`'s shape — projected into the entry the

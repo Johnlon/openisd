@@ -21,7 +21,7 @@
  *   selectOrigin returns `{kind: 'none'}`.
  */
 import {isUsable, type Reading} from './corroboration.js';
-import type {UsableReadingJson, UsableWiringReadingJson, WiringReadingJson} from './openisdSchema.js';
+import type {ExcursionConvention, UsableReadingJson, UsableWiringReadingJson, WiringReadingJson} from './openisdSchema.js';
 import {sourceRank} from './sourceRank.js';
 
 export type OriginResult =
@@ -86,6 +86,19 @@ export function selectOrigin(
 
   const winner = winnerAmong(survivors);
   return winner === null ? { kind: 'none' } : { kind: 'winner', role: winner[0], reading: winner[1] };
+}
+
+/** A convention stated for the winning number, with the winning source taking precedence. */
+export function selectExcursionConvention(
+  readings: Readonly<Record<string, Reading & {convention?: ExcursionConvention}>>,
+  origin: string,
+): ExcursionConvention | undefined {
+  const chosen = readings[origin];
+  if (chosen === undefined || !isUsable(chosen)) return undefined;
+  if (chosen.convention !== undefined) return chosen.convention;
+  return Object.entries(readings).sort(byRankThenRole).find(([, reading]) =>
+    isUsable(reading) && reading.read_value === chosen.read_value && reading.convention !== undefined
+  )?.[1].convention;
 }
 
 /** VCCon's winning role (QO914): a reading naming the wiring survives, a rejected one does not;

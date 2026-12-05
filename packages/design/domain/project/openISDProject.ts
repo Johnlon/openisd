@@ -972,11 +972,15 @@ export class OpenISDProject {
         return sweepOf(this.#sweepSource(), P);
     }
 
+    get passiveRadiatorOneWayXmax_m(): number | null {
+        return this.box.passiveRadiator.radiator.spec.excursionLimit('Xmax', this.#engine.pr).value;
+    }
+
     /** Simulate the radiator at this signal and filter setting, including each suggested count. */
     passiveRadiatorExcursionAdvice(): {readonly text: string; readonly warning: boolean} | null {
         if (this.box.boxType.value !== 'box-passive-radiator') return null;
         const radiator = this.box.passiveRadiator;
-        const xmax = radiator.radiator.spec.Xmax_m.value;
+        const xmax = this.passiveRadiatorOneWayXmax_m;
         const power = this.powerDrive_W.value;
         if (xmax === null || power === null || !Number.isFinite(power) || !(power > 0)) return null;
         const count = radiator.count.value;
@@ -993,7 +997,7 @@ export class OpenISDProject {
 
     /** Input data-quality problems across the active project. */
     problems(): readonly ProjectProblem[] {
-        return projectProblemsOf(this, this.#engine.issues, this.#engine.filters);
+        return projectProblemsOf(this, this.#engine.issues, this.#engine.filters, this.#engine.pr);
     }
 
     /** The excursion- and power-limited maximum SPL curves. Reports on the same terms as `sweep`,

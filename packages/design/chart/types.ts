@@ -73,6 +73,7 @@ export type PlotParams = {
   fmin: number;
   fmax: number;
   splXmaxLimited?: boolean;
+  /** One-way passive radiator excursion limit, in metres. */
   prXmax?: number;
   portVelocityLimit_m_per_s?: number;
 };

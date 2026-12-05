@@ -135,6 +135,7 @@ export interface DriverSolverParams {
   Cms_m_per_N: SolverField;
   Rms_kg_per_s: SolverField;
   EBP_hz: SolverField;
+  /** One-way excursion, standardised before the field enters the solver. */
   Xmax_m: SolverField;
   Vd_m3: SolverField;
   Hc_m: SolverField;

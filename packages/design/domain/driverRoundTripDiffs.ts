@@ -80,7 +80,7 @@ export function wdrDriverDiffs(a: WinISDDriver, b: WinISDDriver): string[] {
  * would disagree with itself on every real record for a reason `WDR_LOGIC.md` already documents
  * as expected, not a defect.
  */
-function comparableOidState(field: Readable<unknown>): string {
+function comparableOidState(field: Pick<Readable<unknown>, "value">): string {
   return field.value === null ? "not-available" : "has-value";
 }
 
@@ -92,7 +92,7 @@ function comparableOidState(field: Readable<unknown>): string {
  */
 function oidComparableCells(
   spec: DriverSpec
-): ReadonlyArray<readonly [string, Readable<unknown>]> {
+): ReadonlyArray<readonly [string, Pick<Readable<unknown>, "value">]> {
   return [
     ["Qts", spec.Qts],
     ["Znom_ohm", spec.Znom_ohm],
@@ -104,7 +104,8 @@ function oidComparableCells(
     ["fLe_hz", spec.fLe_hz],
     ["KLe_H_sqrtHz", spec.KLe_H_sqrtHz],
     ["BL_Tm", spec.BL_Tm],
-    ["Xmax_m", spec.Xmax_m],
+    // WinISD stores the one-way value and has no excursion convention field.
+    ["Xmax_m", spec.excursionLimit("Xmax")],
     ["Cms_m_per_N", spec.Cms_m_per_N],
     ["Qms", spec.Qms],
     ["Qes", spec.Qes],

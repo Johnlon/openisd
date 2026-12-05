@@ -1,4 +1,4 @@
-import type {Air, DqIssue, DriverEngine, DriverIssue, DriverQuantityName, DriverSolverParams, DriverValues, IssueEngine, SolverInput, SweepDriver, WhatIfFigure, WhatIfFigures, Wiring, WiringIssue} from '../../engine/index.js';
+import type {Air, DqIssue, DriverEngine, DriverIssue, DriverQuantityName, DriverSolverParams, DriverValues, IssueEngine, SolverField, SolverInput, SweepDriver, WhatIfFigure, WhatIfFigures, Wiring, WiringIssue} from '../../engine/index.js';
 import {NumberField} from '../../fields/field.js';
 import type {ValueFloor} from '../../fields/field.js';
 import type {
@@ -243,6 +243,7 @@ export class OpenIsdDriverSpec {
     /** The record's title, which may print a per-coil nominal impedance. */
     readonly #title: () => string;
     #issues: readonly DriverIssue[] = [];
+    readonly #section: SimpleField<DriverSpecsSection>;
     /** The wiring the user builds with (the project's "Coil wiring"); undefined follows the measured one. */
     readonly #myWiring: () => Wiring | undefined;
     readonly #coilWiringReBlOnly: () => boolean;
@@ -274,7 +275,7 @@ export class OpenIsdDriverSpec {
 
         /** One `SpecEntryJson` slot inside this section — deletes the key when set to `undefined`
          *  (T11: absence is 'N', not a stored null). */
-        const sectionLens = driverSection(record, section);
+        const sectionLens = this.#section = driverSection(record, section);
         const sectionSlot = (key: NumericDriverSpecFieldName): SimpleField<SpecEntryJson | undefined> => ({
             get value() {
                 return sectionLens.value[key];
@@ -291,6 +292,11 @@ export class OpenIsdDriverSpec {
                 const conventionKey = key === 'Xmax_m' ? 'Xmax_convention' : key === 'Xlim_m' ? 'Xlim_convention' : null;
                 if (conventionKey !== null && v.state === 'E' && spec[conventionKey]?.state === 'L') {
                     delete updated[conventionKey];
+                }
+                if (v.state === 'C' && key === 'Xmax_m' && spec.Xmax_convention !== undefined && spec.Xmax_convention.state !== 'L') {
+                    // A fresh geometry/displacement result is intrinsically one-way.
+                    sectionLens.set({...spec, Xmax_m: v, Xmax_convention: {state: 'C', value: 'one-way'}});
+                    return;
                 }
                 if (v.state === 'E' && context.inWhatIf()) {
                     // A What-if edit moves its dependent figures in the same write, preserving their states (QO535).
@@ -438,6 +444,28 @@ export class OpenIsdDriverSpec {
         this.DVol_m3 = f('DVol_m3');
     }
 
+    excursionLimit(field: 'Xmax' | 'Xlim') {
+        const cell = this[`${field}_m`];
+        const convention = this.#section.value[`${field}_convention`];
+        return this.#driver.excursionLimit(cell.value, convention, cell.entered || convention !== undefined ? field : undefined);
+    }
+
+    /** The solve sees one-way values and precision. Writes still go to the original cell. */
+    #solverXmax(): SolverField {
+        const cell = this.Xmax_m;
+        const convention = this.#section.value.Xmax_convention;
+        return {
+            value: this.#driver.excursionLimit(cell.value, convention).value,
+            precision: this.#driver.excursionLimit(cell.precision, convention).value,
+            entered: cell.entered,
+            calculated: cell.calculated,
+            dq: cell.dq,
+            setCalculated: (value, dq, precision) => cell.setCalculated(value, dq, precision),
+            setNotAvailable: () => cell.setNotAvailable(),
+            setDq: dq => cell.setDq(dq),
+        };
+    }
+
     /** T11: every driver quantity `solveDriver` can derive is written back into the record as a
      *  `'C'` entry — the record is a CACHE the solver keeps current, never a value computed
      *  fresh at read time and left unstored (supersedes the earlier QO127 stated-only design, where nothing
@@ -450,7 +478,7 @@ export class OpenIsdDriverSpec {
             fLe_hz: this.fLe_hz, KLe_H_sqrtHz: this.KLe_H_sqrtHz, Qes: this.Qes, Qms: this.Qms,
             Qts: this.Qts, Vas_m3: this.Vas_m3, Sd_m2: this.Sd_m2, Dd_m: this.Dd_m, BL_Tm: this.BL_Tm,
             Mms_kg: this.Mms_kg, Cms_m_per_N: this.Cms_m_per_N, Rms_kg_per_s: this.Rms_kg_per_s,
-            EBP_hz: this.EBP_hz, Xmax_m: this.Xmax_m, Vd_m3: this.Vd_m3, Hc_m: this.Hc_m, Hg_m: this.Hg_m,
+            EBP_hz: this.EBP_hz, Xmax_m: this.#solverXmax(), Vd_m3: this.Vd_m3, Hc_m: this.Hc_m, Hg_m: this.Hg_m,
             Pe_W: this.Pe_W, no: this.no, SPLref_dB: NO_SLOT, SPL_dB: this.SPL_dB,
             USPL_dB: this.USPL_dB, SPLmax_dB: this.SPLmax_dB, SPLmaxLF_dB: this.SPLmaxLF_dB,
             Rme_kg_per_s: this.Rme_kg_per_s, Mpow_N_per_sqrtW: this.Mpow_N_per_sqrtW,
@@ -570,7 +598,7 @@ export class OpenIsdDriverSpec {
      *  project (a standalone driver's own chart) uses `solverParams()`, which carries the
      *  driver's own stated pair; `solverParamsIn(air)` is the project's. */
     solverParams(): DriverSolverParams {
-        // The boxes as the charts take them: every figure as the box shows it, Re and Bl at the terminals as the wiring makes them.
+        // The chart inputs include one-way Xmax and the Re and Bl at the amplifier terminals.
         const measured = this.VCCon.value;
         const wiring: Wiring | null = measured === null ? null : measured === VoiceCoilWiring.Series ? 'series' : 'parallel';
         const wiringInput: SolverInput<Wiring> = { value: wiring, entered: this.VCCon.entered };
@@ -579,6 +607,7 @@ export class OpenIsdDriverSpec {
         const terminal = this.terminalMotor();
         return {
             ...this,
+            Xmax_m: this.#solverXmax(),
             SPLref_dB: NO_SLOT,
             Re_terminal_ohm: computedSlot(terminal.Re_ohm),
             BL_terminal_Tm: computedSlot(terminal.BL_Tm),

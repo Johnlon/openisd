@@ -1,0 +1,558 @@
+{
+  "added": {
+    "definition": "when this record was added, ISO yyyy-mm-dd",
+    "origin": "openisd",
+    "value": "2026-12-03"
+  },
+  "brand": {
+    "definition": "the selling brand; equals the manufacturer except for house brands",
+    "origin": "manufacturer_product_page",
+    "value": "Jensen"
+  },
+  "data_sources": {
+    "definition": "the record-wide provenance index — every source role used anywhere in this file resolves to a URL here",
+    "value": {
+      "manufacturer_datasheet": "https://www.jensentone.com/specification-sheet/1",
+      "manufacturer_listing_page": "https://www.jensentone.com/jet-series",
+      "manufacturer_product_page": "https://www.jensentone.com/jet-series/10-blackbird-100"
+    }
+  },
+  "description": {
+    "definition": "the manufacturer's own product blurb, page chrome stripped",
+    "origin": "manufacturer_product_page",
+    "value": "The Blackbird 10 offers the same power handling of its 12” sibling and proves to have the same tonal approach. Its exceptional detail and treble resolution, and powerful basses make the Blackbird 10 an excellent choice for the more discerning players looking for the unique sonic signature of 2x10 and 4x10 configuration and high-end super compact 1x10 combo amps."
+  },
+  "discontinued": false,
+  "driver_type": {
+    "definition": "what kind of driver this is (closed vocabulary); decides which specs section applies",
+    "origin": "manufacturer_product_page",
+    "value": [
+      "woofer"
+    ]
+  },
+  "manufacturer": {
+    "definition": "the company that makes the driver; a second-order descriptive field, shown only when it differs from the brand",
+    "origin": "manufacturer_product_page",
+    "value": "Jensen"
+  },
+  "model": {
+    "definition": "the vendor's exact designation including the impedance variant — unique within a brand, and the name shown in the driver browser",
+    "origin": "manufacturer_product_page",
+    "value": "10\" Blackbird 100-16"
+  },
+  "nominal_size_cm": {
+    "definition": "nominal (marketing) diameter in cm",
+    "origin": "manufacturer_listing_page",
+    "value": 25.4
+  },
+  "printed": [
+    {
+      "actual_reading": "Pressed Sheet Steel",
+      "label": "Basket Material",
+      "locator": "https://www.jensentone.com/jet-series/10-blackbird-100: spec row Basket Material",
+      "origin": "manufacturer_product_page"
+    },
+    {
+      "actual_reading": "Paper",
+      "label": "Cone Material",
+      "locator": "https://www.jensentone.com/jet-series/10-blackbird-100: spec row Cone Material",
+      "origin": "manufacturer_product_page"
+    },
+    {
+      "actual_reading": "Non-treated Cloth",
+      "label": "Dust Dome Material",
+      "locator": "https://www.jensentone.com/jet-series/10-blackbird-100: spec row Dust Dome Material",
+      "origin": "manufacturer_product_page"
+    },
+    {
+      "actual_reading": "1 T",
+      "label": "Flux Density",
+      "locator": "https://www.jensentone.com/jet-series/10-blackbird-100: spec row Flux Density",
+      "origin": "manufacturer_product_page"
+    },
+    {
+      "actual_reading": "195.2 Ω",
+      "label": "Losses Electrical Resistance",
+      "locator": "https://www.jensentone.com/jet-series/10-blackbird-100: spec row Losses Electrical Resistance",
+      "origin": "manufacturer_product_page"
+    },
+    {
+      "actual_reading": "Alnico",
+      "label": "Magnet",
+      "locator": "https://www.jensentone.com/jet-series/10-blackbird-100: spec row Magnet",
+      "origin": "manufacturer_product_page"
+    },
+    {
+      "actual_reading": "826 g",
+      "label": "Magnet Weight",
+      "locator": "https://www.jensentone.com/jet-series/10-blackbird-100: spec row Magnet Weight",
+      "origin": "manufacturer_product_page"
+    },
+    {
+      "actual_reading": "2.15 %",
+      "label": "Reference Efficiency",
+      "locator": "https://www.jensentone.com/jet-series/10-blackbird-100: spec row Reference Efficiency",
+      "origin": "manufacturer_product_page"
+    },
+    {
+      "actual_reading": "Integrated Paper",
+      "label": "Surround Material",
+      "locator": "https://www.jensentone.com/jet-series/10-blackbird-100: spec row Surround Material",
+      "origin": "manufacturer_product_page"
+    },
+    {
+      "actual_reading": "Yes",
+      "label": "Surround Treatment",
+      "locator": "https://www.jensentone.com/jet-series/10-blackbird-100: spec row Surround Treatment",
+      "origin": "manufacturer_product_page"
+    },
+    {
+      "actual_reading": "Kapton",
+      "label": "Voice Coil Former",
+      "locator": "https://www.jensentone.com/jet-series/10-blackbird-100: spec row Voice Coil Former",
+      "origin": "manufacturer_product_page"
+    },
+    {
+      "actual_reading": "Aluminum",
+      "label": "Voice Coil Winding",
+      "locator": "https://www.jensentone.com/jet-series/10-blackbird-100: spec row Voice Coil Winding",
+      "origin": "manufacturer_product_page"
+    },
+    {
+      "actual_reading": "29 oz",
+      "label": "Magnet Weight (imperial column)",
+      "locator": "https://www.jensentone.com/jet-series/10-blackbird-100: spec row Magnet Weight",
+      "origin": "manufacturer_product_page"
+    },
+    {
+      "actual_reading": "0.31 in",
+      "label": "Magnetic Gap Depth (imperial column)",
+      "locator": "https://www.jensentone.com/jet-series/10-blackbird-100: spec row Magnetic Gap Depth",
+      "origin": "manufacturer_product_page"
+    },
+    {
+      "actual_reading": "10 in",
+      "label": "Nominal Overall Diameter (imperial column)",
+      "locator": "https://www.jensentone.com/jet-series/10-blackbird-100: spec row Nominal Overall Diameter",
+      "origin": "manufacturer_product_page"
+    },
+    {
+      "actual_reading": "2 in",
+      "label": "Nominal Voice Coil Diameter (imperial column)",
+      "locator": "https://www.jensentone.com/jet-series/10-blackbird-100: spec row Nominal Voice Coil Diameter",
+      "origin": "manufacturer_product_page"
+    },
+    {
+      "actual_reading": "6.61 lbs",
+      "label": "Overall Weight (imperial column)",
+      "locator": "https://www.jensentone.com/jet-series/10-blackbird-100: spec row Overall Weight",
+      "origin": "manufacturer_product_page"
+    },
+    {
+      "actual_reading": "0.39 in",
+      "label": "Voice Coil Winding Depth (imperial column)",
+      "locator": "https://www.jensentone.com/jet-series/10-blackbird-100: spec row Voice Coil Winding Depth",
+      "origin": "manufacturer_product_page"
+    },
+    {
+      "actual_reading": "195.2 Ω",
+      "label": "Losses Electrical Resistance",
+      "locator": "https://www.jensentone.com/specification-sheet/1: spec row Losses Electrical Resistance",
+      "origin": "manufacturer_datasheet"
+    },
+    {
+      "actual_reading": "2.15 %",
+      "label": "Reference Efficiency",
+      "locator": "https://www.jensentone.com/specification-sheet/1: spec row Reference Efficiency",
+      "origin": "manufacturer_datasheet"
+    },
+    {
+      "actual_reading": "JP10-100BB",
+      "label": "Part number",
+      "locator": "https://www.jensentone.com/jet-series/10-blackbird-100: Part number",
+      "origin": "manufacturer_product_page"
+    },
+    {
+      "actual_reading": "10\",",
+      "label": "Diameter (beside photograph)",
+      "locator": "https://www.jensentone.com/jet-series/10-blackbird-100: Diameter (beside photograph)",
+      "origin": "manufacturer_product_page"
+    },
+    {
+      "actual_reading": "100 watts",
+      "label": "Watts (beside photograph)",
+      "locator": "https://www.jensentone.com/jet-series/10-blackbird-100: Watts (beside photograph)",
+      "origin": "manufacturer_product_page"
+    },
+    {
+      "actual_reading": "Available in 8Ω, 16Ω",
+      "label": "Available impedances",
+      "locator": "https://www.jensentone.com/jet-series/10-blackbird-100: Available impedances",
+      "origin": "manufacturer_product_page"
+    },
+    {
+      "actual_reading": "0.89",
+      "label": "Electrical Q Factor (row not split by impedance; columns 8Ω, 16Ω)",
+      "locator": "https://www.jensentone.com/jet-series/10-blackbird-100: Electrical Q Factor (row not split by impedance; columns 8Ω, 16Ω)",
+      "origin": "manufacturer_product_page"
+    }
+  ],
+  "product_image": {
+    "definition": "the manufacturer's product photo for this driver",
+    "origin": "manufacturer_product_page",
+    "value": "https://www.jensentone.com/sites/jensentone.com/files/media_images/p-a-jp10-100bb8_reshoot1.png"
+  },
+  "provided_by": {
+    "definition": "who supplied this record — the OpenISD project for a pipeline-emitted record",
+    "origin": "openisd",
+    "value": "OpenIsd"
+  },
+  "quality": {},
+  "scraper_meta": {
+    "built_from": {
+      "definition": "the dated source copies, as <source>/<file> under routes/, this record was built from",
+      "value": [
+        "manufacturer_datasheet.jensen/20261203T233515Z-001.json",
+        "manufacturer_listing_page.jensen/20261203T233515Z-001.json",
+        "manufacturer_product_page.jensen/20261203T233515Z-001.json",
+        "openisd.openisd/20261203T233515Z-001.json"
+      ]
+    },
+    "emitted_at": {
+      "definition": "when this record was written",
+      "value": "2026-12-03T23:35:15Z"
+    },
+    "scraper": {
+      "definition": "the vendor scraper/extraction method that produced this record",
+      "value": "jensen_html_extractor"
+    }
+  },
+  "sku": {
+    "definition": "the canonical identity code — the vendor designation slugified, impedance variant included; names the record directory (guard-enforced equal) and is unique within the manufacturer",
+    "grounds": [
+      {
+        "definition": "the printed designation the code was derived from",
+        "origin": "manufacturer_product_page",
+        "reading": "10\" Blackbird 100"
+      },
+      {
+        "definition": "the source URL that corroborated the derivation",
+        "origin": "manufacturer_product_page",
+        "reading": "https://www.jensentone.com/jet-series/10-blackbird-100"
+      }
+    ],
+    "value": "10-blackbird-100-16"
+  },
+  "specs": {
+    "woofer": {
+      "BL_Tm": {
+        "definition": "motor force factor (T·m)",
+        "readings": {
+          "manufacturer_datasheet": {
+            "actual_reading": "13.53",
+            "read_precision": 0.005,
+            "read_value": 13.53
+          },
+          "manufacturer_product_page": {
+            "actual_reading": "13.53 Wb/m",
+            "read_precision": 0.005,
+            "read_value": 13.53
+          }
+        }
+      },
+      "Cms_m_per_N": {
+        "definition": "suspension compliance (m/N)",
+        "readings": {
+          "manufacturer_datasheet": {
+            "actual_reading": "106",
+            "read_precision": 5e-07,
+            "read_value": 0.000106
+          },
+          "manufacturer_product_page": {
+            "actual_reading": "106 µm/N",
+            "read_precision": 5e-07,
+            "read_value": 0.000106
+          }
+        }
+      },
+      "Fs_hz": {
+        "definition": "free-air resonance frequency (Hz)",
+        "readings": {
+          "manufacturer_datasheet": {
+            "actual_reading": "107.1",
+            "read_precision": 0.05,
+            "read_value": 107.1
+          },
+          "manufacturer_product_page": {
+            "actual_reading": "107.1 Hz",
+            "read_precision": 0.05,
+            "read_value": 107.1
+          }
+        }
+      },
+      "Hc_m": {
+        "definition": "voice-coil winding height — stored in m, not mm",
+        "readings": {
+          "manufacturer_product_page": {
+            "actual_reading": "10 mm",
+            "read_precision": 0.0005,
+            "read_value": 0.01
+          }
+        }
+      },
+      "Hg_m": {
+        "definition": "magnetic air-gap height — stored in m, not mm",
+        "readings": {
+          "manufacturer_product_page": {
+            "actual_reading": "8 mm",
+            "read_precision": 0.0005,
+            "read_value": 0.008
+          }
+        }
+      },
+      "Le_H": {
+        "definition": "voice-coil inductance (H)",
+        "readings": {
+          "manufacturer_datasheet": {
+            "actual_reading": "1",
+            "read_precision": 0.0005,
+            "read_value": 0.001
+          },
+          "manufacturer_product_page": {
+            "actual_reading": "1 mH",
+            "read_precision": 0.0005,
+            "read_value": 0.001
+          }
+        }
+      },
+      "Mms_kg": {
+        "definition": "moving mass including air load — stored in kg, not g",
+        "readings": {
+          "manufacturer_datasheet": {
+            "actual_reading": "20.9",
+            "read_precision": 5e-05,
+            "read_value": 0.0209
+          },
+          "manufacturer_product_page": {
+            "actual_reading": "20.9 g",
+            "read_precision": 5e-05,
+            "read_value": 0.0209
+          }
+        }
+      },
+      "Outer_m": {
+        "definition": "outer flange diameter — space needed on the baffle, stored in m",
+        "readings": {
+          "manufacturer_product_page": {
+            "actual_reading": "259 mm",
+            "read_precision": 0.0005,
+            "read_value": 0.259
+          }
+        }
+      },
+      "Pe_W": {
+        "definition": "rated thermal power handling (W, IEC 268-5)",
+        "readings": {
+          "manufacturer_datasheet": {
+            "actual_reading": "100",
+            "read_precision": 0.5,
+            "read_value": 100.0
+          },
+          "manufacturer_product_page": {
+            "actual_reading": "100 W",
+            "read_precision": 0.5,
+            "read_value": 100.0
+          }
+        }
+      },
+      "Qes": {
+        "definition": "electrical Q factor at Fs (dimensionless)",
+        "readings": {
+          "manufacturer_datasheet": {
+            "actual_reading": "0.89",
+            "read_precision": 0.005,
+            "read_value": 0.89
+          }
+        }
+      },
+      "Qms": {
+        "definition": "mechanical Q factor at Fs (dimensionless)",
+        "readings": {
+          "manufacturer_datasheet": {
+            "actual_reading": "15",
+            "read_precision": 0.5,
+            "read_value": 15.0
+          },
+          "manufacturer_product_page": {
+            "actual_reading": "15",
+            "read_precision": 0.5,
+            "read_value": 15.0
+          }
+        }
+      },
+      "Qts": {
+        "definition": "total Q factor at Fs (dimensionless)",
+        "readings": {
+          "manufacturer_datasheet": {
+            "actual_reading": "0.84",
+            "read_precision": 0.005,
+            "read_value": 0.84
+          },
+          "manufacturer_product_page": {
+            "actual_reading": "0.84",
+            "read_precision": 0.005,
+            "read_value": 0.84
+          }
+        }
+      },
+      "Re_ohm": {
+        "definition": "DC voice coil resistance (Ω)",
+        "readings": {
+          "manufacturer_datasheet": {
+            "actual_reading": "11.61",
+            "read_precision": 0.005,
+            "read_value": 11.61
+          },
+          "manufacturer_product_page": {
+            "actual_reading": "11.61 Ω",
+            "read_precision": 0.005,
+            "read_value": 11.61
+          }
+        }
+      },
+      "SPL_dB": {
+        "definition": "sensitivity (dB)",
+        "readings": {
+          "manufacturer_datasheet": {
+            "actual_reading": "96.9",
+            "read_precision": 0.05,
+            "read_value": 96.9
+          },
+          "manufacturer_product_page": {
+            "actual_reading": "96.9 dB",
+            "read_precision": 0.05,
+            "read_value": 96.9
+          }
+        }
+      },
+      "Sd_m2": {
+        "definition": "effective piston area — stored in m², not cm²",
+        "readings": {
+          "manufacturer_datasheet": {
+            "actual_reading": "330",
+            "read_precision": 5e-05,
+            "read_value": 0.033
+          },
+          "manufacturer_product_page": {
+            "actual_reading": "330 cm²",
+            "read_precision": 5e-05,
+            "read_value": 0.033
+          }
+        }
+      },
+      "Vas_m3": {
+        "definition": "equivalent compliance volume — stored in m³, not litres",
+        "readings": {
+          "manufacturer_datasheet": {
+            "actual_reading": "16.53",
+            "read_precision": 5e-06,
+            "read_value": 0.01653
+          },
+          "manufacturer_product_page": {
+            "actual_reading": "16.53 lt.",
+            "read_precision": 5e-06,
+            "read_value": 0.01653
+          }
+        }
+      },
+      "Vcd_m": {
+        "definition": "voice coil diameter — stored in m, not mm",
+        "readings": {
+          "manufacturer_product_page": {
+            "actual_reading": "50 mm",
+            "read_precision": 0.0005,
+            "read_value": 0.05
+          }
+        }
+      },
+      "Xmax_m": {
+        "definition": "linear excursion limit as printed — stored in m, not mm; each reading states whether its source printed it one-way, peak-to-peak or without saying",
+        "readings": {
+          "manufacturer_datasheet": {
+            "actual_reading": "±1",
+            "convention": "one-way",
+            "convention_wording": "±1",
+            "read_precision": 0.0005,
+            "read_value": 0.001
+          },
+          "manufacturer_product_page": {
+            "actual_reading": "± 1 mm",
+            "convention": "one-way",
+            "convention_wording": "± 1 mm",
+            "read_precision": 0.0005,
+            "read_value": 0.001
+          }
+        }
+      },
+      "Znom_ohm": {
+        "definition": "nominal impedance (Ω)",
+        "readings": {
+          "manufacturer_datasheet": {
+            "actual_reading": "16",
+            "read_precision": 0.5,
+            "read_value": 16.0
+          },
+          "manufacturer_product_page": {
+            "actual_reading": "16Ω",
+            "read_precision": 0.5,
+            "read_value": 16.0
+          }
+        }
+      },
+      "fLe_hz": {
+        "definition": "frequency at which Le/KLe were measured (Hz)",
+        "readings": {
+          "manufacturer_datasheet": {
+            "actual_reading": "1kHz",
+            "read_precision": 500.0,
+            "read_value": 1000.0
+          },
+          "manufacturer_product_page": {
+            "actual_reading": "1kHz",
+            "read_precision": 500.0,
+            "read_value": 1000.0
+          }
+        }
+      },
+      "power_peak_W": {
+        "definition": "short-term/peak power handling (W)",
+        "readings": {
+          "manufacturer_datasheet": {
+            "actual_reading": "200",
+            "read_precision": 0.5,
+            "read_value": 200.0
+          },
+          "manufacturer_product_page": {
+            "actual_reading": "200 W",
+            "read_precision": 0.5,
+            "read_value": 200.0
+          }
+        }
+      },
+      "weight_kg": {
+        "definition": "net driver weight (kg)",
+        "readings": {
+          "manufacturer_product_page": {
+            "actual_reading": "3 kg",
+            "read_precision": 0.5,
+            "read_value": 3.0
+          }
+        }
+      }
+    }
+  },
+  "uuid": {
+    "definition": "stable record identity, minted by the pipeline at first emit and never re-derived",
+    "value": "dd4f40e1-c76c-477b-910b-6c0bd5977f4e"
+  }
+}

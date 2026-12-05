@@ -1,4 +1,4 @@
-import type {DqIssue, FilterEngine, IssueEngine} from '../../engine/index.js';
+import type {DqIssue, FilterEngine, IssueEngine, PrEngine} from '../../engine/index.js';
 import type {OpenISDProject} from './openISDProject.js';
 import type {TuningField, VentPort} from '../box/box.js';
 import type {OpenISDDriver} from '../driver/openISDDriver.js';
@@ -10,7 +10,7 @@ export type ProjectProblemArea = 'driver' | 'box' | 'enclosure' | 'signal' | 'ad
 export interface ProjectProblemDestination { readonly area: ProjectProblemArea; readonly field: string }
 export type ProblemSeverity = 'error' | 'caution' | 'note';
 type ProjectProblemKind = DqIssue['kind'] | 'numeric-entry' | 'driver-identity' | 'negative-port-length'
-  | 'radiator-count' | 'radiator-excursion' | 'filter';
+  | 'radiator-count' | 'radiator-excursion' | 'excursion-convention' | 'filter';
 
 export interface ProjectProblem {
   readonly kind: ProjectProblemKind;
@@ -231,10 +231,16 @@ function mergeNumericProblem(problems: ProjectProblem[], problem: ProjectProblem
 }
 
 /** Field data-quality marks from the active project, without chart-only diagnostics. */
-export function projectProblemsOf(project: OpenISDProject, issues: IssueEngine, filters: FilterEngine): ProjectProblem[] {
+export function projectProblemsOf(project: OpenISDProject, issues: IssueEngine, filters: FilterEngine, pr: PrEngine): ProjectProblem[] {
   const {problems, add, cell} = problemCollector();
   if (!project.driver.brand.value.trim()) problems.push({kind: 'driver-identity', severity: 'note', text: 'Driver brand is not set.', destinations: [{area: 'driver', field: 'brand'}]});
   if (!project.driver.model.value.trim()) problems.push({kind: 'driver-identity', severity: 'note', text: 'Driver model is not set.', destinations: [{area: 'driver', field: 'model'}]});
+  const driver = project.driver.specs;
+  for (const field of ['Xmax', 'Xlim'] as const) {
+    const {problem} = driver.excursionLimit(field);
+    if (problem !== undefined) problems.push({kind: 'excursion-convention', severity: 'note',
+      text: `Driver ${problem}`, destinations: [{area: 'driver', field: `${field}_m`}]});
+  }
   // The driver's c and density are copies of the project's air: the Advanced boxes carry that one problem.
   for (const [field, value] of Object.entries(project.driver.specs)) {
     if (field !== 'c_m_per_s' && field !== 'roo_kg_per_m3') cell(value, 'driver', field);
@@ -300,7 +306,13 @@ export function projectProblemsOf(project: OpenISDProject, issues: IssueEngine, 
     const radiator = project.box.passiveRadiator;
     cell(radiator.tuning_goal_hz, 'enclosure', 'tuning');
     cell(radiator.addedMass_kg, 'enclosure', 'addedMass');
-    for (const [field, value] of Object.entries(radiator.radiator.spec)) cell(value, 'enclosure', `radiator.${field}`);
+    const spec = radiator.radiator.spec;
+    for (const [field, value] of Object.entries(spec)) cell(value, 'enclosure', `radiator.${field}`);
+    for (const field of ['Xmax', 'Xlim'] as const) {
+      const {problem} = spec.excursionLimit(field, pr);
+      if (problem !== undefined) problems.push({kind: 'excursion-convention', severity: 'note',
+        text: `Passive radiator ${problem}`, destinations: [{area: 'enclosure', field: `radiator.${field}_m`}]});
+    }
     for (const text of radiator.countDq) problems.push({kind: 'radiator-count', severity: 'error', text, destinations: [{area: 'enclosure', field: 'count'}]});
     const excursion = project.passiveRadiatorExcursionAdvice();
     if (excursion?.warning) problems.push({kind: 'radiator-excursion', severity: 'caution', text: excursion.text, destinations: [{area: 'enclosure', field: 'count'}]});
