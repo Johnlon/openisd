@@ -92,7 +92,7 @@ test('a driver file with invalid power loads and exports blank power and still d
   await page.locator('.driver-library input[type=file]').setInputFiles({
     name: 'invalid-power.owdr', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(driver)),
   });
-  await expect(page.locator('.driver-library .preview')).toBeVisible({timeout: 5000});
+  await expect(page.locator('.driver-library .preview')).toBeVisible();
   await expect(page.locator('.flash')).toContainText(/Pe_W.*left blank/i);
   await page.locator('.driver-library .use-btn').click();
   await expect.poll(() => chartPicture(page)).not.toBe(previousChart);
@@ -121,10 +121,10 @@ test('a project file with invalid driver power loads and exports blank power and
   await page.locator('.original-root input[type=file]').setInputFiles({
     name: 'invalid-power.owpr', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(project)),
   });
-  await expect(page.locator('.project-nav')).toBeVisible({timeout: 5000});
+  await expect(page.locator('.project-nav')).toBeVisible();
   const diagnostics = page.locator('.dg');
   const blanked = diagnostics.getByText(/^Left blank:/);
-  await expect(blanked).toContainText('saved.driverEmbedding.device.specs.woofer.Pe_W', {timeout: 5000});
+  await expect(blanked).toContainText('saved.driverEmbedding.device.specs.woofer.Pe_W');
   await expect(blanked).toContainText('saved.box.vented.vent.width_m');
   await diagnostics.locator('.dg-x').click();
   await expectBlankPowerAndChart(page);

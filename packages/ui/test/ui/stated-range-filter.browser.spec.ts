@@ -1,6 +1,7 @@
 import type {Page} from '@playwright/test';
 import {expect, openAProject, test} from '../fixtures.js';
 import {forceMobileSkin} from '../fixtures/mobileSkin.js';
+import {clearWithKeyboard} from '../fixtures/numField.js';
 
 // The stated range filter (QO416): From and To boxes beside Fs. A driver matches when the range
 // its maker states covers what is typed. A checkbox says whether drivers that state no range stay in the list.
@@ -107,13 +108,13 @@ for (const skin of ['desktop', 'phone'] as const) {
       const input = page.locator(`input.pnum[title*="${label}"]`);
       await input.focus();
       await input.pressSequentially('bananas');
-      await expect.soft(input, label).toHaveValue('', {timeout: 1000});
-      await input.fill('');
+      await expect.soft(input, label).toHaveValue('');
+      await clearWithKeyboard(input);
       await input.pressSequentially('12x,5');
-      await expect.soft(input, label).toHaveValue(/^(12[.,]5)$/, {timeout: 1000});
+      await expect.soft(input, label).toHaveValue(/^(12[.,]5)$/);
       await input.press('Tab');
-      await expect.soft(input, label).toHaveValue(/^(12[.,]50*)$/, {timeout: 1000});
-      await input.fill('');
+      await expect.soft(input, label).toHaveValue(/^(12[.,]50*)$/);
+      await clearWithKeyboard(input);
     }
   });
 }

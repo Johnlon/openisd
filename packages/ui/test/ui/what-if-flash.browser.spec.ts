@@ -40,6 +40,6 @@ test('a flash dismiss button leaves the overlapping What-if field clickable', as
   expect(target.y).toBeLessThan(input.y + input.height);
 
   await page.mouse.click(target.x, target.y);
-  await expect(field).toBeFocused({timeout: 1000});
+  await expect(field).toBeFocused();
   await expect(dismiss).toBeVisible();
 });
