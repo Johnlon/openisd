@@ -1,6 +1,6 @@
 /**
- * WinISD's 4th-order bandpass group delay from about 200 Hz up is rounding noise, not a curve:
- * over the 20 captured runs the
+ * WinISD's 4th-order bandpass group delay from about 200 Hz up is rounding noise, not a curve
+ * (winisd_research/archive/findings/FINDING_20261019_bp4-group-delay-is-rounding-noise-from-200-hz.md): over the 20 captured runs the
  * last clean point is 204 Hz and the first one off the 2e-3 ms bound is 220 Hz. Point-for-point parity is therefore held below 200 Hz
  * only. From 200 Hz up two things are asserted instead: OpenISD's group delay is the slope of its own phase, and the capture is noise
  * scattered about that curve.

@@ -53,7 +53,7 @@ describeRun({fixture: 'pr-prnpr', title: 'PR Npr typed in the PR pane', edit: pr
 
 /**
  * Typed into WinISD's PR pane, Vas 0.00966 acts as 0.0097: every chart and the Fp readout are those of 0.0097, and the file WinISD
- * saves states 0.0097. OpenISD uses the
+ * saves states 0.0097 (winisd_research/archive/findings/FINDING_20261019_pr-vas-edit-rounded-to-4-decimals.md). OpenISD uses the
  * typed figure. Each check therefore states both halves, with the normal parity bounds: OpenISD with the typed Vas is OFF WinISD's
  * capture, and OpenISD given the rounded Vas is ON it.
  */
