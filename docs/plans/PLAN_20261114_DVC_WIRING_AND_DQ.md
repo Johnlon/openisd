@@ -35,7 +35,7 @@ Outcome:
 | V4 | `schemaVersion` 3 → 4. The upgrade step (also for drivers embedded in projects), for numVC ≥ 2: VCCon E → multiply back by the wiring factor; VCCon C → leave the figures, VCCon becomes unknown; single coil untouched |
 | DQ | numVC ≥ 2 and no stated wiring → DQ **warning** "measured wiring not stated". Inferred → **note**. Stated → clear. A multi-coil title with no numVC → warning |
 | D1 | Work on this machine (the other one is broken). Install Python 3.14 + `../.venv` |
-| D2 | Local board `/home/johnl/work/winisd/questions.yml` from **QO900**. These decisions are recorded verbatim and used as `ruling:` ids |
+| D2 | Local board `../questions.yml` from **QO900**. These decisions are recorded verbatim and used as `ruling:` ids |
 
 ## How the wiring maths works after the fix
 - T/S relations and consistency checks run on the stored, as-published figures. VCCon is **not read**.
@@ -72,7 +72,7 @@ Outcome:
 
 ## Phase S: Setup (no product code)
 Steps:
-1. Install Python 3.14 and create `/home/johnl/work/winisd/.venv` from `winisd_tools/requirements.txt` via `make setup`. Run `make prerequisites`.
+1. Install Python 3.14 and create `../.venv` from `winisd_tools/requirements.txt` via `make setup`. Run `make prerequisites`.
 2. Create the local board `questions.yml` (QO900+) recording R1–R6, A1–A4, V4, DQ, D1 and D2 verbatim with the date. The openisd task files cite `ruling: QO9xx`.
 3. Write bug files at discovery (winisd_tools AGENTS.md "one file per bug"):
    - `winisd_tools/bugs/`:

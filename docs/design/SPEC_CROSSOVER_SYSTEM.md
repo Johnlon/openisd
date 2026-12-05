@@ -1,7 +1,7 @@
 # SPEC: Crossover "System" window
 
 Task T613. Status: PROPOSAL (plan, not built). Landed as a plan/proposal. No app code until section 5 (new file type) is approved.
-Authority: `ui-gallery/QO307/PLAN.md` (http://lap:8000/winisd/ui-gallery/QO307/PLAN.md?html).
+Authority: `ui-gallery/QO307/PLAN.md`.
 This spec adds detail; it does not contradict the plan. Where the plan is open, section 9 says so.
 
 Reading guide: tables over prose; one requirement per line; section 9 is the list of things we
@@ -434,7 +434,7 @@ interface System {
 ## 6. UI
 
 Mocks (option A, recommended): `ui-gallery/QO307/mocks/` — `system-window.html` (live), `A-desktop.png`, `A-phone.png`, `today-desktop.png`, `today-phone.png`.
-Index: http://lap:8000/winisd/ui-gallery/QO307/index.md?html . Mock B (XO tab in a project) and C (mode switch) are rejected by the plan; they are not built.
+Index: `ui-gallery/QO307/index.md`. Mock B (XO tab in a project) and C (mode switch) are rejected by the plan; they are not built.
 Mocks are made by agy (house rule); this spec does not ask for new ones until the layout is approved.
 
 Both skins ship in the same task. The phone layout is designed and checked first for the DSP kind; the desktop layout first for the passive schematic.

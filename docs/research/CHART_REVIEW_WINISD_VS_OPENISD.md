@@ -862,7 +862,7 @@ Capturing the WinISD side again (only needed when the WinISD-side settings chang
 runs:
 
 ```
-cd /home/john/work/winisd/winisd_research
+cd ../winisd_research
 scripts/headless.sh python3 toys/w5_chart_refresh.py sweep-w5-sealed-baseline-charts VCInd=0 Rg=0.1
 scripts/headless.sh python3 toys/w5_chart_refresh.py sweep-w5-sealed-vcind1-charts VCInd=1 Rg=0.1 "charts=spl|impedance|tfmag"
 scripts/headless.sh python3 toys/w5_chart_refresh.py sweep-w5-sealed-impedance-rg0-vcind1 VCInd=1 Rg=0 charts=impedance toggleAfter=1

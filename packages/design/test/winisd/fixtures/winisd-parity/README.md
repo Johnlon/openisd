@@ -94,7 +94,7 @@ driver, then run the usual steps on a project built from the result
 ## Refreshing them
 
 ```bash
-cd /home/john/work/winisd/winisd_research
+cd ../winisd_research
 python3 scripts/qo8_parity_generator.py            # only scenarios with no golden yet
 python3 scripts/qo8_parity_generator.py --force    # all of them, from scratch
 python3 scripts/qo8_parity_generator.py --only env  # id substring filter
@@ -103,7 +103,7 @@ python3 scripts/qo8_parity_generator.py --only env  # id substring filter
 Then run the comparison:
 
 ```bash
-cd /home/john/work/winisd/openisd
+cd ../openisd
 npx vitest run --project winisd packages/design/test/winisd/winisd-parity-goldens.test.ts
 ```
 
