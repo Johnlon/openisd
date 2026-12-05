@@ -967,7 +967,7 @@ Physical dimensions (not currently extracted by scrapers):
 
 ## 11b. Dual voice coils — a DELIBERATE deviation, and why (2026-08-28)
 
-**WinISD's mechanism, decompiled** (`winisd_research/archive/GHIDRA_FINDINGS.md`, `0x461242`): switching
+**WinISD's mechanism, decompiled** (`winisd_research/archive/TECH_FINDINGS.md`, `0x461242`): switching
 the wiring combo REWRITES the driver in place — parallel→series multiplies `BL` by `numVC` and
 `Re` by `numVC²`, series→parallel divides by the same. `numVC`/`VCCon` are **not inputs to any
 calculation**; nothing reads them during a sweep. The combo is a converter, fired once on change.
@@ -1473,7 +1473,7 @@ direct UI observation, community reports, and the annotated 0.7.0.950 screenshot
 
 ## 21. EQ/Filter chain — WinISD bugs (verified 2026-09-27)
 
-Every filter type's formula, measured by debugger: `winisd_research/archive/GHIDRA_FINDINGS.md` "EQ/Filter
+Every filter type's formula, measured by debugger: `winisd_research/archive/TECH_FINDINGS.md` "EQ/Filter
 chain"; `.wpr` `[Filters]` format: `winisd_research/archive/PROBE_FINDINGS.md`. The bugs, one file each:
 
 | WinISD bug | OpenISD | File |
@@ -1493,7 +1493,7 @@ chain"; `.wpr` `[Filters]` format: `winisd_research/archive/PROBE_FINDINGS.md`. 
 ## 22. Group delay — 6th-order bandpass and ABC (decoded 2026-10-05)
 
 Both step f ± 1e-10 Hz and difference arg H, as for every box. They differ in H (winisd_research
-`winisd_research/archive/GHIDRA_FINDINGS.md` "Group delay of the 6th-order bandpass and ABC — chart byte 12").
+`winisd_research/archive/TECH_FINDINGS.md` "Group delay of the 6th-order bandpass and ABC — chart byte 12").
 
 | Box | WinISD | OpenISD | File |
 |---|---|---|---|

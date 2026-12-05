@@ -511,7 +511,7 @@ describe('Engine.solveDriver', () => {
   });
 
     // BUG_20261119_magdepth-refused-for-a-wide-magnet: WinISD guards the MagDepth direction only on
-    // "target blank, the other five > 0" (winisd_research/archive/GHIDRA_FINDINGS.md "The DVol
+    // "target blank, the other five > 0" (winisd_research/archive/TECH_FINDINGS.md "The DVol
     // geometry relation"). A 170 mm magnet on a 220 mm cone is wider than sqrt(S/3) = 149 mm, so
     // S - 3*Magnet^2 is negative, and so is the numerator: the answer is an ordinary 70 mm.
     it('a magnet wider than sqrt(S/3) still gives MagDepth (Dd 220, Vcd 65, Depth 150, Magnet 170 mm, DVol 2.991 L -> 70 mm)', () => {

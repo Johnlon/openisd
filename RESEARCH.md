@@ -47,7 +47,7 @@ The full list, with oracles and cross-check implementations, is in
 |----------------------------------------------------------------------------------|----------------------------------------------------------------------------------|
 | [`winisd_research/archive/WINISD_MODEL.md`](../winisd_research/archive/WINISD_MODEL.md)          | How WinISD behaved (archived 18 Nov 2026; the sealed box is now `winisd_research/spec/S04_sealed_box.md`): the solver rule, the Fsc cubic, the air model, file-format facts. |
 | [`winisd_research/archive/PROBE_FINDINGS.md`](../winisd_research/archive/PROBE_FINDINGS.md)      | Every finding and WinISD bug from driving the real app, with reproductions.       |
-| [`winisd_research/archive/GHIDRA_FINDINGS.md`](../winisd_research/archive/GHIDRA_FINDINGS.md)    | What the disassembly shows: constants, addresses, formulas.                       |
+| [`winisd_research/archive/TECH_FINDINGS.md`](../winisd_research/archive/TECH_FINDINGS.md)    | What the disassembly shows: constants, addresses, formulas.                       |
 | [`winisd_research/PROBE_METHOD.md`](../winisd_research/PROBE_METHOD.md)          | The wine harness: how to drive WinISD and read numbers back.                      |
 | [`winisd_research/GHIDRA_METHOD.md`](../winisd_research/GHIDRA_METHOD.md)        | The Ghidra environment and the live gdb technique.                                |
 | [`docs/design/WINISD_SCHEMA.md`](docs/design/WINISD_SCHEMA.md)                   | `.wdr`/`.wpr` byte format and the 27 consistency relations.                        |
@@ -68,7 +68,7 @@ is [`winisd_research/README.md`](../winisd_research/README.md).
 
 - This is constraint propagation to a fixpoint. It is not field precedence and not recency.
 - The relations are the 27 of `WINISD_SCHEMA.md` §4: 22 from the binary's group strings (15 confirmed, 7 inferred) and 5 read from the calculation engine.
-- Route priority is address order; for Fs, relation 11 beats 14, 2, 4 and 12 (`winisd_research/archive/GHIDRA_FINDINGS.md`; FINDING-027/028 in `winisd_research/archive/PROBE_FINDINGS.md`).
+- Route priority is address order; for Fs, relation 11 beats 14, 2, 4 and 12 (`winisd_research/archive/TECH_FINDINGS.md`; FINDING-027/028 in `winisd_research/archive/PROBE_FINDINGS.md`).
 - Each field carries a ParState mark: **E** entered, **C** calculated, **N** not available. WinISD's editor colours show it (green, blue, black).
 - WinISD never flags a contradiction:
   - two entered values that disagree are never compared;
@@ -129,8 +129,8 @@ Source: `winisd_research/spec/S04_sealed_box.md` (the single source for the seal
 | Finding                                                                                                   | Source |
 |-----------------------------------------------------------------------------------------------------------|--------|
 | Xmax routes: row 19 beats row 20, and a zero row-19 answer falls through to 20. `Hc == Hg` with no `Vd` hangs WinISD. | `winisd_research/archive/WINISD_MODEL.md` §Xmax; `PROBE_METHOD.md` |
-| ParState: 49 slots. No `ParState=` line means all E. A blank driver is N except numVC (E) and c/roo (C). The Xlim value is discarded on save but its mark is kept. | `winisd_research/archive/GHIDRA_FINDINGS.md` §ParState; `winisd_research/archive/PROBE_FINDINGS.md` |
-| Figure-of-merit formulas: Gloss, SPLmaxLF, Mcost (`min`), SPLmax −3 dB, `KLe = Le·√(2π·fLe)`, the four-way DVol relation. | `parity/SOLVER_GAPS.md`; `winisd_research/archive/GHIDRA_FINDINGS.md` |
+| ParState: 49 slots. No `ParState=` line means all E. A blank driver is N except numVC (E) and c/roo (C). The Xlim value is discarded on save but its mark is kept. | `winisd_research/archive/TECH_FINDINGS.md` §ParState; `winisd_research/archive/PROBE_FINDINGS.md` |
+| Figure-of-merit formulas: Gloss, SPLmaxLF, Mcost (`min`), SPLmax −3 dB, `KLe = Le·√(2π·fLe)`, the four-way DVol relation. | `parity/SOLVER_GAPS.md`; `winisd_research/archive/TECH_FINDINGS.md` |
 | New Project wizard, sealed route: nine fixed Qtc targets, `Vr = Vas/((Qtc/Qts_eff)²−1)`, with an unexplained ×1.0098 on Qts. | `winisd_research/archive/PROBE_FINDINGS.md` §New Project wizard |
 | Passive radiator: Fh is the series-compliance resonance; `prTuning()` and Fs with added mass match exactly. | `winisd_research/archive/PROBE_FINDINGS.md` §Passive radiator |
 | Vents tab: the first port resonance is `c/(2L)` over the bare length, with no end correction. WinISD-saved `.wpr` files carry endcorrection=0.732; the 0.6 in the research corpus is the harness writer's default (`winisd_research/lib/wdr.py`), not a WinISD constant. | `winisd_research/archive/PROBE_FINDINGS.md` §Vents; `GHIDRA_METHOD.md` |

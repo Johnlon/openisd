@@ -6,7 +6,7 @@ Labels used for WinISD facts:
 
 - **observed**: seen in WinISD's code, files or screens. The finding file or run is named.
 - **documented**: WinISD's own help text, quoted.
-- **inferred**: worked out from the above, not seen. The reverse engineering of `winisd.exe` 0.7.0.950 is done (`R/findings/FINDING_20261115_voice-coil-connection-and-driver-count-in-the-code.md`, `R/GHIDRA_FINDINGS.md` section "2026-11-15 Voice coil connection, coil count and number of drivers"). Section (h) lists what it settled. A statement still marked "to be confirmed" is one the finding lists as not established; the Wine screen observations are still coming.
+- **inferred**: worked out from the above, not seen. The reverse engineering of `winisd.exe` 0.7.0.950 is done (`R/findings/FINDING_20261115_voice-coil-connection-and-driver-count-in-the-code.md`, `R/TECH_FINDINGS.md` section "2026-11-15 Voice coil connection, coil count and number of drivers"). Section (h) lists what it settled. A statement still marked "to be confirmed" is one the finding lists as not established; the Wine screen observations are still coming.
 
 Every OpenISD statement names the file it comes from.
 WinISD research files live in `winisd_research` (written `R/` below).
@@ -27,7 +27,7 @@ WinISD research files live in `winisd_research` (written `R/` below).
 2. **Greyed with one coil.** Observed (same screenshot; greyed state with more than one driver is inferred, to be confirmed by reverse engineering (in progress)). With two coils it is live (`R/toys/qo96_vccon_impedance.py` docstring).
 3. **Flipping it rewrites the stored Re and BL in place.**
    Parallel to series: BL times N, Re times N squared. Series to parallel: the inverse.
-   Observed in code: `R/GHIDRA_FINDINGS.md` l.994-996 (handler at 0x461242).
+   Observed in code: `R/TECH_FINDINGS.md` l.994-996 (handler at 0x461242).
    Observed in a probe: Re 6, BL 8, two coils, Series gives 24 and 16; three coils 54 and 24; four coils 96 and 32 (`R/PROBE_FINDINGS.md` l.3348-3363, run vccon-probe-20261005).
    Only Re and BL change. Le and Znom do not (read in the code: the routine writes Re, BL and VCCon only; see (h)).
 4. **The rewrite is the only effect.** The simulation never reads the coil count or the connection. Observed: `R/PROBE_FINDINGS.md` FINDING-009 and `R/findings/FINDING_20261019_numvc-is-not-a-simulation-input.md`.

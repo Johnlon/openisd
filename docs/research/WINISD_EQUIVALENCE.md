@@ -7,7 +7,7 @@ value WinISD itself computed (debugger capture, never pixels). The name is stabl
 **Maintain it.** Any new capture, any calculation change, any new WinISD-parity test updates the cell
 it touches, the same commit, together with the README's parity summary (`.claude/rules/winisd-parity-summary.md`). A cell with no evidence is ❔, never a guess. Detail and records per
 case: [CHART_REVIEW_WINISD_VS_OPENISD.md](CHART_REVIEW_WINISD_VS_OPENISD.md?html). WinISD's decoded
-formulas: winisd_research [winisd_research/archive/GHIDRA_FINDINGS.md](http://localhost:8000/winisd/winisd_research/archive/GHIDRA_FINDINGS.md?html).
+formulas: winisd_research [winisd_research/archive/TECH_FINDINGS.md](http://localhost:8000/winisd/winisd_research/archive/TECH_FINDINGS.md?html).
 
 Last updated 2026-11-10.
 
@@ -30,7 +30,7 @@ kinds of gap, and all three count against equivalence:
 
 **Driver Mms, Cms and Rms.** Both apps derive Cms from Vas and Sd, Mms from Fs and Cms, and Rms from Fs, Mms and Qms for the charts.
 OpenISD keeps entered values in the editor and marks disagreements. The sealed E150HE-44 capture tests chart parity with the conflicting values in its file.
-WinISD simulation inputs: `winisd_research/archive/GHIDRA_FINDINGS.md`, line 2146.
+WinISD simulation inputs: `winisd_research/archive/TECH_FINDINGS.md`, line 2146.
 
 Equivalence is multi-dimensional: chart × box × settings × driver. The captures use the Tang Band W5-1138SMF unless a cell names another driver (the Dayton E150HE-44,
 with the ND140-PR or SB15SFCR-00 radiator).
