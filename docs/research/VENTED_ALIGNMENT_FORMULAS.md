@@ -1,9 +1,9 @@
 # Vented alignment formulas — QB3, BB4/SBB4, C4/SC4, EBS3, EBS6
 
 WinISD's New Project wizard offers 5 vented alignments. OpenISD's `ventedAlignment()`
-([boxDesign.ts](http://localhost:8000/winisd/openisd/packages/design/engine/boxDesign.ts#L149))
+(boxDesign.ts (`openisd/packages/design/engine/boxDesign.ts`))
 implements all 5 with WinISD's own formulas (wired 2026-09-22, option 1); the engine
-test [vented-alignment.test.ts](http://localhost:8000/winisd/openisd/packages/design/test/engine/vented-alignment.test.ts)
+test vented-alignment.test.ts (`openisd/packages/design/test/engine/vented-alignment.test.ts`)
 holds every capture below to 1e-12.
 
 **Confidence markers** (as [`WINISD_PARITY.md`](WINISD_PARITY.md?html)):

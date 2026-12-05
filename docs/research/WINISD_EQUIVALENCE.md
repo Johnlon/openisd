@@ -7,7 +7,7 @@ value WinISD itself computed (debugger capture, never pixels). The name is stabl
 **Maintain it.** Any new capture, any calculation change, any new WinISD-parity test updates the cell
 it touches, the same commit, together with the README's parity summary (`.claude/rules/winisd-parity-summary.md`). A cell with no evidence is ❔, never a guess. Detail and records per
 case: [CHART_REVIEW_WINISD_VS_OPENISD.md](CHART_REVIEW_WINISD_VS_OPENISD.md?html). WinISD's decoded
-formulas: winisd_research [winisd_research/archive/TECH_FINDINGS.md](http://localhost:8000/winisd/winisd_research/archive/TECH_FINDINGS.md?html).
+formulas: winisd_research `winisd_research/archive/TECH_FINDINGS.md`.
 
 Last updated 2026-11-10.
 

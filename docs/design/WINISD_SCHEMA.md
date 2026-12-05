@@ -406,7 +406,7 @@ geometry answer as soon as they are not.
 **`Xmax`'s tie-break, settled by direct observation** — seven WinISD runs driving the real
 binary: six leave `Xmax` blank and watch which route fills it, and the seventh (`D`) supplies an
 `Xmax` that agrees with neither route, as a control on whether anything overrides it. Recorded in
-[`runs/xmax_route.jsonl`](http://localhost:8000/winisd/winisd_research/runs/xmax_route.jsonl)
+`runs/xmax_route.jsonl` (`winisd_research/runs/xmax_route.jsonl`)
 (`toys/campaign_xmax_route.py`). Each run states which fields are ENTERED via the project's
 `ParState` line, fires the derived pass with one typed `Le` edit, and reads the saved file back:
 
