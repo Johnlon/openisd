@@ -224,7 +224,9 @@ function mergeNumericProblem(problems: ProjectProblem[], problem: ProjectProblem
   const covering = problems.findIndex(p => p.destinations.some(sameField)
     && !(p.kind === 'inconsistent-inputs' && p.destinations.length > 1 && / differs by /.test(p.text)));
   if (covering < 0) problems.push(problem);
-  else if (problem.kind === 'numeric-entry' && problems[covering]!.text !== problem.text) problems.push(problem);
+  // Keep the temperature range beside a shared air note.
+  else if (problem.kind === 'numeric-entry' && destination.area === 'advanced' && destination.field === 'temperature'
+    && problems[covering]!.text !== problem.text) problems.push(problem);
   else if (compareProblemSeverity(problem, problems[covering]!) < 0) {
     problems[covering] = {...problems[covering]!, severity: problem.severity};
   }

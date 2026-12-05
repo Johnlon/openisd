@@ -2,6 +2,7 @@ import {describe, expect, it} from 'vitest';
 import {ProjectBuilder} from '../../domain/openisdTransforms.js';
 import {dqProblemSeverity} from '../../domain/project/projectProblems.js';
 import {createEngine} from '../../engine/Engine.js';
+import {loadProject} from '../fixtures/inputLimitsSweep.js';
 
 describe('project problems', () => {
   it.each([[80, 'note'], [75.01, 'note'], [75, 'caution'], [50, 'caution']])(
@@ -54,6 +55,18 @@ describe('project problems', () => {
     expect(problems.some(problem => problem.kind === 'inconsistent-inputs')).toBe(true);
     expect(problems.some(problem => problem.kind === 'numeric-entry'
       && problem.text === 'Temperature is 410 K. The usual range is 174.00 to 373.00 K.')).toBe(true);
+  });
+
+  it('keeps the vented tuning explanation without a duplicate numeric range note', () => {
+    const project = loadProject('vented');
+    const tuning = project.box.vented.tuning_goal_hz;
+    tuning.set(2000);
+
+    expect(tuning.value).toBe(2000);
+    const problems = project.problems().filter(problem =>
+      problem.destinations.some(d => d.area === 'enclosure' && d.field === 'Vent.tuning'));
+    expect(problems.some(problem => problem.text.includes("This port can't reach that tuning."))).toBe(true);
+    expect(problems.filter(problem => problem.kind === 'numeric-entry')).toHaveLength(0);
   });
 
   it('reports an unusual air setting on the Advanced page', () => {
