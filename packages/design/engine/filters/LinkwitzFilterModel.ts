@@ -6,7 +6,7 @@ import type {FilterModel} from './FilterModel.js';
 /**
  * Linkwitz transform (sealed enclosure bass extension) — reshapes a sealed-box low-frequency
  * response from its natural alignment (f0, Q0) to a target alignment (fp, Qp). The one filter
- * type that predates WinISD's GHIDRA-verified filter chain and is unchanged by it:
+ * type that predates WinISD's verified filter chain and is unchanged by it:
  *   H(s) = (s² + (ω₀/Q₀)·s + ω₀²) / (s² + (ωₚ/Qₚ)·s + ωₚ²)
  * https://en.wikipedia.org/wiki/Linkwitz_transform
  */

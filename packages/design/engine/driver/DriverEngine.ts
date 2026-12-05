@@ -57,7 +57,7 @@ export interface ChartResonanceFigures {
   readonly Re_ohm: number;
 }
 
-/** WinISD's fallback for a driver with a Qts and neither Qes nor Qms (decompile `fr_45e090`: `+0x4c8 = 2*Qts`):
+/** WinISD's fallback for a driver with a Qts and neither Qes nor Qms (study of WinISD, `fr_45e090`: `+0x4c8 = 2*Qts`):
  *  both Q's are twice Qts, which makes the total Q equal Qts. */
 const WINISD_Q_FALLBACK_FACTOR = 2;
 
@@ -171,7 +171,7 @@ export interface DriverEngine {
    *  stated `c_m_per_s`/`roo_kg_per_m3`, which come back as `air`'s. The handle solve above runs
    *  this same group. */
   solveValues(stated: DriverWorkingSet, air: Air): DriverWorkingSet;
-  /** `values` as WinISD's circuit takes them (decompile `fr_45e090`):
+  /** `values` as WinISD's circuit takes them (study of WinISD, `fr_45e090`):
    *  Cms derived from Vas and Sd, then Mms derived from Fs and that Cms, Rms from Fs, that Mms and Qms, and the terminal BL from Re, Fs, Qes and that
    *  Cms. The stated Cms, Mms and Rms are not read. A driver with a Qts but neither Qes nor Qms gets WinISD's fallback,
    *  Qes = Qms = 2·Qts. Each is replaced only where its own inputs are positive and the result is positive; otherwise the

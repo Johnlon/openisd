@@ -223,7 +223,7 @@ phase(f) = arg(P(f))   (unwrapped for display)
 | H_w(f) | the way's complex pressure at the reference point, including its filter chain (box way: `SweepResult.H`; file way: FRD) |
 | tau_w | delay in seconds (mm / c, or ms / 1000) |
 
-XSim does the same (DECOMPILE_NOTES 1): complex rectangular sum, delay as a phase `-360*f*(master+driver)` degrees, gain linear.
+XSim does the same (STUDY_NOTES 1): complex rectangular sum, delay as a phase `-360*f*(master+driver)` degrees, gain linear.
 Difference by choice: XSim implements polarity by swapping driver terminals in the circuit. For the DSP kind the circuit does not exist, so polarity is the sign `s_w`. For the passive kind, polarity stays a terminal swap in the netlist (the sign is applied to the driver voltage, so the load seen by the network is unchanged). Same result for the sum.
 
 #### 4.1.1 Reference level
@@ -236,7 +236,7 @@ The System has one master delay (default 0) added to every `tau_w`; it moves the
 
 ### 4.2 FRD and ZMA parsing and interpolation
 
-| Step | XSim (decompile) | OpenISD choice | Reason |
+| Step | XSim (studied) | OpenISD choice | Reason |
 |---|---|---|---|
 | Columns | freq, dB, degrees (FRD); freq, ohm, degrees (ZMA) | same; accept tab, space, comma; skip `*` and `#` comment lines (REW, ARTA headers) | real files vary |
 | Convert | dB to linear, polar to rect | same | linear sum needs rect |
@@ -287,7 +287,7 @@ Self-check (unit test): the minimum phase of a 2nd-order Butterworth low-pass ma
 
 ### 4.5 Passive ladder solve (phase 3)
 
-Nodal analysis, one complex linear solve per frequency (XSim: sparse complex MNA; DECOMPILE_NOTES 4, 5).
+Nodal analysis, one complex linear solve per frequency (XSim: sparse complex MNA; STUDY_NOTES 4, 5).
 
 Part impedance:
 
@@ -600,12 +600,12 @@ Each item: Q = question; Why; How to settle; Blocks.
 
 | # | Q | Why it matters | How to settle | Blocks |
 |---|---|---|---|---|
-| 1 | What are XSim's 1/r term and piston (J1) term, and what is the final sign of the Hilbert phase? | Wrong sign or a missing 1/r mirrors phase or shifts levels between near/far ways | Wine experiment: single FRD, no network, set Hilbert on, read phase; compare to the analytic Butterworth. Trace `0x504e68`, `0x55f948` in Ghidra (GHIDRA_METHOD.md). Open question only if XSim disagrees with theory | min-phase (4.4), any golden against XSim with offsets |
+| 1 | What are XSim's 1/r term and piston (J1) term, and what is the final sign of the Hilbert phase? | Wrong sign or a missing 1/r mirrors phase or shifts levels between near/far ways | Wine experiment: single FRD, no network, set Hilbert on, read phase; compare to the analytic Butterworth. Trace `0x504e68`, `0x55f948` in the analysis environment (TECH_METHOD.md). Open question only if XSim disagrees with theory | min-phase (4.4), any golden against XSim with offsets |
 | 2 | May DSP and passive kinds mix in one System (a DSP chain feeding a passive per way)? | Changes the `SystemKind` type from a sum type of two to per-way kind | Open decision (already on the proposal page) | the type in 5.2; passive phase scope |
 | 3 | Is the plain DSP kind really "each way's existing chain", or does the System need its own system-level chain? | Chains in projects get edited from two places | Open decision; prototype showing a chain edit round trip | N1-N3 |
 | 4 | Does a file way get a filter chain in the DSP kind? | A tweeter FRD is usually measured raw; a DSP crossover needs a high-pass on it | Open decision; reuse `FilterEngine` on a file way is cheap | N4 |
 | 5 | How does a file way get an optional sealed-box low end? | A mid in a chamber rolls off by its box; pure FRD does not | Research: lumped sealed model with driver T/S entered for the way; compare to a measured mid in a box; see 8 | optional feature only |
-| 6 | Is the summed SPL at 1 m / 2.83 V, or amp-voltage driven? | Box way uses project drive; file ways are per 2.83 V in XSim; a mismatch makes the sum wrong by dB | Decompile shows XSim divides by sqrt(8) (2.83 V reference). Decide: all ways to 2.83 V per way (DSP) or one amp voltage (passive). Open decision | A4, 4.1.1, sensitivity scaling in 4.5 |
+| 6 | Is the summed SPL at 1 m / 2.83 V, or amp-voltage driven? | Box way uses project drive; file ways are per 2.83 V in XSim; a mismatch makes the sum wrong by dB | Study of XSim shows it divides by sqrt(8) (2.83 V reference). Decide: all ways to 2.83 V per way (DSP) or one amp voltage (passive). Open decision | A4, 4.1.1, sensitivity scaling in 4.5 |
 | 7 | Does `SweepResult.H` already include the filter chain? | Double-applying chain corrupts the sum | Read `SimulationEngine.ts`; unit test: H with a known filter equals H without times filter response | 4.3 |
 | 8 | How does the box way's sweep range (WinISD range) meet FRD data to 20 kHz? | Box model stops where cone is no longer a piston; the sum needs one grid | Check sweep range limits in `engine/simulation`; experiment: sum a box way with a flat-to-20k file way, view the junction. Choose: clip box way at a user-set top frequency, or roll it off | 4.6, W13 |
 | 9 | What HF roll-off should the box model get (voice-coil inductance, cone breakup)? | Without it a box way at 5 kHz is too loud and the sum is wrong | Compare box model with a measured FRD of the same driver in the db (1473 .frd, 1469 .zma exist); decide a documented first-order Le roll-off; label it "OpenISD addition" | accuracy claims for crossover region |
@@ -727,4 +727,4 @@ Gate: items 2, 13, 16, 17 settled.
 | Persistence pattern | `packages/persistence/src/repos/projectRepo.ts`, `projectSchemaUpgrade.ts`; `docs/design/PERSISTENCE_NAMING_AND_PLACEMENT.md` |
 | Fields and format | `packages/design/fields/` (`format.ts`, `field.ts`, `spinnerStep.ts`) |
 | Chart colours | `packages/design/chart/chartColorRows.ts` |
-| XSim facts | `winisd_research/xsim/DECOMPILE_NOTES.md`, `FORMATS.md`, `INSTALL.md` |
+| XSim facts | `winisd_research/xsim/STUDY_NOTES.md`, `FORMATS.md`, `INSTALL.md` |

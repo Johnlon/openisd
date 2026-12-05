@@ -6,7 +6,7 @@
  * Source: winisd_research runs/bp4-w5-chain-1 (kind 12), `w5.wpr` (W5-1138SMF, rear sealed
  * 0.01 m³ Fr 42.0 Hz, front vented 0.005 m³ Ff 60.0 Hz, a 4-filter chain
  * the chart DOES apply — unlike the PR transfer charts), VCInd off, Rg 0.1 at driver
- * side (WinISD's default), P 1.0 W; gdb PlotLogger WPL lines, every 4th point.
+ * side (WinISD's default), P 1.0 W; captured from WinISD while running, PlotLogger WPL lines, every 4th point.
  * Model: winisd_research/archive/TECH_FINDINGS.md "4th-order bandpass — `0x457a30`",
  * "Front port gain" bullet (Z = K·jω·Up·Hf, magnitude only — the j is kept here, unlike the
  * vented sibling's kind 11, but never shows since only |Z| is plotted).

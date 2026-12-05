@@ -6,7 +6,7 @@
  * Source: winisd_research runs/vented-gain-1 (kind 11), `w5.wpr` (W5-1138SMF, 10 L vented box,
  * Fb 38.0 Hz, a 4-filter chain the chart DOES apply — unlike the PR transfer charts),
  * VCInd off, Rg 0.1 at driver side (WinISD's default), P 1.0 W;
- * gdb PlotLogger WPL lines, every 4th point.
+ * captured from WinISD while running, PlotLogger WPL lines, every 4th point.
  * Model: winisd_research/archive/TECH_FINDINGS.md "Passive radiator box — `0x45a960`",
  * "Rear port gain" bullet (the formula is box-agnostic; the shape-fit toy that found it,
  * toys/w5_port_gain_shape.py, ran against this vented capture).

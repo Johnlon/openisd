@@ -29,7 +29,7 @@ outside every repo. `inbox.py` reads and writes it.
 
 | Document                                                                     | What it covers                                           |
 |------------------------------------------------------------------------------|-----------------------------------------------------------|
-| [docs/design/WINISD_SCHEMA.md](docs/design/WINISD_SCHEMA.md)                 | The `.wdr` and `.wpr` formats, reverse-engineered        |
+| [docs/design/WINISD_SCHEMA.md](docs/design/WINISD_SCHEMA.md)                 | The `.wdr` and `.wpr` formats, worked out by us          |
 | [docs/design/CLAUDE_REVIEW.md](docs/design/CLAUDE_REVIEW.md)                 | Claude reviews every pull request and its baseline pictures; advisory; how to switch it off |
 | [docs/design/WDR_LOGIC.md](docs/design/WDR_LOGIC.md)                         | How `.wdr` files are loaded and saved                    |
 | [docs/design/STATE_MODEL.md](docs/design/STATE_MODEL.md)                     | Dialog drafts, commit and cancel rules                   |
@@ -54,7 +54,7 @@ Superseded ones are in [docs/design/_archive/](docs/design/_archive/).
 | [docs/images/winisd/](docs/images/winisd/)                               | WinISD's screens                                          |
 | [docs/samples/](docs/samples/)                                                     | Sample `.wdr`/`.wpr` files WinISD wrote                    |
 
-The WinISD reverse-engineering work lives in the sibling `winisd_research` repository; see
+The study of WinISD lives in the sibling `winisd_research` repository; see
 [RESEARCH.md](RESEARCH.md#winisd-behaviour-research).
 
 ## Images

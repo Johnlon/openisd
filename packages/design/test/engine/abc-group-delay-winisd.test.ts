@@ -43,7 +43,7 @@ function groupDelay(p: OpenISDProject): readonly number[] {
 
 interface GdPoint { readonly i: number; readonly f: number; readonly winisd_ms: number; readonly phaseSlope_ms: number }
 
-/** WinISD's plotted value (runs/abc-w5-gd2 gdb.log, kind=3) and −dφ/dω of the plotted phase
+/** WinISD's plotted value (runs/abc-w5-gd2 capture log, kind=3) and −dφ/dω of the plotted phase
  *  (closed form, exact derivative: scratch/gd_bp6_abc.py). */
 const POINTS: readonly GdPoint[] = [
   {i: 1,    f: 1.004761172659811,  winisd_ms: -40.958473009038705,   phaseSlope_ms: -33.858433},

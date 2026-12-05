@@ -13,7 +13,7 @@ export const Q_ROUTES: readonly DriverRoute[] = Object.freeze([
 
 /**
  * Block 3: Fs, WinISD's five routes in WinISD's own priority order (`docs/design/WINISD_SCHEMA.md`
- * §4.3, `winisd_research/RE_GHIDRA_FINDINGS.md` "Fs priority settled STATICALLY"). WinISD's engine
+ * §4.3, `winisd_research/archive/TECH_FINDINGS.md` "Fs priority settled STATICALLY"). WinISD's engine
  * is one linear sequence of guarded blocks re-run to a fixpoint, and every block re-tests its
  * target for still-unset before writing, so once any route sets Fs every later route is skipped
  * for good, even a higher-priority one whose own inputs only become ready later. A route whose

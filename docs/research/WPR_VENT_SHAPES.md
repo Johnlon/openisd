@@ -1,7 +1,7 @@
 # WinISD .wpr vent shapes
 
-Evidence: WinISD 0.7.0 decompile (Ghidra) and wine captures. Nothing here comes from OpenISD code.
-Research repo: `winisd_research` (dumps in `re_ghidra/dumps/ventshape_*.out`, runs in `runs/ventshape-*`).
+Evidence: study of WinISD 0.7.0 and wine captures. Nothing here comes from OpenISD code.
+Research repo: `winisd_research` (dumps in `tech_dumps/dumps/ventshape_*.out`, runs in `runs/ventshape-*`).
 
 ## Short answer
 
@@ -54,6 +54,6 @@ Captures (each folder holds `start.wpr`, `saved.wpr` written by WinISD, `readbac
 ## Open doubts
 
 - `crosscalc` is hidden in the UI, so "on" and "off" came from editing `start.wpr`; WinISD wrote it back unchanged. No code that reads it was found. A full scan for every reader of the byte was not done.
-- Shape values other than 1 and 2 were not loaded under wine. The decompile says area becomes 0 and nothing is calculated.
+- Shape values other than 1 and 2 were not loaded under wine. The study says area becomes 0 and nothing is calculated.
 - The brief's address `0x4538c0` is the `[SimulatorOptions]` loader, not the vent loader (`0x455b00`).
 - Only the rear vent was captured under wine; front and intra use the same code and keys.

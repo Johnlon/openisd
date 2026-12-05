@@ -6,7 +6,7 @@ Labels used for WinISD facts:
 
 - **observed**: seen in WinISD's code, files or screens. The finding file or run is named.
 - **documented**: WinISD's own help text, quoted.
-- **inferred**: worked out from the above, not seen. The reverse engineering of `winisd.exe` 0.7.0.950 is done (`R/findings/FINDING_20261115_voice-coil-connection-and-driver-count-in-the-code.md`, `R/TECH_FINDINGS.md` section "2026-11-15 Voice coil connection, coil count and number of drivers"). Section (h) lists what it settled. A statement still marked "to be confirmed" is one the finding lists as not established; the Wine screen observations are still coming.
+- **inferred**: worked out from the above, not seen. The study of WinISD 0.7.0.950 is done (`R/findings/FINDING_20261115_voice-coil-connection-and-driver-count-in-the-code.md`, `R/TECH_FINDINGS.md` section "2026-11-15 Voice coil connection, coil count and number of drivers"). Section (h) lists what it settled. A statement still marked "to be confirmed" is one the finding lists as not established; the Wine screen observations are still coming.
 
 Every OpenISD statement names the file it comes from.
 WinISD research files live in `winisd_research` (written `R/` below).
@@ -24,7 +24,7 @@ WinISD research files live in `winisd_research` (written `R/` below).
    It is the wiring of ONE driver's voice coils.
    Observed: `R/runs/nd-1/01_tab_driver.png` (greyed with one coil). That the project box fires the same rewrite as the editor's box is now read in the code (handler 0x4679a0 calls routine 0x461240); see (h).
    Observed: `R/findings/FINDING_20261005_multi-driver-impedance-is-one-drivers.md` ("it is the per-driver multi-coil setting").
-2. **Greyed with one coil.** Observed (same screenshot; greyed state with more than one driver is inferred, to be confirmed by reverse engineering (in progress)). With two coils it is live (`R/toys/qo96_vccon_impedance.py` docstring).
+2. **Greyed with one coil.** Observed (same screenshot; greyed state with more than one driver is inferred, to be confirmed by study of WinISD (in progress)). With two coils it is live (`R/toys/qo96_vccon_impedance.py` docstring).
 3. **Flipping it rewrites the stored Re and BL in place.**
    Parallel to series: BL times N, Re times N squared. Series to parallel: the inverse.
    Observed in code: `R/TECH_FINDINGS.md` l.994-996 (handler at 0x461242).

@@ -9,9 +9,9 @@ the WinISD compatibility controls.
 
 Case: Tang Band W5-1138SMF in a 4.48 L sealed box, 1 W, Rg 0.1 Ω, no filters, 1 Hz – 20 kHz.
 
-WinISD side: unmodified `WinISD.exe` 0.7.0.950 under wine/Xvfb, with gdb breakpoints on the
+WinISD side: unmodified `WinISD.exe` 0.7.0.950 under wine/Xvfb, with capture points on the
 epilogue of the routine that computes each chart point
-(`winisd_research/scripts/gdb_log_chart_points.py`, method in
+(the chart-point capture script in `winisd_research/scripts/`, method in
 DEBUGGER_CHART_LOGGING.md (`winisd_research/DEBUGGER_CHART_LOGGING.md`)).
 Every WinISD number below is the double WinISD itself computed. None is traced from pixels.
 Screenshots are kept only to check the chart title and that the curve drawn matches the value
@@ -646,21 +646,21 @@ has SPL, impedance and TF magnitude, with OpenISD on `winisdGyrator`. All three 
 ### 3.3 Amplifier apparent load power (VA)
 
 Record
-sweep-w5-sealed-va-rg1 (`winisd_research/runs/sweep-w5-sealed-va-rg1/gdb.log`)
+sweep-w5-sealed-va-rg1 (`winisd_research/runs/sweep-w5-sealed-va-rg1/`)
 (Rg 1 Ω, driver side off): the plotted value, logged at 0x46c05c in `f_46bd30` with its inputs.
 VA = P·Re·|Hf|²/|Z + Rg| reproduces all 2087 points to 3e-16, and OpenISD's `va` matches WinISD's
 to 1e-9 at 1, 65.36 and 20000 Hz (`winisdDriverModel.test.ts`). WinISD uses Re where the apparent
 power has Re + Rg: BUG_20260927_winisd-va-uses-re-not-re-plus-rg (`openisd/bugs/archive/BUG_20260927_winisd-va-uses-re-not-re-plus-rg.md`).
 
 Record
-sweep-w5-sealed-va-rg1-driverside (`winisd_research/runs/sweep-w5-sealed-va-rg1-driverside/gdb.log`)
+sweep-w5-sealed-va-rg1-driverside (`winisd_research/runs/sweep-w5-sealed-va-rg1-driverside/`)
 (Rg 1 Ω, driver side on): Z already holds Rg (4.4 Ω at 20 kHz) and WinISD adds Rg again, so VA =
 1 W·3.4/|4.4 + 1| = 0.6296 there. Same formula, all 2087 points to 3e-16; OpenISD matches to 1e-9.
 
 ### 3.4 Sealed with a 4-filter chain
 
 Record
-filt-chain-sealed-1 (`winisd_research/runs/filt-chain-sealed-1/gdb.log`):
+filt-chain-sealed-1 (`winisd_research/runs/filt-chain-sealed-1/`):
 W5 sealed with Linkwitz transform 67.234/0.49 → 25/0.6, Butterworth-4 highpass 18 Hz, parametric
 EQ 45 Hz Q 3 −4 dB, raised cosine 120 Hz 0.5 oct +5 dB. Plotted values logged at 0x46c0f5 in
 `f_46bd30`. Compared with `toys/chart_plot_compare.py`.
@@ -686,7 +686,7 @@ Each filter type alone: 33 captures, `packages/design/test/engine/filters-winisd
 ### 3.5 Vented with a 4-filter chain
 
 Record
-vented-w5-chain-1 (`winisd_research/runs/vented-w5-chain-1/gdb.log`):
+vented-w5-chain-1 (`winisd_research/runs/vented-w5-chain-1/`):
 W5 in 10 L tuned to 38 Hz, 5 cm port with a 0.2 m length that WinISD ignores, Ql 7, Qa 30, Qp 15,
 Rg 0.1, the §3.4 filter chain. OpenISD after
 vented-box-losses-not-winisd-form (`openisd/bugs/archive/BUG_20260927_vented-box-losses-not-winisd-form.md`).
@@ -713,7 +713,7 @@ WinISD's vented model: winisd_research/archive/TECH_FINDINGS.md "Vented box — 
 ### 3.6 Passive radiator with a 4-filter chain
 
 Record
-pr-w5-chain-1 (`winisd_research/runs/pr-w5-chain-1/gdb.log`):
+pr-w5-chain-1 (`winisd_research/runs/pr-w5-chain-1/`):
 W5 in 10 L with one radiator (Fs 30 Hz, Vas 4.8 L, Qms 3.3, Sd 95 cm², Me 0), Ql 7, Qa 30,
 Qp 15 (unused by WinISD), Rg 0.1, the §3.4 filter chain. OpenISD after
 passive-radiator-losses-not-winisd-form (`openisd/bugs/archive/BUG_20260927_passive-radiator-losses-not-winisd-form.md`).
@@ -741,9 +741,9 @@ Not checked: Me ≠ 0, more than one radiator. WinISD's model: winisd_research/a
 ### 3.7 Passive radiator: "Transfer function magnitude/phase (PR)"
 
 Records
-pr-w5-tf-1 (`winisd_research/runs/pr-w5-tf-1/gdb.log`) (magnitude,
+pr-w5-tf-1 (`winisd_research/runs/pr-w5-tf-1/`) (magnitude,
 kind 13, 1712 points) and
-pr-w5-tf-2 (`winisd_research/runs/pr-w5-tf-2/gdb.log`) (phase,
+pr-w5-tf-2 (`winisd_research/runs/pr-w5-tf-2/`) (phase,
 kind 14, 2087 points), same W5/one-radiator/4-filter project as §3.6. These two charts are
 `v` itself (dB / degrees) already logged, not a complex re/im pair — the routine's own
 plotted value. After BUG_20260927_winisd-charts-missing.md.
@@ -759,7 +759,7 @@ winisd_research/archive/TECH_FINDINGS.md "Passive radiator — `0x45a960`", "Rad
 
 ### 3.8 Vented: "Rear port - Gain"
 
-Record vented-gain-1 (`winisd_research/runs/vented-gain-1/gdb.log`)
+Record vented-gain-1 (`winisd_research/runs/vented-gain-1/`)
 (kind 11, 2087 points), W5 in a 10 L vented box, Fb 38 Hz, 4-filter chain. `v` is the plotted
 dB itself — same as the PR transfer charts in §3.7, not a complex re/im pair. After
 BUG_20260927_winisd-charts-missing.md.
@@ -777,7 +777,7 @@ fitting `toys/w5_port_gain_shape.py` against this vented capture).
 
 ### 3.9 4th-order bandpass: "Front port - Gain"
 
-Record bp4-w5-chain-1 (`winisd_research/runs/bp4-w5-chain-1/gdb.log`)
+Record bp4-w5-chain-1 (`winisd_research/runs/bp4-w5-chain-1/`)
 (kind 12, 2087 points), W5 in a rear-sealed/front-vented 4th-order bandpass, Fr 42 Hz / Ff 60 Hz,
 4-filter chain. `v` is the plotted dB itself — same as §3.7/§3.8, not a complex re/im pair. After
 BUG_20260927_winisd-charts-missing.md.
@@ -796,9 +796,9 @@ winisd_research/archive/TECH_FINDINGS.md "4th-order bandpass — `0x457a30`", "F
 ### 3.10 4th-order bandpass with a 4-filter chain
 
 Record
-bp4-w5-chain-1 (`winisd_research/runs/bp4-w5-chain-1/gdb.log`) (it stalled
+bp4-w5-chain-1 (`winisd_research/runs/bp4-w5-chain-1/`) (it stalled
 after the EQ/Filter phase; filter group delay and TF magnitude re-captured in
-bp4-w5-chain-2 (`winisd_research/runs/bp4-w5-chain-2/gdb.log`)): W5, rear
+bp4-w5-chain-2 (`winisd_research/runs/bp4-w5-chain-2/`)): W5, rear
 10 L sealed, front 5 L tuned to 60 Hz by one 5 cm port, Qlr 7, Qar 30, Qiclfr 20, Qlf 9, Qaf 40,
 Qpf 15, Rg 0.1, the §3.4 filter chain. OpenISD after
 bandpass4-box-not-winisd-form (`openisd/bugs/archive/BUG_20260927_bandpass4-box-not-winisd-form.md`).
@@ -844,7 +844,7 @@ for its circuit (`toys/w5_fresh_model_check.py`):
 WinISD's box, exactly: Zbox = Ral ∥ (Raa + 1/(jωCab)), Ral = Ql/(ωsc·Cab), Raa = ωsc·Mas/Qa,
 ωsc = 1/√(Mas·Cat); the radiated volume velocity is the cone's minus the leak's.
 
-WinISD's group delay (chart 12 of `f_4618f0`, decompiled): gd = (φ(f−δ) − φ(f+δ))/(2π·2δ),
+WinISD's group delay (chart 12 of `f_4618f0`, as studied): gd = (φ(f−δ) − φ(f+δ))/(2π·2δ),
 δ = (f + 1e-10) − f. One rounding step of a double phase, 2.2e-16 rad, over 4π·1e-10 is 1.77e-4 ms:
 the staircase in its curve. OpenISD takes the slope at f·(1 ± 1e-6), which agrees with WinISD to
 0.0005 ms, about 3 of those steps. Copying WinISD's 1e-10 step in double arithmetic agrees worse

@@ -696,18 +696,18 @@ export class SimulationEngineImpl implements SimulationEngine {
         if (!Number.isFinite(spl[i]) || isSilence(spl[i])) continue;  // no gain resurrects silence
         const want = ref - spl[i];
         if (want <= 0 && !winisd) continue;
-        const gDb = Math.min(want, maxBoost);
+        const gainDb = Math.min(want, maxBoost);
         if (want > maxBoost && flatClamped === null) flatClamped = fs[i];
-        const a = Math.pow(10, gDb / 20);
-        spl[i]  += gDb;
+        const a = Math.pow(10, gainDb / 20);
+        spl[i]  += gainDb;
         exc[i]   *= a;
         excPR[i] *= a;
         pv[i]    *= a;
         pvRear[i] *= a; // 0 where there is no rear port, so the gain is a no-op there
         pvIntra[i] *= a; // same, for ABC's intra port
-        prSpl[i] += gDb; // the same real upstream gain reaches the radiator branch too
-        portGainSpl[i] += gDb; // ...and the vented/bandpass4 port branch, same reasoning
-        rearGainSpl[i] += gDb; // ...and the bandpass6/abc rear port
+        prSpl[i] += gainDb; // the same real upstream gain reaches the radiator branch too
+        portGainSpl[i] += gainDb; // ...and the vented/bandpass4 port branch, same reasoning
+        rearGainSpl[i] += gainDb; // ...and the bandpass6/abc rear port
         H[i] = cScale(H[i], a);
       }
     }
@@ -772,7 +772,7 @@ export class SimulationEngineImpl implements SimulationEngine {
     if (issues.length) return {values: null, issues, driverPrerequisites: []};
     // Force flat response is left out: WinISD's sealed chart routine f_4618f0 never reads
     // FlatResponse for chart bytes 11 (Maximum power) and 14 (Maximum SPL)
-    // (winisd_research/re_ghidra/dumps/chart_point_4619e0.out); the EQ sits before the amplifier
+    // (winisd_research/tech_dumps/dumps/chart_point_4619e0.out); the EQ sits before the amplifier
     // and cannot change what the driver can take. BUG_20261119_max-curves-include-force-flat-gain.
     const P: SweepParams = Object.assign({}, stated, { forceFlatResponse: false });
     const n = P.nDrivers || 1;

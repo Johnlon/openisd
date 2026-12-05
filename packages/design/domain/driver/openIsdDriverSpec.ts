@@ -211,7 +211,7 @@ export class OpenIsdDriverSpec {
      *  by how far the coil is overhung or underhung. It IS meant as an indicator of what the driver
      *  costs to build, but the unit is not currency — the ratio is dimensionless, so the figure
      *  carries `Rme`'s kg/s. WinISD's own help: "an indicator on the price of the driver, but
-     *  please forget about the unit". (Formula decompiled and reproduced exactly on 10 live WinISD
+     *  please forget about the unit". (Formula worked out and reproduced exactly on 10 live WinISD
      *  runs: `winisd_research/archive/TECH_FINDINGS.md` §"Four advanced-panel formulas".) */
     readonly Mcost_kg_per_s: Readable<number | null> & Entered & Calculated & Precise & Writable<number> & Clearable & Calculatable<number> & Unsolvable;
     readonly Gloss: Readable<number | null> & Entered & Calculated & Precise & Writable<number> & Clearable & Calculatable<number> & Unsolvable;

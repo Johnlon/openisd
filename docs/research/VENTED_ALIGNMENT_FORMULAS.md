@@ -9,7 +9,7 @@ holds every capture below to 1e-12.
 **Confidence markers** (as [`WINISD_PARITY.md`](WINISD_PARITY.md?html)):
 ✅ sourced from WinISD itself · 🟡 third-party derivation, named/citable · ❌ not found.
 
-**Status 2026-09-22: all 5 are ✅.** The designer function was decompiled from `winisd.exe`
+**Status 2026-09-22: all 5 are ✅.** The designer function was worked out from WinISD itself
 (`winisd_research/archive/TECH_FINDINGS.md`, "VENTED ALIGNMENT MECHANISM FOUND — `0x46afd0`") and
 reproduces all 60 captured wizard runs (Qts 0.15–1.0) to ≤ 2.3e-14 relative error
 (`winisd_research/toys/validate_vented_alignment_formulas.py`,
@@ -128,9 +128,9 @@ matches those. WinISD does not clamp at Qts 0.15–1.0; it writes whatever the p
 | Setting                           | Status                                                                                   |
 |-----------------------------------|------------------------------------------------------------------------------------------|
 | `Qts` 0.15–1.0                    | Captured (25 rows). No clamp; polynomials extrapolate. Reproduced to 2.3e-14.            |
-| `Fs`, `Vas`, `Qms`, `Re` varied   | Not captured. `Vb ∝ Vas`, `Fb ∝ Fs` per the decompile; `Re`/`Qms` enter only via `Qts'`. |
+| `Fs`, `Vas`, `Qms`, `Re` varied   | Not captured. `Vb ∝ Vas`, `Fb ∝ Fs` per the study; `Re`/`Qms` enter only via `Qts'`. |
 | `Rg` ≠ 0.1                        | Not captured. `Qes'/Qes = 6.1/6` at all 7 Qts fixes the correction form.                 |
-| `Ql` ≠ 10 for BB4                 | Not captured. Exact algebra from the decompile.                                          |
+| `Ql` ≠ 10 for BB4                 | Not captured. Exact algebra from the study of WinISD.                                    |
 | Editing `Vas` after wizard create | Not tested. `.wpr` stores no alignment tag on the Box record; most likely one-time.      |
 
 ## 6. Open

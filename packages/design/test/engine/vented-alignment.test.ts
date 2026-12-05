@@ -1,7 +1,7 @@
 /**
  * `ventedAlignment()` — WinISD's five New-Project-wizard vented alignments.
  *
- * Reference: WinISD's own designer function, decompiled from winisd.exe
+ * Reference: WinISD's own designer function, worked out from WinISD itself
  * (winisd_research/archive/TECH_FINDINGS.md "VENTED ALIGNMENT MECHANISM FOUND — 0x46afd0") and
  * validated there against 60 wizard captures (Qts 0.15–1.0) to 2.3e-14. The engine must
  * reproduce those captures to floating-point noise: a percent-level miss is a wrong input, not

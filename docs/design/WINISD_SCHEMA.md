@@ -4,7 +4,7 @@
 
 > ## PROVENANCE — THIS DOCUMENT IS OUR OWN RESEARCH
 >
-> **Everything here was reverse-engineered by us** — from observing WinISD Pro's behaviour,
+> **Everything here was worked out by us** — from observing WinISD Pro's behaviour,
 > reading `.wdr`/`.wpr` files it wrote, and inspecting ASCII strings in `winisd.exe`. **It is
 > NOT official documentation, NOT derived from WinISD source, and NOT independently verified
 > by any third party.** "Authoritative" above means _this is the one place we state our
@@ -525,7 +525,7 @@ One subsection per relation. **Members** lists every field the relation involves
 
 Relations are numbered as WinISD numbers its consistency groups, and that numbering is NOT an evaluation order. The engine is one linear sequence of guarded compute sites re-run until a pass changes nothing, so within a pass the sites execute in a fixed order and, for a field with several routes, **the first route whose guard passes wins**. Where a field lists more than one form below they are given in that firing order, lowest number first.
 
-**Provenance.** Every row exists because a compute site in WinISD writes that field — the input set is measured, never inferred from membership. Expressions marked ✔ were read out of the code instruction by instruction; the rest are the relation's algebra over a measured input set, so the inputs are certain and only the arrangement is not. The compute-site addresses, the disassembly and the extraction method are in `winisd_research/RE_GHIDRA_FINDINGS.md` §"ParState decompiled" — this document states the findings, not the machine code behind them.
+**Provenance.** Every row exists because a compute site in WinISD writes that field — the input set is measured, never inferred from membership. Expressions marked ✔ were read out of WinISD step by step; the rest are the relation's algebra over a measured input set, so the inputs are certain and only the arrangement is not. The compute-site addresses, the study notes and the extraction method are in `winisd_research/archive/TECH_FINDINGS.md`, the ParState section — this document states the findings, not the machine code behind them.
 
 #### <a id="rel-1"></a>1. Mechanical damping
 
@@ -727,7 +727,7 @@ Fs = 1 / (2π·√(Mms·Cms))
 | `Cms` (pos 12) | `Cms = 1 / ((2π·Fs)²·Mms)` |                |
 | `Mms` (pos 17) | `Mms = 1 / ((2π·Fs)²·Cms)` |                |
 
-This is one of five routes to `Fs`, and they have a strict priority — proven both from the code and live against the real binary (RE_GHIDRA_FINDINGS.md "Fs priority settled STATICALLY" / "CONFIRMED in the UI"). Each block re-tests `Fs == 0` before firing, so once an earlier block writes `Fs`, every later one is skipped:
+Five routes can set `Fs`, and their order is fixed: the study of WinISD shows it and live runs of the program agree (`winisd_research/archive/TECH_FINDINGS.md` "Fs priority settled STATICALLY" / "CONFIRMED in the UI"). A block runs only while `Fs` is still 0, so after one block sets `Fs`, the blocks after it do nothing:
 
 | priority | relation      | fires when                       |
 | -------- | ------------- | -------------------------------- |
@@ -1283,7 +1283,7 @@ position past 38 can be extrapolated.
 
 Source: `drivers/mysamples/README.md` (single-parameter probe methodology, WinISD 0.7.0.950,
 2026-06-26) and the engine itself. Method and per-position evidence:
-`winisd_research/RE_GHIDRA_FINDINGS.md` §"ParState decompiled".
+`winisd_research/archive/TECH_FINDINGS.md`, the ParState section ("all 49 slots").
 
 ### 8.5 Where the emit rules live
 

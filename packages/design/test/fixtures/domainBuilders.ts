@@ -164,7 +164,7 @@ export function driverJson(p: {
 export interface WinisdParts { readonly Mms_kg: number; readonly Cms_m_per_N: number; readonly Rms_kg_per_s: number }
 
 /** The Cms, Mms and Rms WinISD's charts use for `p`'s driver, whatever its boxes say: Cms from Vas and Sd at the project's air, Mms
- *  from Fs and that Cms, and Rms from Fs, Mms and Qms (decompile `fr_45e090`). */
+ *  from Fs and that Cms, and Rms from Fs, Mms and Qms (study of WinISD, `fr_45e090`). */
 export function winisdParts(p: OpenISDProject): WinisdParts {
   const d = p.driver;
   const Fs_hz = d.specField('Fs_hz').value, Vas_m3 = d.specField('Vas_m3').value, Sd_m2 = d.specField('Sd_m2').value, Qms = d.specField('Qms').value;

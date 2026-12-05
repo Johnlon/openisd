@@ -7,7 +7,7 @@ import {driverFromSpec} from '../fixtures/recordBuilders.js';
 
 /**
  * BUG_20261119_max-curves-include-force-flat-gain: WinISD's sealed chart routine f_4618f0
- * (winisd_research/re_ghidra/dumps/chart_point_4619e0.out) never reads the FlatResponse byte for
+ * (winisd_research/tech_dumps/dumps/chart_point_4619e0.out) never reads the FlatResponse byte for
  * Maximum power (chart byte 11) or Maximum SPL (byte 14), so "Force flat response" leaves both
  * curves alone. The EQ sits before the amplifier and cannot change what the driver can take.
  */
