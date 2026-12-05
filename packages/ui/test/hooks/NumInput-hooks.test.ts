@@ -1354,6 +1354,20 @@ describe('useNumInput remaining paths', () => {
     big.app.unmount();
   });
 
+  // A loaded value outside the typing limits is shown as loaded and flagged, never clamped: a focus and blur with no
+  // typing must leave both the text and the model alone (this was one case before c4461d827 split it up).
+  it.each([[55, '55000.00'], [0, '0.00'], [-0.01, '-10.00']] as const)(
+    'a loaded basket of %s m survives focus and blur unchanged, with no write', (modelValue, text) => {
+      const {api, app, emissions} = setup({modelValue, field: NumberField.BASKET_M, min: 0.01, max: 1});
+      expect(api.display.value).toBe(text);
+      focusIn(api);
+      api.onBlur(focusEvent('blur'));
+      expect(api.display.value).toBe(text);
+      expect(emissions.some(({event}) => event === 'update:modelValue')).toBe(false);
+      app.unmount();
+    },
+  );
+
   it('leaves without a blur-notify when nothing changed', () => {
     const {api, app, emissions} = setup({modelValue: 12.3});
     focusIn(api);
