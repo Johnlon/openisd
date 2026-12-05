@@ -2,6 +2,7 @@ import {
   BodyHash,
   type ChangeCursor,
   type CloudMeta,
+  type CloudFileList,
   type CloudResult,
   type DeviceName,
   type DocId,
@@ -21,11 +22,12 @@ import {
   type SyncRuleAction,
   shouldPurgeTombstone,
 } from '@openisd/design/cloud';
-import type { CloudStore } from './cloudStore.js';
+import type { CloudStore, VersionStore } from './cloudStore.js';
 import type { KeptCopy, LocalDoc, LocalDocs } from './localDocs.js';
-import type { LedgerRow, SyncLedger } from './syncLedger.js';
-import type { RunOutcome, SyncEngine, SyncProgress } from './syncRun.js';
-import type { RoomShortfall, StorageBackup } from '../repos/storageBackup.js';
+import type { LedgerRow, SyncLedger, VersionSyncLedger } from './syncLedger.js';
+import type { RunOutcome, VersionSyncEngine, SyncProgress } from './syncRun.js';
+import { ownershipKey, pendingVersions, reconcileVersions, tipsOf } from './versionSync.js';
+import type { Guarded, RoomShortfall, StorageBackup } from '../repos/storageBackup.js';
 
 export interface SyncEngineDeps {
   readonly cloud: CloudStore;
@@ -38,6 +40,15 @@ export interface SyncEngineDeps {
   readonly deviceName: DeviceName;
   /** Told when a run starts and after each push lands. */
   readonly progress: SyncProgress;
+}
+
+export interface VersionSyncEngineDeps extends SyncEngineDeps {
+  readonly ledger: VersionSyncLedger;
+  readonly versionSync: {
+    readonly store: VersionStore;
+    /** The connected account, or null until its identity is known. */
+    readonly account: () => string | null;
+  };
 }
 
 /** New items upload this many at a time; each is one request that names nothing another uses. */
@@ -129,7 +140,20 @@ type PlannedPush =
   | PushedDoc & { readonly kind: 'pushCreate' }
   | PushedDoc & { readonly kind: 'pushUpdate' | 'pushTombstone'; readonly fileId: FileId; readonly expectedRevision: RevisionId };
 
-export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
+export function createSyncEngine(deps: SyncEngineDeps | VersionSyncEngineDeps): VersionSyncEngine {
+  const versioned = 'versionSync' in deps ? deps : null;
+
+  function accountIndex() {
+    if (versioned === null) return undefined;
+    const account = versioned.versionSync.account();
+    return versioned.ledger.versionIndexes().find(index => index.account === account);
+  }
+
+  function versionOwnedKeys(): ReadonlySet<string> {
+    return new Set(versioned?.ledger.versionIndexes().flatMap(index => index.documents
+      .filter(doc => doc.owner === 'v2').map(doc => ownershipKey(doc.id))));
+  }
+
   function getBucket(kind: DocKind): LocalDocs | null {
     for (const b of deps.local) {
       if (b.kind === kind) return b;
@@ -139,11 +163,13 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
 
   /** The local docs whose body Drive does not have yet: never synced, or changed since. */
   function notOnDrive(): DocId[] {
-    const ids: DocId[] = [];
+    const ids: DocId[] = [...pendingVersions(deps.local, accountIndex())];
+    const owned = versionOwnedKeys();
     for (const bucket of deps.local) {
       const read = bucket.list();
       if (read.kind === 'unreadable') continue;
       for (const doc of read.docs) {
+        if (owned.has(ownershipKey(doc.id))) continue;
         const row = deps.ledger.row(doc.id);
         const hash = row === null ? null : bodyHashOf(doc.body);
         if (row === null || hash === null || hash.toString() !== row.hash.toString()) ids.push(doc.id);
@@ -160,7 +186,9 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
       for (const doc of read.docs) seenLocalKeys.add(docIdKey(doc.id));
     }
     // Deleted here, not yet on Drive.
-    const deletions = deps.ledger.rows().filter(row => !seenLocalKeys.has(docIdKey(row.id))).length;
+    const owned = versionOwnedKeys();
+    const deletions = deps.ledger.rows().filter(row =>
+      !owned.has(ownershipKey(row.id)) && !seenLocalKeys.has(docIdKey(row.id))).length;
     return notOnDrive().length + deletions;
   }
 
@@ -240,61 +268,98 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
     // True when remoteDocs holds only what changed since the cursor, not every Drive file.
     let changesOnly = false;
 
-    if (cursor === null) {
-      const listRes = await deps.cloud.listAll();
-      if (listRes.kind !== 'ok') {
-        return mapCloudError(listRes, 0);
-      }
-      const kept = await keepNewestCopies(listRes.value.docs);
-      if (kept.kind !== 'ok') {
-        return mapCloudError(kept, 0);
-      }
-      for (const doc of kept.value) {
-        remoteDocs.set(docIdKey(doc.id), doc);
-      }
-      skippedNewer += listRes.value.skipped;
-      if (listRes.value.next !== null) {
-        newCursor = listRes.value.next;
-      } else {
-        const startRes = await deps.cloud.startCursor();
-        if (startRes.kind === 'ok') {
-          newCursor = startRes.value;
+    const account = versioned?.versionSync.account() ?? null;
+    let inventory: CloudFileList | null = null;
+    if (versioned !== null) {
+      if (!account) return { kind: 'reconnect', pendingLocal: countPendingLocal() };
+      const listed = await deps.cloud.listAll();
+      if (versioned.versionSync.account() !== account) return { kind: 'reconnect', pendingLocal: countPendingLocal() };
+      if (listed.kind !== 'ok') return mapCloudError(listed, 0);
+      inventory = listed.value;
+    }
+
+    if (cursor !== null) {
+      const changes = await deps.cloud.changesSince(cursor);
+      if (changes.kind === 'ok') {
+        newCursor = changes.value.kind === 'done' ? changes.value.newStart : changes.value.next;
+        changesOnly = true;
+        skippedNewer += changes.value.skipped;
+        for (const change of changes.value.changed) {
+          if ('id' in change) remoteDocs.set(docIdKey(change.id), change);
         }
+      } else if (changes.kind !== 'cursorExpired') {
+        return mapCloudError(changes, 0);
+      }
+    }
+    if (!changesOnly && inventory === null) {
+      const listed = await deps.cloud.listAll();
+      if (listed.kind !== 'ok') return mapCloudError(listed, 0);
+      inventory = listed.value;
+    }
+
+    let pulledCount = 0;
+    let pushedCount = 0;
+    let heldCount = 0;
+    let backupRan = false;
+    let backupRefused: RoomShortfall | null = null;
+    function guard<T>(reason: 'sync', action: () => T): Guarded<T> {
+      if (backupRan) return { kind: 'ran', value: action() };
+      const guarded = deps.backup.guard(reason, action);
+      if (guarded.kind === 'ran') backupRan = true;
+      return guarded;
+    }
+    let excluded: ReadonlySet<string> = new Set();
+    if (versioned !== null && account && inventory !== null) {
+      const versions = await versioned.versionSync.store.list();
+      if (versioned.versionSync.account() !== account) return { kind: 'reconnect', pendingLocal: countPendingLocal() };
+      if (versions.kind !== 'ok') return mapCloudError(versions, 0);
+
+      const indexes = versioned.ledger.versionIndexes();
+      const index = indexes.find(item => item.account === account) ?? { account, documents: [], maxSeq: 0 };
+      const owned = new Set(index.documents.filter(doc => doc.owner === 'v2').map(doc => ownershipKey(doc.id)));
+      const legacyIds = [
+        ...inventory.docs.map(doc => doc.id),
+        ...[...remoteDocs.values()].map(doc => doc.id),
+        ...deps.ledger.rows().map(row => row.id),
+      ];
+      for (const bucket of deps.local) {
+        const read = bucket.list();
+        if (read.kind === 'unreadable') return { kind: 'refused', reason: 'bucketUnreadable', pendingLocal: countPendingLocal() };
+        for (const doc of read.docs) {
+          if (!owned.has(ownershipKey(doc.id))) legacyIds.push(doc.id);
+        }
+      }
+      const pass = reconcileVersions({
+        index, otherAccounts: indexes.filter(item => item.account !== account),
+        histories: versions.value, legacyIds, local: deps.local, layout: deps.layout, now: deps.now, guard,
+        moved: (id, state, name, device) => moved('down', state === 'live' ? 'saved' : 'deleted', id, name, device),
+      });
+      if (!versioned.ledger.setVersionIndex(pass.index)) {
+        return mapCloudError({ kind: 'malformed', reason: 'Unable to persist the version index' }, 0);
+      }
+      excluded = pass.excluded;
+      pulledCount = pass.pulled;
+      heldCount = pass.held;
+      backupRefused = pass.shortfall;
+    }
+    function routedToLegacy(id: DocId): boolean {
+      return !excluded.has(ownershipKey(id));
+    }
+
+    if (!changesOnly && inventory !== null) {
+      const kept = await keepNewestCopies(inventory.docs.filter(doc => routedToLegacy(doc.id)));
+      if (kept.kind !== 'ok') return mapCloudError(kept, 0);
+      for (const doc of kept.value) remoteDocs.set(docIdKey(doc.id), doc);
+      skippedNewer += inventory.skipped;
+      if (inventory.next !== null) {
+        newCursor = inventory.next;
+      } else {
+        const start = await deps.cloud.startCursor();
+        if (start.kind === 'ok') newCursor = start.value;
       }
     } else {
-      const changesRes = await deps.cloud.changesSince(cursor);
-      if (changesRes.kind === 'cursorExpired') {
-        const listRes = await deps.cloud.listAll();
-        if (listRes.kind !== 'ok') {
-          return mapCloudError(listRes, 0);
-        }
-        const kept = await keepNewestCopies(listRes.value.docs);
-        if (kept.kind !== 'ok') {
-          return mapCloudError(kept, 0);
-        }
-        for (const doc of kept.value) {
-          remoteDocs.set(docIdKey(doc.id), doc);
-        }
-        skippedNewer += listRes.value.skipped;
-        if (listRes.value.next !== null) {
-          newCursor = listRes.value.next;
-        } else {
-          const startRes = await deps.cloud.startCursor();
-          if (startRes.kind === 'ok') {
-            newCursor = startRes.value;
-          }
-        }
-      } else if (changesRes.kind !== 'ok') {
-        return mapCloudError(changesRes, 0);
-      } else {
-        newCursor = changesRes.value.kind === 'done' ? changesRes.value.newStart : changesRes.value.next;
-        changesOnly = true;
-        skippedNewer += changesRes.value.skipped;
-        for (const ch of changesRes.value.changed) {
-          if ('id' in ch) {
-            remoteDocs.set(docIdKey(ch.id), ch);
-          }
-        }
+      for (const [key, doc] of remoteDocs) {
+        if (!routedToLegacy(doc.id)) remoteDocs.delete(key);
       }
     }
 
@@ -309,6 +374,7 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
       const read = bucket.list();
       if (read.kind === 'ok') {
         for (const doc of read.docs) {
+          if (!routedToLegacy(doc.id)) continue;
           localDocs.set(docIdKey(doc.id), doc);
           if (doc.id.kind !== 'projectBin') localNames.set(docIdKey(doc.id), bucket.nameOf(doc));
         }
@@ -318,7 +384,7 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
     // Index ledger rows
     const ledgerRows = new Map<string, LedgerRow>();
     for (const row of deps.ledger.rows()) {
-      ledgerRows.set(docIdKey(row.id), row);
+      if (routedToLegacy(row.id)) ledgerRows.set(docIdKey(row.id), row);
     }
 
     // A changes-only pull omits every Drive file that did not change since the cursor. Such a file
@@ -349,10 +415,6 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
       ...ledgerRows.keys(),
       ...remoteDocs.keys(),
     ]);
-
-    let pulledCount = 0;
-    let pushedCount = 0;
-    let heldCount = 0;
 
     const plannedLocalWrites: PlannedLocalWrite[] = [];
     const plannedLocalRemoves: PlannedLocalRemove[] = [];
@@ -557,17 +619,12 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
       plannedLocalWrites.some(w => w.replacesExisting) ||
       plannedConflicts.some(c => c.replacesExisting);
 
-    let backupRan = false;
-    let backupRefused: RoomShortfall | null = null;
-
     if (hasDestructive) {
-      const guardRes = deps.backup.guard('sync', () => {
+      const guardRes = guard('sync', () => {
         applyLocalWrites();
       });
       if (guardRes.kind === 'refused') {
         backupRefused = guardRes.shortfall;
-      } else {
-        backupRan = true;
       }
     } else {
       applyLocalWrites();
@@ -851,7 +908,9 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
     deps.ledger.rememberNames(named);
 
     // 7. Update cursor
-    if (newCursor !== null) {
+    // A held version-only pass leaves even the legacy cursor untouched.
+    if (newCursor !== null && (versioned === null ||
+        (newCursor.value !== cursor?.value && (heldCount === 0 || remoteDocs.size > 0 || pushedCount > 0)))) {
       deps.ledger.setCursor(newCursor);
     }
 
@@ -899,5 +958,10 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
     run,
     pendingLocal: countPendingLocal,
     notOnDrive,
+    readTips(id) {
+      const key = ownershipKey(id);
+      const document = accountIndex()?.documents.find(doc => ownershipKey(doc.id) === key);
+      return document === undefined ? [] : tipsOf(document);
+    },
   };
 }

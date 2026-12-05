@@ -1,3 +1,4 @@
+import type { IndexedVersion } from './syncLedger.js';
 import type {RoomShortfall} from '../repos/storageBackup.js';
 import type { CloudFault, ConflictCopy, DocId, SyncActivity } from '@openisd/design/cloud';
 
@@ -46,6 +47,11 @@ export interface SyncEngine {
   pendingLocal(): number;
   /** The local docs Drive does not have as they are now. */
   notOnDrive(): readonly DocId[];
+}
+
+export interface VersionSyncEngine extends SyncEngine {
+  /** The last verified tips for this document in the connected account. */
+  readTips(id: DocId): readonly IndexedVersion[];
 }
 
 /** What a run says while it runs: that it started, and each push as it lands. */

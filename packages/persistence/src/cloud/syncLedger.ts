@@ -14,6 +14,9 @@ import {
   RevisionId,
   docFileName,
   parseSyncActivity,
+  VersionId,
+  type VersionDocId,
+  type VersionRecord,
   type SyncActivity,
   withActivity,
 } from '@openisd/design/cloud';
@@ -38,6 +41,33 @@ interface StoredConflict {
   readonly at_ms: number;
 }
 
+export interface AppliedVersion {
+  readonly version: VersionId;
+  readonly state: 'live' | 'deleted';
+  /** Hash of the body held locally, including a project kept in the Bin. */
+  readonly hash: string | null;
+}
+
+export interface IndexedVersion {
+  readonly record: Omit<VersionRecord, 'payload' | 'format'>;
+  readonly fileIds: readonly FileId[];
+}
+
+export type VersionOwnership =
+  | { readonly id: VersionDocId; readonly owner: 'legacy' }
+  | {
+      readonly id: VersionDocId;
+      readonly owner: 'v2';
+      readonly versions: readonly IndexedVersion[];
+      readonly applied: AppliedVersion | null;
+    };
+
+export interface VersionIndex {
+  readonly account: string;
+  readonly documents: readonly VersionOwnership[];
+  readonly maxSeq: number;
+}
+
 interface StoredLedger {
   readonly rows: readonly StoredRow[];
   readonly cursor: string | null;
@@ -49,6 +79,7 @@ interface StoredLedger {
   /** The name each synced doc was last known by, by its Drive file name: what a deletion is named by
    *  once the doc itself is gone. */
   readonly names: Readonly<Record<string, string>>;
+  readonly v2?: unknown;
 }
 
 function parseDocId(val: unknown): DocId | null {
@@ -107,6 +138,103 @@ function parseStoredConflict(val: unknown): StoredConflict | null {
   };
 }
 
+function objectOf(value: unknown): object | null {
+  return typeof value === 'object' && value !== null && !Array.isArray(value) ? value : null;
+}
+
+function parseIndexedVersion(value: unknown, doc: VersionDocId): IndexedVersion | null {
+  const entry = objectOf(value);
+  if (entry === null) return null;
+  const record = objectOf(field(entry, 'record'));
+  const locations = field(entry, 'fileIds');
+  if (record === null || !Array.isArray(locations) || locations.length === 0) return null;
+
+  const version = VersionId.of(field(record, 'version'));
+  const sourceValue = field(record, 'source');
+  const source = VersionId.of(sourceValue);
+  const parentValues = field(record, 'parents');
+  const action = field(record, 'action');
+  const state = field(record, 'state');
+  const layout = field(record, 'layout');
+  const writer = field(record, 'writer');
+  const device = field(record, 'device');
+  const seq = field(record, 'seq');
+  const checksum = field(record, 'checksum');
+  if (!version || (sourceValue !== null && source === null) || !Array.isArray(parentValues) ||
+      (action !== 'save' && action !== 'delete' && action !== 'restore' && action !== 'choose') ||
+      (state !== 'live' && state !== 'deleted') || typeof layout !== 'number' ||
+      typeof writer !== 'string' || typeof device !== 'string' || typeof seq !== 'number' ||
+      typeof checksum !== 'string') return null;
+
+  const parents: VersionId[] = [];
+  for (const value of parentValues) {
+    const parent = VersionId.of(value);
+    if (parent === null) return null;
+    parents.push(parent);
+  }
+  const fileIds: FileId[] = [];
+  for (const location of locations) {
+    if (typeof location !== 'string') return null;
+    const fileId = FileId.of(location);
+    if (fileId === null) return null;
+    fileIds.push(fileId);
+  }
+  return { record: { version, doc, layout, action, parents, writer, device, seq, state, source, checksum }, fileIds };
+}
+
+function parseApplied(value: unknown, versions: readonly IndexedVersion[]): AppliedVersion | null {
+  const applied = objectOf(value);
+  if (applied === null) return null;
+  const version = VersionId.of(field(applied, 'version'));
+  const state = field(applied, 'state');
+  const hash = field(applied, 'hash');
+  if (version === null || (state !== 'live' && state !== 'deleted') ||
+      (typeof hash !== 'string' && hash !== null)) return null;
+  if (!versions.some(entry => entry.record.version.value === version.value && entry.record.state === state)) return null;
+  return { version, state, hash };
+}
+
+function parseOwnership(value: unknown): VersionOwnership | null {
+  const doc = objectOf(value);
+  if (doc === null) return null;
+  const id = parseDocId(field(doc, 'id'));
+  if (id === null || id.kind === 'projectBin') return null;
+  const owner = field(doc, 'owner');
+  if (owner === 'legacy') return { id, owner };
+  const rawVersions = field(doc, 'versions');
+  if (owner !== 'v2') return null;
+  const hold: VersionOwnership = { id, owner, versions: [], applied: null };
+  if (!Array.isArray(rawVersions)) return hold;
+  const versions: IndexedVersion[] = [];
+  for (const item of rawVersions) {
+    const receipt = parseIndexedVersion(item, id);
+    if (receipt === null) return hold;
+    versions.push(receipt);
+  }
+  return { id, owner, versions, applied: parseApplied(field(doc, 'applied'), versions) };
+}
+
+function parseVersionIndexes(value: unknown): VersionIndex[] {
+  const indexes: VersionIndex[] = [];
+  if (!Array.isArray(value)) return indexes;
+  for (const item of value) {
+    const index = objectOf(item);
+    if (index === null) continue;
+    const account = field(index, 'account');
+    const maxSeq = field(index, 'maxSeq');
+    const documents = field(index, 'documents');
+    if (typeof account !== 'string' || account === '' || typeof maxSeq !== 'number' ||
+        !Number.isSafeInteger(maxSeq) || maxSeq < 0 || !Array.isArray(documents)) continue;
+    const parsed: VersionOwnership[] = [];
+    for (const doc of documents) {
+      const ownership = parseOwnership(doc);
+      if (ownership !== null) parsed.push(ownership);
+    }
+    indexes.push({ account, documents: parsed, maxSeq });
+  }
+  return indexes;
+}
+
 function parseStoredLedger(obj: unknown): StoredLedger | null {
   if (typeof obj !== 'object' || obj === null || Array.isArray(obj)) return null;
   const rowsVal = field(obj, 'rows');
@@ -161,6 +289,7 @@ function parseStoredLedger(obj: unknown): StoredLedger | null {
     maxSeq: maxSeqVal,
     activity,
     names,
+    ...('v2' in obj ? { v2: obj.v2 } : {}),
   };
 }
 
@@ -274,7 +403,12 @@ export interface SyncLedger {
   forgetAll(): void;
 }
 
-export function createSyncLedger(deps: { readonly storage: KeyValueStorage; readonly random: () => Uint8Array }): SyncLedger {
+export interface VersionSyncLedger extends SyncLedger {
+  versionIndexes(): readonly VersionIndex[];
+  setVersionIndex(index: VersionIndex): boolean;
+}
+
+export function createSyncLedger(deps: { readonly storage: KeyValueStorage; readonly random: () => Uint8Array }): VersionSyncLedger {
   const { storage, random } = deps;
   const deviceId = getOrCreateDeviceId(storage, random);
 
@@ -437,8 +571,41 @@ export function createSyncLedger(deps: { readonly storage: KeyValueStorage; read
       if (changed) save({ ...ledger, names });
     },
 
-    forgetAll() {
+    versionIndexes() {
+      return parseVersionIndexes(load().v2);
+    },
+
+    setVersionIndex(index) {
+      if (index.account === '') return false;
       const ledger = load();
+      const indexes = parseVersionIndexes(ledger.v2);
+      const prior = indexes.findIndex(item => item.account === index.account);
+      if (prior >= 0) {
+        indexes[prior] = index;
+      } else {
+        if (index.documents.length === 0 && index.maxSeq === 0) return true;
+        indexes.push(index);
+      }
+      const v2 = indexes.map(scope => ({
+        account: scope.account,
+        maxSeq: scope.maxSeq,
+        documents: scope.documents.map(doc => doc.owner === 'legacy' ? doc : {
+          id: doc.id,
+          owner: doc.owner,
+          applied: doc.applied,
+          versions: doc.versions.map(entry => ({
+            record: entry.record, fileIds: entry.fileIds.map(file => file.value),
+          })),
+        }),
+      }));
+      if (JSON.stringify(ledger.v2) === JSON.stringify(v2)) return true;
+      const raw = JSON.stringify({ ...ledger, v2 });
+      storage.set(LEDGER_KEY, raw);
+      return storage.get(LEDGER_KEY) === raw;
+    },
+
+    forgetAll() {
+      const { v2: _versions, ...ledger } = load();
       save({
         ...ledger,
         rows: [],

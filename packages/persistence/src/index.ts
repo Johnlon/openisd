@@ -137,6 +137,7 @@ export {
 export {
   type CloudSession,
   type CloudStore,
+  type VersionStore,
 } from './cloud/cloudStore.js';
 
 export {
@@ -145,8 +146,10 @@ export {
 } from './cloud/drive/driveStore.js';
 
 export {
+  type IndexedVersion,
   type LedgerRow,
   type SyncLedger,
+  type VersionSyncLedger,
   createSyncLedger,
   relistOnce,
 } from './cloud/syncLedger.js';
@@ -187,10 +190,12 @@ export {
 export {
   type RunOutcome,
   type SyncEngine,
+  type VersionSyncEngine,
 } from './cloud/syncRun.js';
 
 export {
   type SyncEngineDeps,
+  type VersionSyncEngineDeps,
   createSyncEngine,
 } from './cloud/syncEngine.js';
 
