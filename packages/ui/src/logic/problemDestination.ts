@@ -4,7 +4,8 @@ import type {ProjectProblemDestination} from '@openisd/design';
 export function desktopProblemField(destination: ProjectProblemDestination, portCount: number): string | null {
   const ids: Record<string, string> = {
     'box.volume': 'og-box-volume', 'box.frontVolume': 'og-front-volume',
-    'box.rearTuning': 'og-rear-tuning', 'box.resonance': 'og-box-resonance', 'box.qtc': 'og-box-qtc', 'enclosure.count': 'og-pr-count',
+    'box.ventTuning': 'og-fb-target', 'box.frontTuning': 'og-ffc-target', 'box.rearTuning': 'og-rear-tuning',
+    'box.resonance': 'og-box-resonance', 'box.qtc': 'og-box-qtc', 'enclosure.count': 'og-pr-count',
     'enclosure.tuning': 'og-pr-fp', 'enclosure.addedMass': 'og-pr-madd',
     'driver.project.nDrivers': 'og-ndrivers', 'driver.project.addedMass': 'og-driver-added-mass',
     'driver.project.vcTempRise': 'og-coil-temperature-rise', 'enclosure.velocityLimit': 'og-vent-velocity-limit', 'signal.power': 'og-signal-power',

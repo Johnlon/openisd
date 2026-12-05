@@ -54,6 +54,7 @@ const props = withDefaults(defineProps<UIFieldCommon & {binding: UIBinding}>(), 
 });
 
 const scope = useCellScope();
+const emit = defineEmits<{ written: [] }>();
 const generatedId = useId();
 /** The row's column widths as CSS variables, from the design constant. The label column is the page's (it follows the page's longest label). */
 const columnVars = Object.fromEntries(PhoneRowColumns.STANDARD.cssVarsWithoutLabelColumn());
@@ -203,6 +204,7 @@ function write(v: number | null, precision?: number): void {
     default: { const unhandled: never = binding; return unhandled; }
   }
   scope.written();
+  emit('written');
 }
 </script>
 

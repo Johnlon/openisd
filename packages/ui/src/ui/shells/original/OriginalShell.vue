@@ -76,7 +76,7 @@ const {
   activeTuning, FB_TARGET_TIP, FH_TARGET_TIP, VENT_GEOMETRY_TIP,
   boxResonance, rearQtc, prSystemTuningDq,
   fbUnreachable, fbUnreachableMsg, isDual,
-  frontVolumeCell, rearTuningCell, rearResonance,
+  frontVolumeCell, rearTuningCell, rearResonance, recordTuningEdit,
   model, startEdit, showDriverDisagreements, showDriverInfo, startWhatIf, driverConsistencyReasons,
   ventPorts, END_CORRECTION_OPTIONS, VENT_COUNT_OPTIONS,
   prBrowseOpen, loadPREntry, loadBundledPassiveRadiatorEntry, prEditor, startEditPR, defineNewPREntry, prInfoOpen, prInfo, openPRInfo,
@@ -387,7 +387,7 @@ const radiatorChartInputs = ChartInputs.RADIATOR;
                      from it. A sealed chamber's Vb, Fsc and Qtc fix each other: enter any one and
                      the other two are calculated. Per-chamber, not per-box. -->
                 <template v-if="selectedBox === 'vented'">
-                  <UIField id="og-fb-target-field" class="field" input-id="og-fb-target" :title="FB_TARGET_TIP" :field="NumberField.BOX_FB_HZ" :cell="activeTuning" />
+                  <UIField id="og-fb-target-field" class="field" input-id="og-fb-target" :title="FB_TARGET_TIP" :field="NumberField.BOX_FB_HZ" :cell="activeTuning" @written="recordTuningEdit('Vent', true)" />
                 </template>
                 <template v-else-if="selectedBox === 'sealed'">
                   <UIField class="field" input-id="og-box-resonance" :field="NumberField.BOX_FSC_HZ" :cell="sealedFscCell" :deviation="WinisdDeviation.CLOSED_BOX_TYPING" />
@@ -409,7 +409,7 @@ const radiatorChartInputs = ChartInputs.RADIATOR;
                 <DesktopBand :section="rearChamberHelp" @help="openSectionHelp" />
                 <div class="field-row"><UIField class="field" input-id="og-box-volume" :field="NumberField.BOX_VB_L" :cell="boxVolumeCell" /></div>
                 <div class="field-row">
-                  <UIField v-if="rearTuningCell && (selectedBox === 'bandpass6' || selectedBox === 'abc')" class="field" input-id="og-rear-tuning" :field="NumberField.BOX_FRC_HZ" :cell="rearTuningCell" />
+                  <UIField v-if="rearTuningCell && (selectedBox === 'bandpass6' || selectedBox === 'abc')" class="field" input-id="og-rear-tuning" :field="NumberField.BOX_FRC_HZ" :cell="rearTuningCell" @written="recordTuningEdit('Rear', true)" />
                   <UIFixedField v-else class="field" :field="NumberField.BOX_REARRESONANCE_HZ" :label="selectedBox === 'bandpass4' ? 'Frc' : 'Tuning freq'" :value="rearResonance" readonly />
                 </div>
                 <div v-if="selectedBox === 'bandpass4'" class="field-row">
@@ -421,7 +421,7 @@ const radiatorChartInputs = ChartInputs.RADIATOR;
                 <DesktopBand :section="frontChamberHelp" @help="openSectionHelp" />
                 <div class="field-row"><UIField v-if="frontVolumeCell" class="field" input-id="og-front-volume" :field="NumberField.BOX_VF_L" :cell="frontVolumeCell" /></div>
                 <div class="field-row">
-                  <UIField id="og-ffc-target-field" class="field" input-id="og-ffc-target" :title="FB_TARGET_TIP" :field="NumberField.BOX_FFC_HZ" :cell="activeTuning" />
+                  <UIField id="og-ffc-target-field" class="field" input-id="og-ffc-target" :title="FB_TARGET_TIP" :field="NumberField.BOX_FFC_HZ" :cell="activeTuning" @written="recordTuningEdit('Front', true)" />
                 </div>
                 <p v-if="fbUnreachable" id="og-ffc-unreachable" class="hint" style="color:#a11;">{{ fbUnreachableMsg }}</p>
                 <button class="link-btn" @click="lossesOpen = 'front'">{{ DesktopLabels.LOSSES_LINK }}</button>
@@ -538,7 +538,7 @@ const radiatorChartInputs = ChartInputs.RADIATOR;
               <div v-for="port in ventPorts" :key="port.name" class="vent-col">
                 <DesktopBand class="vent-col-band" title-class="vent-col-title" :section="ventHelp(port.name)" :title="ventPorts.length === 1 ? 'Vents' : port.name" @help="openSectionHelp" />
                 <div class="vent-port-row port-tuning-row">
-                  <UIField v-if="port.tuning" :id="ventPorts.length === 1 ? 'og-vent-fb-target-field' : undefined" class="field" :input-id="ventPorts.length === 1 ? 'og-vent-fb-target' : `og-vent-tuning-${port.name.toLowerCase()}`" :title="FB_TARGET_TIP" :field="port.tuning.field" :cell="port.tuning.cell" />
+                  <UIField v-if="port.tuning" :id="ventPorts.length === 1 ? 'og-vent-fb-target-field' : undefined" class="field" :input-id="ventPorts.length === 1 ? 'og-vent-fb-target' : `og-vent-tuning-${port.name.toLowerCase()}`" :title="FB_TARGET_TIP" :field="port.tuning.field" :cell="port.tuning.cell" @written="recordTuningEdit(port.name, false)" />
                   <div v-else class="port-tuning-placeholder" aria-hidden="true"></div>
                 </div>
                 <div class="vent-port-row port-count-row">

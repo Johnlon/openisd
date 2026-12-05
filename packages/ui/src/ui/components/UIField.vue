@@ -8,10 +8,11 @@ withDefaults(defineProps<UIFieldCommon & {cell: ClearableUICell}>(), {
   defaulted: undefined,
   chartInputs: undefined,
 });
+const emit = defineEmits<{ written: [] }>();
 </script>
 
 <template>
-  <UIFieldBody v-bind="$props" :binding="{kind: 'clearable', cell}">
+  <UIFieldBody v-bind="$props" :binding="{kind: 'clearable', cell}" @written="emit('written')">
     <template v-for="(_, name) in $slots" #[name]="slotData"><slot :name="name" v-bind="slotData" /></template>
   </UIFieldBody>
 </template>

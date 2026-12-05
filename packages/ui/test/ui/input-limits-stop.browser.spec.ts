@@ -104,6 +104,8 @@ for (const shell of ['desktop', 'phone'] as const) {
     const field = frcField(page, shell);
     await expect(field).toBeVisible();
     await expectFlagged(page, field, '0', FRC_NOTE);
+    await expect(problemBar(page)).toHaveAttribute('data-count', '1');
+    await expect(field.locator('input').first()).toBeFocused();
     await expectAccepted(field, '30');
   });
 }
@@ -117,4 +119,16 @@ test('desktop: the chart keeps drawing using a working tuning when Frc is entere
   await expectChartDrawn(page);
   await expect(field.locator('input').first()).toHaveValue('0');
   await expectBarSentence(page, FRC_NOTE);
+});
+
+test('desktop: Frc entered on the Vents tab is flagged there after an edit on Box', async ({page}) => {
+  await open(page, 'desktop');
+  await setFocusedBoxType(page, 'bandpass6');
+  await expectFlagged(page, frcField(page, 'desktop'), '0', FRC_NOTE);
+  await page.locator('.project-nav li', {hasText: /^6th Order Bandpass$/}).click();
+  const field = page.locator('.field', {has: page.locator('#og-vent-tuning-rear')});
+  await expectAccepted(field, '30');
+  await expectFlagged(page, field, '0', FRC_NOTE);
+  await expect(problemBar(page)).toHaveAttribute('data-count', '1');
+  await expect(page.locator('#og-vent-tuning-rear')).toBeFocused();
 });

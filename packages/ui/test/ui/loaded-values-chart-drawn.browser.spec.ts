@@ -8,7 +8,7 @@ import {expect, openAMobileProject, openAProject, test} from '../fixtures.js';
 import {forceMobileSkin, mobileFieldRow} from '../fixtures/mobileSkin.js';
 import {PIXEL_9} from '../fixtures/phoneSizes.js';
 import type {Page} from '@playwright/test';
-import {expectProblemBox, goToBarProblem, problemBarText} from '../fixtures/problemBar.js';
+import {expectProblemBox, goToBarProblem, problemBar, problemBarText} from '../fixtures/problemBar.js';
 
 const fixture = (name: string): string => fileURLToPath(new URL(`../fixtures/loadedWpr/${name}`, import.meta.url));
 
@@ -103,6 +103,7 @@ test.describe('loaded values no design can use', () => {
     await expect(page.locator('#og-fb-target')).toHaveValue(/^0(\.0+)?$/);
     await expect(page.locator('#og-fb-target-field .ui-field-dq-btn')).toHaveCount(1);
     await expectChartDrawn(page);
+    await expect(problemBar(page)).toHaveAttribute('data-count', '1');
     await expect(problemBarText(page)).toContainText(/Tuning freq \(Fb\) is 0 Hz\. It must be greater than 0\. Change it to a number above 0\./);
     await goToBarProblem(page, /Tuning freq \(Fb\) is 0 Hz\. It must be greater than 0\. Change it to a number above 0\./);
     // The sentence goes to the Vented tab's tuning box, the one the file's saved port length belongs to.

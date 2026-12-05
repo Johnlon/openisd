@@ -20,11 +20,11 @@ import {RADIATOR_REFUSAL_FIELD, desktopProblemField, radiatorFigureBoxId} from '
 import {useProblemBar} from './problemBar.js';
 import type {ChartRefusal, RefusalPlace, RefusalTarget} from '../logic/problemBar.js';
 import type {ProjectProblemAction} from '../logic/projectProblemSummary.js';
-import {compareProblemSeverity, type ProjectProblem} from '@openisd/design';
+import {compareProblemSeverity, type ProjectProblem, type ProjectProblemDestination, type VentPort} from '@openisd/design';
 import {compatSwitchSetter} from './compatSwitch.js';
 import type {ComputedRef, Ref} from 'vue';
 import {reportDisagreementsSeen} from '../logic/telemetry/valuesProblem.js';
-import {computed, nextTick, onMounted, onUnmounted, ref, shallowRef, watch} from 'vue';
+import {computed, nextTick, onMounted, onUnmounted, ref, shallowReactive, shallowRef, watch} from 'vue';
 import {openStoredProject as openStoredProjectFromStore} from '../logic/storedProjectOpen.js';
 import {createProjectBinView, type ProjectListRow} from './projectBinView.js';
 import {copyChartDefinition, cycleTraceColor, traceColor} from '../logic/presentationState.js';
@@ -796,6 +796,22 @@ export function useOriginalShell(options?: { sealedReadouts?: typeof createSeale
   const focused = computed(() => focusedProject());
   const projectOpen = computed(() => focusedProject() != null);
   const problemFilterId = ref<string | null>(null);
+  // Box and Vents edit the same tuning cells. Follow the last edit while the project is open.
+  const tuningEditedOnBox = shallowReactive(new WeakMap<OpenISDProject, ReadonlySet<string>>());
+  function recordTuningEdit(port: VentPort['name'], onBox: boolean): void {
+    const editedOnBox = new Set(tuningEditedOnBox.get(project.value));
+    const field = `${port}.tuning`;
+    if (onBox) editedOnBox.add(field);
+    else editedOnBox.delete(field);
+    tuningEditedOnBox.set(project.value, editedOnBox);
+  }
+  const boxTuningFields = new Map([['Vent.tuning', 'ventTuning'], ['Front.tuning', 'frontTuning'], ['Rear.tuning', 'rearTuning']]);
+  function problemDestination(problem: ProjectProblem): ProjectProblemDestination | undefined {
+    const destination = problem.destinations[0];
+    if (destination?.area !== 'enclosure') return destination;
+    const field = boxTuningFields.get(destination.field);
+    return field && tuningEditedOnBox.get(project.value)?.has(destination.field) ? {area: 'box', field} : destination;
+  }
   const projectProblems = computed<readonly ProjectProblemAction[]>(() => {
     void projectChanged.value;
     const projectEntries = (projectOpen.value ? project.value.problems() : []).map(problem => ({
@@ -803,7 +819,7 @@ export function useOriginalShell(options?: { sealedReadouts?: typeof createSeale
       severity: problem.severity,
       text: problem.text,
       title: problem.title,
-      area: problem.destinations[0]?.area,
+      area: problemDestination(problem)?.area,
       boxId: problemBoxId(problem),
       go: () => goToProjectProblem(problem),
     }));
@@ -819,7 +835,7 @@ export function useOriginalShell(options?: { sealedReadouts?: typeof createSeale
   watch(prEditor.cells, cells => { if (cells === null) presentationState.radiatorProblemField = null; });
   /** The id of the box on a tab that a problem is about; null when its box is in an editor, or it has none. */
   function problemBoxId(problem: ProjectProblem): string | null {
-    const destination = problem.destinations[0];
+    const destination = problemDestination(problem);
     if (!destination) return null;
     if (destination.area === 'driver' && !destination.field.startsWith('project.')) return null;
     if (destination.area === 'enclosure' && destination.field.startsWith('radiator.')) return null;
@@ -839,7 +855,7 @@ export function useOriginalShell(options?: { sealedReadouts?: typeof createSeale
     activeTab.value = area;
   }
   function goToProjectProblem(problem: ProjectProblem): void {
-    const destination = problem.destinations[0];
+    const destination = problemDestination(problem);
     if (!destination) return;
     showProblemTab(destination.area);
     if (destination.area === 'driver' && !destination.field.startsWith('project.')) {
@@ -982,7 +998,7 @@ export function useOriginalShell(options?: { sealedReadouts?: typeof createSeale
     FB_TARGET_TIP, FH_TARGET_TIP, VENT_GEOMETRY_TIP,
     boxResonance, rearQtc, prSystemTuningDq,
     fbUnreachable, fbUnreachableMsg, isDual,
-    frontVolumeCell, rearTuningCell, rearResonance,
+    frontVolumeCell, rearTuningCell, rearResonance, recordTuningEdit,
     model, startEdit, showDriverDisagreements, showDriverInfo: driverBrowsing.showProjectDriverInfo, startWhatIf, driverConsistencyReasons,
     activeVent, activeTuning, ventPorts, END_CORRECTION_OPTIONS, VENT_COUNT_OPTIONS, portPipeResonance_hz,
     prBrowseOpen, loadPREntry, loadBundledPassiveRadiatorEntry, prEditor, startEditPR, defineNewPREntry, prInfoOpen, prInfo, openPRInfo,

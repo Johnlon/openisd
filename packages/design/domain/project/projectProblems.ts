@@ -1,5 +1,6 @@
 import type {DqIssue, FilterEngine, IssueEngine} from '../../engine/index.js';
 import type {OpenISDProject} from './openISDProject.js';
+import type {TuningField, VentPort} from '../box/box.js';
 import type {OpenISDDriver} from '../driver/openISDDriver.js';
 import {NumberEditor, NumberField} from '../../fields/field.js';
 import {entryRefusal} from '../../fields/entryRefusal.js';
@@ -64,6 +65,18 @@ function isNumericCell(cell: unknown): cell is NumericCell {
     && (cell.value === null || typeof cell.value === 'number');
 }
 
+function portTuningField(name: VentPort['name']): NumberField {
+  return name === 'Rear' ? NumberField.BOX_FRC_HZ : name === 'Front' ? NumberField.BOX_FFC_HZ : NumberField.BOX_FB_HZ;
+}
+
+function isEnteredNonpositiveTuning(tuning: TuningField | null): tuning is TuningField & {readonly value: number} {
+  return tuning !== null && tuning.entered && tuning.value !== null && tuning.value <= 0;
+}
+
+function isNonpositiveTuningIssue(issue: DqIssue): boolean {
+  return issue.kind === 'non-physical' || (issue.kind === 'inconsistent-inputs' && issue.target === 'tuning_goal_hz');
+}
+
 /** The problem a numeric box's value raises on its own band, or null: the sentence and whether it stops the charts. */
 function numericEntryProblem(area: ProjectProblemArea, key: string, field: NumberField, cell: NumericCell | null, calculation = ''): ProjectProblem | null {
   if (cell === null || cell.value === null || cell.entered === false) return null;
@@ -110,8 +123,7 @@ export function numericProjectProblems(project: OpenISDProject): ProjectProblem[
   for (const port of ports) {
     const vent = port.vent;
     const name = port.name;
-    const tuning = name === 'Rear' ? NumberField.BOX_FRC_HZ : name === 'Front' ? NumberField.BOX_FFC_HZ : NumberField.BOX_FB_HZ;
-    check('enclosure', `${name}.tuning`, tuning, port.tuning_goal_hz);
+    check('enclosure', `${name}.tuning`, portTuningField(name), port.tuning_goal_hz);
     check('enclosure', `${name}.count`, NumberField.VENT_COUNT, vent.count);
     check('enclosure', `${name}.length_m`, NumberField.VENT_L_CM, vent.length_m);
     const area = vent.area_m2.value;
@@ -240,13 +252,30 @@ export function projectProblemsOf(project: OpenISDProject, issues: IssueEngine, 
     cell(project.box.sealed.resonance_hz, 'box', 'resonance');
     cell(project.box.sealed.q_tc, 'box', 'qtc');
   }
-  cell(project.box.rearTuningOf(type), 'box', 'rearTuning');
+  const rearTuning = project.box.rearTuningOf(type);
+  if (!isEnteredNonpositiveTuning(rearTuning)) cell(rearTuning, 'box', 'rearTuning');
   for (const port of project.box.ventPortsOf(type)) {
-    cell(port.tuning_goal_hz, 'enclosure', `${port.name}.tuning`);
+    const tuning = port.tuning_goal_hz;
+    const tuningKey = `${port.name}.tuning`;
+    const invalidTuning = isEnteredNonpositiveTuning(tuning);
+    if (invalidTuning) {
+      const field = portTuningField(port.name);
+      const problem = issues.positiveValueIssue(tuning.value, {
+        label: field.fullLabel, shown: `${field.toDisplay(tuning.value)} ${field.unitLabel()}`.trim(),
+      });
+      if (problem !== null) add(problem, 'enclosure', tuningKey);
+      cell({dq: tuning.dq.filter(issue => !isNonpositiveTuningIssue(issue))}, 'enclosure', tuningKey);
+    } else {
+      cell(tuning, 'enclosure', tuningKey);
+    }
     for (const [name, value] of Object.entries(port.vent)) {
       if (port.vent.shape.value === 'round' && (name === 'width_m' || name === 'height_m')) continue;
       if (port.vent.shape.value === 'slotted' && name === 'diameter_m') continue;
-      cell(value, 'enclosure', `${port.name}.${name}`);
+      // The solved length can carry the same tuning issue as the goal.
+      const entry: unknown = invalidTuning && name === 'length_m'
+        ? {dq: port.vent.length_m.dq.filter(issue => !isNonpositiveTuningIssue(issue))}
+        : value;
+      cell(entry, 'enclosure', `${port.name}.${name}`);
     }
     const length = port.vent.length_m.value;
     if (length !== null && Number.isFinite(length) && length < 0) {
