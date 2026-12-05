@@ -289,7 +289,13 @@ const excursionReadingSchema = z.intersection(
     const {convention: _convention, convention_wording: _wording, ...measurement} = reading;
     return measurement;
   }, readingJsonSchema),
-  z.object({convention: excursionConventionValueSchema.optional(), convention_wording: z.string().optional()}),
+  z.object({
+    convention: z.union([
+      excursionConventionValueSchema,
+      z.literal("not-stated").transform(() => undefined),
+    ]).optional(),
+    convention_wording: z.string().optional(),
+  }),
 );
 const excursionScraperEntrySchema = scraperEntrySchema.extend({
   readings: z.record(z.string(), excursionReadingSchema).refine(

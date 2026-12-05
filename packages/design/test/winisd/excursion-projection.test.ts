@@ -70,6 +70,33 @@ describe('bridge excursion conventions', () => {
     expect(notes).toContainEqual({level: 'warn', field: 'woofer.Xmax_m', message: 'excursion convention is unknown'});
   });
 
+  describe.each([
+    {field: 'Xmax_m', conventionField: 'Xmax_convention'},
+    {field: 'Xlim_m', conventionField: 'Xlim_convention'},
+  ] as const)('$field scraped alongside a source with no stated convention', ({field, conventionField}) => {
+    it.each(['one-way', 'peak-to-peak', 'not-stated', 'absent'] as const)('projects a primary reading with convention %s', convention => {
+      const stated = convention === 'one-way' || convention === 'peak-to-peak';
+      const primary = {
+        actual_reading: stated ? `5.63 mm (${convention})` : '5.63 mm',
+        read_value: 0.00563,
+        read_precision: 0.000005,
+        ...(convention === 'absent' ? {} : {convention, convention_wording: stated ? convention : 'Excursion limit'}),
+      };
+      const {woofer, notes} = project(driverWith({[field]: {readings: {
+        manufacturer_datasheet: primary,
+        manufacturer_product_page: {
+          actual_reading: '5.63 mm', read_value: 0.00563, read_precision: 0.000005,
+          convention: 'not-stated', convention_wording: 'Excursion limit',
+        },
+      }}}));
+      expect(woofer[field]).toEqual({state: 'E', value: 0.00563, precision: 0.000005});
+      expect(woofer[conventionField]).toEqual(stated ? {state: 'E', value: convention} : {state: 'N'});
+      expect(notes.some(note =>
+        note.level === 'warn' && note.field === `woofer.${field}` && note.message === 'excursion convention is unknown'
+      )).toBe(!stated);
+    });
+  });
+
   it.each([[0.008, 0.004], [0.004, 0.008]])(
     'uses a factor-of-two reading only for review (%s and %s)',
     (chosen, alternate) => {
