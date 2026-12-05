@@ -68,6 +68,10 @@ export const SHARED_BRANCH_MAP:BranchMap={
   'conditional-branch-9d0532695bcde3a7':{kind:'partOf',view:'diagnostic-repairs'}, // components/DiagnosticsModal.vue:42
   'conditional-branch-650a0b78107282ea':{kind:'partOf',view:'diagnostic-repairs'}, // components/DiagnosticsModal.vue:44
   'conditional-branch-7c991c14182ba898':{kind:'partOf',view:'diagnostic-repairs'}, // components/DiagnosticsModal.vue:46
+  'conditional-branch-7af5c9fb6c33fce6':{kind:'partOf',view:'diagnostic-repairs'}, // components/DiagnosticsModal.vue:34 phone: fields reset
+  'conditional-branch-20b1d74d02e928dd':{kind:'partOf',view:'diagnostic-repairs'}, // components/DiagnosticsModal.vue:35 phone: fields left blank
+  'conditional-branch-7cbef736d8756d4e':{kind:'partOf',view:'diagnostic-repairs'}, // components/DiagnosticsModal.vue:87 desktop: fields reset
+  'conditional-branch-878fb27799095300':{kind:'partOf',view:'diagnostic-repairs'}, // components/DiagnosticsModal.vue:88 desktop: fields left blank
   'conditional-branch-3e7a839d48430e40':{kind:'partOf',view:'diagnostic-repairs'}, // components/DiagnosticsModal.vue:51
   'conditional-branch-9effed6b3b509a3f':{kind:'partOf',view:'diagnostic-repairs'}, // components/DiagnosticsModal.vue:52
   'conditional-branch-d207ca93c8970a91':{kind:'partOf',view:'menu-diagnosticsmodal'}, // components/DiagnosticsModal.vue:56
@@ -106,6 +110,7 @@ export const SHARED_BRANCH_MAP:BranchMap={
   'conditional-branch-b989dd12d68f1ae3':{kind:'notAView',reason:'summary button that opens the driver disagreements list'}, // components/DriverConsistencyList.vue:12
   'conditional-branch-45ec78482f259d61':{kind:'view',view:'editor-general'}, // components/DriverEditorModal.vue:747
   'conditional-branch-7ff911280dc8c027':{kind:'view',view:'editor-parameters'}, // components/DriverEditorModal.vue:769
+  'conditional-branch-7ef096161253676b':{kind:'partOf',view:'editor-parameters'}, // voice-coil wiring warning
   'conditional-branch-35b9608a8736a708':{kind:'view',view:'editor-advanced'}, // components/DriverEditorModal.vue:835
   'conditional-branch-123e89e68fc119c2':{kind:'view',view:'editor-dimensions'}, // components/DriverEditorModal.vue:874
   'surface-root-45df5e0dad260e9f':{kind:'partOf',view:'editor-general'}, // components/DriverEditorModal.vue:703
@@ -419,6 +424,7 @@ export const SHARED_BRANCH_MAP:BranchMap={
   'conditional-branch-29c09c250db87285':{kind:'partOf',view:'phone/difference-cue'}, // components/UIFieldBody.vue:177
   'conditional-branch-590d5e7a62df9000':{kind:'partOf',view:'field-dq'}, // components/UIPickField.vue:21
   'conditional-branch-737a67d82a60d299':{kind:'partOf',view:'phone/difference-cue'}, // components/UIPickField.vue:23
+  'conditional-branch-eb867b395b0870b1':{kind:'notAView',reason:'option displaying the stored vent count when it is outside the preset choices'},
   'conditional-branch-4f8f798df03882ff':{kind:'notAView',reason:'field layout variant'}, // components/VentPortFields.vue:38
   'conditional-branch-83e96b327259750c':{kind:'notAView',reason:'field layout variant'}, // components/VentPortFields.vue:42
   'conditional-branch-d95a98618984dae1':{kind:'notAView',reason:'field layout variant'}, // components/WhatIfBoxField.vue:24

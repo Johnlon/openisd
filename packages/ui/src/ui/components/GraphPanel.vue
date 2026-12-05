@@ -274,7 +274,7 @@ function onDocClick() {
 }
 
 function onDocContextMenu(e: MouseEvent) {
-  if (!canvasEl.value?.contains(e.target as Node)) closeMenu();
+  if (!(e.target instanceof Node && canvasEl.value?.contains(e.target))) closeMenu();
 }
 
 let ro: ResizeObserver | undefined;

@@ -189,6 +189,28 @@ def _tag_state_7(v):
 
 SpecEntry = Annotated[Union[Annotated[EnteredEntry, Tag("<E>")], Annotated[CalculatedEntry, Tag("<C>")], Annotated[NotAvailableEntry, Tag("<N>")]], Discriminator(_tag_state_7)]
 
+class ExcursionConventionEntryJsonSchemaE(Strict):
+    state: Literal["E"]
+    value: Literal["one-way", "peak-to-peak"]
+
+class ExcursionConventionEntryJsonSchemaC(Strict):
+    state: Literal["C"]
+    value: Literal["one-way", "peak-to-peak"]
+
+class ExcursionConventionEntryJsonSchemaL(Strict):
+    state: Literal["L"]
+
+class NotAvailableEntry2(Strict):
+    state: Literal["N"]
+    readings: NotAvailableEntryReadings = None
+
+def _tag_state_8(v):
+    if isinstance(v, dict) and v.get("state") in ("E", "C", "L", "N"):
+        return '<' + v["state"] + '>'
+    return None
+
+ExcursionConventionEntry = Annotated[Union[Annotated[ExcursionConventionEntryJsonSchemaE, Tag("<E>")], Annotated[ExcursionConventionEntryJsonSchemaC, Tag("<C>")], Annotated[ExcursionConventionEntryJsonSchemaL, Tag("<L>")], Annotated[NotAvailableEntry2, Tag("<N>")]], Discriminator(_tag_state_8)]
+
 class WiringEntryJsonSchemaE(Strict):
     state: Literal["E"]
     value: Literal["series", "parallel"]
@@ -197,16 +219,16 @@ class WiringEntryJsonSchemaC(Strict):
     state: Literal["C"]
     value: Literal["series", "parallel"]
 
-class NotAvailableEntry2(Strict):
+class NotAvailableEntry3(Strict):
     state: Literal["N"]
     readings: NotAvailableEntryReadings = None
 
-def _tag_state_8(v):
+def _tag_state_9(v):
     if isinstance(v, dict) and v.get("state") in ("E", "C", "N"):
         return '<' + v["state"] + '>'
     return None
 
-WiringEntry = Annotated[Union[Annotated[WiringEntryJsonSchemaE, Tag("<E>")], Annotated[WiringEntryJsonSchemaC, Tag("<C>")], Annotated[NotAvailableEntry2, Tag("<N>")]], Discriminator(_tag_state_8)]
+WiringEntry = Annotated[Union[Annotated[WiringEntryJsonSchemaE, Tag("<E>")], Annotated[WiringEntryJsonSchemaC, Tag("<C>")], Annotated[NotAvailableEntry3, Tag("<N>")]], Discriminator(_tag_state_9)]
 
 class DriverDimensionEntryJsonSchemaE(Strict):
     state: Literal["E"]
@@ -218,16 +240,16 @@ class DriverDimensionEntryJsonSchemaC(Strict):
     value: NumberWithOverflow
     precision: Annotated[Number, Field(gt=0)] = None
 
-class NotAvailableEntry3(Strict):
+class NotAvailableEntry4(Strict):
     state: Literal["N"]
     readings: NotAvailableEntryReadings = None
 
-def _tag_state_9(v):
+def _tag_state_10(v):
     if isinstance(v, dict) and v.get("state") in ("E", "C", "N"):
         return '<' + v["state"] + '>'
     return None
 
-DriverDimensionEntry = Annotated[Union[Annotated[DriverDimensionEntryJsonSchemaE, Tag("<E>")], Annotated[DriverDimensionEntryJsonSchemaC, Tag("<C>")], Annotated[NotAvailableEntry3, Tag("<N>")]], Discriminator(_tag_state_9)]
+DriverDimensionEntry = Annotated[Union[Annotated[DriverDimensionEntryJsonSchemaE, Tag("<E>")], Annotated[DriverDimensionEntryJsonSchemaC, Tag("<C>")], Annotated[NotAvailableEntry4, Tag("<N>")]], Discriminator(_tag_state_10)]
 
 class DriverSpecsWoofer(Strict):
     Fs_hz: SpecEntry = None
@@ -246,7 +268,9 @@ class DriverSpecsWoofer(Strict):
     Cms_m_per_N: SpecEntry = None
     Rms_kg_per_s: SpecEntry = None
     Xmax_m: SpecEntry = None
+    Xmax_convention: ExcursionConventionEntry = None
     Xlim_m: SpecEntry = None
+    Xlim_convention: ExcursionConventionEntry = None
     SPL_dB: SpecEntry = None
     Pe_W: SpecEntry = None
     Dd_m: SpecEntry = None
@@ -299,7 +323,9 @@ class RadiatorSpecsPassiveRadiator(Strict):
     Vas_m3: SpecEntry = None
     Vd_m3: SpecEntry = None
     Xmax_m: SpecEntry = None
+    Xmax_convention: ExcursionConventionEntry = None
     Xlim_m: SpecEntry = None
+    Xlim_convention: ExcursionConventionEntry = None
     Dd_m: SpecEntry = None
     DVol_m3: SpecEntry = None
     Thick_m: SpecEntry = None
@@ -313,7 +339,7 @@ class RadiatorSpecsPassiveRadiator(Strict):
 class RadiatorSpecs(Strict):
     passive_radiator: RadiatorSpecsPassiveRadiator = Field(alias="passive-radiator")
 
-def _dispatch_specs_json_schema_10(v):
+def _dispatch_specs_json_schema_11(v):
     keyed = isinstance(v, dict)
     claims_0 = keyed and "woofer" in v
     claims_1 = keyed and "passive-radiator" in v
@@ -321,7 +347,7 @@ def _dispatch_specs_json_schema_10(v):
         return None  # a driver (a 'woofer' section, optionally with a 'tweeter' section) or a passive radiator (a 'passive-radiator' section) — not both, not neither
     return "<woofer>" if claims_0 else "<passive-radiator>"
 
-Specs = Annotated[Union[Annotated[DriverSpecs, Tag("<woofer>")], Annotated[RadiatorSpecs, Tag("<passive-radiator>")]], Discriminator(_dispatch_specs_json_schema_10)]
+Specs = Annotated[Union[Annotated[DriverSpecs, Tag("<woofer>")], Annotated[RadiatorSpecs, Tag("<passive-radiator>")]], Discriminator(_dispatch_specs_json_schema_11)]
 
 class RootCurvesValue(Strict):
     type: str
@@ -354,6 +380,6 @@ class Root(Strict):
     schemaVersion: Number = None
 
 ROOT = Root
-TAGS = frozenset({"<woofer>", "<E>", "<C>", "<N>", "<passive-radiator>"})
+TAGS = frozenset({"<woofer>", "<E>", "<C>", "<N>", "<L>", "<passive-radiator>"})
 DISPATCH_TAGS = frozenset({"<woofer>", "<passive-radiator>"})
-DISCRIMINATOR_FIELD = {"_tag_state_7": "state", "_tag_state_8": "state", "_tag_state_9": "state", "_dispatch_specs_json_schema_10": None}
+DISCRIMINATOR_FIELD = {"_tag_state_7": "state", "_tag_state_8": "state", "_tag_state_9": "state", "_tag_state_10": "state", "_dispatch_specs_json_schema_11": None}

@@ -5,6 +5,8 @@
  * module is written to `out/driver_model.py` only after the proof passes.
  *
  *   npx tsx scripts/schemagen/main.ts            (from the repo root)
+ * Set OPENISD_SCHEMAGEN_CORPUS to the driver-record directory if it is outside
+ * the expected sibling checkout.
  *
  * Exit 0: proven and written. 2: a construct the translator does not know. 1: a difference.
  */
@@ -22,7 +24,7 @@ const ROOT = join(HERE, '..', '..');
 export const MASTER = 'packages/design/domain/openisdSchema.ts';
 export const SCHEMA_NAME = 'openISDDeviceJsonSchema';
 export const OUTPUT = join(HERE, 'out', 'driver_model.py');
-const CORPUS = join(ROOT, '..', 'winisd_drivers', 'db');
+const CORPUS = process.env.OPENISD_SCHEMAGEN_CORPUS ?? join(ROOT, '..', 'winisd_drivers', 'db');
 const FIXTURES = join(ROOT, 'packages', 'design', 'test');
 
 /** The generated module text, from the master as it is now. */
