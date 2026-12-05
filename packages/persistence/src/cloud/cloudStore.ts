@@ -1,5 +1,6 @@
 import type {
   ChangeCursor, CloudChanges, CloudGrant, CloudDoc, CloudFileList, CloudMeta, CloudResult, DocId, FileId, RevisionId, WriteMeta,
+  VersionDocId, VersionDraft, VersionId, VersionRecord,
 } from '@openisd/design/cloud';
 
 export interface CloudStore {
@@ -14,6 +15,29 @@ export interface CloudStore {
   /** Deletes a file outright, with no tombstone: for a duplicate copy of a doc whose newest copy
    *  stays, so no device ever reads the doc as deleted. */
   removeFile(fileId: FileId): Promise<CloudResult<void>>;
+}
+
+export interface VersionAppendReceipt {
+  readonly version: VersionId;
+  readonly fileId: FileId;
+}
+
+export interface VersionReadReceipt {
+  readonly record: VersionRecord;
+  readonly fileIds: readonly FileId[];
+}
+
+export interface VersionHistory {
+  readonly doc: VersionDocId;
+  readonly tips: readonly VersionId[];
+  readonly versions: readonly VersionReadReceipt[];
+}
+
+/** Immutable records. An append receipt identifies the upload; read verifies the stored media. */
+export interface VersionStore {
+  append(draft: VersionDraft): Promise<CloudResult<VersionAppendReceipt>>;
+  list(): Promise<CloudResult<readonly VersionHistory[]>>;
+  read(fileId: FileId): Promise<CloudResult<VersionReadReceipt>>;
 }
 
 export type { Http, HttpRequest, HttpResponse } from './http.js';

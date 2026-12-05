@@ -448,13 +448,17 @@ describe('DriveStore', () => {
       expect(res).toEqual({ kind: 'faulted', fault: { operation: 'list', status: 0, reason: 'Failed to fetch', reply: '' } });
     });
 
-    it('removeFile deletes the file outright, with no tombstone first', async () => {
+    it('removeFile classifies the legacy file and deletes it without a tombstone', async () => {
       const store = createDriveStore({ http, session });
+      http.queueResponse({ status: 200, text: fixture('file-metadata-valid.json') });
       http.queueResponse({ status: 204, text: '' });
-      const fileId = FileId.of('dup-1');
+      const fileId = FileId.of('file-1');
       if (fileId === null) throw new Error('id');
       expect(await store.removeFile(fileId)).toEqual({ kind: 'ok', value: undefined });
-      expect(http.recorded.map(r => `${r.method} ${r.url}`)).toEqual(['DELETE https://www.googleapis.com/drive/v3/files/dup-1']);
+      expect(http.recorded.map(r => `${r.method} ${r.url}`)).toEqual([
+        'GET https://www.googleapis.com/drive/v3/files/file-1?fields=id,name,headRevisionId,appProperties',
+        'DELETE https://www.googleapis.com/drive/v3/files/file-1',
+      ]);
     });
 
     it('signedInEmail asks Drive about the user and returns the email', async () => {

@@ -1,6 +1,13 @@
 import type { DocId } from './syncDoc.js';
 import type { CloudMeta, CloudResult, CloudError, CloudChange, CloudChanges, CloudFileList } from './cloudTypes.js';
 import { FileId, RevisionId, ChangeCursor, BodyHash, field } from './syncDoc.js';
+import { VersionId, type VersionResult } from './versionRecord.js';
+
+export interface DriveVersionFile {
+  readonly fileId: FileId;
+  readonly version: VersionId;
+  readonly appProperties: Readonly<Record<string, string>>;
+}
 
 interface DriveFile {
   readonly id: string;
@@ -90,6 +97,53 @@ function parseDriveFileList(obj: unknown): DriveFileList | null {
     ...(typeof nextTokenVal === 'string' ? { nextPageToken: nextTokenVal } : {}),
     files
   };
+}
+
+function versionFile(file: DriveFile): VersionResult<DriveVersionFile> {
+  const appProperties = file.appProperties;
+  if (appProperties?.app !== 'openisd-v2') {
+    return { kind: 'malformed', reason: 'Not an openisd-v2 file' };
+  }
+  const fileId = FileId.of(file.id);
+  const version = VersionId.of(appProperties.version);
+  if (!fileId || !version || file.name !== `openisd-v2-${version.value}.json`) {
+    return { kind: 'malformed', reason: `Invalid version file identity: ${file.id}` };
+  }
+  return { kind: 'ok', value: { fileId, version, appProperties } };
+}
+
+export function parseVersionFileList(jsonText: string): VersionResult<{
+  readonly files: readonly DriveVersionFile[];
+  readonly next: string | null;
+}> {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(jsonText);
+  } catch {
+    return { kind: 'malformed', reason: 'Invalid JSON' };
+  }
+  const page = parseDriveFileList(parsed);
+  if (!page || page.nextPageToken === '') return { kind: 'malformed', reason: 'Not a version file list' };
+  const files: DriveVersionFile[] = [];
+  for (const candidate of page.files) {
+    if (candidate.appProperties?.app !== 'openisd-v2') continue;
+    const file = versionFile(candidate);
+    if (file.kind !== 'ok') return file;
+    files.push(file.value);
+  }
+  return { kind: 'ok', value: { files, next: page.nextPageToken ?? null } };
+}
+
+/** The same fields identify a file in both a create reply and a metadata GET. */
+export function parseVersionFileReply(jsonText: string): VersionResult<DriveVersionFile> {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(jsonText);
+  } catch {
+    return { kind: 'malformed', reason: 'Invalid JSON' };
+  }
+  const file = parseDriveFile(parsed);
+  return file ? versionFile(file) : { kind: 'malformed', reason: 'Not a version file reply' };
 }
 
 function parseDriveChange(obj: unknown): DriveChange | null {

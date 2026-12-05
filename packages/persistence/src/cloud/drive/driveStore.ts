@@ -1,13 +1,14 @@
-import type {CloudSession, CloudStore} from '../cloudStore.js';
+import type {CloudSession, CloudStore, VersionAppendReceipt, VersionHistory, VersionReadReceipt, VersionStore} from '../cloudStore.js';
 import type {CloudIdentity} from '../accountNamer.js';
 import type {
-  CloudChange, CloudChanges, CloudDoc, CloudError, CloudFileList, CloudMeta, CloudOperation, CloudResult, WriteMeta,
+  CloudChange, CloudChanges, CloudDoc, CloudError, CloudFileList, CloudMeta, CloudOperation, CloudResult, VersionDraft, VersionRecord, WriteMeta,
 } from '@openisd/design/cloud';
 import type { Http, HttpMethod } from '../http.js';
 import {
   ChangeCursor, cloudFaultOf, type DocId, docFileName, FileId, parseAboutUser, parseChangeList, parseErrorResponse, parseFileList, parseFileMetadata,
-  parseStartPageToken, parseWriteReply, RevisionId,
+  buildVersionRecord, parseStartPageToken, parseVersionRecord, parseWriteReply, RevisionId, versionTips,
 } from '@openisd/design/cloud';
+import { parseVersionFileList, parseVersionFileReply, type DriveVersionFile } from '../../../../design/cloud/driveJson.js';
 
 export interface DriveStoreDeps {
   readonly http: Http;
@@ -116,11 +117,162 @@ function readReply<T>(operation: CloudOperation, res: { readonly status: number;
   return { kind: 'faulted', fault: cloudFaultOf(operation, res.status, parsed.reason, res.text) };
 }
 
-export function createDriveStore(deps: DriveStoreDeps): CloudStore & CloudIdentity {
+function encodeMultipart(metadata: object, body: string, mediaType: string): string {
+  return `--${MULTIPART_BOUNDARY}\r\n` +
+    `Content-Type: application/json; charset=UTF-8\r\n\r\n` +
+    `${JSON.stringify(metadata)}\r\n` +
+    `--${MULTIPART_BOUNDARY}\r\n` +
+    `Content-Type: ${mediaType}; charset=UTF-8\r\n\r\n` +
+    `${body}\r\n` +
+    `--${MULTIPART_BOUNDARY}--`;
+}
+
+function sameProperties(left: DriveVersionFile, right: DriveVersionFile): boolean {
+  const entries = Object.entries(left.appProperties);
+  return entries.length === Object.keys(right.appProperties).length &&
+    entries.every(([key, value]) => right.appProperties[key] === value);
+}
+
+export function createDriveStore(deps: DriveStoreDeps): CloudStore & CloudIdentity & { readonly versions: VersionStore } {
   const http = deps.http;
   const session = deps.session;
   const baseUrl = deps.baseUrl ?? DEFAULT_BASE_URL;
   const uploadUrl = deps.uploadUrl ?? DEFAULT_UPLOAD_URL;
+
+  const filesUrl = `${baseUrl}/drive/v3/files`;
+  const versionFields = 'id,name,appProperties';
+
+  function versionFault(operation: CloudOperation, reason: string): CloudError {
+    return { kind: 'faulted', fault: cloudFaultOf(operation, 200, reason, '') };
+  }
+
+  async function listVersionFiles(): Promise<CloudResult<readonly DriveVersionFile[]>> {
+    const files = new Map<string, DriveVersionFile>();
+    const seenTokens = new Set<string>();
+    let next: string | null = null;
+    do {
+      const page = next === null ? '' : `&pageToken=${encodeURIComponent(next)}`;
+      const url = `${filesUrl}?spaces=appDataFolder&fields=nextPageToken,files(${versionFields})${page}`;
+      const res = await dispatch(http, session, 'list', { method: 'GET', url });
+      if (res.kind !== 'ok') return res;
+      const parsed = readReply('list', res, parseVersionFileList(res.text));
+      if (parsed.kind !== 'ok') return parsed;
+      for (const file of parsed.value.files) {
+        const prior = files.get(file.fileId.value);
+        if (prior && !sameProperties(prior, file)) {
+          return versionFault('list', `Conflicting metadata for file ${file.fileId.value}`);
+        }
+        files.set(file.fileId.value, file);
+      }
+      next = parsed.value.next;
+      if (next !== null) {
+        if (seenTokens.has(next)) return versionFault('list', 'Repeated version inventory page token');
+        seenTokens.add(next);
+      }
+    } while (next !== null);
+    return { kind: 'ok', value: [...files.values()] };
+  }
+
+  async function readVersionMedia(file: DriveVersionFile): Promise<CloudResult<VersionRecord>> {
+    const url = `${filesUrl}/${encodeURIComponent(file.fileId.value)}?alt=media`;
+    const res = await dispatch(http, session, 'read', { method: 'GET', url });
+    if (res.kind !== 'ok') return res;
+    const parsed = parseVersionRecord(res.text, file.appProperties);
+    // Media can contain user documents. Keep the failing file ID and reason in the fault.
+    if (parsed.kind !== 'ok') return versionFault('read', `File ${file.fileId.value}: ${parsed.reason}`);
+    return parsed;
+  }
+
+  async function readVersion(fileId: FileId): Promise<CloudResult<VersionReadReceipt>> {
+    const url = `${filesUrl}/${encodeURIComponent(fileId.value)}?fields=${versionFields}`;
+    const res = await dispatch(http, session, 'read', { method: 'GET', url });
+    if (res.kind !== 'ok') return res;
+    const parsed = readReply('read', res, parseVersionFileReply(res.text));
+    if (parsed.kind !== 'ok') return parsed;
+    if (parsed.value.fileId.value !== fileId.value) return versionFault('read', 'Version file ID disagrees with request');
+    const record = await readVersionMedia(parsed.value);
+    if (record.kind !== 'ok') return record;
+    return { kind: 'ok', value: { record: record.value, fileIds: [fileId] } };
+  }
+
+  async function listVersions(): Promise<CloudResult<readonly VersionHistory[]>> {
+    const inventory = await listVersionFiles();
+    if (inventory.kind !== 'ok') return inventory;
+    const versions = new Map<string, { record: VersionRecord; fileIds: FileId[] }>();
+    for (const file of inventory.value) {
+      const read = await readVersionMedia(file);
+      if (read.kind !== 'ok') return read;
+      const prior = versions.get(file.version.value);
+      if (!prior) {
+        versions.set(file.version.value, { record: read.value, fileIds: [file.fileId] });
+      } else {
+        if (JSON.stringify(prior.record) !== JSON.stringify(read.value)) {
+          return versionFault('list', `Conflicting records share version ID ${file.version.value}`);
+        }
+        prior.fileIds.push(file.fileId);
+      }
+    }
+
+    const documents = new Map<string, VersionReadReceipt[]>();
+    for (const version of versions.values()) {
+      const key = JSON.stringify(version.record.doc);
+      const history = documents.get(key);
+      if (history) history.push(version);
+      else documents.set(key, [version]);
+    }
+    const histories: VersionHistory[] = [];
+    for (const history of documents.values()) {
+      const doc = history[0].record.doc;
+      const tips = versionTips(doc, history.map(entry => entry.record));
+      if (tips.kind !== 'ok') return versionFault('list', `${JSON.stringify(doc)}: ${tips.reason}`);
+      histories.push({ doc, tips: tips.value, versions: history });
+    }
+    return { kind: 'ok', value: histories };
+  }
+
+  // A lost response can conceal a successful create. Inventory all pages and check every
+  // physical copy of this logical version before returning a receipt.
+  async function findAppendedVersion(expected: VersionRecord): Promise<CloudResult<VersionAppendReceipt | null>> {
+    const inventory = await listVersionFiles();
+    if (inventory.kind !== 'ok') return inventory;
+    let receipt: VersionAppendReceipt | null = null;
+    for (const file of inventory.value) {
+      if (file.version.value !== expected.version.value) continue;
+      const read = await readVersionMedia(file);
+      if (read.kind !== 'ok') return read;
+      if (JSON.stringify(read.value) !== JSON.stringify(expected)) {
+        return versionFault('create', `Stored envelope differs for version ${expected.version.value}`);
+      }
+      receipt ??= { version: expected.version, fileId: file.fileId };
+    }
+    return { kind: 'ok', value: receipt };
+  }
+
+  async function appendVersion(draft: VersionDraft): Promise<CloudResult<VersionAppendReceipt>> {
+    const built = buildVersionRecord(draft);
+    if (built.kind !== 'ok') return built;
+    const { metadata, media } = built.value;
+    const url = `${uploadUrl}/drive/v3/files?uploadType=multipart&fields=${versionFields}`;
+    const res = await dispatch(http, session, 'create', {
+      method: 'POST',
+      url,
+      headers: { 'Content-Type': `multipart/related; boundary=${MULTIPART_BOUNDARY}` },
+      body: encodeMultipart(metadata, media, 'application/json'),
+    });
+    if (res.kind === 'faulted' && res.fault.status === 0) {
+      const expected = parseVersionRecord(media, metadata.appProperties);
+      if (expected.kind !== 'ok') return expected;
+      const recovered = await findAppendedVersion(expected.value);
+      if (recovered.kind !== 'ok') return recovered;
+      return recovered.value === null ? res : { kind: 'ok', value: recovered.value };
+    }
+    if (res.kind !== 'ok') return res;
+    const reply = readReply('create', res, parseVersionFileReply(res.text));
+    if (reply.kind !== 'ok') return reply;
+    const checked = readReply('create', res, parseVersionRecord(media, reply.value.appProperties));
+    if (checked.kind !== 'ok') return checked;
+    return { kind: 'ok', value: { version: checked.value.version, fileId: reply.value.fileId } };
+  }
 
   async function signedInEmail(): Promise<CloudResult<string>> {
     const url = `${baseUrl}/drive/v3/about?fields=user(emailAddress)`;
@@ -252,14 +404,7 @@ export function createDriveStore(deps: DriveStoreDeps): CloudStore & CloudIdenti
       appProperties
     };
 
-    const multipartBody =
-      `--${MULTIPART_BOUNDARY}\r\n` +
-      `Content-Type: application/json; charset=UTF-8\r\n\r\n` +
-      `${JSON.stringify(metadata)}\r\n` +
-      `--${MULTIPART_BOUNDARY}\r\n` +
-      `Content-Type: text/plain; charset=UTF-8\r\n\r\n` +
-      `${body}\r\n` +
-      `--${MULTIPART_BOUNDARY}--`;
+    const multipartBody = encodeMultipart(metadata, body, 'text/plain');
 
     const url = `${uploadUrl}/drive/v3/files?uploadType=multipart&fields=id,name,headRevisionId,appProperties`;
     const res = await dispatch(http, session, 'create', {
@@ -314,14 +459,7 @@ export function createDriveStore(deps: DriveStoreDeps): CloudStore & CloudIdenti
       appProperties
     };
 
-    const multipartBody =
-      `--${MULTIPART_BOUNDARY}\r\n` +
-      `Content-Type: application/json; charset=UTF-8\r\n\r\n` +
-      `${JSON.stringify(metadata)}\r\n` +
-      `--${MULTIPART_BOUNDARY}\r\n` +
-      `Content-Type: text/plain; charset=UTF-8\r\n\r\n` +
-      `${body}\r\n` +
-      `--${MULTIPART_BOUNDARY}--`;
+    const multipartBody = encodeMultipart(metadata, body, 'text/plain');
 
     const updateUrl = `${uploadUrl}/drive/v3/files/${encodeURIComponent(fileId.value)}?uploadType=multipart&fields=id,name,headRevisionId,appProperties`;
     const res = await dispatch(http, session, 'update', {
@@ -389,6 +527,15 @@ export function createDriveStore(deps: DriveStoreDeps): CloudStore & CloudIdenti
 
   async function removeFile(fileId: FileId): Promise<CloudResult<void>> {
     const url = `${baseUrl}/drive/v3/files/${encodeURIComponent(fileId.value)}`;
+    const metadata = await dispatch(http, session, 'removeDuplicate', {
+      method: 'GET', url: `${url}?fields=id,name,headRevisionId,appProperties`,
+    });
+    if (metadata.kind !== 'ok') return metadata;
+    const legacy = readReply('removeDuplicate', metadata, parseFileMetadata(metadata.text));
+    if (legacy.kind !== 'ok') return legacy;
+    if (legacy.value.fileId.value !== fileId.value) {
+      return versionFault('removeDuplicate', 'Legacy file ID disagrees with request');
+    }
     const res = await dispatch(http, session, 'removeDuplicate', { method: 'DELETE', url });
     if (res.kind !== 'ok') {
       return res;
@@ -422,6 +569,7 @@ export function createDriveStore(deps: DriveStoreDeps): CloudStore & CloudIdenti
   }
 
   return {
+    versions: { append: appendVersion, list: listVersions, read: readVersion },
     signedInEmail,
     removeFile,
     listAll,
