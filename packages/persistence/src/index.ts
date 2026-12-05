@@ -188,8 +188,11 @@ export {
 } from './repos/appSettingsRepo.js';
 
 export {
+  newVersionActionId,
   type RunOutcome,
   type SyncEngine,
+  type VersionAction,
+  type VersionActionOutcome,
   type VersionSyncEngine,
 } from './cloud/syncRun.js';
 

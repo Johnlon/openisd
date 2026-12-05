@@ -1,11 +1,13 @@
 import {
-  bodyHashOf, docFileName, docIdEquals, field, versionTips,
-  type DocId, type VersionDocId, type VersionRecord,
+  bodyHashOf, buildVersionRecord, docFileName, docIdEquals, field, parseVersionRecord, versionTips,
+  type DocId, type VersionDocId, type VersionDraft, type VersionId, type VersionRecord,
 } from '@openisd/design/cloud';
 import type { VersionHistory, VersionReadReceipt } from './cloudStore.js';
 import type { LocalDoc, LocalDocs } from './localDocs.js';
 import type { RoomShortfall, StorageBackup } from '../repos/storageBackup.js';
 import type { AppliedVersion, IndexedVersion, VersionIndex, VersionOwnership } from './syncLedger.js';
+import type { VersionSyncEngineDeps } from './syncEngine.js';
+import type { VersionAction, VersionActionOutcome } from './syncRun.js';
 
 export function ownershipId(id: DocId): VersionDocId {
   return id.kind === 'projectBin' ? { kind: 'project', uuid: id.uuid } : id;
@@ -166,10 +168,15 @@ interface ReadPass extends VersionProjection {
   readonly otherAccounts: readonly VersionIndex[];
   readonly histories: readonly VersionHistory[];
   readonly legacyIds: readonly DocId[];
+  readonly writing: ReadonlySet<string>;
 }
 
 function physicalFiles(versions: readonly IndexedVersion[]): Map<string, string> {
   return new Map(versions.flatMap(({ record, fileIds }) => fileIds.map(file => [file.value, record.checksum])));
+}
+
+function indexedVersions(versions: readonly VersionReadReceipt[]): IndexedVersion[] {
+  return versions.map(({ record: { payload: _payload, format: _format, ...record }, fileIds }) => ({ record, fileIds }));
 }
 
 export function reconcileVersions(deps: ReadPass): {
@@ -186,6 +193,10 @@ export function reconcileVersions(deps: ReadPass): {
   const legacy = new Map(deps.legacyIds.map(id => [ownershipKey(id), ownershipId(id)]));
   const excluded = new Set(foreign);
   const held = new Set([...foreign].filter(key => histories.has(key) || legacy.has(key)));
+  for (const key of deps.writing) {
+    excluded.add(key);
+    held.add(key);
+  }
   let maxSeq = deps.index.maxSeq;
   let pulled = 0;
   let shortfall: RoomShortfall | null = null;
@@ -210,6 +221,7 @@ export function reconcileVersions(deps: ReadPass): {
   }
   for (const [key, history] of histories) {
     excluded.add(key);
+    if (deps.writing.has(key)) continue;
     const prior = documents.get(key);
     if (prior?.owner === 'legacy' || foreign.has(key) || (prior?.owner !== 'v2' && legacy.has(key))) {
       held.add(key);
@@ -234,7 +246,7 @@ export function reconcileVersions(deps: ReadPass): {
     }
     const doc: Extract<VersionOwnership, { owner: 'v2' }> = {
       id: history.doc, owner: 'v2', applied: prior?.owner === 'v2' ? prior.applied : null,
-      versions: versions.map(({ record: { payload: _payload, format: _format, ...record }, fileIds }) => ({ record, fileIds })),
+      versions: indexedVersions(versions),
     };
     for (const { record } of versions) maxSeq = Math.max(maxSeq, record.seq);
     documents.set(key, doc);
@@ -257,4 +269,220 @@ export function reconcileVersions(deps: ReadPass): {
     index: { ...deps.index, maxSeq, documents: [...documents].sort(([a], [b]) => a.localeCompare(b)).map(([, doc]) => doc) },
     excluded, held: held.size, pulled, shortfall,
   };
+}
+
+interface PendingAppend {
+  readonly key: string;
+  readonly draft: VersionDraft;
+  readonly localHash: string | null;
+}
+
+type SavedAction = Extract<VersionActionOutcome, { kind: 'saved' }>;
+
+function savedAction(entry: IndexedVersion | VersionReadReceipt): SavedAction | null {
+  const fileId = entry.fileIds[0];
+  return fileId === undefined ? null : { kind: 'saved', version: entry.record.version, fileId };
+}
+
+function sameEnvelope(expected: VersionRecord, actual: VersionRecord, media: string): boolean {
+  const rebuilt = buildVersionRecord(actual);
+  return actual.format === expected.format && actual.checksum === expected.checksum &&
+    rebuilt.kind === 'ok' && rebuilt.value.media === media;
+}
+
+export function createVersionWriter(deps: VersionSyncEngineDeps) {
+  const { store, account: currentAccount } = deps.versionSync;
+  const writer = deps.ledger.deviceId().text;
+  const queued = new Map<string, { readonly action: VersionAction; readonly key: string }>();
+  const inFlight = new Map<string, Promise<VersionActionOutcome>>();
+  const dependencies = new Map<string, VersionId>();
+  // Retain a possibly sent envelope until the same action is verified, including after a failed
+  // local ledger write. New actions for this document must not bypass it.
+  const pending = new Map<string, PendingAppend>();
+  const newRoots = new Set<string>();
+  let tail: Promise<unknown> = Promise.resolve();
+
+  function serialise<T>(work: () => Promise<T>): Promise<T> {
+    const next = tail.then(work);
+    tail = next.then(() => undefined, () => undefined);
+    return next;
+  }
+
+  function writing(): ReadonlySet<string> {
+    return new Set([
+      ...newRoots, ...[...queued.values()].map(entry => entry.key),
+      ...[...pending.values()].map(entry => entry.key),
+    ]);
+  }
+
+  function isWriting(key: string): boolean {
+    return newRoots.has(key) || [...queued.values()].some(entry => entry.key === key) ||
+      [...pending.values()].some(entry => entry.key === key);
+  }
+
+  async function append(
+    account: string, key: string, action: VersionAction, base: VersionId | null, localHash: string | null,
+  ): Promise<VersionActionOutcome> {
+    if (currentAccount() !== account) return { kind: 'held', reason: 'accountUnknown' };
+    const scope = JSON.stringify([account, key]);
+    const indexes = deps.ledger.versionIndexes();
+    const index = indexes.find(item => item.account === account) ?? { account, documents: [], maxSeq: 0 };
+    const prior = index.documents.find(doc => ownershipKey(doc.id) === key);
+    const replay = prior?.owner === 'v2' && prior.versions.find(entry =>
+      entry.record.version.value === action.actionId.value && entry.record.writer === writer);
+    if (replay) {
+      const saved = savedAction(replay);
+      if (saved !== null) return saved;
+    }
+
+    const retained = pending.get(scope);
+    if (retained && retained.draft.version.value !== action.actionId.value) {
+      return { kind: 'held', reason: 'dependencyFailed' };
+    }
+    const legacy = await deps.cloud.listAll();
+    if (currentAccount() !== account) return { kind: 'held', reason: 'accountUnknown' };
+    if (legacy.kind !== 'ok') return { kind: 'held', reason: 'inventoryIncomplete' };
+    const inventory = await store.list();
+    if (currentAccount() !== account) return { kind: 'held', reason: 'accountUnknown' };
+    if (inventory.kind !== 'ok') return { kind: 'held', reason: 'inventoryIncomplete' };
+
+    const history = inventory.value.find(item => docIdEquals(item.doc, action.doc));
+    const versions = history?.versions ?? [];
+    const legacyOwned = prior?.owner === 'legacy' || legacy.value.docs.some(doc => ownershipKey(doc.id) === key) ||
+      deps.ledger.rows().some(row => ownershipKey(row.id) === key);
+    const foreign = indexes.some(item => item.account !== account && item.documents.some(doc =>
+      doc.owner === 'v2' && ownershipKey(doc.id) === key));
+    if (foreign || (legacyOwned && (prior?.owner === 'v2' || history !== undefined))) {
+      return { kind: 'held', reason: 'ownershipCollision' };
+    }
+    const initialSave = action.action === 'save' && action.newDocument && base === null;
+    if (legacyOwned || (prior === undefined && history === undefined && !initialSave && !retained)) {
+      return { kind: 'refused', reason: 'legacyOwned' };
+    }
+
+    const indexed = indexedVersions(versions);
+    const observed = physicalFiles(indexed);
+    if (prior?.owner === 'v2' && (history === undefined || [...physicalFiles(prior.versions)]
+      .some(([file, checksum]) => observed.get(file) !== checksum))) {
+      return { kind: 'held', reason: 'inventoryIncomplete' };
+    }
+    const records = new Map(versions.map(entry => [entry.record.version.value, entry.record]));
+    const existing = versions.find(entry => entry.record.version.value === action.actionId.value);
+    const versionInOtherDoc = inventory.value.some(item => item !== history &&
+      item.versions.some(entry => entry.record.version.value === action.actionId.value));
+    if (versionInOtherDoc || (!retained && existing)) {
+      return retained ? { kind: 'failed', reason: 'readBack' } : { kind: 'refused', reason: 'invalidAction' };
+    }
+    if (!retained && ((base === null && !initialSave && action.action !== 'choose') ||
+        (base === null && initialSave && history !== undefined) ||
+        (prior?.owner !== 'v2' && history !== undefined))) {
+      return { kind: 'held', reason: 'parentUnavailable' };
+    }
+
+    const observedClock = inventory.value.reduce((clock, item) => item.versions
+      .reduce((max, entry) => Math.max(max, entry.record.seq), clock), index.maxSeq);
+    let draft = retained?.draft;
+    if (draft === undefined) {
+      const parents = action.action === 'choose' ? action.presentedTips : base === null ? [] : [base];
+      const source = action.action === 'choose' || action.action === 'restore' ? action.source : null;
+      const ancestor = source === null ? undefined : records.get(source.value);
+      if (parents.some(parent => !records.has(parent.value)) || (source !== null && !ancestor)) {
+        return { kind: 'held', reason: 'parentUnavailable' };
+      }
+      if ((ancestor && ancestor.payload !== action.payload) ||
+          (action.action === 'restore' && (base === null || records.get(base.value)?.state !== 'deleted'))) {
+        return { kind: 'refused', reason: 'invalidAction' };
+      }
+      draft = {
+        version: action.actionId, doc: action.doc, layout: ancestor?.layout ?? deps.layout,
+        action: action.action, parents, writer, device: deps.deviceName.text,
+        seq: Math.max(observedClock, deps.ledger.nextSeq() - 1) + 1,
+        state: action.payload === null ? 'deleted' : 'live', source, payload: action.payload,
+      };
+    }
+    const built = buildVersionRecord(draft);
+    if (built.kind !== 'ok') return { kind: 'refused', reason: 'invalidAction' };
+    const expected = parseVersionRecord(built.value.media, built.value.metadata.appProperties);
+    if (expected.kind !== 'ok') return { kind: 'refused', reason: 'invalidAction' };
+    if (existing && !sameEnvelope(expected.value, existing.record, built.value.media)) {
+      return { kind: 'failed', reason: 'readBack' };
+    }
+
+    const captured = retained ?? { key, draft, localHash };
+    pending.set(scope, captured);
+    const located = existing && savedAction(existing);
+    const receipt = located ?? await store.append(draft);
+    if (currentAccount() !== account) return { kind: 'held', reason: 'accountUnknown' };
+    if (receipt.kind !== 'ok' && receipt.kind !== 'saved') return { kind: 'failed', reason: 'append', error: receipt };
+    const uploaded = receipt.kind === 'ok' ? receipt.value : receipt;
+    if (uploaded.version.value !== draft.version.value) return { kind: 'failed', reason: 'readBack' };
+    const read = await store.read(uploaded.fileId);
+    if (currentAccount() !== account) return { kind: 'held', reason: 'accountUnknown' };
+    if (read.kind !== 'ok') return { kind: 'failed', reason: 'readBack', error: read };
+    if (!read.value.fileIds.some(file => file.value === uploaded.fileId.value) ||
+        !sameEnvelope(expected.value, read.value.record, built.value.media)) return { kind: 'failed', reason: 'readBack' };
+
+    const verified = existing ? versions : [...versions, read.value];
+    const document: VersionOwnership = {
+      id: action.doc, owner: 'v2', versions: indexedVersions(verified),
+      applied: { version: draft.version, state: draft.state, hash: captured.localHash },
+    };
+    const documents = [...index.documents.filter(doc => ownershipKey(doc.id) !== key), document];
+    if (!deps.ledger.setVersionIndex({ account, maxSeq: Math.max(observedClock, draft.seq), documents })) {
+      return { kind: 'failed', reason: 'ledgerWrite' };
+    }
+    pending.delete(scope);
+    return { kind: 'saved', version: draft.version, fileId: uploaded.fileId };
+  }
+
+  async function submit(action: VersionAction): Promise<VersionActionOutcome> {
+    if (action.localWrite === 'refused') return { kind: 'refused', reason: 'localWrite' };
+    const key = ownershipKey(action.doc);
+    const root = action.action === 'save' && action.newDocument && action.displayedBase === null;
+    const account = currentAccount();
+    if (!account) {
+      if (root) newRoots.add(key);
+      return { kind: 'held', reason: 'accountUnknown' };
+    }
+    const id = JSON.stringify([account, action.actionId.value]);
+    const duplicate = inFlight.get(id);
+    if (duplicate) return duplicate;
+    const state = localState(deps.local, action.doc);
+    if (state === null) return { kind: 'refused', reason: 'localWrite' };
+    const hash = action.action === 'save' ? bodyHashOf(action.payload)?.value ?? null : state.hash;
+    if (action.payload !== null && hash === null) return { kind: 'refused', reason: 'invalidAction' };
+    if (root) newRoots.add(key);
+
+    const scope = JSON.stringify([account, key]);
+    const prior = queued.get(scope);
+    const dependent = prior && action.action !== 'choose' &&
+      (prior.action.displayedBase?.value === action.displayedBase?.value ||
+        prior.action.actionId.value === action.displayedBase?.value);
+    if (dependent && !dependencies.has(id)) dependencies.set(id, prior.action.actionId);
+    const dependency = dependencies.get(id);
+    const result = serialise<VersionActionOutcome>(async () => {
+      if (dependency) {
+        const index = deps.ledger.versionIndexes().find(item => item.account === account);
+        const doc = index?.documents.find(item => ownershipKey(item.id) === key);
+        if (doc?.owner !== 'v2' || !doc.versions.some(entry => entry.record.version.value === dependency.value)) {
+          return { kind: 'held', reason: 'dependencyFailed' };
+        }
+      }
+      return append(account, key, action, dependency ?? action.displayedBase, hash);
+    });
+    const queuedAction = { action, key };
+    queued.set(scope, queuedAction);
+    inFlight.set(id, result);
+    try {
+      const outcome = await result;
+      if (outcome.kind === 'saved' || (root && outcome.kind === 'refused')) newRoots.delete(key);
+      if (outcome.kind === 'saved') dependencies.delete(id);
+      return outcome;
+    } finally {
+      if (queued.get(scope) === queuedAction) queued.delete(scope);
+      inFlight.delete(id);
+    }
+  }
+
+  return { serialise, submit, writing, isWriting };
 }

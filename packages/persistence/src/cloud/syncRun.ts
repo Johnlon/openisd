@@ -1,6 +1,36 @@
 import type { IndexedVersion } from './syncLedger.js';
 import type {RoomShortfall} from '../repos/storageBackup.js';
-import type { CloudFault, ConflictCopy, DocId, SyncActivity } from '@openisd/design/cloud';
+import { VersionId, type CloudError, type CloudFault, type ConflictCopy, type DocId, type FileId,
+  type SyncActivity, type VersionDocId } from '@openisd/design/cloud';
+
+/** Allocate once when capturing a user action. Keep this ID on retry. */
+export function newVersionActionId(): VersionId {
+  const id = VersionId.of(globalThis.crypto.randomUUID());
+  if (id === null) throw new Error('Invalid generated version ID');
+  return id;
+}
+
+interface CapturedAction {
+  readonly actionId: VersionId;
+  readonly doc: VersionDocId;
+  readonly displayedBase: VersionId | null;
+  /** Outcome of the originating operation, which has already attempted the local write. */
+  readonly localWrite: 'done' | 'refused';
+}
+
+export type VersionAction = CapturedAction & (
+  | { readonly action: 'save'; readonly payload: string; readonly newDocument: boolean }
+  | { readonly action: 'delete'; readonly payload: null; readonly displayedBase: VersionId }
+  | { readonly action: 'restore'; readonly payload: string; readonly displayedBase: VersionId; readonly source: VersionId }
+  | { readonly action: 'choose'; readonly payload: string | null; readonly source: VersionId; readonly presentedTips: readonly VersionId[] }
+);
+
+export type VersionActionOutcome =
+  | { readonly kind: 'saved'; readonly version: VersionId; readonly fileId: FileId }
+  | { readonly kind: 'refused'; readonly reason: 'legacyOwned' | 'localWrite' | 'invalidAction' }
+  | { readonly kind: 'held'; readonly reason: 'accountUnknown' | 'inventoryIncomplete' | 'ownershipCollision' |
+      'parentUnavailable' | 'dependencyFailed' }
+  | { readonly kind: 'failed'; readonly reason: 'append' | 'readBack' | 'ledgerWrite'; readonly error?: CloudError };
 
 export type RunOutcome =
   | {
@@ -52,6 +82,7 @@ export interface SyncEngine {
 export interface VersionSyncEngine extends SyncEngine {
   /** The last verified tips for this document in the connected account. */
   readTips(id: DocId): readonly IndexedVersion[];
+  submitVersionAction(action: VersionAction): Promise<VersionActionOutcome>;
 }
 
 /** What a run says while it runs: that it started, and each push as it lands. */

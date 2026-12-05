@@ -26,7 +26,7 @@ import type { CloudStore, VersionStore } from './cloudStore.js';
 import type { KeptCopy, LocalDoc, LocalDocs } from './localDocs.js';
 import type { LedgerRow, SyncLedger, VersionSyncLedger } from './syncLedger.js';
 import type { RunOutcome, VersionSyncEngine, SyncProgress } from './syncRun.js';
-import { ownershipKey, pendingVersions, reconcileVersions, tipsOf } from './versionSync.js';
+import { createVersionWriter, ownershipKey, pendingVersions, reconcileVersions, tipsOf } from './versionSync.js';
 import type { Guarded, RoomShortfall, StorageBackup } from '../repos/storageBackup.js';
 
 export interface SyncEngineDeps {
@@ -142,6 +142,7 @@ type PlannedPush =
 
 export function createSyncEngine(deps: SyncEngineDeps | VersionSyncEngineDeps): VersionSyncEngine {
   const versioned = 'versionSync' in deps ? deps : null;
+  const writer = versioned === null ? null : createVersionWriter(versioned);
 
   function accountIndex() {
     if (versioned === null) return undefined;
@@ -333,6 +334,7 @@ export function createSyncEngine(deps: SyncEngineDeps | VersionSyncEngineDeps): 
         index, otherAccounts: indexes.filter(item => item.account !== account),
         histories: versions.value, legacyIds, local: deps.local, layout: deps.layout, now: deps.now, guard,
         moved: (id, state, name, device) => moved('down', state === 'live' ? 'saved' : 'deleted', id, name, device),
+        writing: writer?.writing() ?? new Set(),
       });
       if (!versioned.ledger.setVersionIndex(pass.index)) {
         return mapCloudError({ kind: 'malformed', reason: 'Unable to persist the version index' }, 0);
@@ -343,7 +345,8 @@ export function createSyncEngine(deps: SyncEngineDeps | VersionSyncEngineDeps): 
       backupRefused = pass.shortfall;
     }
     function routedToLegacy(id: DocId): boolean {
-      return !excluded.has(ownershipKey(id));
+      const key = ownershipKey(id);
+      return !excluded.has(key) && !writer?.isWriting(key);
     }
 
     if (!changesOnly && inventory !== null) {
@@ -955,13 +958,16 @@ export function createSyncEngine(deps: SyncEngineDeps | VersionSyncEngineDeps): 
   }
 
   return {
-    run,
+    run: writer === null ? run : () => writer.serialise(run),
     pendingLocal: countPendingLocal,
     notOnDrive,
     readTips(id) {
       const key = ownershipKey(id);
       const document = accountIndex()?.documents.find(doc => ownershipKey(doc.id) === key);
       return document === undefined ? [] : tipsOf(document);
+    },
+    submitVersionAction(action) {
+      return writer === null ? Promise.resolve({ kind: 'refused', reason: 'legacyOwned' }) : writer.submit(action);
     },
   };
 }
