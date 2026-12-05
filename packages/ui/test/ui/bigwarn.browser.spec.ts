@@ -159,7 +159,7 @@ test('desktop: the error bar cannot be dismissed, says a new error is waiting, a
   await diameter.press('Tab');
   await expect(diameter).toHaveValue('-1');
   await expect(bar).toHaveAttribute('data-count', /[2-9]/);
-  await expect(bar.locator('.problem-bar-more')).toHaveText(/^and [1-9] more$/);
+  await expect(bar.getByRole('button', {name: /^All [2-9] problems$/})).toBeVisible();
   // A second click steps to the next error.
   const first = await problemBarText(page).innerText();
   await bar.click();

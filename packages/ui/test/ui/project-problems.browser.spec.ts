@@ -1,6 +1,7 @@
 import {pasteNumber} from '../fixtures/numField.js';
 import type {Page} from '@playwright/test';
 import {writeFileSync} from 'node:fs';
+import {fileURLToPath} from 'node:url';
 import {readSampleProject} from '../fixtures/sampleProject.js';
 import {openISDProjectSessionJsonSchema} from '../../../design/domain/openisdSchema.js';
 import {expect, openAMobileProject, openAProject, SAMPLE_PROJECT_OWPR, test} from '../fixtures.js';
@@ -31,6 +32,52 @@ const skins = [
 
 const negativeVentLengthText = 'Vent length -1.00 cm is below zero. Enter a vent length greater than zero.';
 const ventLengthFix = (skin: 'desktop' | 'phone'): string => skin === 'phone' ? 'Fix: Vent length (Box tab).' : 'Fix: Vent length.';
+
+for (const skin of skins) {
+  const phone = skin.name === 'phone';
+  const viewport = phone ? {width: 390, height: 844} : {width: 1280, height: 720};
+  const shellClass = phone ? '.mobile-root' : '.original-root';
+
+  test(`${skin.name}: the problem bar's count button shows every problem in the imported passive radiator project`, async ({page}, testInfo) => {
+    await page.setViewportSize(viewport);
+    await page.addInitScript(() => localStorage.removeItem('openisd_view'));
+    await page.goto('/');
+    await page.locator('.sp-x').click();
+
+    const shell = page.locator(shellClass);
+    const sample = fileURLToPath(new URL('../../../../docs/samples/sample_project_passive-radiator.wpr', import.meta.url));
+    await shell.locator('input[type=file]').setInputFiles(sample);
+    await expect(page.locator('.flash, .mob-flash-banner')).toBeHidden();
+    const mcost = 'Mcost is 0 kg/s. It must be greater than 0. Change it to a number above 0.';
+    await expect(problemBarText(page)).toHaveText(mcost);
+    const more = problemBar(page).getByRole('button', {name: 'All 2 problems', exact: true});
+    await page.screenshot({path: testInfo.outputPath(`${skin.name}-bar.png`)});
+    await more.click();
+    await page.screenshot({path: testInfo.outputPath(`${skin.name}-opened.png`)});
+
+    const problems = page.getByRole('dialog', {name: 'Project problems'});
+    await expect(problems, 'the count opens a list of all problems').toBeVisible();
+    const rows = problems.getByRole('listitem');
+    const xmax = 'Xmax is 19000 mm. Xmax is above its maximum — enter a value above 0, up to 500.00 mm.';
+    await expect(rows.locator('.problem-list-message')).toHaveText([mcost, xmax]);
+
+    const driverEditor = page.locator('.de-modal');
+    const mcostBox = driverEditor.locator('#de-in-Mcost_kg_per_s');
+    await rows.filter({hasText: mcost}).getByRole('button', {name: 'Go to Mcost', exact: true}).click();
+    await expect(problems).toBeHidden();
+    await expect(mcostBox).toBeFocused();
+    await driverEditor.getByRole('button', {name: 'Cancel', exact: true}).click();
+
+    await more.click();
+    await rows.filter({hasText: xmax}).getByRole('button', {name: 'Go to Xmax', exact: true}).click();
+    await expect(problems).toBeHidden();
+    await expect(page.locator('#pr-editor-xmax')).toBeFocused();
+    await page.locator('.prd-panel').getByRole('button', {name: 'Close', exact: true}).click();
+
+    await problemBar(page).getByRole('button', {name: mcost, exact: true}).click();
+    await expect(mcostBox).toBeFocused();
+  });
+}
 
 for (const skin of skins) {
   test.describe(`${skin.name}: imported negative vent length`, () => {

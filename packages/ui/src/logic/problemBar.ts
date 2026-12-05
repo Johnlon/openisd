@@ -2,12 +2,12 @@
  * What the bottom bar says about the project (problem display v2).
  *
  * One problem is one sentence, and the sentence is the bar: red, with the first error's sentence and
- * "and N more" when there are several. A chart that cannot be drawn says why here ("Can't draw: ..."),
+ * an "All N problems" button in the main window when there are several. A chart that cannot be drawn says why here ("Can't draw: ..."),
  * since its own area is left grey and empty. Excursion convention notes can be read in the bar after errors.
  */
 import {errorsForChart, TAB_META} from '@openisd/design/chart';
 import type {ChartId, DriverError} from '@openisd/design/engine';
-import {blockedChartFixLine, chartFieldPlace, negativeVentLengthText, type FieldPlace} from '@openisd/design/fields';
+import {blockedChartFixLine, chartFieldPlace, negativeVentLengthText, NumberField, type FieldPlace} from '@openisd/design/fields';
 import type {ProjectProblemArea} from '@openisd/design';
 import type {ProjectProblemAction} from './projectProblemSummary.js';
 
@@ -32,6 +32,7 @@ export interface ChartRefusal {
 export interface BarEntry {
   readonly text: string;
   readonly go: () => void;
+  readonly fieldLabel?: string;
   /** The id of the box the sentence is about, when it has one on a tab. */
   readonly boxId: string | null;
   readonly note?: true;
@@ -128,7 +129,9 @@ export function problemBarEntries(problems: readonly ProjectProblemAction[], ref
       ?? problems.find(problem => sameProblem(problem.text, refusal.message));
     if (same === undefined) {
       const target = targetOf?.(refusal) ?? null;
+      const fieldLabel = NumberField.named(refusal.field)?.label;
       refused.push({text: cantDraw(refusal.charts, refusal.reason, refusal.fix),
+        ...(fieldLabel === undefined ? {} : {fieldLabel}),
         go: target === null ? () => goToPlace(refusal.place) : target.go, boxId: target?.boxId ?? null});
     } else if (!stated.has(same)) {
       stated.add(same);
@@ -144,7 +147,10 @@ export function problemBarEntries(problems: readonly ProjectProblemAction[], ref
 }
 
 function projectEntry(problem: ProjectProblemAction, ventLengthToken: string | undefined): BarEntry {
-  const entry = {text: problem.text, go: problem.go, boxId: problem.boxId ?? null};
+  const key = problem.destinations?.[0]?.field.split('.').at(-1) ?? '';
+  const fieldLabel = NumberField.named(key)?.label;
+  const entry = {text: problem.text, go: problem.go, boxId: problem.boxId ?? null,
+    ...(fieldLabel === undefined ? {} : {fieldLabel})};
   if (problem.negativeVentLength_m === undefined) return entry;
   return {...entry, text: negativeVentLengthText(problem.negativeVentLength_m, ventLengthToken)};
 }

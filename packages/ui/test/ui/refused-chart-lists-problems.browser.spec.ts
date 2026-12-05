@@ -83,14 +83,14 @@ for (const shell of ['desktop', 'phone'] as const) {
     await expect(area).toBeVisible();
     await expect(area).not.toBeEmpty();
 
-    // One button per bar sentence, in the bar's order, the sentence as the button's name: the bar shows the first, and says how many more.
+    // One button per bar sentence, in the bar's order. The bar shows the first sentence and the total count.
     const rows = area.getByRole('button');
     const count = Number(await problemBar(page).getAttribute('data-count'));
     expect(count).toBeGreaterThanOrEqual(3);
     await expect(rows).toHaveCount(count);
     await expect(problemBarText(page)).toHaveText(/^Can.t draw: Air pressure is 0 Pa\./);
     await expect(rows.first()).toHaveText(/^Air pressure is 0 Pa\. It must be greater than 0\. Change it to a number above 0\.$/);
-    await expect(problemBar(page).locator('.problem-bar-more')).toHaveText(`and ${count - 1} more`);
+    await expect(problemBar(page).getByRole('button', {name: `All ${count} problems`, exact: true})).toBeVisible();
     await expect(area).toContainText('Can’t draw this chart');
     const size = Number.parseFloat(await rows.first().evaluate(el => getComputedStyle(el).fontSize));
     expect(size).toBeGreaterThanOrEqual(shell === 'phone' ? 16 : 14);

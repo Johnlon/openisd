@@ -478,7 +478,10 @@ export const SHARED_BRANCH_MAP:BranchMap={
   'conditional-branch-32f96efa28ff34b6':{kind:'partOf',view:'pr-info'}, // PRInfoDialog.vue links
   'conditional-branch-da2cf44446df1003':{kind:'view',view:'shared/graph-blocked-message'}, // components/GraphPanel.vue: grey empty chart area
   'conditional-branch-7f036d868b6f5061':{kind:'view',view:'shared/problem-bar'}, // components/ProblemBar.vue
+  'conditional-branch-3dd3e0a1f0b32323':{kind:'partOf',view:'shared/problem-bar'}, // components/ProblemBar.vue: problem bar with list trigger
   'conditional-branch-0126e8531b1efd49':{kind:'partOf',view:'shared/problem-bar'}, // components/ProblemBar.vue: and N more
+  'conditional-branch-f6f54d8cb70a1248':{kind:'partOf',view:'shared/problem-bar'}, // components/ProblemBar.vue: project problems dialog
+  'native-ui-2dc3f06895fa42c7':{kind:'partOf',view:'shared/problem-bar'}, // components/ProblemBar.vue: project problems close button
   'conditional-branch-1ec56384d3632818':{kind:'notAView',reason:'style rules that outline the problem boxes'}, // components/ProblemBar.vue
   'conditional-branch-fb6fbb9986e7e0da':{kind:'partOf',view:'field-dq'}, // components/UIFieldBody.vue: the mark
   'conditional-branch-513d170178caedb5':{kind:'partOf',view:'field-dq'}, // components/UIFieldBody.vue: the note popup

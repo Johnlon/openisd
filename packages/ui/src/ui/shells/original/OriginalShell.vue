@@ -722,8 +722,8 @@ const radiatorChartInputs = ChartInputs.RADIATOR;
       <DesktopHelpPanel v-if="helpPanel !== null" :title="helpPanel.title" :sections="helpPanel.sections" @close="closeHelp" />
     </div>
 
-    <!-- The bottom bar: red, and wholly the first error's sentence, while the project has an error; otherwise the quiet key. -->
-    <ProblemBar v-if="projectOpen && problemBar.shown.value" :bar="problemBar">
+    <!-- Project errors use the red bottom bar. The quiet key carries other notes. -->
+    <ProblemBar v-if="projectOpen && problemBar.shown.value" :bar="problemBar" list-problems>
       <span v-if="isModified" class="unsaved-label" title="This project has unsaved changes."><span class="unsaved-dot"></span>Unsaved changes</span>
     </ProblemBar>
     <ProvenanceLegend v-else>

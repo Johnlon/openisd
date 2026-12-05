@@ -114,11 +114,11 @@ const diagnostics = injectDiagnosticsModal();
       </main>
       <MobilePaneDialog v-if="pane === 'project'" title="Project" @close="closePane">
         <MobileProjectTab />
-        <template #above-footer><ProblemBar :bar="problemBar" /></template>
+        <template #above-footer><ProblemBar :bar="problemBar" list-problems phone /></template>
       </MobilePaneDialog>
       <MobilePaneDialog v-else-if="pane === 'advanced'" title="Advanced" @close="closePane">
         <MobileAdvancedTab />
-        <template #above-footer><ProblemBar :bar="problemBar" /></template>
+        <template #above-footer><ProblemBar :bar="problemBar" list-problems phone /></template>
       </MobilePaneDialog>
       <!-- A Graph sheet is open: the banners wait until it closes (QO427). -->
       <template v-if="!bannersHeld">
@@ -147,7 +147,7 @@ const diagnostics = injectDiagnosticsModal();
       </div>
       </template>
       <!-- The first error's sentence, red, directly above the tab bar on every tab; a pane carries its own. -->
-      <ProblemBar v-if="pane === null && problemBar.shown.value" :bar="problemBar" />
+      <ProblemBar v-if="pane === null && problemBar.shown.value" :bar="problemBar" list-problems phone />
       <component :is="problemBar.note.value.go ? 'button' : 'div'" v-else-if="pane === null && problemBar.note.value && !sheetTyping" class="mob-bar-note"
                  :type="problemBar.note.value.go ? 'button' : undefined" @click="problemBar.note.value.go?.()">{{ problemBar.note.value.text }}</component>
       <MobileTabBar v-show="!sheetTyping" v-model="destination" :shadow-above="canScrollDown" :noted="noteDestinations" />
@@ -288,6 +288,7 @@ const diagnostics = injectDiagnosticsModal();
 }
 button.mob-bar-note { min-height: 44px; text-decoration: underline; cursor: pointer; }
 .mobile-root :deep(.problem-bar) { min-height: 56px; padding: 8px 16px; font-size: 16px; }
+.mobile-root :deep(button.problem-bar-more) { min-height: 44px; }
 /* Re-declares the shared tokens, exactly as `.original-root` does in style.css, so the two
    skins can diverge later without one silently inheriting the other's values. The provenance
    colours (--good/--acc/--bad/--acc2) stay byte-identical to :root — that's what keeps the
