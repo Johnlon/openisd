@@ -84,11 +84,9 @@ export function useNumInput(props: Readonly<NumInputProps>, emit: NumInputEmit, 
     if (v == null || !isFinite(v)) return '';
     if (props.field) {
       if (props.field === NumberField.SIGNAL_DRIVEV_V && v < 0) return String(v);
-      const displayed = props.field.format(v, halfWidth, activeToken.value, presentationState.shownSkin() === 'mobile' ? PHONE_MAX_SIGNIFICANT : undefined);
-      const asShown = props.field.toDisplay(v, activeToken.value);
-      if (props.validateStored !== false && rangeProblem(v) !== ''
-        && Math.abs(Number(displayed) - asShown) > Math.abs(asShown) * Number.EPSILON) return String(asShown);
-      return displayed;
+      return props.field.formatStored(v, halfWidth, activeToken.value,
+        presentationState.shownSkin() === 'mobile' ? PHONE_MAX_SIGNIFICANT : undefined,
+        props.validateStored !== false && rangeProblem(v) !== '');
     }
     const minDp = props.precision ?? 2;
     return formatFixed(v, minDp);

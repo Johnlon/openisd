@@ -65,11 +65,11 @@ test.describe('What-if panel', () => {
     await expect(length).toHaveValue(/^-1(?:\.0+)?$/);
     await expect(length).toHaveClass(/dq-root/);
     await expect(problemBar(page)).toBeVisible();
-    await expect(problemBarText(page)).toContainText(/negative port length/i);
+    await expect(problemBarText(page)).toContainText(/Vent length -1\.00 cm is below zero\. Enter a vent length greater than zero\./);
     const screenshot = testInfo.outputPath('negtyped.png');
     await page.screenshot({path: screenshot, fullPage: true});
     await testInfo.attach('negtyped.png', {path: screenshot, contentType: 'image/png'});
-    await goToBarProblem(page, /negative port length/i);
+    await goToBarProblem(page, /Vent length -1\.00 cm is below zero\. Enter a vent length greater than zero\./);
     await expect(page.locator('#og-vent-length')).toBeFocused();
     await expect(page.locator('#og-vent-length')).toHaveValue(/^-1(?:\.0+)?$/);
     await expectProblemBox(page.locator('#og-vent-length'));

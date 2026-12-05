@@ -257,6 +257,14 @@ export class NumberField extends Field {
     return fixed;
   }
 
+  /** Write a stored entry as the number box shows it, preserving an invalid value that formatting would round. */
+  formatStored(valueSI: number, halfWidthSI: number | null | undefined, token: string | undefined,
+    maxSignificant: number | undefined, invalid: boolean): string {
+    const displayed = this.format(valueSI, halfWidthSI, token, maxSignificant);
+    const exact = this.toDisplay(valueSI, token);
+    return invalid && Math.abs(Number(displayed) - exact) > Math.abs(exact) * Number.EPSILON ? String(exact) : displayed;
+  }
+
   /** Parse raw typed string input into a Quantity or Text discriminant for this field. */
   parseEntry(typed: string, token?: string): TypedEntry {
     return parseEntryDim(this.unitFor(token), typed);

@@ -215,10 +215,7 @@ export function useMobileShell(): MobileShellApi {
   const projectProblems = computed<readonly ProjectProblemAction[]>(() => {
     void projectChanged.value;
     const projectEntries = (focusedProject()?.problems() ?? []).map(problem => ({
-      kind: problem.kind,
-      severity: problem.severity,
-      text: problem.text,
-      title: problem.title,
+      ...problem,
       area: problem.destinations[0]?.area,
       boxId: problemBoxId(problem),
       go: () => goToProjectProblem(problem),
@@ -315,6 +312,7 @@ export function useMobileShell(): MobileShellApi {
     problems: projectProblems, openCharts: chartSelection.openCharts, issues: allIssues,
     hasCurves: computed(() => curvesData.value !== null), hasMaxCurves: computed(() => maxData.value != null),
     onPhone: true, goToPlace: goToRefusalPlace, refusalTarget,
+    unitTokens: computed(() => presentationState.ui.unitTokens ?? {}),
   });
   const noteDestinations = computed(() => {
     const found = new Set<MobileDestination>();

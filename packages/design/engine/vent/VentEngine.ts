@@ -7,6 +7,7 @@
 import type {Air, AirWorkingName} from '../air.js';
 import {END_CORRECTION, airCompliance} from '../air.js';
 import type {VentSolverParams} from '../solverTypes.js';
+import {negativeVentLengthText} from '../../fields/entryRefusal.js';
 import type {NumberField} from '../../fields/field.js';
 import {isPositiveGeometry, missingInputs, resultRefused, targetUnreachable, tuningGoalIssue} from '../consistency.js';
 import type {CalculationIssue, TargetUnreachableIssue} from '../consistency.js';
@@ -141,7 +142,7 @@ export class VentEngineImpl implements VentEngine {
         }
         issues.push({kind: 'result-refused', target: 'length_m',
           fields: tuningEntered ? ['length_m'] : ['length_m', 'tuning_goal_hz'],
-          text: `Negative port length: ${length} m. Enter a port length greater than zero.`});
+          text: negativeVentLengthText(length)});
         return issues;
       }
       const tuningFromLength = geometryComplete ? this.tuningFromLength(Vb, length, area, count, air, endCorrection) : null;

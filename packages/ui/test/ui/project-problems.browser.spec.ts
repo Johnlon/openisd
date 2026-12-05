@@ -4,7 +4,7 @@ import {writeFileSync} from 'node:fs';
 import {readSampleProject} from '../fixtures/sampleProject.js';
 import {openISDProjectSessionJsonSchema} from '../../../design/domain/openisdSchema.js';
 import {expect, openAMobileProject, openAProject, SAMPLE_PROJECT_OWPR, test} from '../fixtures.js';
-import {OLD_BASKET_PROJECT_OWPR} from '../fixtures/sampleProject.js';
+import {OLD_BASKET_PROJECT_OWPR, readCompleteDriverProject} from '../fixtures/sampleProject.js';
 import {forceMobileSkin} from '../fixtures/mobileSkin.js';
 import {expectNoProblemBar, expectProblemBox, goToBarProblem, noteDot, problemBar, problemBarText, PROBLEM_RED} from '../fixtures/problemBar.js';
 
@@ -29,6 +29,46 @@ const skins = [
   }},
 ] as const;
 
+const negativeVentLengthText = 'Vent length -1.00 cm is below zero. Enter a vent length greater than zero.';
+const ventLengthFix = (skin: 'desktop' | 'phone'): string => skin === 'phone' ? 'Fix: Vent length (Box tab).' : 'Fix: Vent length.';
+
+for (const skin of skins) {
+  test.describe(`${skin.name}: imported negative vent length`, () => {
+    test.beforeEach(async ({page}, testInfo) => {
+      const path = testInfo.outputPath('negative-port-length.owpr');
+      const session = openISDProjectSessionJsonSchema.parse(JSON.parse(readCompleteDriverProject().toString('utf8')));
+      session.saved.box.vented.vent.length_m = {state: 'E', value: -0.01};
+      delete session.saved.box.vented.chamber.tuning_goal_hz;
+      writeFileSync(path, JSON.stringify(session));
+      await skin.open(page, process.env.OPENISD_NEGATIVE_VENT_PROJECT ?? path);
+      await expect(page.locator('.flash, .mob-flash-banner')).toBeHidden();
+    });
+
+    test('the problem bar and chart use the field label, value and unit', async ({page}, testInfo) => {
+      await skin.showChart?.(page);
+      const fix = ventLengthFix(skin.name);
+      const chartProblem = page.locator('.gblocked').first().getByRole('button');
+      await expect(problemBarText(page)).toHaveText(`Can’t draw: ${negativeVentLengthText} ${fix}`);
+      await expect(chartProblem).toHaveText(`${negativeVentLengthText} ${fix}`);
+      await page.screenshot({path: testInfo.outputPath('chart.png'), animations: 'disabled'});
+
+      await skin.tab(page, skin.name === 'desktop' ? 'Vented' : 'Box').click();
+      const field = page.locator(skin.ventField);
+      const row = page.locator('.ui-field').filter({has: field});
+      const unit = row.getByText('cm', {exact: true});
+      await expect(field).toHaveValue('-1.00');
+      await row.scrollIntoViewIfNeeded();
+      await page.screenshot({path: testInfo.outputPath('field.png'), animations: 'disabled'});
+      await unit.click();
+      await expect(field).toHaveValue('-10.0');
+      await skin.showChart?.(page);
+      const inMillimetres = 'Vent length -10.0 mm is below zero. Enter a vent length greater than zero.';
+      await expect(problemBarText(page)).toHaveText(`Can’t draw: ${inMillimetres} ${fix}`);
+      await expect(chartProblem).toHaveText(`${inMillimetres} ${fix}`);
+    });
+  });
+}
+
 for (const skin of skins) {
   test(`${skin.name}: one error is one red sentence in the bar; cautions and notes are dots on their tabs`, async ({page}, testInfo) => {
     const session = openISDProjectSessionJsonSchema.parse(JSON.parse(readSampleProject().toString('utf8')));
@@ -44,8 +84,8 @@ for (const skin of skins) {
     const bar = problemBar(page);
     await expect(bar).toHaveCount(1);
     await expect(bar).toBeInViewport({ratio: 1});
-    await expect(problemBarText(page)).toContainText('Negative port length: -0.01 m');
-    await expect(problemBarText(page)).toContainText('Enter a port length greater than zero.');
+    await expect(problemBarText(page)).toContainText('Vent length -1.00 cm is below zero.');
+    await expect(problemBarText(page)).toContainText('Enter a vent length greater than zero.');
     await expect(bar).toHaveCSS('background-color', PROBLEM_RED);
     await expect(bar).toHaveCSS('color', 'rgb(255, 255, 255)');
     await expect(bar.locator('.problem-bar-more')).toHaveCount(0);
@@ -87,16 +127,17 @@ for (const skin of skins) {
     await expect(field).toHaveValue(/^-1(?:\.0+)?$/);
     await expect(field).toHaveClass(/dq-root/);
     await expect(problemBar(page)).toHaveAttribute('data-count', '1');
-    await expect(problemBarText(page)).toHaveText(/^Can’t draw: Negative port length/);
+    const refusal = `${negativeVentLengthText} ${ventLengthFix(skin.name)}`;
+    await expect(problemBarText(page)).toHaveText(`Can’t draw: ${refusal}`);
     await skin.showChart?.(page);
     // The chart that cannot be drawn lists the reason in its own area as well as in the bar.
     await expect(page.locator('.gblocked').first()).toBeVisible();
-    await expect(page.locator('.gblocked').first().getByRole('button', {name: /^Negative port length/})).toBeVisible();
-    await expect(problemBarText(page)).toContainText(/negative port length/i);
+    await expect(page.locator('.gblocked').first().getByRole('button', {name: refusal, exact: true})).toBeVisible();
+    await expect(problemBarText(page)).toContainText(/Vent length -1\.00 cm is below zero\. Enter a vent length greater than zero\./);
     const screenshot = testInfo.outputPath('negtyped.png');
     await page.screenshot({path: screenshot, fullPage: true});
     await testInfo.attach('negtyped.png', {path: screenshot, contentType: 'image/png'});
-    await goToBarProblem(page, /negative port length/i);
+    await goToBarProblem(page, /Vent length -1\.00 cm is below zero\. Enter a vent length greater than zero\./);
     await expect(field).toBeFocused();
     await expect(field).toHaveClass(/dq-root/);
     await expect(field).toHaveValue(/^-1(?:\.0+)?$/);
@@ -111,14 +152,14 @@ for (const skin of skins) {
     writeFileSync(path, JSON.stringify(session));
     await skin.open(page, path);
     await skin.showChart?.(page);
-    await expect(problemBarText(page)).toContainText(/negative port length/i);
+    await expect(problemBarText(page)).toContainText(/Vent length -1\.00 cm is below zero\. Enter a vent length greater than zero\./);
     await expect(page.locator('.gwarn')).toHaveCount(0);
     const chartScreenshot = testInfo.outputPath('negative-port-length-chart.png');
     await page.screenshot({path: chartScreenshot, fullPage: true});
     await testInfo.attach('negative-port-length-chart', {path: chartScreenshot, contentType: 'image/png'});
     await expect(problemBar(page)).toBeVisible();
     await expect(problemBar(page)).toHaveAttribute('data-count', /^[1-9]\d*$/);
-    await goToBarProblem(page, /negative port length/i);
+    await goToBarProblem(page, /Vent length -1\.00 cm is below zero\. Enter a vent length greater than zero\./);
     const field = page.locator(skin.ventField);
     await expect(field).toBeFocused();
     await expect(field).toHaveClass(/error|invalid|dq/i);
@@ -239,7 +280,7 @@ test('phone: the bar remains available in Advanced and leaves it for the problem
   const bar = problemBar(page);
   await expect(bar).toHaveCount(1);
   await expect(bar).toBeInViewport({ratio: 1});
-  await expect(problemBarText(page)).toContainText(/negative port length/i);
+  await expect(problemBarText(page)).toContainText(/Vent length -1\.00 cm is below zero\. Enter a vent length greater than zero\./);
   await bar.click();
   await expect(page.getByRole('dialog', {name: 'Advanced'})).toHaveCount(0);
   await expect(page.locator('#mob-vent-vent-length_m')).toBeFocused();

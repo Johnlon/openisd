@@ -1,5 +1,11 @@
-/** The rule for typed numeric entries and its refusal message in the box's current unit. */
-import type {ValueFloor} from './field.js';
+/** Numeric entry rules and refusal messages in the field's current unit. */
+import {NumberField, type ValueFloor} from './field.js';
+
+export function negativeVentLengthText(length_m: number, unitToken?: string): string {
+  const field = NumberField.VENT_L_CM;
+  const shown = field.formatStored(length_m, null, unitToken, undefined, true);
+  return `${field.label} ${shown} ${field.unitLabel(unitToken)} is below zero. Enter a ${field.label.toLowerCase()} greater than zero.`;
+}
 
 /** What a box knows about the values it accepts. `min`/`max` are SI; `show` renders an SI value
  *  in the box's current unit, unit symbol excluded. */

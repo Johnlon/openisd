@@ -3,7 +3,7 @@ import type {OpenISDProject} from './openISDProject.js';
 import type {TuningField, VentPort} from '../box/box.js';
 import type {OpenISDDriver} from '../driver/openISDDriver.js';
 import {NumberEditor, NumberField} from '../../fields/field.js';
-import {entryRefusal} from '../../fields/entryRefusal.js';
+import {entryRefusal, negativeVentLengthText} from '../../fields/entryRefusal.js';
 import {relativeGap} from '../../fields/disagreementText.js';
 
 export type ProjectProblemArea = 'driver' | 'box' | 'enclosure' | 'signal' | 'advanced' | 'filters';
@@ -17,6 +17,7 @@ export interface ProjectProblem {
   readonly severity: ProblemSeverity;
   readonly text: string;
   readonly title?: string;
+  readonly negativeVentLength_m?: number;
   readonly destinations: ProjectProblemDestination[];
 }
 
@@ -281,9 +282,10 @@ export function projectProblemsOf(project: OpenISDProject, issues: IssueEngine, 
     if (length !== null && Number.isFinite(length) && length < 0) {
       const field = `${port.name}.length_m`;
       const existingIndex = problems.findIndex(problem => problem.destinations.some(d => d.area === 'enclosure' && d.field === field));
-      const text = `Negative port length: ${length} m. Enter a port length greater than zero.`;
-      if (existingIndex >= 0) problems[existingIndex] = {...problems[existingIndex]!, kind: 'negative-port-length', severity: 'error', text, title: undefined};
-      else problems.push({kind: 'negative-port-length', severity: 'error', text, destinations: [{area: 'enclosure', field}]});
+      const problem = {kind: 'negative-port-length', severity: 'error', text: negativeVentLengthText(length),
+        negativeVentLength_m: length} as const;
+      if (existingIndex >= 0) problems[existingIndex] = {...problems[existingIndex]!, ...problem, title: undefined};
+      else problems.push({...problem, destinations: [{area: 'enclosure', field}]});
     }
   }
   let interchamberAdded = false;

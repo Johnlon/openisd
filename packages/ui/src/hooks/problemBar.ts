@@ -10,6 +10,7 @@ import {
 } from '../logic/problemBar.js';
 import type {ProjectProblemAction} from '../logic/projectProblemSummary.js';
 import type {ProjectProblemArea} from '@openisd/design';
+import {NumberField} from '@openisd/design/fields';
 
 /** How long the box a click went to stays lit. */
 const BOX_LIT_MS = 1600;
@@ -46,6 +47,7 @@ export interface ProblemBarSources {
   readonly hasCurves: Readonly<Ref<boolean>>;
   readonly hasMaxCurves: Readonly<Ref<boolean>>;
   readonly onPhone: boolean;
+  readonly unitTokens?: Readonly<Ref<Readonly<Record<string, string>>>>;
   goToPlace(place: RefusalPlace | null): void;
   /** Where a refusal that no project problem states goes, when it names a field of its own. */
   refusalTarget?(refusal: ChartRefusal): RefusalTarget | null;
@@ -76,7 +78,7 @@ const cssId = (id: string): string => `#${id.replace(/[^\w-]/g, char => `\\${cha
 export function useProblemBar(sources: ProblemBarSources): ProblemBarApi {
   const entries = computed(() => problemBarEntries(sources.problems.value,
     chartRefusals(sources.openCharts.value, sources.issues.value, sources.hasCurves.value, sources.hasMaxCurves.value, sources.onPhone),
-    sources.goToPlace, sources.refusalTarget));
+    sources.goToPlace, sources.refusalTarget, NumberField.VENT_L_CM.unitTokenFor(sources.unitTokens?.value ?? {})));
   const index = ref(0);
   /** The sentence the last click went to: a click while it still shows steps on. */
   const visited = ref<string | null>(null);

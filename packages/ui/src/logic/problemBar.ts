@@ -8,7 +8,7 @@
  */
 import {errorsForChart, TAB_META} from '@openisd/design/chart';
 import type {ChartId, DriverError} from '@openisd/design/engine';
-import {blockedChartFixLine, chartFieldPlace, type FieldPlace} from '@openisd/design/fields';
+import {blockedChartFixLine, chartFieldPlace, negativeVentLengthText, type FieldPlace} from '@openisd/design/fields';
 import type {ProjectProblemArea} from '@openisd/design';
 import type {ProjectProblemAction} from './projectProblemSummary.js';
 
@@ -97,12 +97,12 @@ export function chartRefusals(openCharts: readonly ChartId[], issues: readonly D
 }
 
 /** `reason` as the bar says it; a refusal that already opens with the words is not given them twice. */
-function cantDraw(charts: readonly ChartId[], stated: string, fix: string): string {
+function cantDraw(charts: readonly ChartId[], stated: string, fix: string, keepFix = false): string {
   const reason = stated.replace(/^Can[’']t draw:\s*/, '');
   const names = charts.map(id => TAB_META[id].name).join(', ');
-  // The field is named after the reason unless the reason already names it.
+  // Avoid repeating the field name unless this refusal keeps its explicit repair hint.
   const field = fix.replace(/^Fix: /, '').replace(/ \(.*\)$/, '');
-  const named = fix === '' || reason.toLowerCase().includes(field.toLowerCase()) ? '' : ` ${fix}.`;
+  const named = fix !== '' && (keepFix || !reason.toLowerCase().includes(field.toLowerCase())) ? ` ${fix}.` : '';
   return `Can’t draw${names === '' ? '' : ` ${names}`}: ${reason}${named}`;
 }
 
@@ -117,7 +117,8 @@ function fixFor(key: string, onPhone: boolean): string {
  * error already states is that error's sentence, said once.
  */
 export function problemBarEntries(problems: readonly ProjectProblemAction[], refusals: readonly ChartRefusal[],
-  goToPlace: (place: RefusalPlace | null) => void, targetOf?: (refusal: ChartRefusal) => RefusalTarget | null): BarEntry[] {
+  goToPlace: (place: RefusalPlace | null) => void, targetOf?: (refusal: ChartRefusal) => RefusalTarget | null,
+  ventLengthToken?: string): BarEntry[] {
   const errors = problems.filter(problem => problem.severity === 'error');
   const refused: BarEntry[] = [];
   const stated = new Set<ProjectProblemAction>();
@@ -131,12 +132,19 @@ export function problemBarEntries(problems: readonly ProjectProblemAction[], ref
         go: target === null ? () => goToPlace(refusal.place) : target.go, boxId: target?.boxId ?? null});
     } else if (!stated.has(same)) {
       stated.add(same);
-      refused.push({text: cantDraw(refusal.charts, sentence(same.text), refusal.fix), go: same.go, boxId: same.boxId ?? null});
+      const entry = projectEntry(same, ventLengthToken);
+      refused.push({...entry, text: cantDraw(refusal.charts, sentence(entry.text), refusal.fix, same.negativeVentLength_m !== undefined)});
     }
   }
   const others = errors.filter(problem => !stated.has(problem))
-    .map(problem => ({text: problem.text, go: problem.go, boxId: problem.boxId ?? null}));
+    .map(problem => projectEntry(problem, ventLengthToken));
   return [...refused, ...others];
+}
+
+function projectEntry(problem: ProjectProblemAction, ventLengthToken: string | undefined): BarEntry {
+  const entry = {text: problem.text, go: problem.go, boxId: problem.boxId ?? null};
+  if (problem.negativeVentLength_m === undefined) return entry;
+  return {...entry, text: negativeVentLengthText(problem.negativeVentLength_m, ventLengthToken)};
 }
 
 /** One row of a refused chart's list: a bar sentence without its "Can't draw" lead-in, and the entry a click on it goes to. */

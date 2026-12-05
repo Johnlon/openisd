@@ -50,7 +50,7 @@ for (const layout of ['desktop', 'phone', 'phone-desktop'] as const) {
       const bar = problemBar(page);
       await expect(bar).toHaveCount(1);
       await expect(bar).toHaveAttribute('data-count', '1');
-      await expect(problemBarText(page)).toHaveText(/^Can’t draw: Negative port length: -0\.01 m\. Enter a port length greater than zero\./);
+      await expect(problemBarText(page)).toHaveText(/^Can’t draw: Vent length -1\.00 cm is below zero\. Enter a vent length greater than zero\./);
       await expect(bar).toBeInViewport({ratio: 1});
       await expect(problemBarText(page)).toHaveCSS('font-weight', '700');
       await expect(bar).toHaveCSS('color', 'rgb(255, 255, 255)');
@@ -65,10 +65,10 @@ for (const layout of ['desktop', 'phone', 'phone-desktop'] as const) {
       const refused = page.locator('.gblocked').first();
       await expect(refused).toBeVisible();
       await expect(refused.getByRole('button')).toHaveCount(1);
-      await expect(refused.getByRole('button')).toHaveText(/^Negative port length: -0\.01 m\. Enter a port length greater than zero\./);
+      await expect(refused.getByRole('button')).toHaveText(/^Vent length -1\.00 cm is below zero\. Enter a vent length greater than zero\./);
       await expect(page.locator('.gwarn, .gmsg')).toHaveCount(0);
       await expect(bar).toBeInViewport({ratio: 1});
-      await expect(problemBarText(page)).toContainText(/negative port length/i);
+      await expect(problemBarText(page)).toContainText(/Vent length -1\.00 cm is below zero\. Enter a vent length greater than zero\./);
       await screenshot(page, testInfo, `${layout}-single`);
       await bar.click();
       await expect(field).toBeFocused();
@@ -87,7 +87,7 @@ for (const layout of ['desktop', 'phone', 'phone-desktop'] as const) {
 
       const bar = problemBar(page);
       await expect(bar).toBeInViewport({ratio: 1});
-      await expect(problemBarText(page)).toContainText(/negative port length/i);
+      await expect(problemBarText(page)).toContainText(/Vent length -1\.00 cm is below zero\. Enter a vent length greater than zero\./);
       // Five notes ride with the error: none is counted, in the bar or anywhere else.
       await expect(bar).toHaveAttribute('data-count', '1');
       await expect(bar.locator('.problem-bar-more')).toHaveCount(0);

@@ -1,6 +1,6 @@
 import type {ProblemSeverity, ProjectProblem, ProjectProblemArea} from '@openisd/design';
 
-export interface ProjectProblemAction {
+export interface ProjectProblemAction extends Pick<ProjectProblem, 'negativeVentLength_m'> {
   readonly severity: ProblemSeverity;
   readonly text: string;
   readonly title?: string;

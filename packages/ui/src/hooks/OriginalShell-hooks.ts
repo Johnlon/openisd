@@ -815,10 +815,7 @@ export function useOriginalShell(options?: { sealedReadouts?: typeof createSeale
   const projectProblems = computed<readonly ProjectProblemAction[]>(() => {
     void projectChanged.value;
     const projectEntries = (projectOpen.value ? project.value.problems() : []).map(problem => ({
-      kind: problem.kind,
-      severity: problem.severity,
-      text: problem.text,
-      title: problem.title,
+      ...problem,
       area: problemDestination(problem)?.area,
       boxId: problemBoxId(problem),
       go: () => goToProjectProblem(problem),
@@ -905,7 +902,7 @@ export function useOriginalShell(options?: { sealedReadouts?: typeof createSeale
   const problemBar = useProblemBar({
     problems: projectProblems, openCharts, issues: allIssues,
     hasCurves: computed(() => curvesData.value !== null), hasMaxCurves: computed(() => maxData.value != null),
-    onPhone: false, goToPlace: goToRefusalPlace, refusalTarget,
+    onPhone: false, goToPlace: goToRefusalPlace, refusalTarget, unitTokens,
   });
 
 

@@ -90,7 +90,7 @@ describe('GraphPanel-hooks', () => {
       expect(tuning.entered).toBe(true);
       expect(tuning.value).toBe(savedTuning.value);
       const problem = project.problems().find(item => item.kind === 'negative-port-length');
-      expect(problem?.text).toMatch(/negative port length/i);
+      expect(problem?.text).toMatch(/Vent length -1\.00 cm is below zero\. Enter a vent length greater than zero\./);
       expect(problem?.destinations).toContainEqual({area: 'enclosure', field: 'Vent.length_m'});
       expect(api.warnings.value[0]?.message).toMatch(/^Vent length is -\d+(\.\d+)? cm\. The dashed curve is for the port length that gives [\d.]+ Hz\. Change it to 0 or more\.$/);
       expect(api.blocked.value).toBe(false);
