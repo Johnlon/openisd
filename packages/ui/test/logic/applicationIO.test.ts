@@ -371,6 +371,7 @@ describe('openFromDisk — one named filter, fallback to the file input', () => 
 describe('every import and export says what it did', () => {
   const here = dirname(fileURLToPath(import.meta.url));
   const GOLDEN_SEALED = join(here, '..', '..', '..', 'design', 'test', 'winisd', 'fixtures', 'winisd-parity', 'goldens', 'sealed-small.wpr');
+  const SEALED_SAMPLE = join(here, '..', '..', '..', '..', 'docs', 'samples', 'sample_project_sealed.wpr');
 
   function stubDom(downloads: { name: string; body: string | Uint8Array }[]): void {
     let pending: string | Uint8Array = '';
@@ -436,6 +437,38 @@ describe('every import and export says what it did', () => {
     expect(sweep.values?.tfMag.length).toBeGreaterThan(0);
     expect(sweep.values?.tfMag.every(Number.isFinite)).toBe(true);
   }
+
+  it('opens the sealed WinISD sample with Mcost unentered and without a Mcost problem', async () => {
+    stubDom([]);
+    try {
+      const {io} = ioWith(createFileStorage());
+      await io.importFile(new File([readFileSync(SEALED_SAMPLE)], 'sample_project_sealed.wpr'));
+
+      const project = appState.requireFocusedProject();
+      const mcost = project.driver.specs.Mcost_kg_per_s;
+      const problems = project.problems().filter(problem =>
+        problem.destinations.some(destination => destination.area === 'driver' && destination.field === 'Mcost_kg_per_s'));
+      expect({entered: mcost.entered, problems: problems.map(problem => problem.text)})
+        .toEqual({entered: false, problems: []});
+    } finally { restoreGlobals(); }
+  });
+
+  it('opens the sealed WinISD sample without writing or changing its bytes', async () => {
+    const before = readFileSync(SEALED_SAMPLE);
+    stubDom([]);
+    try {
+      const storage = createFileStorage();
+      const save = vi.spyOn(storage, 'save');
+      const saveAs = vi.spyOn(storage, 'saveAs');
+      const {io} = ioWith(storage);
+      await io.importFile(new File([before], 'sample_project_sealed.wpr'));
+
+      expect(appState.requireFocusedProject().name.value).toBe('sample_project_sealed.wpr');
+      expect(save).not.toHaveBeenCalled();
+      expect(saveAs).not.toHaveBeenCalled();
+      assert.deepEqual(readFileSync(SEALED_SAMPLE), before);
+    } finally { restoreGlobals(); }
+  });
 
   it('an imported passive radiator with an infinite resonance shows an unavailable readout with its reason', async () => {
     const bytes = readFileSync(new URL('../fixtures/pr-resonance-underflow.owpr', import.meta.url));

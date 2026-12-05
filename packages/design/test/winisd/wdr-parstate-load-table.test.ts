@@ -3,7 +3,7 @@
  * `OpenISDDeviceJson` record. `docs/design/WDR_LOGIC.md` "Loading `.wdr` INI text into OpenISD".
  *
  * Loading decision table (ParState mark × value):
- *   E + 0        → entered, value 0
+ *   E + 0        → entered, value 0, except Mcost (unset)
  *   E + nonzero  → entered, value
  *   C + any      → nothing (derived, never stored)
  *   N + 0        → nothing
@@ -58,6 +58,24 @@ describe('winISDDriverFromOpenISDDeviceJson', () => {
     const { record } = winISDDriverToOpenISDDeviceJson(wdr);
 
     assert.equal(driverSpecsOf(record)?.woofer.Gloss, undefined);
+  });
+
+  it('an ENTERED Mcost reading of zero produces no spec entry', () => {
+    const wdr = WinISDDriver.fromWdrIni(`[Driver]\r\nMcost=0\r\nParState=${parState(36, 'E')}\r\n`);
+
+    const { record } = winISDDriverToOpenISDDeviceJson(wdr);
+
+    const specs = driverSpecsOf(record);
+    assert.ok(specs);
+    assert.equal(specs.woofer.Mcost_kg_per_s, undefined);
+  });
+
+  it('an ENTERED nonzero Mcost reading keeps its value', () => {
+    const wdr = WinISDDriver.fromWdrIni(`[Driver]\r\nMcost=0.5\r\nParState=${parState(36, 'E')}\r\n`);
+
+    const { record } = winISDDriverToOpenISDDeviceJson(wdr);
+
+    assert.deepEqual(driverSpecsOf(record)?.woofer.Mcost_kg_per_s, {state: 'E', value: 0.5});
   });
 
   it('a NOT-AVAILABLE cell with a NONZERO value becomes an entered spec entry', () => {

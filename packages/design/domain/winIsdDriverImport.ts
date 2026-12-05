@@ -32,7 +32,7 @@ function wiringOfWdrVCConCode(code: number): VoiceCoilWiring | null {
  * `.wdr` (read by `WinISDDriver.fromWdrIni`) -> an `OpenISDDeviceJson` record.
  * Decision table (ParState mark × value in file):
  *
- *   E + 0        → entered, value 0  (warn on export — may be a failed scrape)
+ *   E + 0        → entered, value 0, except Mcost (unset)
  *   E + nonzero  → entered, value
  *   C + any      → nothing  (derived, never stored; re-derived from entered fields)
  *   N + 0        → nothing
@@ -126,6 +126,8 @@ function readSpecEntryInto(
         || (cell.state === 'not-available' && numValue !== 0)
         || wdrKey === 'VCCon';
     if (!shouldImport) return;
+    // WinISD writes zero for an unset Mcost, even with an entered mark.
+    if (wdrKey === 'Mcost' && numValue === 0) return;
     if (wdrKey === 'VCCon') {
         const entry = wdrVCConEntry(cell, warnings);
         if (entry) entries[schemaKey] = entry;
