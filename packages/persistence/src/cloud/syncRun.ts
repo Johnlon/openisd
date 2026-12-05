@@ -1,11 +1,12 @@
 import type { IndexedVersion } from './syncLedger.js';
 import type {RoomShortfall} from '../repos/storageBackup.js';
+import { newUuid } from '@openisd/design';
 import { VersionId, type CloudError, type CloudFault, type ConflictCopy, type DocId, type FileId,
   type SyncActivity, type VersionDocId } from '@openisd/design/cloud';
 
 /** Allocate once when capturing a user action. Keep this ID on retry. */
-export function newVersionActionId(): VersionId {
-  const id = VersionId.of(globalThis.crypto.randomUUID());
+export function createVersionActionId(): VersionId {
+  const id = VersionId.of(newUuid());
   if (id === null) throw new Error('Invalid generated version ID');
   return id;
 }

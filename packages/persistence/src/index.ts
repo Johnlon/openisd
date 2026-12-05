@@ -188,7 +188,7 @@ export {
 } from './repos/appSettingsRepo.js';
 
 export {
-  newVersionActionId,
+  createVersionActionId,
   type RunOutcome,
   type SyncEngine,
   type VersionAction,

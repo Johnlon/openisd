@@ -6,7 +6,7 @@ import { createDriveStore } from '../../src/cloud/drive/driveStore.js';
 import { createFetchHttp } from '../../src/cloud/http.js';
 import { createSyncEngine } from '../../src/cloud/syncEngine.js';
 import { createSyncLedger, LEDGER_KEY } from '../../src/cloud/syncLedger.js';
-import { newVersionActionId, type VersionAction, type VersionActionOutcome } from '../../src/cloud/syncRun.js';
+import { createVersionActionId, type VersionAction, type VersionActionOutcome } from '../../src/cloud/syncRun.js';
 import { createStorageBackup } from '../../src/repos/storageBackup.js';
 import { createMemoryStorage } from '../../src/storage/keyValueStorage.js';
 import { FakeLocalDocs } from './fakeLocalDocs.js';
@@ -79,7 +79,7 @@ function setup() {
 
     function captureSave(payload: string, displayedBase: VersionId | null, newDocument = false): SaveAction {
       const localWrite = projects.put({ id: doc, body: payload, layout: 2 });
-      return { actionId: newVersionActionId(), doc, action: 'save', payload, displayedBase, newDocument, localWrite };
+      return { actionId: createVersionActionId(), doc, action: 'save', payload, displayedBase, newDocument, localWrite };
     }
 
     async function save(payload: string, base: VersionId | null, newDocument = false) {
@@ -89,7 +89,7 @@ function setup() {
     async function moveToBin(displayedBase: VersionId, body: string) {
       const localWrite = marks.put({ id: bin, body: JSON.stringify({ hash: bodyHashOf(body)?.value }), layout: 2 });
       return saved(await engine.submitVersionAction({
-        actionId: newVersionActionId(), doc, action: 'delete', payload: null, displayedBase, localWrite,
+        actionId: createVersionActionId(), doc, action: 'delete', payload: null, displayedBase, localWrite,
       }));
     }
 
@@ -143,7 +143,7 @@ it('appends the exact displayed-base edit when another device has already saved,
 
   const localWrite = a.projects.put({ id: doc, body: otherEdit, layout: 2 });
   const choice = saved(await a.engine.submitVersionAction({
-    actionId: newVersionActionId(), doc, action: 'choose', displayedBase: left.version, payload: otherEdit,
+    actionId: createVersionActionId(), doc, action: 'choose', displayedBase: left.version, payload: otherEdit,
     presentedTips: [left.version, right.version], source: right.version, localWrite,
   }));
   const chosen = ok(await observer.cloud.versions.read(choice.fileId)).record;
@@ -169,7 +169,7 @@ it('preserves a concurrent edit alongside deletion and restores from the live so
 
   const localWrite = a.marks.remove(bin);
   const restored = saved(await a.engine.submitVersionAction({
-    actionId: newVersionActionId(), doc, action: 'restore', payload: original,
+    actionId: createVersionActionId(), doc, action: 'restore', payload: original,
     displayedBase: deletion.version, source: root.version, localWrite,
   }));
   expect(ok(await observer.cloud.versions.read(restored.fileId)).record).toMatchObject({
@@ -188,7 +188,7 @@ it('joins exactly the presented tips while a new unseen tip survives', async () 
   const unseen = await observer.save('{"name":"Unseen"}', root.version);
   const localWrite = a.projects.put({ id: doc, body: edited, layout: 2 });
   const choice = saved(await a.engine.submitVersionAction({
-    actionId: newVersionActionId(), doc, action: 'choose', displayedBase: left.version,
+    actionId: createVersionActionId(), doc, action: 'choose', displayedBase: left.version,
     payload: edited, presentedTips: [left.version, right.version], source: left.version, localWrite,
   }));
   expect(new Set((await history()).tips.map(tip => tip.value))).toEqual(new Set([choice.version.value, unseen.version.value]));
