@@ -30,7 +30,7 @@ kinds of gap, and all three count against equivalence:
 
 **Driver Mms, Cms and Rms.** Both apps derive Cms from Vas and Sd, Mms from Fs and Cms, and Rms from Fs, Mms and Qms for the charts.
 OpenISD keeps entered values in the editor and marks disagreements. The sealed E150HE-44 capture tests chart parity with the conflicting values in its file.
-[WinISD simulation inputs](http://lap:8000/winisd/winisd_research/archive/GHIDRA_FINDINGS.md?html#L2146).
+Source: WinISD's simulation inputs, read from the WinISD program itself.
 
 Equivalence is multi-dimensional: chart × box × settings × driver. The captures use the Tang Band W5-1138SMF unless a cell names another driver (the Dayton E150HE-44,
 with the ND140-PR or SB15SFCR-00 radiator).

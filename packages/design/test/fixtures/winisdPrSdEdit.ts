@@ -1,5 +1,5 @@
 /**
- * WinISD ignores a passive-radiator Sd typed into its PR pane (winisd_research/archive/findings/FINDING_20261003_pr-sd-edit-ignored.md):
+ * WinISD ignores a passive-radiator Sd typed into its PR pane:
  * the box reads back the typed figure, but the Cone excursion (PR) chart stays that of the Sd the file was loaded with, and the file
  * it saves afterwards still states the loaded Sd. OpenISD uses the typed Sd. So the radiator excursion of an Sd run is not compared
  * point for point with WinISD's; these checks state what each program does instead.
