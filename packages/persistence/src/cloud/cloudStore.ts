@@ -4,6 +4,8 @@ import type {
 } from '@openisd/design/cloud';
 
 export interface CloudStore {
+  /** Captures the credential now, then opens a bound client when the work can run. */
+  captureRun?(): OpenCloudRun;
   listAll(): Promise<CloudResult<CloudFileList>>;
   changesSince(cursor: ChangeCursor): Promise<CloudResult<CloudChanges>>;
   startCursor(): Promise<CloudResult<ChangeCursor>>;
@@ -40,13 +42,26 @@ export interface VersionStore {
   read(fileId: FileId): Promise<CloudResult<VersionReadReceipt>>;
 }
 
+export type OpenCloudRun = () => Promise<CloudResult<CloudRun>>;
+
+export interface CloudRun {
+  readonly cloud: CloudStore;
+  readonly versions: VersionStore;
+  whileCurrent<T>(complete: () => T, interrupted: () => T): T | Promise<T>;
+}
+
+export type AccessToken =
+  | { readonly kind: 'ok'; readonly token: string }
+  | { readonly kind: 'unverified'; readonly token: string; verify(email: string): boolean }
+  | { readonly kind: 'none' | 'reconnect' | 'offline' };
+
 export type { Http, HttpRequest, HttpResponse } from './http.js';
 
 export interface CloudSession {
   grant(): CloudGrant;
   /** Stores the signed-in email as the held token's account name. */
   nameAccount(email: string): void;
-  accessToken(): Promise<{ readonly kind: 'ok'; readonly token: string } | { readonly kind: 'none' } | { readonly kind: 'reconnect' } | { readonly kind: 'offline' }>;
+  accessToken(): AccessToken | Promise<AccessToken>;
   onBoot(location: { readonly search: string; readonly hash: string }): Promise<
     | { readonly kind: 'notACallback' }
     | { readonly kind: 'connected'; readonly account: string; readonly returnTo: string }

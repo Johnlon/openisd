@@ -2,12 +2,12 @@ import {
   bodyHashOf, buildVersionRecord, docFileName, docIdEquals, field, parseVersionRecord, versionTips,
   type DocId, type VersionDocId, type VersionDraft, type VersionId, type VersionRecord,
 } from '@openisd/design/cloud';
-import type { VersionHistory, VersionReadReceipt } from './cloudStore.js';
+import type { CloudRun, OpenCloudRun, VersionHistory, VersionReadReceipt } from './cloudStore.js';
 import type { LocalDoc, LocalDocs } from './localDocs.js';
 import type { RoomShortfall, StorageBackup } from '../repos/storageBackup.js';
 import type { AppliedVersion, IndexedVersion, VersionIndex, VersionOwnership } from './syncLedger.js';
 import type { VersionSyncEngineDeps } from './syncEngine.js';
-import type { VersionAction, VersionActionOutcome } from './syncRun.js';
+import type { RunOutcome, VersionAction, VersionActionOutcome } from './syncRun.js';
 
 export function ownershipId(id: DocId): VersionDocId {
   return id.kind === 'projectBin' ? { kind: 'project', uuid: id.uuid } : id;
@@ -180,11 +180,13 @@ function indexedVersions(versions: readonly VersionReadReceipt[]): IndexedVersio
 }
 
 export function reconcileVersions(deps: ReadPass): {
-  readonly index: VersionIndex;
   readonly excluded: ReadonlySet<string>;
-  readonly held: number;
-  readonly pulled: number;
-  readonly shortfall: RoomShortfall | null;
+  commit(): {
+    readonly index: VersionIndex;
+    readonly held: number;
+    readonly pulled: number;
+    readonly shortfall: RoomShortfall | null;
+  };
 } {
   const documents = new Map(deps.index.documents.map(doc => [ownershipKey(doc.id), doc]));
   const foreign = new Set(deps.otherAccounts.flatMap(index => index.documents
@@ -198,8 +200,7 @@ export function reconcileVersions(deps: ReadPass): {
     held.add(key);
   }
   let maxSeq = deps.index.maxSeq;
-  let pulled = 0;
-  let shortfall: RoomShortfall | null = null;
+  const projections: (() => ReturnType<typeof applyTip>)[] = [];
 
   // Physical IDs and logical IDs are immutable across document groups as well as within a group.
   const known = new Map<string, string>();
@@ -255,19 +256,29 @@ export function reconcileVersions(deps: ReadPass): {
       held.add(key);
       continue;
     }
-    const result = applyTip(deps, doc, tip.record, versions);
-    if (result.kind === 'applied') {
-      documents.set(key, { ...doc, applied: result.applied });
-      pulled++;
-    } else if (result.kind !== 'unchanged') {
-      held.add(key);
-      if (result.kind === 'noRoom') shortfall ??= result.shortfall;
-    }
+    projections.push(() => {
+      const result = applyTip(deps, doc, tip.record, versions);
+      if (result.kind === 'applied') documents.set(key, { ...doc, applied: result.applied });
+      else if (result.kind !== 'unchanged') held.add(key);
+      return result;
+    });
   }
 
   return {
-    index: { ...deps.index, maxSeq, documents: [...documents].sort(([a], [b]) => a.localeCompare(b)).map(([, doc]) => doc) },
-    excluded, held: held.size, pulled, shortfall,
+    excluded,
+    commit() {
+      let pulled = 0;
+      let shortfall: RoomShortfall | null = null;
+      for (const project of projections) {
+        const result = project();
+        if (result.kind === 'applied') pulled++;
+        if (result.kind === 'noRoom') shortfall ??= result.shortfall;
+      }
+      return {
+        index: { ...deps.index, maxSeq, documents: [...documents].sort(([a], [b]) => a.localeCompare(b)).map(([, doc]) => doc) },
+        held: held.size, pulled, shortfall,
+      };
+    },
   };
 }
 
@@ -290,8 +301,10 @@ function sameEnvelope(expected: VersionRecord, actual: VersionRecord, media: str
     rebuilt.kind === 'ok' && rebuilt.value.media === media;
 }
 
-export function createVersionWriter(deps: VersionSyncEngineDeps) {
-  const { store, account: currentAccount } = deps.versionSync;
+export function createVersionWriter(
+  deps: VersionSyncEngineDeps, reconnect: () => Extract<RunOutcome, { kind: 'reconnect' }>,
+) {
+  const { account: currentAccount } = deps.versionSync;
   const writer = deps.ledger.deviceId().text;
   const queued = new Map<string, { readonly action: VersionAction; readonly key: string }>();
   const inFlight = new Map<string, Promise<VersionActionOutcome>>();
@@ -300,6 +313,12 @@ export function createVersionWriter(deps: VersionSyncEngineDeps) {
   // local ledger write. New actions for this document must not bypass it.
   const pending = new Map<string, PendingAppend>();
   const newRoots = new Set<string>();
+  type CapturedDelivery = {
+    readonly action: VersionAction;
+    readonly account: string | null;
+    readonly open: OpenCloudRun | undefined;
+  };
+  const deliveries = new Map<string, CapturedDelivery>();
   let tail: Promise<unknown> = Promise.resolve();
 
   function serialise<T>(work: () => Promise<T>): Promise<T> {
@@ -312,18 +331,23 @@ export function createVersionWriter(deps: VersionSyncEngineDeps) {
     return new Set([
       ...newRoots, ...[...queued.values()].map(entry => entry.key),
       ...[...pending.values()].map(entry => entry.key),
+      ...[...deliveries.values()].map(entry => ownershipKey(entry.action.doc)),
     ]);
   }
 
   function isWriting(key: string): boolean {
     return newRoots.has(key) || [...queued.values()].some(entry => entry.key === key) ||
-      [...pending.values()].some(entry => entry.key === key);
+      [...pending.values()].some(entry => entry.key === key) ||
+      [...deliveries.values()].some(entry => ownershipKey(entry.action.doc) === key);
   }
 
   async function append(
     account: string, key: string, action: VersionAction, base: VersionId | null, localHash: string | null,
+    binding: CloudRun | null, onInterrupted: () => Extract<RunOutcome, { kind: 'reconnect' }>,
   ): Promise<VersionActionOutcome> {
-    if (currentAccount() !== account) return { kind: 'held', reason: 'accountUnknown' };
+    if (currentAccount() !== account) return onInterrupted();
+    const store = binding?.versions ?? deps.versionSync.store;
+    const cloud = binding?.cloud ?? deps.cloud;
     const scope = JSON.stringify([account, key]);
     const indexes = deps.ledger.versionIndexes();
     const index = indexes.find(item => item.account === account) ?? { account, documents: [], maxSeq: 0 };
@@ -332,18 +356,18 @@ export function createVersionWriter(deps: VersionSyncEngineDeps) {
       entry.record.version.value === action.actionId.value && entry.record.writer === writer);
     if (replay) {
       const saved = savedAction(replay);
-      if (saved !== null) return saved;
+      if (saved !== null) return binding === null ? saved : binding.whileCurrent<VersionActionOutcome>(() => saved, onInterrupted);
     }
 
     const retained = pending.get(scope);
     if (retained && retained.draft.version.value !== action.actionId.value) {
       return { kind: 'held', reason: 'dependencyFailed' };
     }
-    const legacy = await deps.cloud.listAll();
-    if (currentAccount() !== account) return { kind: 'held', reason: 'accountUnknown' };
+    const legacy = await cloud.listAll();
+    if (legacy.kind === 'unauthorised' || currentAccount() !== account) return onInterrupted();
     if (legacy.kind !== 'ok') return { kind: 'held', reason: 'inventoryIncomplete' };
     const inventory = await store.list();
-    if (currentAccount() !== account) return { kind: 'held', reason: 'accountUnknown' };
+    if (inventory.kind === 'unauthorised' || currentAccount() !== account) return onInterrupted();
     if (inventory.kind !== 'ok') return { kind: 'held', reason: 'inventoryIncomplete' };
 
     const history = inventory.value.find(item => docIdEquals(item.doc, action.doc));
@@ -412,34 +436,47 @@ export function createVersionWriter(deps: VersionSyncEngineDeps) {
     pending.set(scope, captured);
     const located = existing && savedAction(existing);
     const receipt = located ?? await store.append(draft);
-    if (currentAccount() !== account) return { kind: 'held', reason: 'accountUnknown' };
+    if (receipt.kind === 'unauthorised' || currentAccount() !== account) return onInterrupted();
     if (receipt.kind !== 'ok' && receipt.kind !== 'saved') return { kind: 'failed', reason: 'append', error: receipt };
     const uploaded = receipt.kind === 'ok' ? receipt.value : receipt;
     if (uploaded.version.value !== draft.version.value) return { kind: 'failed', reason: 'readBack' };
     const read = await store.read(uploaded.fileId);
-    if (currentAccount() !== account) return { kind: 'held', reason: 'accountUnknown' };
+    if (read.kind === 'unauthorised' || currentAccount() !== account) return onInterrupted();
     if (read.kind !== 'ok') return { kind: 'failed', reason: 'readBack', error: read };
     if (!read.value.fileIds.some(file => file.value === uploaded.fileId.value) ||
         !sameEnvelope(expected.value, read.value.record, built.value.media)) return { kind: 'failed', reason: 'readBack' };
 
     const verified = existing ? versions : [...versions, read.value];
-    const document: VersionOwnership = {
-      id: action.doc, owner: 'v2', versions: indexedVersions(verified),
-      applied: { version: draft.version, state: draft.state, hash: captured.localHash },
-    };
-    const documents = [...index.documents.filter(doc => ownershipKey(doc.id) !== key), document];
-    if (!deps.ledger.setVersionIndex({ account, maxSeq: Math.max(observedClock, draft.seq), documents })) {
-      return { kind: 'failed', reason: 'ledgerWrite' };
+    function commit(): VersionActionOutcome {
+      const document: VersionOwnership = {
+        id: action.doc, owner: 'v2', versions: indexedVersions(verified),
+        applied: { version: captured.draft.version, state: captured.draft.state, hash: captured.localHash },
+      };
+      const documents = [...index.documents.filter(doc => ownershipKey(doc.id) !== key), document];
+      if (!deps.ledger.setVersionIndex({ account, maxSeq: Math.max(observedClock, captured.draft.seq), documents })) {
+        return { kind: 'failed', reason: 'ledgerWrite' };
+      }
+      pending.delete(scope);
+      return { kind: 'saved', version: captured.draft.version, fileId: uploaded.fileId };
     }
-    pending.delete(scope);
-    return { kind: 'saved', version: draft.version, fileId: uploaded.fileId };
+    return binding === null ? commit() : binding.whileCurrent(commit, onInterrupted);
   }
 
-  async function submit(action: VersionAction): Promise<VersionActionOutcome> {
+  function capture(action: VersionAction): () => Promise<VersionActionOutcome> {
+    const id = action.actionId.value;
+    const delivery = deliveries.get(id) ?? { action, account: currentAccount(), open: deps.cloud.captureRun?.() };
+    if (delivery.account && action.localWrite === 'done') deliveries.set(id, delivery);
+    return async () => {
+      const outcome = await submit(delivery);
+      if (outcome.kind === 'saved' || outcome.kind === 'refused') deliveries.delete(id);
+      return outcome;
+    };
+  }
+
+  async function submit({ action, account, open }: CapturedDelivery): Promise<VersionActionOutcome> {
     if (action.localWrite === 'refused') return { kind: 'refused', reason: 'localWrite' };
     const key = ownershipKey(action.doc);
     const root = action.action === 'save' && action.newDocument && action.displayedBase === null;
-    const account = currentAccount();
     if (!account) {
       if (root) newRoots.add(key);
       return { kind: 'held', reason: 'accountUnknown' };
@@ -461,6 +498,14 @@ export function createVersionWriter(deps: VersionSyncEngineDeps) {
     if (dependent && !dependencies.has(id)) dependencies.set(id, prior.action.actionId);
     const dependency = dependencies.get(id);
     const result = serialise<VersionActionOutcome>(async () => {
+      let binding: CloudRun | null = null;
+      if (open !== undefined) {
+        const opened = await open();
+        if (opened.kind === 'unauthorised') return reconnect();
+        if (opened.kind !== 'ok') return { kind: 'held', reason: 'inventoryIncomplete' };
+        binding = opened.value;
+      }
+      if (currentAccount() !== account) return reconnect();
       if (dependency) {
         const index = deps.ledger.versionIndexes().find(item => item.account === account);
         const doc = index?.documents.find(item => ownershipKey(item.id) === key);
@@ -468,7 +513,7 @@ export function createVersionWriter(deps: VersionSyncEngineDeps) {
           return { kind: 'held', reason: 'dependencyFailed' };
         }
       }
-      return append(account, key, action, dependency ?? action.displayedBase, hash);
+      return append(account, key, action, dependency ?? action.displayedBase, hash, binding, reconnect);
     });
     const queuedAction = { action, key };
     queued.set(scope, queuedAction);
@@ -476,7 +521,9 @@ export function createVersionWriter(deps: VersionSyncEngineDeps) {
     try {
       const outcome = await result;
       if (outcome.kind === 'saved' || (root && outcome.kind === 'refused')) newRoots.delete(key);
-      if (outcome.kind === 'saved') dependencies.delete(id);
+      if (outcome.kind === 'saved') {
+        dependencies.delete(id);
+      }
       return outcome;
     } finally {
       if (queued.get(scope) === queuedAction) queued.delete(scope);
@@ -484,5 +531,8 @@ export function createVersionWriter(deps: VersionSyncEngineDeps) {
     }
   }
 
-  return { serialise, submit, writing, isWriting };
+  return {
+    serialise, capture, writing, isWriting,
+    pendingDocuments: () => [...deliveries.values()].map(entry => entry.action.doc),
+  };
 }

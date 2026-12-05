@@ -1,4 +1,4 @@
-import type { CloudSession } from '../cloudStore.js';
+import type { AccessToken, CloudSession } from '../cloudStore.js';
 import {
   buildAuthUrl,
   parseCallbackFragment,
@@ -70,12 +70,7 @@ export function createImplicitSession(deps: ImplicitSessionDeps): CloudSession {
       }
     },
 
-    async accessToken(): Promise<
-      | { readonly kind: 'ok'; readonly token: string }
-      | { readonly kind: 'none' }
-      | { readonly kind: 'reconnect' }
-      | { readonly kind: 'offline' }
-    > {
+    accessToken(): AccessToken {
       if (config.clientId === null || config.clientId === '') {
         return { kind: 'none' };
       }
@@ -91,6 +86,24 @@ export function createImplicitSession(deps: ImplicitSessionDeps): CloudSession {
           if (remaining_ms <= EXPIRY_BUFFER_MS) {
             store.write({ kind: 'reconnect', account: stored.account });
             return { kind: 'reconnect' };
+          }
+          if (stored.needsIdentity) {
+            return {
+              kind: 'unverified',
+              token: stored.accessToken,
+              verify(email) {
+                const current = store.read();
+                if (current.kind !== 'token' || current.accessToken !== stored.accessToken ||
+                    current.account !== stored.account) return false;
+                if (email !== stored.account) {
+                  store.write({ kind: 'reconnect', account: stored.account });
+                  return false;
+                }
+                const { needsIdentity: _needsIdentity, ...verified } = current;
+                store.write(verified);
+                return true;
+              },
+            };
           }
           return { kind: 'ok', token: stored.accessToken };
         }
@@ -143,6 +156,7 @@ export function createImplicitSession(deps: ImplicitSessionDeps): CloudSession {
             accessToken: parsed.accessToken,
             expiresAt_ms,
             account,
+            ...(stored.silent ? { needsIdentity: true } : {}),
           });
           return {
             kind: 'connected',
@@ -191,7 +205,7 @@ export function createImplicitSession(deps: ImplicitSessionDeps): CloudSession {
 
     nameAccount(email: string): void {
       const stored = store.read();
-      if (stored.kind !== 'token') return;
+      if (stored.kind !== 'token' || stored.needsIdentity) return;
       store.write({ ...stored, account: email });
     },
 
@@ -222,6 +236,7 @@ export function createImplicitSession(deps: ImplicitSessionDeps): CloudSession {
 
     async disconnect(): Promise<void> {
       const stored = store.read();
+      store.write({ kind: 'none' });
       if (stored.kind === 'token' && stored.accessToken !== '') {
         try {
           await revoker.revoke(stored.accessToken);
@@ -229,7 +244,6 @@ export function createImplicitSession(deps: ImplicitSessionDeps): CloudSession {
           /* best effort */
         }
       }
-      store.write({ kind: 'none' });
     },
   };
 }

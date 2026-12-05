@@ -7,7 +7,7 @@ import {
   wrapDoc,
   unwrapDoc,
 } from '@openisd/design/cloud';
-import type { KeptCopy, LocalDoc, LocalDocs, LocalRead } from '../localDocs.js';
+import type { KeptCopy, LocalDoc, LocalDocs, LocalRead, PreparedConflict } from '../localDocs.js';
 import type { ProjectRepo } from '../../repos/projectRepo.js';
 import { createLayoutMigrator, type LayoutRules, type StoreData } from '../../repos/layoutMigration.js';
 import { OPENISD_PROJECTS_KEY } from '../../repos/storageKeys.js';
@@ -75,16 +75,25 @@ export function createProjectDocs(deps: ProjectDocsDeps): LocalDocs {
     return unwrapDoc(OPENISD_PROJECTS_KEY, doc.id, migrated);
   }
 
-  function putConflictCopy(doc: LocalDoc, from: DeviceName, at_ms: number): KeptCopy | 'refused' {
-    if (doc.id.kind !== 'project') return 'refused';
+  function prepareConflictCopy(doc: LocalDoc, from: DeviceName, at_ms: number): PreparedConflict | null {
+    if (doc.id.kind !== 'project') return null;
     const item = projectNameOfBody(doc.body) ?? 'Project';
     const name = conflictCopyName(item, from, at_ms);
     const body = setProjectNameInBody(doc.body, name);
     const newId = newUuid();
-    const putRes = repo.putStoredDoc(newId, body);
-    if (putRes === 'refused') return 'refused';
-    deps.keptCopy(doc.id.uuid, newId);
-    return { id: { kind: 'project', uuid: newId }, body, item, name };
+    const originalId = doc.id.uuid;
+    return {
+      copy: { id: { kind: 'project', uuid: newId }, body, item, name },
+      save: () => repo.putStoredDoc(newId, body),
+      kept: () => deps.keptCopy(originalId, newId),
+    };
+  }
+
+  function putConflictCopy(doc: LocalDoc, from: DeviceName, at_ms: number): KeptCopy | 'refused' {
+    const prepared = prepareConflictCopy(doc, from, at_ms);
+    if (prepared === null || prepared.save() === 'refused') return 'refused';
+    prepared.kept();
+    return prepared.copy;
   }
 
   return {
@@ -94,6 +103,7 @@ export function createProjectDocs(deps: ProjectDocsDeps): LocalDocs {
     put,
     remove,
     migrate,
+    prepareConflictCopy,
     putConflictCopy,
   };
 }

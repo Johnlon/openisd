@@ -27,6 +27,7 @@ export type VersionAction = CapturedAction & (
 );
 
 export type VersionActionOutcome =
+  | Extract<RunOutcome, { kind: 'reconnect' }>
   | { readonly kind: 'saved'; readonly version: VersionId; readonly fileId: FileId }
   | { readonly kind: 'refused'; readonly reason: 'legacyOwned' | 'localWrite' | 'invalidAction' }
   | { readonly kind: 'held'; readonly reason: 'accountUnknown' | 'inventoryIncomplete' | 'ownershipCollision' |
@@ -83,6 +84,8 @@ export interface SyncEngine {
 export interface VersionSyncEngine extends SyncEngine {
   /** The last verified tips for this document in the connected account. */
   readTips(id: DocId): readonly IndexedVersion[];
+  /** Bind a local action to the current credential before handing it to a delivery queue. */
+  captureVersionAction(action: VersionAction): () => Promise<VersionActionOutcome>;
   submitVersionAction(action: VersionAction): Promise<VersionActionOutcome>;
 }
 

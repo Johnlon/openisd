@@ -1,9 +1,9 @@
-import type {CloudSession, CloudStore, VersionAppendReceipt, VersionHistory, VersionReadReceipt, VersionStore} from '../cloudStore.js';
+import type {AccessToken, CloudRun, CloudSession, CloudStore, OpenCloudRun, VersionAppendReceipt, VersionHistory, VersionReadReceipt, VersionStore} from '../cloudStore.js';
 import type {CloudIdentity} from '../accountNamer.js';
 import type {
   CloudChange, CloudChanges, CloudDoc, CloudError, CloudFileList, CloudMeta, CloudOperation, CloudResult, VersionDraft, VersionRecord, WriteMeta,
 } from '@openisd/design/cloud';
-import type { Http, HttpMethod } from '../http.js';
+import type { Http, HttpRequest } from '../http.js';
 import {
   ChangeCursor, cloudFaultOf, type DocId, docFileName, FileId, parseAboutUser, parseChangeList, parseErrorResponse, parseFileList, parseFileMetadata,
   buildVersionRecord, parseStartPageToken, parseVersionRecord, parseWriteReply, RevisionId, versionTips,
@@ -44,46 +44,17 @@ function parseRetryAfterMs(headers: Record<string, string> | undefined): number 
   return 1000;
 }
 
-async function getAuthHeader(session: CloudSession): Promise<
-  | { readonly kind: 'ok'; readonly header: string }
-  | { readonly kind: 'offline' }
-  | { readonly kind: 'unauthorised' }
-> {
-  const tokenResult = await session.accessToken();
-  switch (tokenResult.kind) {
-    case 'ok':
-      return { kind: 'ok', header: `Bearer ${tokenResult.token}` };
-    case 'offline':
-      return { kind: 'offline' };
-    case 'none':
-    case 'reconnect':
-      return { kind: 'unauthorised' };
-  }
-}
-
 type HttpDispatchResult =
   | { readonly kind: 'ok'; readonly status: number; readonly text: string; readonly headers?: Record<string, string> }
   | CloudError;
 
 async function dispatch(
   http: Http,
-  session: CloudSession,
+  token: string,
   operation: CloudOperation,
-  req: {
-    readonly method: HttpMethod;
-    readonly url: string;
-    readonly headers?: Record<string, string>;
-    readonly body?: string;
-  }
+  req: HttpRequest,
 ): Promise<HttpDispatchResult> {
-  const auth = await getAuthHeader(session);
-  if (auth.kind !== 'ok') {
-    return auth;
-  }
-  const headers: Record<string, string> = {
-    ...req.headers,
-    Authorization: auth.header
-  };
+  const headers = { ...req.headers, Authorization: `Bearer ${token}` };
   const res = await http.send({
     method: req.method,
     url: req.url,
@@ -133,12 +104,104 @@ function sameProperties(left: DriveVersionFile, right: DriveVersionFile): boolea
     entries.every(([key, value]) => right.appProperties[key] === value);
 }
 
-export function createDriveStore(deps: DriveStoreDeps): CloudStore & CloudIdentity & { readonly versions: VersionStore } {
-  const http = deps.http;
-  const session = deps.session;
+type Send = (operation: CloudOperation, request: HttpRequest) => Promise<HttpDispatchResult>;
+type DriveClient = CloudStore & { readonly versions: VersionStore };
+
+function unauthorised(): CloudError {
+  return { kind: 'unauthorised' };
+}
+
+export function createDriveStore(deps: DriveStoreDeps): DriveClient & CloudIdentity & { captureRun(): OpenCloudRun } {
+  const { http, session } = deps;
   const baseUrl = deps.baseUrl ?? DEFAULT_BASE_URL;
   const uploadUrl = deps.uploadUrl ?? DEFAULT_UPLOAD_URL;
 
+  async function emailOf(token: string): Promise<CloudResult<string>> {
+    const url = `${baseUrl}/drive/v3/about?fields=user(emailAddress)`;
+    const reply = await dispatch(http, token, 'about', { method: 'GET', url });
+    return reply.kind === 'ok' ? readReply('about', reply, parseAboutUser(reply.text)) : reply;
+  }
+
+  function withAccess<T>(use: (current: AccessToken) => T): T | Promise<T> {
+    const current = session.accessToken();
+    return 'kind' in current ? use(current) : current.then(use);
+  }
+
+  async function verifyIdentity(auth: Extract<AccessToken, { kind: 'unverified' }>): Promise<CloudResult<string>> {
+    const identity = await emailOf(auth.token);
+    return withAccess(current => {
+      if ((current.kind !== 'ok' && current.kind !== 'unverified') || current.token !== auth.token) {
+        return unauthorised();
+      }
+      if (identity.kind !== 'ok') return identity;
+      return auth.verify(identity.value) ? identity : unauthorised();
+    });
+  }
+
+  function captureRun(): OpenCloudRun {
+    const captured = session.accessToken();
+    return async () => {
+      const initial = await captured;
+      if (initial.kind !== 'ok' && initial.kind !== 'unverified') {
+        return initial.kind === 'offline' ? { kind: 'offline' } : unauthorised();
+      }
+      const token = initial.token;
+      const verified = await withAccess<CloudResult<string> | Promise<CloudResult<string>>>(current => {
+        if ((current.kind !== 'ok' && current.kind !== 'unverified') || current.token !== token) return unauthorised();
+        return current.kind === 'unverified' ? verifyIdentity(current) : { kind: 'ok', value: token };
+      });
+      if (verified.kind !== 'ok') return verified;
+
+      let interrupted = false;
+      function whileCurrent<T>(complete: () => T, onInterrupted: () => T): T | Promise<T> {
+        if (interrupted) return onInterrupted();
+        function withToken(latest: AccessToken): T {
+          if (latest.kind !== 'ok' || latest.token !== token) interrupted = true;
+          return interrupted ? onInterrupted() : complete();
+        }
+        const latest = session.accessToken();
+        // In the browser, checking storage and starting a request do not yield.
+        return 'kind' in latest ? withToken(latest) : latest.then(withToken);
+      }
+
+      const cloud = createDriveClient(baseUrl, uploadUrl, async (operation, request) => whileCurrent(
+        async () => {
+          const reply = await dispatch(http, token, operation, request);
+          return whileCurrent(() => reply, unauthorised);
+        },
+        async () => unauthorised(),
+      ));
+      return whileCurrent<CloudResult<CloudRun>>(
+        () => ({ kind: 'ok', value: { cloud, versions: cloud.versions, whileCurrent } }), unauthorised,
+      );
+    };
+  }
+
+  return {
+    ...createDriveClient(baseUrl, uploadUrl, async (operation, request) => {
+      const auth = await session.accessToken();
+      if (auth.kind === 'offline') return { kind: 'offline' };
+      if (auth.kind === 'unverified') {
+        const identity = await verifyIdentity(auth);
+        if (identity.kind !== 'ok') return identity;
+        const current = await session.accessToken();
+        if (current.kind !== 'ok' || current.token !== auth.token) return unauthorised();
+      } else if (auth.kind !== 'ok') return unauthorised();
+      return dispatch(http, auth.token, operation, request);
+    }),
+    captureRun,
+    async signedInEmail() {
+      const auth = await session.accessToken();
+      if (auth.kind === 'unverified') return verifyIdentity(auth);
+      if (auth.kind !== 'ok') return auth.kind === 'offline' ? { kind: 'offline' } : unauthorised();
+      const email = await emailOf(auth.token);
+      const current = await session.accessToken();
+      return current.kind === 'ok' && current.token === auth.token ? email : unauthorised();
+    },
+  };
+}
+
+function createDriveClient(baseUrl: string, uploadUrl: string, send: Send): DriveClient {
   const filesUrl = `${baseUrl}/drive/v3/files`;
   const versionFields = 'id,name,appProperties';
 
@@ -153,7 +216,7 @@ export function createDriveStore(deps: DriveStoreDeps): CloudStore & CloudIdenti
     do {
       const page = next === null ? '' : `&pageToken=${encodeURIComponent(next)}`;
       const url = `${filesUrl}?spaces=appDataFolder&fields=nextPageToken,files(${versionFields})${page}`;
-      const res = await dispatch(http, session, 'list', { method: 'GET', url });
+      const res = await send('list', { method: 'GET', url });
       if (res.kind !== 'ok') return res;
       const parsed = readReply('list', res, parseVersionFileList(res.text));
       if (parsed.kind !== 'ok') return parsed;
@@ -175,7 +238,7 @@ export function createDriveStore(deps: DriveStoreDeps): CloudStore & CloudIdenti
 
   async function readVersionMedia(file: DriveVersionFile): Promise<CloudResult<VersionRecord>> {
     const url = `${filesUrl}/${encodeURIComponent(file.fileId.value)}?alt=media`;
-    const res = await dispatch(http, session, 'read', { method: 'GET', url });
+    const res = await send('read', { method: 'GET', url });
     if (res.kind !== 'ok') return res;
     const parsed = parseVersionRecord(res.text, file.appProperties);
     // Media can contain user documents. Keep the failing file ID and reason in the fault.
@@ -185,7 +248,7 @@ export function createDriveStore(deps: DriveStoreDeps): CloudStore & CloudIdenti
 
   async function readVersion(fileId: FileId): Promise<CloudResult<VersionReadReceipt>> {
     const url = `${filesUrl}/${encodeURIComponent(fileId.value)}?fields=${versionFields}`;
-    const res = await dispatch(http, session, 'read', { method: 'GET', url });
+    const res = await send('read', { method: 'GET', url });
     if (res.kind !== 'ok') return res;
     const parsed = readReply('read', res, parseVersionFileReply(res.text));
     if (parsed.kind !== 'ok') return parsed;
@@ -253,7 +316,7 @@ export function createDriveStore(deps: DriveStoreDeps): CloudStore & CloudIdenti
     if (built.kind !== 'ok') return built;
     const { metadata, media } = built.value;
     const url = `${uploadUrl}/drive/v3/files?uploadType=multipart&fields=${versionFields}`;
-    const res = await dispatch(http, session, 'create', {
+    const res = await send('create', {
       method: 'POST',
       url,
       headers: { 'Content-Type': `multipart/related; boundary=${MULTIPART_BOUNDARY}` },
@@ -274,15 +337,6 @@ export function createDriveStore(deps: DriveStoreDeps): CloudStore & CloudIdenti
     return { kind: 'ok', value: { version: checked.value.version, fileId: reply.value.fileId } };
   }
 
-  async function signedInEmail(): Promise<CloudResult<string>> {
-    const url = `${baseUrl}/drive/v3/about?fields=user(emailAddress)`;
-    const res = await dispatch(http, session, 'about', { method: 'GET', url });
-    if (res.kind !== 'ok') {
-      return res;
-    }
-    return readReply('about', res, parseAboutUser(res.text));
-  }
-
   async function listAll(): Promise<CloudResult<CloudFileList>> {
     const allDocs: CloudMeta[] = [];
     let skipped = 0;
@@ -291,7 +345,7 @@ export function createDriveStore(deps: DriveStoreDeps): CloudStore & CloudIdenti
     while (true) {
       const pageParam = pageToken !== undefined ? `&pageToken=${encodeURIComponent(pageToken)}` : '';
       const url = `${baseUrl}/drive/v3/files?spaces=appDataFolder&fields=nextPageToken,files(id,name,headRevisionId,appProperties)${pageParam}`;
-      const res = await dispatch(http, session, 'list', { method: 'GET', url });
+      const res = await send('list', { method: 'GET', url });
       if (res.kind !== 'ok') {
         return res;
       }
@@ -319,7 +373,7 @@ export function createDriveStore(deps: DriveStoreDeps): CloudStore & CloudIdenti
 
     while (true) {
       const url = `${baseUrl}/drive/v3/changes?spaces=appDataFolder&pageToken=${encodeURIComponent(currentCursor)}&fields=nextPageToken,newStartPageToken,changes(fileId,removed,file(id,name,headRevisionId,appProperties))`;
-      const res = await dispatch(http, session, 'changes', { method: 'GET', url });
+      const res = await send('changes', { method: 'GET', url });
       if (res.kind !== 'ok') {
         return res;
       }
@@ -348,7 +402,7 @@ export function createDriveStore(deps: DriveStoreDeps): CloudStore & CloudIdenti
 
   async function startCursor(): Promise<CloudResult<ChangeCursor>> {
     const url = `${baseUrl}/drive/v3/changes/startPageToken?spaces=appDataFolder`;
-    const res = await dispatch(http, session, 'startCursor', { method: 'GET', url });
+    const res = await send('startCursor', { method: 'GET', url });
     if (res.kind !== 'ok') {
       return res;
     }
@@ -357,7 +411,7 @@ export function createDriveStore(deps: DriveStoreDeps): CloudStore & CloudIdenti
 
   async function read(fileId: FileId): Promise<CloudResult<CloudDoc>> {
     const metaUrl = `${baseUrl}/drive/v3/files/${encodeURIComponent(fileId.value)}?fields=id,name,headRevisionId,appProperties`;
-    const metaRes = await dispatch(http, session, 'read', { method: 'GET', url: metaUrl });
+    const metaRes = await send('read', { method: 'GET', url: metaUrl });
     if (metaRes.kind !== 'ok') {
       return metaRes;
     }
@@ -367,7 +421,7 @@ export function createDriveStore(deps: DriveStoreDeps): CloudStore & CloudIdenti
     }
 
     const mediaUrl = `${baseUrl}/drive/v3/files/${encodeURIComponent(fileId.value)}?alt=media`;
-    const mediaRes = await dispatch(http, session, 'read', { method: 'GET', url: mediaUrl });
+    const mediaRes = await send('read', { method: 'GET', url: mediaUrl });
     if (mediaRes.kind !== 'ok') {
       return mediaRes;
     }
@@ -407,7 +461,7 @@ export function createDriveStore(deps: DriveStoreDeps): CloudStore & CloudIdenti
     const multipartBody = encodeMultipart(metadata, body, 'text/plain');
 
     const url = `${uploadUrl}/drive/v3/files?uploadType=multipart&fields=id,name,headRevisionId,appProperties`;
-    const res = await dispatch(http, session, 'create', {
+    const res = await send('create', {
       method: 'POST',
       url,
       headers: {
@@ -428,7 +482,7 @@ export function createDriveStore(deps: DriveStoreDeps): CloudStore & CloudIdenti
     meta: WriteMeta
   ): Promise<CloudResult<CloudMeta>> {
     const headUrl = `${baseUrl}/drive/v3/files/${encodeURIComponent(fileId.value)}?fields=id,name,headRevisionId,appProperties`;
-    const headRes = await dispatch(http, session, 'update', { method: 'GET', url: headUrl });
+    const headRes = await send('update', { method: 'GET', url: headUrl });
     if (headRes.kind !== 'ok') {
       return headRes;
     }
@@ -462,7 +516,7 @@ export function createDriveStore(deps: DriveStoreDeps): CloudStore & CloudIdenti
     const multipartBody = encodeMultipart(metadata, body, 'text/plain');
 
     const updateUrl = `${uploadUrl}/drive/v3/files/${encodeURIComponent(fileId.value)}?uploadType=multipart&fields=id,name,headRevisionId,appProperties`;
-    const res = await dispatch(http, session, 'update', {
+    const res = await send('update', {
       method: 'PATCH',
       url: updateUrl,
       headers: {
@@ -482,7 +536,7 @@ export function createDriveStore(deps: DriveStoreDeps): CloudStore & CloudIdenti
     meta: WriteMeta
   ): Promise<CloudResult<CloudMeta>> {
     const headUrl = `${baseUrl}/drive/v3/files/${encodeURIComponent(fileId.value)}?fields=id,name,headRevisionId,appProperties`;
-    const headRes = await dispatch(http, session, 'tombstone', { method: 'GET', url: headUrl });
+    const headRes = await send('tombstone', { method: 'GET', url: headUrl });
     if (headRes.kind !== 'ok') {
       return headRes;
     }
@@ -511,7 +565,7 @@ export function createDriveStore(deps: DriveStoreDeps): CloudStore & CloudIdenti
     }
 
     const patchUrl = `${baseUrl}/drive/v3/files/${encodeURIComponent(fileId.value)}?fields=id,name,headRevisionId,appProperties`;
-    const res = await dispatch(http, session, 'tombstone', {
+    const res = await send('tombstone', {
       method: 'PATCH',
       url: patchUrl,
       headers: {
@@ -527,7 +581,7 @@ export function createDriveStore(deps: DriveStoreDeps): CloudStore & CloudIdenti
 
   async function removeFile(fileId: FileId): Promise<CloudResult<void>> {
     const url = `${baseUrl}/drive/v3/files/${encodeURIComponent(fileId.value)}`;
-    const metadata = await dispatch(http, session, 'removeDuplicate', {
+    const metadata = await send('removeDuplicate', {
       method: 'GET', url: `${url}?fields=id,name,headRevisionId,appProperties`,
     });
     if (metadata.kind !== 'ok') return metadata;
@@ -536,7 +590,7 @@ export function createDriveStore(deps: DriveStoreDeps): CloudStore & CloudIdenti
     if (legacy.value.fileId.value !== fileId.value) {
       return versionFault('removeDuplicate', 'Legacy file ID disagrees with request');
     }
-    const res = await dispatch(http, session, 'removeDuplicate', { method: 'DELETE', url });
+    const res = await send('removeDuplicate', { method: 'DELETE', url });
     if (res.kind !== 'ok') {
       return res;
     }
@@ -545,7 +599,7 @@ export function createDriveStore(deps: DriveStoreDeps): CloudStore & CloudIdenti
 
   async function purge(fileId: FileId): Promise<CloudResult<void>> {
     const headUrl = `${baseUrl}/drive/v3/files/${encodeURIComponent(fileId.value)}?fields=id,name,headRevisionId,appProperties`;
-    const headRes = await dispatch(http, session, 'purge', { method: 'GET', url: headUrl });
+    const headRes = await send('purge', { method: 'GET', url: headUrl });
     if (headRes.kind !== 'ok') {
       return headRes;
     }
@@ -558,7 +612,7 @@ export function createDriveStore(deps: DriveStoreDeps): CloudStore & CloudIdenti
     }
 
     const deleteUrl = `${baseUrl}/drive/v3/files/${encodeURIComponent(fileId.value)}`;
-    const res = await dispatch(http, session, 'purge', {
+    const res = await send('purge', {
       method: 'DELETE',
       url: deleteUrl
     });
@@ -570,7 +624,6 @@ export function createDriveStore(deps: DriveStoreDeps): CloudStore & CloudIdenti
 
   return {
     versions: { append: appendVersion, list: listVersions, read: readVersion },
-    signedInEmail,
     removeFile,
     listAll,
     changesSince,

@@ -161,12 +161,22 @@ it('runs legacy inventory, pull, cursor recovery, push, duplicate cleanup and pu
   const oldTime = Date.UTC(2026, 0, 1);
   const ledger = createSyncLedger({ storage, random: () => new Uint8Array(16).fill(7) });
   const local = new FakeLocalDocs('project');
-  const list = cloud.listAll.bind(cloud);
-  vi.spyOn(cloud, 'listAll').mockImplementation(async () => {
-    const listed = await list();
-    if (listed.kind !== 'ok') return listed;
-    // Supply the age the legacy adapter omits so the real engine can exercise its purge path.
-    return { kind: 'ok', value: { ...listed.value, docs: listed.value.docs.map(doc => ({ ...doc, tombstonedAt_ms: oldTime })) } };
+  const capture = cloud.captureRun;
+  vi.spyOn(cloud, 'captureRun').mockImplementation(() => {
+    const open = capture();
+    return async () => {
+      const run = await open();
+      if (run.kind !== 'ok') return run;
+      const scoped = run.value.cloud;
+      const list = scoped.listAll;
+      vi.spyOn(scoped, 'listAll').mockImplementation(async () => {
+        const listed = await list();
+        if (listed.kind !== 'ok') return listed;
+        // Supply the age the legacy adapter omits so the real engine can exercise its purge path.
+        return { kind: 'ok', value: { ...listed.value, docs: listed.value.docs.map(doc => ({ ...doc, tombstonedAt_ms: oldTime })) } };
+      });
+      return run;
+    };
   });
   const engine = createSyncEngine({
     cloud, ledger, local: [local], layout: 2, now, backup: createStorageBackup(storage, now),
