@@ -1,5 +1,23 @@
 # Cloud Sync — Developer Guide
 
+## Direction: one immutable file per action (approved, not yet built)
+
+Today each synced document is one mutable Drive file that is overwritten on every save. Drive has no
+"write only if unchanged" option, so two devices saving close together can each be told "saved" while one
+save is silently replaced, a restored project can be marked deleted, or a deleted file can be purged while
+another device is using it. The sections below describe the build as it is today and change slice by slice.
+
+The approved replacement is in `docs/plans/PLAN_20261205_CLOUD_SYNC_VERSIONED_RECORDS.md`:
+
+- A save, a deletion, a restore and a conflict choice are each a new Drive file that names the versions it
+  follows. Nothing is overwritten and nothing is permanently deleted. A missing file never means "deleted".
+- A save is stored on the device first with an upload queue. "Saved on this device" and "Backed up to Drive" are
+  separate messages, and the second appears only after the Drive copy is read back and checked.
+- Two versions of one project appear under the project's own name with a preview of each; nothing is chosen for the
+  user. Deleted projects go to "Recently deleted" with Restore.
+- New files carry `app` = `openisd-v2` which, from its code, the previous build skips (slice 1 tests this); existing files are imported as
+  versions and old files stay in place and are watched.
+
 ## What syncs
 
 | Local key | Doc kind | Syncs | Conflict rule |

@@ -79,3 +79,4 @@ Plans are in [docs/plans/](docs/plans/). Finished or superseded plans are delete
 | [PLAN_20261116_PASSIVE_RADIATOR_EDITOR.md](docs/plans/PLAN_20261116_PASSIVE_RADIATOR_EDITOR.md) | Passive radiator Select / Info / Edit as the driver's; one editor, both skins (T840, QO946.c115-c120) |
 | [PLAN_20261118_SAVE_AND_UNDO.md](docs/plans/PLAN_20261118_SAVE_AND_UNDO.md) | Save, sync and undo: sync the whole project, Save as a shared checkpoint, then undo history and snapshots (QO946.c248-c249) |
 | [PLAN_20261201_SINGLE_ROUTE_DRIVER_FIGURES.md](docs/plans/PLAN_20261201_SINGLE_ROUTE_DRIVER_FIGURES.md) | One calculation route for drivers: starting set, strict route order, moving red dots, What-if opening state (QO2260, QO2259) |
+| [PLAN_20261205_CLOUD_SYNC_VERSIONED_RECORDS.md](docs/plans/PLAN_20261205_CLOUD_SYNC_VERSIONED_RECORDS.md) | Cloud sync: one immutable Drive file per action so two devices cannot lose each other's change |
