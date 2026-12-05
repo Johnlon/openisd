@@ -42,6 +42,10 @@ export {
 export type {DocId, DocKind} from './syncDoc.js';
 export {BodyHash, ChangeCursor, FileId, RevisionId, bodyHashOf, docFileName, docIdEquals, field} from './syncDoc.js';
 export {sha256} from './sha256.js';
+export {
+  buildVersionRecord, parseVersionRecord, VersionId, versionTips,
+  type VersionDocId, type VersionDraft, type VersionFile, type VersionRecord, type VersionResult,
+} from './versionRecord.js';
 export type {
   CloudChange, CloudChanges, CloudDoc, CloudError, CloudFault, CloudFileList, CloudMeta, CloudOperation, CloudResult, WriteMeta,
 } from './cloudTypes.js';
