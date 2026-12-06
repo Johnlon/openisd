@@ -1724,19 +1724,6 @@
         }
       },
       {
-        "field": "Xmax_m",
-        "specimen": null,
-        "valueWidth": 169,
-        "rowHeight": 40,
-        "rowWidth": 372,
-        "unit": {
-          "leftFromValueRight": -40,
-          "rightFromValueRight": 0,
-          "topFromValueTop": 0,
-          "height": 34
-        }
-      },
-      {
         "field": "Hc_m",
         "specimen": null,
         "valueWidth": 169,
@@ -1776,7 +1763,7 @@
         }
       },
       {
-        "field": "Xlim_m",
+        "field": "Pe_W",
         "specimen": null,
         "valueWidth": 169,
         "rowHeight": 40,
@@ -1789,7 +1776,20 @@
         }
       },
       {
-        "field": "Pe_W",
+        "field": "Xmax_m",
+        "specimen": null,
+        "valueWidth": 169,
+        "rowHeight": 40,
+        "rowWidth": 372,
+        "unit": {
+          "leftFromValueRight": -40,
+          "rightFromValueRight": 0,
+          "topFromValueTop": 0,
+          "height": 34
+        }
+      },
+      {
+        "field": "Xlim_m",
         "specimen": null,
         "valueWidth": 169,
         "rowHeight": 40,
@@ -2415,6 +2415,11 @@
       "date": "2026-12-06",
       "task": "TASK-3105",
       "reason": "The driver editor's Parameters tab gained the optional Mmd row (moving mass without air load, TASK-2809, e3f1de031) directly below Mms, on phone and desktop. The new row takes the box width and unit chip offsets frozen for Mms, the same kind of figure in the same unit; no other row changes."
+    },
+    {
+      "date": "2026-12-06",
+      "task": "TASK-1739",
+      "reason": "The driver editor's Parameters tab moves Xmax to the row below with Xmax type, Xlim and Xlim type, and the row it left closes up to the left (Hc, Hg, Vd, Pe), as the excursion row ruling of 4 Dec 2026 asks. The six rows keep their frozen sizes, which are identical; only their order changes."
     }
   ]
 }
