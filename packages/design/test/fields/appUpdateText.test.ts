@@ -16,6 +16,10 @@ describe('reloadLossConfirm', () => {
     expect(reloadLossConfirm(['whatIf']).message).toBe('The values you are trying in What-if are only an experiment, so reloading loses them.');
   });
 
+  it('names an open New Project wizard', () => {
+    expect(reloadLossConfirm(['newProject']).message).toBe('The New Project wizard is open and what you entered in it is not kept, so reloading loses it.');
+  });
+
   it('says the browser could not keep the edits, and that a read-only backup keeps nothing', () => {
     expect(reloadLossConfirm(['unstoredEdits']).message).toBe("Some of your unsaved changes could not be kept in this browser's storage, so reloading loses them.");
     expect(reloadLossConfirm(['readOnlyStore']).message).toBe('This is a read-only backup, so reloading loses every change you made to it.');

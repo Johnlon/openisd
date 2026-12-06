@@ -316,6 +316,7 @@ function startApp(store: OpenStore, overlay: LoadingOverlay | null, recordedProj
       readOnlyStore: store.readOnly,
       editorDraftChanged: driverDrafts.hasUnappliedChanges(),
       whatIfChanged: open.some(p => p.hasWhatIfChanges()),
+      wizardOpen: presentation.newProjectOpen,
     };
   };
   const appUpdate = new AppUpdate({
@@ -323,7 +324,7 @@ function startApp(store: OpenStore, overlay: LoadingOverlay | null, recordedProj
     container: testBuild ? updateHost : navigator.serviceWorker,
     visibility: {onVisible: listener => document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') listener(); })},
     timer: {every: (ms, listener) => { setInterval(listener, ms); }},
-    anyUnsaved: () => { const facts = reloadFacts(); return facts.anyUnsaved || facts.editorDraftChanged || facts.whatIfChanged; },
+    anyUnsaved: () => { const facts = reloadFacts(); return facts.anyUnsaved || facts.editorDraftChanged || facts.whatIfChanged || facts.wizardOpen; },
     losses: () => reloadLosses(reloadFacts()),
     reload: () => location.reload(),
     caches: {keys: () => globalThis.caches.keys(), delete: name => globalThis.caches.delete(name)},

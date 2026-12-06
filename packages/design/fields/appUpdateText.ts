@@ -17,13 +17,16 @@ export type ReloadLoss =
   /** Values typed in the open driver editor, not applied with OK. */
   | 'editorDraft'
   /** Values tried in the What-if panel, which is never stored. */
-  | 'whatIf';
+  | 'whatIf'
+  /** The New Project wizard is open: what was entered in it is never stored. */
+  | 'newProject';
 
 const RELOAD_LOSS_TEXT: Readonly<Record<ReloadLoss, string>> = {
   unstoredEdits: "Some of your unsaved changes could not be kept in this browser's storage, so reloading loses them.",
   readOnlyStore: 'This is a read-only backup, so reloading loses every change you made to it.',
   editorDraft: 'The values you typed in the driver editor are not applied yet, so reloading loses them.',
   whatIf: 'The values you are trying in What-if are only an experiment, so reloading loses them.',
+  newProject: 'The New Project wizard is open and what you entered in it is not kept, so reloading loses it.',
 };
 
 /** The question before a reload that would lose something: it says exactly what. */

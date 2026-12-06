@@ -20,6 +20,8 @@ export interface ReloadFacts {
   readonly editorDraftChanged: boolean;
   /** An open What-if holds values that differ from the design. */
   readonly whatIfChanged: boolean;
+  /** The New Project wizard is open (its draft is never stored). */
+  readonly wizardOpen: boolean;
 }
 
 export function reloadLosses(facts: ReloadFacts): ReloadLoss[] {
@@ -30,5 +32,6 @@ export function reloadLosses(facts: ReloadFacts): ReloadLoss[] {
   }
   if (facts.editorDraftChanged) losses.push('editorDraft');
   if (facts.whatIfChanged) losses.push('whatIf');
+  if (facts.wizardOpen) losses.push('newProject');
   return losses;
 }
