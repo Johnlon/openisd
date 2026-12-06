@@ -213,7 +213,7 @@ async function checkEditorLayout(editor: Locator, phone: boolean, radiator: bool
   await checkChoice(xlimType);
   await xlimType.press('End');
   const fields = editor.locator('.de-group:has(#de-in-Xmax_m) .de-fld');
-  await expect(fields.locator('label')).toHaveText(['Hc', 'Hg', 'Vd', 'Pe', 'Xmax', 'Xmax type', 'Xlim', 'Xlim type']);
+  await expect(fields.locator('label')).toHaveText(['Pe', 'Hc', 'Hg', 'Vd', 'Xmax', 'Xmax type', 'Xlim', 'Xlim type']);
   const geometry = await Promise.all((await fields.all()).map(field => field.boundingBox()));
   const y = geometry.map(box => Math.round(box!.y));
   if (phone) {

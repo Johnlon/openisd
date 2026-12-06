@@ -762,10 +762,10 @@ const {helpSection, showHelp, closeHelp} = useDriverEditorHelp();
               <PhoneBand v-if="skin" :section="PhoneHelp.EDITOR_LARGE_SIGNAL" />
               <div v-else class="de-hdr">Large-Signal parameters<button type="button" class="de-help-button" aria-label="Help: Large-Signal parameters" @click="showHelp(PhoneHelp.EDITOR_LARGE_SIGNAL)">?</button></div>
               <div class="de-cols">
+                <UIField class="de-fld" :chart-inputs="driverChartInputs" :class="[skin?.field, inspectClass('Pe_W')]" data-field-key="Pe_W" input-id="de-in-Pe_W" :style="getFieldStyle('Pe_W')" :field="NumberField.PE_W" :cell="fieldOf('Pe_W')" />
                 <UIField class="de-fld" :chart-inputs="driverChartInputs" :class="[skin?.field, inspectClass('Hc_m')]" data-field-key="Hc_m" input-id="de-in-Hc_m" :style="getFieldStyle('Hc_m')" :field="NumberField.HC_M" :cell="fieldOf('Hc_m')" />
                 <UIField class="de-fld" :chart-inputs="driverChartInputs" :class="[skin?.field, inspectClass('Hg_m')]" data-field-key="Hg_m" input-id="de-in-Hg_m" :style="getFieldStyle('Hg_m')" :field="NumberField.HG_M" :cell="fieldOf('Hg_m')" />
                 <UIField class="de-fld" :chart-inputs="driverChartInputs" :class="[skin?.field, inspectClass('Vd_m3')]" data-field-key="Vd_m3" input-id="de-in-Vd_m3" :style="getFieldStyle('Vd_m3')" :field="NumberField.VD_M3" :cell="fieldOf('Vd_m3')" />
-                <UIField class="de-fld" :chart-inputs="driverChartInputs" :class="[skin?.field, inspectClass('Pe_W')]" data-field-key="Pe_W" input-id="de-in-Pe_W" :style="getFieldStyle('Pe_W')" :field="NumberField.PE_W" :cell="fieldOf('Pe_W')" />
                 <UIField class="de-fld" :chart-inputs="driverChartInputs" :class="[skin?.field, inspectClass('Xmax_m')]" data-field-key="Xmax_m" input-id="de-in-Xmax_m" :style="getFieldStyle('Xmax_m')" :field="NumberField.XMAX_M" :cell="fieldOf('Xmax_m')" />
                 <ExcursionTypeSelect class="de-fld" :class="skin?.field" data-field-key="Xmax_type" v-bind="excursionTypeView('Xmax', driverRaw.XmaxConvention)" input-id="de-in-Xmax-convention"
                   @change="setExcursionConvention('Xmax', $event)" />
