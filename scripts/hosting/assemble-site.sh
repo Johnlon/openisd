@@ -28,8 +28,16 @@ rm -rf "$OUT"; mkdir -p "$P/v" "$P/snap" "$T" "$N/v" "$N/snap"
 
 gh api 'repos/{owner}/{repo}/releases' --paginate --jq '.[]' > "$WORK/releases.ndjson"
 # GitHub answers 404 when no release is Latest; gh then exits non-zero and prints the error body.
-# Capture status and output apart so that body is never taken for a tag.
-if LATEST_OUT="$(gh api 'repos/{owner}/{repo}/releases/latest' --jq .tag_name 2> /dev/null)"; then LATEST_TAG="$LATEST_OUT"; else LATEST_TAG=''; fi
+# Capture status and output apart so that body is never taken for a tag. Only that 404 means "none":
+# any other failure (a server error, no network) stops here, so the live deployment stays as it is.
+if LATEST_OUT="$(gh api 'repos/{owner}/{repo}/releases/latest' --jq .tag_name 2> "$WORK/latest.err")"; then
+  LATEST_TAG="$LATEST_OUT"
+elif grep -q 'HTTP 404' "$WORK/latest.err"; then
+  LATEST_TAG=''
+else
+  echo "assemble-site: cannot tell which release is Latest; nothing assembled: $(head -c 300 "$WORK/latest.err")" >&2
+  exit 1
+fi
 
 node "$HERE/siteIndex.mjs" "$WORK/releases.ndjson" "$LATEST_TAG" "$WORK/site"
 node "$HERE/build-client.mjs" "$N/dates.js"
