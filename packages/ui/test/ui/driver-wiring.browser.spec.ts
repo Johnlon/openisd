@@ -43,7 +43,7 @@ for (const [skin, skinName] of [[DESKTOP, 'desktop'], [PHONE, 'phone']] as const
     await expect(page.locator(skin.wiring)).toBeVisible();
     await expect(page.locator(skin.wiring)).toHaveValue('parallel');
     await expect(page.locator(`label[for="${skin.wiring.slice(1)}"]`)).toHaveText('Driver wiring');
-    await expect(page.locator(skin.wiring)).toHaveAttribute('title', /With parallel wiring, each driver is across the amplifier output/);
+    await expect(page.locator(skin.wiring)).toHaveAttribute('title', /In parallel, each driver is across the amplifier output/);
     await page.locator(skin.count).selectOption('1');
     await expect(page.locator(skin.wiring)).toHaveCount(0);
   });
