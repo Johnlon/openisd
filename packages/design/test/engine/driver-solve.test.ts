@@ -1,5 +1,4 @@
 import {describe, expect, it, vi} from 'vitest';
-import {expectClose} from '../fixtures/expectClose.js';
 import type {DriverSolverParams, SolverField} from '../../engine/solverTypes.js';
 import {createEngine} from '../../engine/Engine.js';
 import type {TestSolverQuantities} from './testSolver.js';
@@ -359,7 +358,7 @@ describe('Engine.solveDriver', () => {
 
     it('solves Hc bi-directionally when Hg and Xmax are provided (underhung default)', () => {
       const res = solveConsistencyGroup({ Hg_m: 0.008, Xmax_m: 0.003 });
-      expectClose(res.Hc_m, 0.002); // Hc must solve to Hg - 2*Xmax = 0.002 m
+      assert.equal(res.Hc_m, 0.008 - 2 * 0.003, 'Hc must solve to Hg - 2*Xmax');
     });
 
     it('solves Hg bi-directionally when Hc and Xmax are provided', () => {

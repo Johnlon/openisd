@@ -1,5 +1,4 @@
 import {describe, it} from 'vitest';
-import {expectClose} from '../fixtures/expectClose.js';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {z} from 'zod';
@@ -140,7 +139,7 @@ describe('the picked passive radiator limit', () => {
     project.powerDrive_W.set(10);
     const spec = project.box.passiveRadiator.radiator.spec;
     assert.equal(spec.Xmax_m.value, 0.016);
-    expectClose(spec.displacement(engine.pr), 0.0095 * 0.008);
+    assert.equal(spec.displacement(engine.pr), 0.0095 * 0.008);
     const sweep = project.sweep(grid).values;
     assert.ok(sweep);
     const plot = {...grid, prXmax: project.passiveRadiatorOneWayXmax_m ?? undefined};

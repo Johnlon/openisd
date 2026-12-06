@@ -339,8 +339,6 @@ describe('useOgNewProject', () => {
     // The volume that shows Qtc 0.6 on the Box tab (lossy, default Rg and box losses), as the engine gives it.
     const raw = driver.sealedVolumeForQtc(0.6, {Rs_ohm: DEFAULT_SOURCE_RESISTANCE_OHM, nDrivers: 1, loading: 'standard', alfaVC_per_K: DEFAULT_ALFAVC_PER_K, vcTempRise_K: DEFAULT_VC_TEMP_RISE_K}, {Ql: NEW_PROJECT_VENTED_QL, Qa: DEFAULT_NEW_PROJECT_QA})!;
     expect(wizard.sealedVolume_m3.value).toBe(raw);
-    // Sanity on the size only; the exact bits depend on how the engine's search lands, which the line above already pins.
-    expect(wizard.sealedVolume_m3.value).toBeCloseTo(0.0204968552, 9);
     expect(NumberField.BOX_VB_L.format(wizard.sealedVolume_m3.value)).toBe('20.50');
   });
 

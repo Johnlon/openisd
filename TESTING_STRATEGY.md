@@ -141,9 +141,25 @@ Each has a gate test where it can be enforced:
   current wrong one.
   The answer to a failing test is to fix the app and fix the test, never to excuse, mark or pin it. A test that pins a defect as correct is itself a defect and gets a bug file.
   Gate: `architecture-tests-never-pin-a-defect.test.ts`.
-- **Comparing a computed number with a loose or last-digit check:** compare exactly wherever possible. A calculated number may differ only in floating-point noise: agreement to 15 significant digits passes (use `expectClose`). Values stored or shown as typed are compared exactly.
 - A file named after a layer ("wiring", "logic", "app", "advanced"), a bug, a ticket or a
   behaviour sentence ("tab-scroll", "blur-must-notify").
+
+## Comparing numbers in tests
+
+**Principle: a test asserts the most exact thing that is true.** A check is never looser than the calculation can deliver, so real errors show, and never tighter than it can deliver, so harmless rounding does not fail it. Every allowance wider than exact states its reason on the same line.
+
+| What the test compares | Assertion | Why |
+|---|---|---|
+| A value typed, stored, loaded or shown | Exact | The app keeps and shows exactly what the user or the file states. |
+| The same calculation the app does, by the same code route | Exact, bit for bit, preferably against the engine's own result rather than a written-out literal | The same operations in the same order give the same bits. |
+| The same number reached by a different route (for example a round trip: volume to Qtc and back, frequency to log axis and back) | `expectClose`: within 5 parts in 10^15 of the value | A double holds about 16 significant digits (one unit in the last place is about 2 parts in 10^16); a few different operations differ by a few such units. |
+| The result of an iterative search (box volume for a target Qtc, a -3 dB point) | The search's own stopping tolerance | A search is only as accurate as the rule that stops it. |
+| A difference of two nearly equal numbers (impedance phase near resonance, SPL difference of near-identical curves) | A margin set from the size of the inputs, not of the result | Subtraction cancels the leading digits; the remaining digits carry the inputs' rounding. |
+| Sums over many points (sweeps, group delay from phase steps) | A margin that grows with the number of points | Rounding adds up step by step. |
+
+**Precision depends on the kind of calculation.** A short chain of arithmetic stays within a few units in the 16th digit. Logarithms and powers lose a little more as the exponent grows (a log-frequency round trip at 20 kHz differs by about 2 parts in 10^15). Searches, cancellation and long sums can lose much more, which is why their allowance comes from the calculation itself.
+
+**When an exact check fails after a deliberate change,** the commit that made the change updates the expected value and says why on the line. The check is never loosened to make it pass. Example: a reworked sealed-volume search returned 0.020496855186507887 m³ where the test had 0.02049685518650786 m³ (a difference of 1.3 parts in 10^15, in the 16th digit). The test now compares the wizard's volume with the engine's own result exactly, so it follows the engine and still catches any difference between the two.
 
 ## Naming
 

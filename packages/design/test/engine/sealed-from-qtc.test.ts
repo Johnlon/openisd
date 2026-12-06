@@ -42,7 +42,8 @@ describe('sealedFromQtc', () => {
     it('calculates the closest alignment and EBP suitability through Engine', () => {
       const volume = engine.sealed.volumeForQtc(DRIVER.Qts, DRIVER.Vas, 0.707);
       assert.ok(volume !== null);
-      expectClose(engine.sealed.qtcFromVolume(DRIVER.Qts, DRIVER.Vas, volume), 0.707);
+      // Volume then Qtc is a search and its inverse: floating-point noise.
+      expectClose(engine.sealed.qtcFromVolume(DRIVER.Qts, DRIVER.Vas, volume), 0.707); // volume to Qtc round trip
       assert.equal(engine.sealed.closestAlignment(0.707).value, 0.707);
       assert.equal(engine.driver.ebpSuitability(engine.driver.ebp(40, 0.45)), 'either');
       assert.equal(engine.driver.ebpSuitability(40), 'sealed');

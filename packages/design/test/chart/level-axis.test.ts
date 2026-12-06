@@ -99,11 +99,11 @@ describe('LevelAxis', () => {
 
   describe('LevelAxis.drag — pan and zoom in display space', () => {
     const range = (a: LevelAxis | null) => a && { min: a.min, max: a.max };
-    // Computed axis ends: agreement to 15 significant digits.
+    // Axis ends come from 10**(log10 ...) round trips: floating-point noise, so agreement to 15 significant digits.
     const expectRange = (got: { min: number; max: number } | null, want: { min: number; max: number }) => {
       expect(got).not.toBeNull();
-      expectClose(got!.min, want.min);
-      expectClose(got!.max, want.max);
+      expectClose(got!.min, want.min); // 10**(log10 ...) round trip
+      expectClose(got!.max, want.max); // 10**(log10 ...) round trip
     };
     const lin = new LevelAxis(-40, 10, false);
     const log = new LevelAxis(0.1, 100, true);

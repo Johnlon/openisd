@@ -127,11 +127,11 @@ describe('FrequencyAxis', () => {
     const at10to1000 = new FrequencyAxis(10, 1000);
     const at1to10 = new FrequencyAxis(1, 10);
     const range = (a: FrequencyAxis | null) => a && { min: a.fmin, max: a.fmax };
-    // Computed axis ends: agreement to 15 significant digits.
+    // Axis ends come from 10**(log10 ...) round trips: floating-point noise, so agreement to 15 significant digits.
     const expectRange = (got: { min: number; max: number } | null, want: { min: number; max: number }) => {
       expect(got).not.toBeNull();
-      expectClose(got!.min, want.min);
-      expectClose(got!.max, want.max);
+      expectClose(got!.min, want.min); // 10**(log10 ...) round trip
+      expectClose(got!.max, want.max); // 10**(log10 ...) round trip
     };
 
     it('pan', () => {
