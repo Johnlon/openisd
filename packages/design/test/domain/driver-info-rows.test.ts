@@ -28,10 +28,13 @@ function sb23(): OpenISDDriver {
 }
 
 describe('driverInfoRows', () => {
-  it('lists every spec field the SB23NRXS45-4 record holds, one row each', () => {
+  it('lists every spec field the SB23NRXS45-4 record holds, one row each, and the Mmd calculated from its Mms', () => {
     const keys = driverInfoRows(sb23()).map(r => r.key);
     // The record also holds Xmax_convention, a peak-to-peak / one-way label of Xmax (not a number), so it has no row of its own.
-    expect([...keys].sort()).toEqual(wooferKeys().filter(k => k !== 'Xmax_convention').sort());
+    // The record states Mms, not Mmd: the Info page also lists Mmd, worked out from Mms and Sd.
+    expect(wooferKeys()).not.toContain('Mmd_kg');
+    expect([...keys].sort()).toEqual([...wooferKeys().filter(k => k !== 'Xmax_convention'), 'Mmd_kg'].sort());
+    expect(driverInfoRows(sb23()).find(r => r.key === 'Mmd_kg')?.provenance).toBe('C');
   });
 
   it('shows the printed 92 dB (2.83 V / 1 m) as the stated USPL, and the 1 W SPL worked out from it as calculated', () => {

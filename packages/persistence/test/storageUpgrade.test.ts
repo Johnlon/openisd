@@ -183,6 +183,7 @@ describe('case backup-file: an older backup file restores into the current app',
   const file5 = goldenText('backup-file', 'file-layout-5.json');
   const file6 = goldenText('backup-file', 'file-layout-6.json');
   const file7 = goldenText('backup-file', 'file-layout-7.json');
+  const file8 = goldenText('backup-file', 'file-layout-8.json');
   const expected: unknown = JSON.parse(goldenText('backup-file', 'expected.json'));
 
   function restoreInto() {
@@ -192,31 +193,38 @@ describe('case backup-file: an older backup file restores into the current app',
   }
 
   for (const [layout, file] of [[1, file1], [2, file2], [3, file3], [4, file4], [5, file5]] as const) {
-    it(`restoring the layout-${layout} file migrates it, and exporting again writes the layout-7 file`, () => {
+    it(`restoring the layout-${layout} file migrates it, and exporting again writes the layout-8 file`, () => {
       const {opening, repo} = restoreInto();
       assert.equal(repo.importAll(file, {replaceEverything: true}).kind, 'ok');
       assert.deepEqual(JSON.parse(JSON.stringify(summaryOf(opening.storage))), expected);
       // Layouts 3 and 4 wrote a project's embedded driver without its links (see `withoutLinks`): compare without them.
-      assert.equal(String(withoutLinks(repo.exportAll())), String(withoutLinks(file7)));
+      assert.equal(String(withoutLinks(repo.exportAll())), String(withoutLinks(file8)));
     });
   }
 
-  it('the layout-6 file restores to the same store, and exports as layout 7', () => {
+  it('the layout-6 file restores to the same store, and exports as layout 8', () => {
     const {opening, repo} = restoreInto();
     assert.equal(repo.importAll(file6, {replaceEverything: true}).kind, 'ok');
     assert.deepEqual(JSON.parse(JSON.stringify(summaryOf(opening.storage))), expected);
-    assert.equal(repo.exportAll(), file7);
+    assert.equal(repo.exportAll(), file8);
   });
 
-  it('the layout-7 file restores to the same store, and exports as itself', () => {
+  it('the layout-7 file restores to the same store, and exports as layout 8', () => {
     const {opening, repo} = restoreInto();
     assert.equal(repo.importAll(file7, {replaceEverything: true}).kind, 'ok');
     assert.deepEqual(JSON.parse(JSON.stringify(summaryOf(opening.storage))), expected);
-    assert.equal(repo.exportAll(), file7);
+    assert.equal(repo.exportAll(), file8);
+  });
+
+  it('the layout-8 file restores to the same store, and exports as itself', () => {
+    const {opening, repo} = restoreInto();
+    assert.equal(repo.importAll(file8, {replaceEverything: true}).kind, 'ok');
+    assert.deepEqual(JSON.parse(JSON.stringify(summaryOf(opening.storage))), expected);
+    assert.equal(repo.exportAll(), file8);
   });
 });
 
-describe('exported files: an older file opens, and the current app writes the layout-7 file', () => {
+describe('exported files: an older file opens, and the current app writes the layout-8 file', () => {
   const files = createExportedFiles(APP_RULES);
   const layoutSixFiles = createExportedFiles({...APP_RULES, layout: 6});
   const engine = createEngine();
@@ -233,7 +241,7 @@ describe('exported files: an older file opens, and the current app writes the la
       return project.toOwprText();
     }],
   ] as const) {
-    it(`${name}: layouts 1 to 7 read the same, and writing stamps the current layout`, () => {
+    it(`${name}: layouts 1 to 8 read the same, and writing stamps the current layout`, () => {
       const file1 = goldenText(name, `file-layout-1.${ext}`);
       const file2 = goldenText(name, `file-layout-2.${ext}`);
       const file3 = goldenText(name, `file-layout-3.${ext}`);
@@ -241,6 +249,7 @@ describe('exported files: an older file opens, and the current app writes the la
       const file5 = goldenText(name, `file-layout-5.${ext}`);
       const file6 = goldenText(name, `file-layout-6.${ext}`);
       const file7 = goldenText(name, `file-layout-7.${ext}`);
+      const file8 = goldenText(name, `file-layout-8.${ext}`);
       const expected: unknown = JSON.parse(goldenText(name, 'expected.json'));
 
       const fromOne = files.open(file1);
@@ -250,15 +259,17 @@ describe('exported files: an older file opens, and the current app writes the la
       const fromFive = files.open(file5);
       const fromSix = files.open(file6);
       const fromSeven = files.open(file7);
+      const fromEight = files.open(file8);
       assert.ok(fromOne.kind === 'ok' && fromTwo.kind === 'ok' && fromThree.kind === 'ok' && fromFour.kind === 'ok'
-        && fromFive.kind === 'ok' && fromSix.kind === 'ok' && fromSeven.kind === 'ok');
+        && fromFive.kind === 'ok' && fromSix.kind === 'ok' && fromSeven.kind === 'ok' && fromEight.kind === 'ok');
       assert.equal(fromOne.text, file1, 'a layout-1 file carries no stamp and no step changes it');
       assert.equal(fromTwo.text, file1, 'the stamp comes off, leaving the fields as they were');
       assert.equal(fromThree.text, file1, 'the stamp comes off, leaving the fields as they were');
       assert.ok(typeof expected === 'object' && expected !== null);
       assert.equal(layoutSixFiles.stamp(fromSix.text), file6, 'layout-6 stamp fixed point');
-      assert.equal(files.stamp(write(fromSix.text)), file7, 'the layout-6 file saves as layout 7');
-      assert.equal(files.stamp(write(fromSeven.text)), file7, 'the layout-7 file saves byte for byte');
+      assert.equal(files.stamp(write(fromSix.text)), file8, 'the layout-6 file saves as layout 8');
+      assert.equal(files.stamp(write(fromSeven.text)), file8, 'the layout-7 file saves as layout 8, with the calculated Mmd');
+      assert.equal(files.stamp(write(fromEight.text)), file8, 'the layout-8 file saves byte for byte');
       assert.equal(read(fromSeven.text), read(fromOne.text), 'the current file reads the same');
       assert.equal(read(fromSix.text), read(fromOne.text), 'the data-version-5 file reads the same');
       assert.equal(read(fromFour.text), read(fromOne.text), 'the version-stamped file reads the same');
@@ -267,6 +278,7 @@ describe('exported files: an older file opens, and the current app writes the la
       assert.ok(file5.startsWith('{\n  "layout": 5,'));
       assert.ok(file6.startsWith('{\n  "layout": 6,'));
       assert.ok(file7.startsWith('{\n  "layout": 7,'));
+      assert.ok(file8.startsWith('{\n  "layout": 8,'));
       assert.ok(file4.includes('"schemaVersion": 4'), 'the current app writes the schema version');
     });
   }

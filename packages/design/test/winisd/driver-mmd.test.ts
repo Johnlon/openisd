@@ -59,11 +59,12 @@ describe('Mmd in driver files', () => {
     expect(errors.some(error => error.field === 'Mms_kg' && /Using Mmd and Sd/.test(error.message))).toBe(false);
   });
 
-  it('loads and exports a record with no Mmd', () => {
+  it('loads and exports a record with no Mmd, saving the calculated Mmd marked C', () => {
     const {Mmd_kg: _mmd, ...withoutMmd} = flexunits;
     const {openisd, wdr, errors} = convert({...withoutMmd, Mms_kg: reading('43 g', 0.043, 0.0005)});
     expect(errors.filter(error => error.level === 'error')).toEqual([]);
-    expect(openisd).not.toContain('Mmd_kg');
+    expect(openisd).toMatch(/"Mmd_kg": \{[^}]*"state": "C"/);
+    expect(openisd).toMatch(/"Mms_kg": \{[^}]*"state": "E",\s*"value": 0\.043/);
     expect(wdr).toMatch(/^Mms=0\.043$/m);
   });
 });

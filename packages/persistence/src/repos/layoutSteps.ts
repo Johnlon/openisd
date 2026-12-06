@@ -146,7 +146,8 @@ function libraryResaved(value: string | undefined, resave: (record: unknown) => 
  *  each is in the slim model, so a record the layout-4 build wrote with readings, quality and the
  *  rest sheds them once. Layout 5 -> 6: each project is at data version 5, where the project's `wiring` key is
  *  named `VCCon`, value kept (QO941, QO946.c18). Layout 6 -> 7: records gain excursion conventions
- *  and retain their stored excursion values. Exported files are upgraded by the domain when opened. */
+ *  and retain their stored excursion values. Layout 7 -> 8: a driver that states Mms but not Mmd gains a calculated
+ *  Mmd marked C; no stated value changes. Exported files are upgraded by the domain when opened. */
 function stepResavingEverything(from: number, engine: Engine): LayoutStep {
   return {
     from,
@@ -160,7 +161,10 @@ function stepResavingEverything(from: number, engine: Engine): LayoutStep {
       if (autosave !== undefined) next[OPENISD_STATE_KEY] = projectTextResaved(autosave, engine);
       const drivers = libraryResaved(data[OPENISD_MY_DRIVERS_KEY], record => {
         const driver = OpenISDDriver.fromConformingRecord(record, engine);
-        return Array.isArray(driver) ? record : driver.cloneDriver();
+        if (Array.isArray(driver)) return record;
+        // Read the written record once more: a field the first read calculated (layout 8: Mmd) then takes its place among the others.
+        const settled = OpenISDDriver.fromConformingRecord(driver.cloneDriver(), engine);
+        return Array.isArray(settled) ? driver.cloneDriver() : settled.cloneDriver();
       });
       if (drivers !== undefined) next[OPENISD_MY_DRIVERS_KEY] = drivers;
       const radiators = libraryResaved(data[OPENISD_MY_PASSIVE_RADIATORS_KEY], record => {
@@ -182,6 +186,6 @@ export function createLayoutSteps(engine: Engine, newId: () => string): readonly
   return [
     STEP_1_TO_2, stepTwoToThree(engine, newId),
     stepResavingEverything(3, engine), stepResavingEverything(4, engine),
-    stepResavingEverything(5, engine), stepResavingEverything(6, engine),
+    stepResavingEverything(5, engine), stepResavingEverything(6, engine), stepResavingEverything(7, engine),
   ];
 }

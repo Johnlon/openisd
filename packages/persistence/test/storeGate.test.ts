@@ -144,19 +144,19 @@ describe('a store of an older layout', () => {
   });
 
   it.each(['one-project', 'many-projects', 'open-sessions', 'custom-drivers'])(
-    'retries the %s layout 6 to 7 upgrade after a backup fit but the rewrite did not',
+    'retries the %s layout 7 to 8 upgrade after a backup fit but the rewrite did not',
     name => {
       const fixture = storeCases().find(c => c.name === name);
       assert.ok(fixture !== undefined);
-      const initial = fixture.dumps.get(6);
-      const expected = fixture.dumps.get(7);
+      const initial = fixture.dumps.get(7);
+      const expected = fixture.dumps.get(8);
       assert.ok(initial !== undefined && expected !== undefined);
       const withBackup = createMemoryStorage(initial);
       assert.equal(backupOn(withBackup).take('startUpRewrite').kind, 'taken');
       const limit = withBackup.keys().reduce((sum, key) => sum + key.length + (withBackup.get(key)?.length ?? 0), 0);
       const raw = createQuotaStorage(limit, initial);
       const upgrade = (storage: ListableStorage) => createStoreOpening(storage, {
-        build: BUILD, now: () => FIXED_NOW_MS, rules: {...APP_RULES, layout: 7},
+        build: BUILD, now: () => FIXED_NOW_MS, rules: {...APP_RULES, layout: 8},
         memoryStorage: createMemoryStorage, projectRewritten: () => undefined,
       }, () => undefined);
 
