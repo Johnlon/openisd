@@ -136,10 +136,6 @@ const PHONE_INPUTS: ReadonlyMap<SweepBoxType, readonly SweepInput[]> = new Map([
 
 const BOX_TYPES: readonly SweepBoxType[] = ['sealed', 'vented', 'bandpass4', 'bandpass6', 'abc', 'box-passive-radiator'];
 
-/** Journeys that fail because of an app bug: the bug file, red until fixed (`test.fail`). Key: "<viewport> <box type> <input label>". */
-const KNOWN: ReadonlyMap<string, string> = new Map<string, string>([
-]);
-
 function baseUrl(): string {
   const port = process.env.OPENISD_TEST_PORT;
   return port ? `http://localhost:${port}` : 'http://localhost:4100';
@@ -152,10 +148,8 @@ for (const viewport of ['desktop', 'phone'] as const satisfies readonly SweepVie
 
     test.describe(`${viewport} ${type}: every box follows its inputs`, () => {
       for (const item of inputs) {
-        const name = `${viewport} ${type} ${item.label}`;
 
         test(`${item.label}: normal, absurdly high, absurdly low, back`, async ({appPage: page, browser}) => {
-          test.fail(KNOWN.has(name), KNOWN.get(name) ?? '');
           await openSweepProject(page, viewport, type);
 
           const home = screens.find(s => s.name === item.screen) ?? screens[0]!;

@@ -9,8 +9,7 @@ import type {Locator, Page} from '@playwright/test';
  * The field layout rules (QO426), rules 2 to 7, on
  * every screen a number box or dropdown is on: every box type and every tab, both skins, the
  * New project wizard, the What-if panel and the phone port editor. 374 x 705 phone, 1280 x 720 desktop.
- * A fault that is not yet fixed is listed in KNOWN with its bug file; its own test then expects the
- * fault (test.fail) and turns red when it is fixed, so the entry is deleted. No other exemptions.
+ * A fault fails its test. There are no exemptions.
  * Rule 1 is the architecture gate no-numinput-outside-uifieldbody.test.ts.
  */
 
@@ -18,11 +17,6 @@ const BOXES: readonly {box: BoxTypeName; phone: string}[] = [
   {box: 'sealed', phone: 'sealed'}, {box: 'vented', phone: 'vented'}, {box: 'box-passive-radiator', phone: 'box-passive-radiator'},
   {box: 'bandpass4', phone: 'bandpass4'}, {box: 'bandpass6', phone: 'bandpass6'}, {box: 'abc', phone: 'abc'},
 ];
-
-/** A fault found by this gate and not yet fixed: the screen, the rules it breaks, and the bug file that records it. */
-type Rule = 'R2' | 'R3' | 'R4' | 'R5' | 'R6' | 'R7' | 'R10' | 'R11';
-interface KnownFault {readonly screen: string; readonly rules: readonly Rule[]; readonly bug: string}
-const KNOWN: readonly KnownFault[] = [];
 
 type Skin = 'desktop' | 'phone';
 interface Screen {readonly id: string; readonly skin: Skin; readonly root: string; readonly open: (page: Page) => Promise<void>}
@@ -149,36 +143,14 @@ const EXTRA: readonly Screen[] = [
   // The phone port editor (What-if sheet, tap Port area) is not walked: it stays as it is (QO426.c53).
 ];
 
-/** The faults of one screen that are not in KNOWN. */
-function unexpected(screen: string, issues: readonly string[]): string[] {
-  return issues.filter(issue => !KNOWN.some(k => k.screen === screen && k.rules.some(rule => issue.startsWith(rule))));
-}
-
 /** Every tab of a box type on one skin, measured; the faults are labelled with their tab. */
 async function walkTabs(page: Page, skin: Skin, box: string, tabs: Locator, root: string): Promise<string[]> {
   const faults: string[] = [];
   for (const tab of await names(tabs)) {
     await tabs.filter({hasText: new RegExp(`^${tab}$`)}).click();
-    faults.push(...unexpected(`${skin} ${box} ${tab}`, await measure(page, root)).map(issue => `${tab}: ${issue}`));
+    faults.push(...(await measure(page, root)).map(issue => `${tab}: ${issue}`));
   }
   return faults;
-}
-
-/** Opens a KNOWN screen, returns the root to measure. */
-async function openKnown(page: Page, screen: string): Promise<string> {
-  const extra = EXTRA.find(s => s.id === screen);
-  if (extra !== undefined) { await extra.open(page); return extra.root; }
-  const [skin, boxName, ...tab] = screen.split(' ');
-  const boxes = BOXES.find(b => b.box === boxName);
-  const tabName = new RegExp(`^${tab.join(' ')}$`);
-  if (skin === 'desktop') {
-    await startDesktop(page, boxes?.box ?? 'vented');
-    await page.locator('.project-nav li').filter({hasText: tabName}).click();
-    return '.content-panel';
-  }
-  await startPhone(page, boxes?.phone ?? 'vented');
-  await page.locator('.mob-tab', {hasText: tabName}).click();
-  return '.mob-content';
 }
 
 test.use({hasTouch: true});
@@ -198,15 +170,7 @@ for (const {box, phone} of BOXES) {
 for (const screen of EXTRA) {
   test(`${screen.id} keeps rules 2 to 7`, async ({page}) => {
     await screen.open(page);
-    expect(unexpected(screen.id, await measure(page, screen.root))).toEqual([]);
-  });
-}
-
-for (const known of KNOWN) {
-  test(`${known.screen} still breaks ${known.rules.join(' ')} (${known.bug})`, async ({page}) => {
-    test.fail();
-    const root = await openKnown(page, known.screen);
-    expect((await measure(page, root)).filter(issue => known.rules.some(rule => issue.startsWith(rule)))).toEqual([]);
+    expect(await measure(page, screen.root)).toEqual([]);
   });
 }
 

@@ -30,15 +30,10 @@ function longestStrings(): Longest[] {
 
 const PAGES = MOBILE_SURFACES.filter(surface => surface.route !== MobileRoute.Manual && surface.root !== '');
 
-/** Views whose box cannot show its field's top limit in every unit, with the bug file that says why. Needs the owner. test.fail: red when fixed, then delete the id. */
-const KNOWN: ReadonlyMap<string, string> = new Map([
-]);
-
 for (const surface of PAGES) {
   const id = surface.id;
 
   test(`every number box on ${id} has room for the longest value its field can show in any unit`, async ({page}) => {
-    test.fail(KNOWN.has(id), KNOWN.get(id) ?? '');
     await forceMobileSkin(page);
     await page.setViewportSize({width: PIXEL_9.width, height: 2600});
     await page.goto('/');

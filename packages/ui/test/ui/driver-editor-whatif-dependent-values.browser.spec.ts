@@ -77,9 +77,6 @@ const GROUPS: readonly Group[] = [
   {title: 'What-if', surface: 'what-if', viewports: ['desktop'], rows: WHAT_IF_ROWS, root: '.what-if-panel '},
 ];
 
-/** Journeys that fail because of an app bug: the bug file, red until fixed (`test.fail`). Key: "<viewport> <group> <input label>". */
-const KNOWN: ReadonlyMap<string, string> = new Map([]);
-
 function baseUrl(): string {
   const port = process.env.OPENISD_TEST_PORT;
   return port ? `http://localhost:${port}` : 'http://localhost:4100';
@@ -101,12 +98,10 @@ for (const viewport of ['desktop', 'phone'] as const satisfies readonly SweepVie
 
     test.describe(`${viewport} ${group.title}: every box follows its inputs`, () => {
       for (const row of list) {
-        const name = `${viewport} ${group.title} ${row.label}`;
         const locate = (page: Page) => page.locator(`${group.root}[data-field="${row.key}"] :is(input[data-numinput], select):visible`).first();
         const input: SweepInput = {label: row.label, field: field(row.key), screen: group.title, locate};
 
         test(`${row.label}: normal, tiny, top, absurdly high, absurdly low, back`, async ({appPage: page, browser}) => {
-          test.fail(KNOWN.has(name), KNOWN.get(name) ?? '');
           await openSweepProject(page, viewport, 'vented');
 
           const start = await visit(page, viewport, surface, input, row.tab, screens, null);

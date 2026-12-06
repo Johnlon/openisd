@@ -43,14 +43,6 @@ async function startPhone(page: Page, size: ScreenSize, box: BoxTypeName): Promi
   await page.locator('#mob-box-type').selectOption(box);
 }
 
-/** The screens a size is walked through. */
-type ScreenKind = BoxTypeName | 'options' | 'driver-editor';
-
-/** A fault found by this gate and not yet fixed: its test expects the fault (test.fail) and turns red when the app is fixed; delete the entry then. */
-interface KnownFault {readonly group: 'must-fit' | 'may-scroll'; readonly skin: SizeSkin; readonly size: string; readonly screens: readonly ScreenKind[]; readonly bug: string}
-const KNOWN: readonly KnownFault[] = [
-];
-
 /** How a user opens the Options dialog in each skin. */
 const OPEN_OPTIONS: Readonly<Record<SizeSkin, (page: Page) => Promise<void>>> = {
   desktop: async page => {
@@ -88,17 +80,10 @@ for (const {group, sizes} of GROUPS) {
     test.use({hasTouch: skin === 'phone'});
     for (const size of sizes[skin]) {
       const mode = modeFor(group, skin);
-      /** A screen with a recorded fault expects it; the bug file is named in the title. */
-      const known = (screen: ScreenKind): string => {
-        const k = KNOWN.find(f => f.group === group && f.skin === skin && f.size === size.name && f.screens.includes(screen));
-        return k === undefined ? '' : ` (${k.bug})`;
-      };
-      const expectFault = (screen: ScreenKind): void => { if (known(screen) !== '') test.fail(); };
       const start = (page: Page, box: BoxTypeName) => skin === 'desktop' ? startDesktop(page, size, box) : startPhone(page, size, box);
 
       for (const box of PROJECTS) {
-        test(`${group} ${skin} ${size.name}: ${box} project, every tab${known(box)}`, async ({page}) => {
-          expectFault(box);
+        test(`${group} ${skin} ${size.name}: ${box} project, every tab`, async ({page}) => {
           await start(page, box);
           const tabs = page.locator(TAB_SELECTOR[skin]);
           const names = (await tabs.allInnerTexts()).map(t => t.trim()).filter(t => t !== '');
@@ -111,15 +96,13 @@ for (const {group, sizes} of GROUPS) {
         });
       }
 
-      test(`${group} ${skin} ${size.name}: Options dialog${known('options')}`, async ({page}) => {
-        expectFault('options');
+      test(`${group} ${skin} ${size.name}: Options dialog`, async ({page}) => {
         await start(page, 'vented');
         await OPEN_OPTIONS[skin](page);
         expect(await audit(page, 'Options', mode)).toEqual([]);
       });
 
-      test(`${group} ${skin} ${size.name}: Driver Editor${known('driver-editor')}`, async ({page}) => {
-        expectFault('driver-editor');
+      test(`${group} ${skin} ${size.name}: Driver Editor`, async ({page}) => {
         await start(page, 'vented');
         await OPEN_DRIVER_EDITOR[skin](page);
         expect(await audit(page, 'Driver Editor', mode)).toEqual([]);

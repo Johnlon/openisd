@@ -42,9 +42,6 @@ const KEY: Readonly<Record<string, string>> = {
 };
 const PHONE_KEY: Readonly<Record<string, string>> = {...KEY, Cutoff: 'phone_Filter_Fc_hz', fc: 'phone_Filter_Fc_hz', f0: 'phone_Filter_Fc_hz', fp: 'phone_Filter_Fc_hz', fpk: 'phone_Filter_Fc_hz'};
 
-/** Journeys that fail because of an app bug: the bug file, red until fixed (`test.fail`). Key: "<viewport> <filter type> <input label>". */
-const KNOWN: ReadonlyMap<string, string> = new Map([]);
-
 /**
  * Inputs that cannot change the SPL chart (the first chart, the one on screen) in the state the filter is added in, so after a normal change the chart
  * must be the same picture, not a new one. A Butterworth lowpass or highpass is fixed by its order and cutoff: Q is read by the User SOS family only
@@ -134,7 +131,6 @@ for (const viewport of ['desktop', 'phone'] as const satisfies readonly SweepVie
 
     test.describe(`${viewport} ${chip.short} filter: every box follows its inputs`, () => {
       for (const label of ROWS[chip.type]) {
-        const name = `${viewport} ${chip.type} ${label}`;
         const key = (viewport === 'phone' ? PHONE_KEY : KEY)[label] ?? '';
         const input: SweepInput = {label, field: field(key), screen: 'Filters', locate: locateRow(label)};
         /** Whether a normal change must draw a new SPL picture: only on the desktop, and not for an input that cannot change it. */
@@ -142,7 +138,6 @@ for (const viewport of ['desktop', 'phone'] as const satisfies readonly SweepVie
         const homeKey = `Filters|${key}#${ROWS[chip.type].filter(l => (viewport === 'phone' ? PHONE_KEY : KEY)[l] === key).indexOf(label)}`;
 
         test(`${label}: normal, tiny, top, absurdly high, absurdly low, back`, async ({appPage: page, browser}) => {
-          test.fail(KNOWN.has(name), KNOWN.get(name) ?? '');
           await openSweepProject(page, viewport, 'vented');
 
           const start = await visit(page, viewport, surface, input, '', screens, null);

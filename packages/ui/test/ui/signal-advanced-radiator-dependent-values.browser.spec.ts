@@ -77,9 +77,6 @@ const GROUPS: readonly Group[] = [
   },
 ];
 
-/** Journeys that fail because of an app bug: the bug file, red until fixed (`test.fail`). Key: "<viewport> <group> <input label>". */
-const KNOWN: ReadonlyMap<string, string> = new Map([]);
-
 /** A count list offers only its own options (no absurd entry exists): every other option is picked in turn; a number box gets the six steps. */
 async function stepsFor(input: SweepInput, original: string, page: Page): Promise<ReadonlyArray<readonly [string, string]>> {
   const options = await input.locate(page).evaluate(el => el instanceof HTMLSelectElement ? [...el.options].map(o => o.value) : []);
@@ -101,11 +98,9 @@ for (const viewport of ['desktop', 'phone'] as const satisfies readonly SweepVie
 
     test.describe(`${viewport} ${group.title}: every box follows its inputs`, () => {
       for (const item of inputs) {
-        const name = `${viewport} ${group.title} ${item.label}`;
         const sweepInput: SweepInput = {label: item.label, field: field(item.key), screen: item.screen.name, locate: at(item.key)};
 
         test(`${item.label}: normal, tiny, top, absurdly high, absurdly low, back`, async ({appPage: page, browser}) => {
-          test.fail(KNOWN.has(name), KNOWN.get(name) ?? '');
           await openSweepProject(page, viewport, group.type);
 
           const start = await readAllBoxes(page, viewport, screens);
