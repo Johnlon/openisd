@@ -66,6 +66,8 @@ export function useMobileBoxTab() {
     ventedAlignmentEditor, ventedAlignmentOpen, ventedAlignmentOptions, ventedAlignmentSelected,
     ventedAlignmentVolume_m3, ventedAlignmentTuning_hz, ventedAlignmentEbp, ventedAlignmentSuitability,
     ventedAlignmentSuitabilityLabel,
+    ventedAlignmentNotice: ventedAlignmentEditor.notice,
+    ventedAlignmentCanAccept: ventedAlignmentEditor.canAccept,
     lossesOpen, openLossGroups, resetBoxLosses,
   };
 }

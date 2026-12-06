@@ -1146,3 +1146,29 @@ describe('the radiator step holds all eight figures, stated or calculated (T703)
     expect(wizard.passiveRadiatorView.value?.Rms_kg_per_s).toBe(2);
   });
 });
+
+describe('new project alignment with multiple drivers', () => {
+  it('recalculates the automatic sealed volume when the driver count changes', () => {
+    const engine = createEngine();
+    const wizard = useOgNewProject({appState: createAppStateFixture().appState, passiveRadiators: testPassiveRadiators(), areas: engine});
+    wizard.selectDriver(captureDriver(engine));
+    const oneDriver = wizard.sealedVolume_m3.value;
+    wizard.nDrivers.value = 2;
+    expect(wizard.sealedVolume_m3.value).toBeCloseTo(2 * oneDriver, 10);
+    wizard.setSealedVolume_m3(0.02345);
+    wizard.nDrivers.value = 3;
+    expect(wizard.sealedVolume_m3.value).toBe(0.02345);
+  });
+
+  it('creates the automatic vented alignment at the previewed volume and tuning', () => {
+    const engine = createEngine();
+    const wizard = useOgNewProject({appState: createAppStateFixture().appState, passiveRadiators: testPassiveRadiators(), areas: engine});
+    wizard.selectDriver(captureDriver(engine));
+    wizard.nDrivers.value = 2;
+    wizard.boxType.value = 'vented';
+    const project = wizard.createProject();
+    expect(project?.nDrivers.value).toBe(2);
+    expect(project?.box.vented.volume_m3.value).toBeCloseTo(wizard.ventedVolume_m3.value, 10);
+    expect(project?.box.vented.tuning_goal_hz.value).toBeCloseTo(wizard.ventedTuning_hz.value, 10);
+  });
+});

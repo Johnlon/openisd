@@ -1,7 +1,7 @@
 import { computed, type ComputedRef, ref, type Ref, shallowRef, triggerRef, watch } from 'vue';
 // Type-only: the store constructs projects (`newProject()`) and owns the engine instance; this
 // hook only names their shapes, so neither import is a layering edge (QO80).
-import { type OpenISDDriver, type OpenISDProject, OpenISDPassiveRadiatorStandalone, defaultProjectName, startingChambersOf, takesChamberTunings, WizardPlan, WizardStep } from '@openisd/design';
+import { type BoxProjectBuilder, type ProjectBuilder, type OpenISDDriver, type OpenISDProject, OpenISDPassiveRadiatorStandalone, defaultProjectName, startingChambersOf, takesChamberTunings, WizardPlan, WizardStep } from '@openisd/design';
 import type { BundledPassiveRadiatorRepo, MyPassiveRadiatorRepo } from '@openisd/persistence';
 import { type BoxType, type DriveLoad, type EbpSuitability, type EnvironmentEngine, FixedAir, type PrEngine, type SealedEngine, type VentedAlignment, type VentedEngine } from '@openisd/design/engine';
 import {DEFAULT_ALFAVC_PER_K, DEFAULT_NEW_PROJECT_QA, DEFAULT_NEW_PROJECT_VENTED_QL, DEFAULT_SEALED_QTC, DEFAULT_SEALED_VOLUME_L, DEFAULT_SOURCE_RESISTANCE_OHM, DEFAULT_VC_TEMP_RISE_K, DEFAULT_VENTED_ALIGNMENT, NumberField, SEALED_ALIGNMENT_OPTIONS, VENTED_ALIGNMENT_OPTIONS, type SelectorOption} from '@openisd/design/fields';
@@ -241,6 +241,7 @@ export function useOgNewProject(deps?: OriginalNewProjectDeps): OriginalNewProje
   }, { flush: 'sync' });
   const targetQtc = ref(DEFAULT_SEALED_QTC);
   const sealedVolume_m3 = ref(NumberField.BOX_VB_L.toSI(DEFAULT_SEALED_VOLUME_L));
+  let sealedVolumeTyped = false;
   const selectedVentedAlignment = ref<VentedAlignment>(DEFAULT_VENTED_ALIGNMENT);
 
   // The name is "<driver model> <box type>" until the person types one; after
@@ -346,12 +347,12 @@ export function useOgNewProject(deps?: OriginalNewProjectDeps): OriginalNewProje
   /** Re-derive the sealed volume from the current driver and target Qtc; a driver without
    *  Qts/Vas leaves the previous volume standing. */
   function recomputeSealedVolume(driver: OpenISDDriver, target: number): void {
-    const feed = sealedFeed(driver);
-    const calculated_m3 = winisdSealedPicker()
-      ? driver.sealedPickerVolume(target, newProjectLoad(), NEW_PROJECT_SEALED_LOSSES, true)
-      : feed === null ? null : eng.sealed.volumeForLossyQtc(feed, target);
-    // The engine's volume as it gives it, as the Box tab's picker stores it; the volume field rounds only what it shows (T902).
-    if (calculated_m3 != null) sealedVolume_m3.value = calculated_m3;
+    const calculated_m3 = driver.wizardSealedVolume(
+      target, newProjectLoad(), NEW_PROJECT_SEALED_LOSSES, newProjectAir(), winisdSealedPicker());
+    if (calculated_m3 !== null) {
+      sealedVolumeTyped = false;
+      sealedVolume_m3.value = calculated_m3;
+    }
   }
 
   function selectDriver(driver: OpenISDDriver): void {
@@ -368,7 +369,14 @@ export function useOgNewProject(deps?: OriginalNewProjectDeps): OriginalNewProje
     if (selectedDriver.value) recomputeSealedVolume(selectedDriver.value, target);
   }
 
+  watch(nDrivers, () => {
+    if (!sealedVolumeTyped && selectedDriver.value !== null) {
+      recomputeSealedVolume(selectedDriver.value, targetQtc.value);
+    }
+  }, { flush: 'sync' });
+
   function setSealedVolume_m3(v: number): void {
+    sealedVolumeTyped = true;
     sealedVolume_m3.value = v;
   }
 
@@ -593,7 +601,7 @@ export function useOgNewProject(deps?: OriginalNewProjectDeps): OriginalNewProje
     // values (`OpenISDBox.applyStartingValues`). The vented design is made against the project's
     // OWN Rg and Ql — the preview's constants are pinned to these by test, so the two never
     // disagree.
-    const p = createProjectInStore(selectedDriver.value, (b) => {
+    function chooseBox(b: ProjectBuilder): BoxProjectBuilder {
       switch (boxType.value) {
         case 'sealed': return b.sealed().volume_m3(sealedVolume_m3.value);
         case 'vented': return ventedVolumeTyped_m3.value === null && ventedTuningTyped_hz.value === null
@@ -607,13 +615,12 @@ export function useOgNewProject(deps?: OriginalNewProjectDeps): OriginalNewProje
         case 'bandpass6': return b.bandpass6().rearVolume_m3(volume_m3.value).frontVolume_m3(frontVolume_m3.value).rearTuning_hz(rearTuning_hz.value).frontTuning_hz(frontTuning_hz.value);
         case 'abc': return b.abc().rearVolume_m3(volume_m3.value).frontVolume_m3(frontVolume_m3.value).rearTuning_hz(rearTuning_hz.value).frontTuning_hz(frontTuning_hz.value);
       }
-    }, (made) => {
+    }
+    const p = createProjectInStore(selectedDriver.value, b => chooseBox(b).driverCount(nDrivers.value), (made) => {
       made.name.set(projName.value.trim() || defaultName.value);
       if (projDescription.value.trim()) {
         made.description.set(projDescription.value.trim());
       }
-      made.nDrivers.set(nDrivers.value);
-      made.box.applyStartingValues();
     });
 
     newProjectDriver.value = null;

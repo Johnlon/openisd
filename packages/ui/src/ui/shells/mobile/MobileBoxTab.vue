@@ -29,6 +29,8 @@ const {
   ventedAlignmentEditor, ventedAlignmentOpen, ventedAlignmentOptions, ventedAlignmentSelected,
   ventedAlignmentVolume_m3, ventedAlignmentTuning_hz, ventedAlignmentEbp, ventedAlignmentSuitability,
   ventedAlignmentSuitabilityLabel,
+  ventedAlignmentNotice,
+  ventedAlignmentCanAccept,
   lossesOpen, openLossGroups, resetBoxLosses,
 } = useMobileBoxTab();
 const { readoutWithUnit } = useUnitReadouts();
@@ -121,13 +123,14 @@ useEscToClose(() => lossesOpen.value !== null, () => { lossesOpen.value = null; 
       </div>
       <UIFixedField class="mob-ui-field" :field="NumberField.BOX_VB_L" label="Volume" :value="ventedAlignmentVolume_m3" :format="ReadoutFormat.ALIGNMENT_VOLUME_L" readonly />
       <UIFixedField class="mob-ui-field" :field="NumberField.BOX_FB_HZ" label="Tuning (Fb)" :value="ventedAlignmentTuning_hz" :format="ReadoutFormat.TUNING_HZ" readonly />
-      <div class="mob-align-readout">
+      <div v-if="ventedAlignmentNotice" class="mob-align-readout" role="status">{{ ventedAlignmentNotice }}</div>
+      <div v-else class="mob-align-readout">
         <span class="mob-align-dot" :class="ventedAlignmentSuitability ?? 'unknown'"></span>
         <span>EBP {{ readoutWithUnit(ReadoutFormat.EBP, ventedAlignmentEbp, '—') }} — {{ ventedAlignmentSuitabilityLabel }}</span>
       </div>
       <div class="mob-align-footer">
         <PhoneButton @click="ventedAlignmentEditor.cancel()">Cancel</PhoneButton>
-        <PhoneButton primary @click="ventedAlignmentEditor.accept()">Accept</PhoneButton>
+        <PhoneButton primary :disabled="!ventedAlignmentCanAccept" @click="ventedAlignmentEditor.accept()">Accept</PhoneButton>
       </div>
     </div>
   </div>
@@ -238,4 +241,5 @@ useEscToClose(() => lossesOpen.value !== null, () => { lossesOpen.value = null; 
   padding: 12px;
   border-top: 1px solid var(--line);
 }
+.mob-align-footer button:disabled { opacity: 0.4; cursor: not-allowed; }
 </style>

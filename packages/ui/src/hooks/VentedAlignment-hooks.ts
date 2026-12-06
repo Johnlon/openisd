@@ -10,6 +10,8 @@ export interface VentedAlignmentEditorAPI {
   readonly selectedAlignment: Ref<VentedAlignment>;
   readonly volume_m3: ComputedRef<number | null>;
   readonly tuning_hz: ComputedRef<number | null>;
+  readonly notice: ComputedRef<string | null>;
+  readonly canAccept: ComputedRef<boolean>;
   readonly ebp: ComputedRef<number | null>;
   readonly ebpSuitability: ComputedRef<EbpSuitability | null>;
   readonly ebpSuitabilityLabel: ComputedRef<string>;
@@ -41,8 +43,9 @@ export class VentedAlignmentEditor implements VentedAlignmentEditorAPI {
   readonly ebpSuitability: ComputedRef<EbpSuitability | null>;
   readonly ebpSuitabilityLabel: ComputedRef<string>;
 
-  readonly #draftVb_m3 = ref<number | null>(null);
-  readonly #draftFb_hz = ref<number | null>(null);
+  readonly notice: ComputedRef<string | null>;
+  readonly canAccept: ComputedRef<boolean>;
+  readonly #result: ComputedRef<ReturnType<OpenISDProject['driver']['ventedAlignmentResult']> | null>;
   readonly #driverValues: ComputedRef<{Fs_hz: number | null; Qes: number | null}>;
 
   constructor(
@@ -56,8 +59,16 @@ export class VentedAlignmentEditor implements VentedAlignmentEditorAPI {
       const ts = project.value.driver.specs;
       return { Fs_hz: ts.Fs_hz.value, Qes: ts.Qes.value };
     });
-    this.volume_m3 = computed(() => this.#draftVb_m3.value);
-    this.tuning_hz = computed(() => this.#draftFb_hz.value);
+    this.#result = computed(() => {
+      if (!this.open.value) return null;
+      void changed.value;
+      const p = project.value;
+      return p.driver.ventedAlignmentResult(this.selectedAlignment.value, p.driveLoad, p.box.vented.losses.Ql.value);
+    });
+    this.volume_m3 = computed(() => this.#result.value?.design?.Vb ?? null);
+    this.tuning_hz = computed(() => this.#result.value?.design?.Fb ?? null);
+    this.notice = computed(() => this.#result.value?.notice ?? null);
+    this.canAccept = computed(() => this.#result.value?.design != null);
     this.ebp = computed(() => {
       const { Fs_hz, Qes } = this.#driverValues.value;
       return Fs_hz == null || Qes == null ? null : driver.ebp(Fs_hz, Qes);
@@ -75,37 +86,23 @@ export class VentedAlignmentEditor implements VentedAlignmentEditorAPI {
 
   openEditor(): void {
     this.featureUse.feature('alignment');
-    const vented = this.project.value.box.vented;
-    this.#draftVb_m3.value = vented.volume_m3.value || null;
-    this.#draftFb_hz.value = vented.tuning_goal_hz.value;
     this.open.value = true;
-    this.#recalculate();
   }
 
   selectAlignment(a: VentedAlignment): void {
     this.selectedAlignment.value = a;
-    this.#recalculate();
-  }
-
-  #recalculate(): void {
-    const p = this.project.value;
-    const design = p.driver.ventedDesign(this.selectedAlignment.value, p.driveLoad, p.box.vented.losses.Ql.value);
-    if (design) {
-      this.#draftVb_m3.value = design.Vb;
-      this.#draftFb_hz.value = design.Fb;
-    }
   }
 
   accept(): void {
+    const design = this.#result.value?.design;
+    if (design == null) return;
     const vented = this.project.value.box.vented;
-    if (this.#draftVb_m3.value != null && this.#draftVb_m3.value > 0) vented.volume_m3.set(this.#draftVb_m3.value);
-    if (this.#draftFb_hz.value != null && this.#draftFb_hz.value > 0) vented.tuning_goal_hz.set(this.#draftFb_hz.value);
+    if (design.Vb > 0) vented.volume_m3.set(design.Vb);
+    if (design.Fb > 0) vented.tuning_goal_hz.set(design.Fb);
     this.open.value = false;
   }
 
   cancel(): void {
     this.open.value = false;
-    this.#draftVb_m3.value = null;
-    this.#draftFb_hz.value = null;
   }
 }

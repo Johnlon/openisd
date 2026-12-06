@@ -823,9 +823,10 @@ const radiatorChartInputs = ChartInputs.RADIATOR;
             <span>EBP {{ ReadoutFormat.EBP.text(ventedAlignmentEditor.ebp.value, '—', unitTokens) }} {{ ReadoutFormat.EBP.unitLabel(unitTokens) }} — {{ ventedAlignmentEditor.ebpSuitabilityLabel.value }}</span>
           </div>
           <p class="hint">EBP is Fs ÷ Qes. It is a rule-of-thumb suitability guide: below 50 generally favors sealed, above 100 generally favors vented, and the middle range can use either.</p>
-          <p class="hint">Volume and tuning are calculated from the driver's Fs, Qts, and Vas for the selected alignment.</p>
+          <p v-if="ventedAlignmentEditor.notice.value" class="hint" role="status">{{ ventedAlignmentEditor.notice.value }}</p>
+          <p v-else class="hint">Volume and tuning are calculated from the driver's Fs, Qts, and Vas for the selected alignment.</p>
         </div>
-        <div class="modal-footer"><div></div><div class="footer-buttons"><button class="cancel-btn" @click="ventedAlignmentEditor.cancel">Cancel</button><button class="ok-btn" @click="ventedAlignmentEditor.accept">Accept</button></div></div>
+        <div class="modal-footer"><div></div><div class="footer-buttons"><button class="cancel-btn" @click="ventedAlignmentEditor.cancel">Cancel</button><button class="ok-btn" :disabled="!ventedAlignmentEditor.canAccept.value" @click="ventedAlignmentEditor.accept">Accept</button></div></div>
       </div>
     </div>
 
@@ -1536,6 +1537,7 @@ textarea.comment, textarea.description { width:100%; border:1px solid #999; bord
 .footer-buttons button { border:1px solid #999; background:#f0f0f0; border-radius:3px; padding:6px 14px; cursor:pointer; }
 .footer-buttons button:hover { background:#dbeaff; border-color:#7fb3ff; }
 .footer-buttons button.ok-btn { color:#1b7d1b; }
+.alignment-modal .footer-buttons button:disabled { color:#777; cursor:default; background:#f0f0f0; border-color:#999; }
 
 /* Style overrides to make shared modals look native in original Win32 skin */
 .original-root :deep(.modal) {

@@ -175,6 +175,8 @@ export const DESKTOP_BRANCH_MAP:BranchMap={
   'surface-root-d9152d8ff7b3933a-2':{kind:'partOf',view:'desktop/enclosure/vented-alignment'},
   'surface-root-dce651c51312204f-2':{kind:'partOf',view:'desktop/enclosure/vented-alignment'},
   'surface-root-cb0e87732a54dbef-2':{kind:'partOf',view:'desktop/enclosure/vented-alignment'},
+  'conditional-branch-5199cd06892c8131':{kind:'partOf',view:'desktop/enclosure/vented-alignment'},
+  'conditional-branch-e6d2654eea1b4324':{kind:'partOf',view:'desktop/enclosure/vented-alignment'},
   'conditional-branch-57c266dce6a09818':{kind:'view',view:'desktop/enclosure/passive-radiator/select'},
   'surface-root-97ab96bcf917fa50':{kind:'view',view:'desktop/settings/options/general'},
   'surface-root-bf63ccf9eeb19827':{kind:'view',view:'desktop/settings/cloud/account-and-activity'},

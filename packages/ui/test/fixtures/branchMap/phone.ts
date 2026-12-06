@@ -17,6 +17,8 @@ export const PHONE_BRANCH_MAP:BranchMap={
   'conditional-branch-3402d597d54383d5':{kind:'view',view:'phone/difference-cue'}, // MobileBoxTab.vue:93
   'surface-root-1e545b8528e7032f':{kind:'view',view:'vented-alignment'}, // MobileBoxTab.vue:107
   'surface-root-67efa6e4f4432666-2':{kind:'partOf',view:'vented-alignment'}, // MobileBoxTab.vue:108
+  'conditional-branch-95f9308faf7aab3b':{kind:'partOf',view:'vented-alignment'},
+  'conditional-branch-396dff6d6ab0a7aa':{kind:'partOf',view:'vented-alignment'},
   'surface-root-7641f85f96d8ad93':{kind:'view',view:'losses-sealed-Rear'}, // MobileBoxTab.vue:133
   'surface-root-7c0ea2923930ec2a':{kind:'partOf',view:'losses-sealed-Rear'}, // MobileBoxTab.vue:134
   'conditional-branch-e1c1ad4d5b9e44e3':{kind:'partOf',view:'losses-sealed-Rear'}, // MobileBoxTab.vue:140

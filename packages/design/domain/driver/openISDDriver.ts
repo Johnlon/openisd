@@ -340,6 +340,13 @@ export abstract class OpenISDDriver extends OpenISDDevice {
         return feed === null ? null : this.engine.sealed.volumeForLossyQtc(feed, targetQtc);
     }
 
+    /** The wizard previews the chosen alignment with the same driver figures as its resonance readout. */
+    wizardSealedVolume(targetQtc: number, load: DriveLoad, losses: SealedBoxLosses, air: Air, winisdPicker: boolean): number | null {
+        if (winisdPicker) return this.sealedPickerVolume(targetQtc, load, losses, true);
+        const feed = this.chartSealedFeed(load, losses, air);
+        return feed === null ? null : this.engine.sealed.volumeForLossyQtc(feed, targetQtc);
+    }
+
     /** The volume the sealed alignment picker gives for `targetQtc`. `winisdPicker` off (the "Sealed picker
      *  volume" bug switch unticked): the volume at which the Box tab shows `targetQtc`, as `sealedVolumeForQtc`.
      *  On: WinISD's picker volume, which ignores the load's `Rs_ohm` and `losses` for its own fixed Rg 0.1 and Qa 100,
@@ -369,11 +376,25 @@ export abstract class OpenISDDriver extends OpenISDDevice {
      *  the proposed volume scales with the array Vas (N·Vas, halved for Iso-barik, the engine's `arrayVas`) while the tuning
      *  stays the same (winisd_research/runs/vented-picker-ndrivers-20261118/RESULT.md). Null without Fs/Qts/Vas. */
     ventedDesign(alignment: VentedAlignment, load: DriveLoad, Ql: number): VentedDesign | null {
+        return this.ventedAlignmentResult(alignment, load, Ql).design;
+    }
+
+    /** A proposed alignment, or the driver figures needed to calculate it. */
+    ventedAlignmentResult(alignment: VentedAlignment, load: DriveLoad, Ql: number): VentedAlignmentResult {
         const Fs_hz = this.specs.Fs_hz.value, Vas_m3 = this.specs.Vas_m3.value;
         const QtsLoaded = this.sourceLoadedQts(load.Rs_ohm);
-        if (Fs_hz === null || Vas_m3 === null || QtsLoaded === null) return null;
-        return this.engine.vented.alignment(
-            alignment, Fs_hz, QtsLoaded, this.engine.sealed.arrayVas(Vas_m3, load.nDrivers, load.loading), Ql);
+        if (Fs_hz === null || QtsLoaded === null || Vas_m3 === null) {
+            const missing: string[] = [];
+            if (Fs_hz === null) missing.push('Fs');
+            if (QtsLoaded === null) missing.push('Qts');
+            if (Vas_m3 === null) missing.push('Vas');
+            return { design: null, notice: `Missing driver figures: ${missing.join(', ')}.` };
+        }
+        return {
+            design: this.engine.vented.alignment(
+                alignment, Fs_hz, QtsLoaded, this.engine.sealed.arrayVas(Vas_m3, load.nDrivers, load.loading), Ql),
+            notice: null,
+        };
     }
 
     /** Stated values that contradict each other, each stated against what the other stated
@@ -600,6 +621,8 @@ export interface DqReason {
     readonly subject: string;
     readonly text: string;
 }
+
+type VentedAlignmentResult = { design: VentedDesign; notice: null } | { design: null; notice: string };
 
 /** The box losses a sealed box is judged under: leakage `Ql` and absorption `Qa`. */
 export interface SealedBoxLosses {

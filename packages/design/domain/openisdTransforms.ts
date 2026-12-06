@@ -109,6 +109,14 @@ export abstract class BoxProjectBuilder {
         return this;
     }
 
+    #nDrivers = 1;
+
+    /** Set the driver count before the project calculates its starting box. */
+    driverCount(count: number): this {
+        this.#nDrivers = count;
+        return this;
+    }
+
     protected abstract boxRecord(): OpenISDBoxJson;
 
     /** Writes a specialised builder can only make against the live project (a design needs the
@@ -161,7 +169,7 @@ export abstract class BoxProjectBuilder {
         return {
             driverEmbedding: {
                 device: {...driver},
-                nDrivers: 1,
+                nDrivers: this.#nDrivers,
                 vcTempRise_K: DEFAULT_VC_TEMP_RISE_K,
                 Rs_ohm: DEFAULT_SOURCE_RESISTANCE_OHM,
                 driverAddedMass_kg: 0,
