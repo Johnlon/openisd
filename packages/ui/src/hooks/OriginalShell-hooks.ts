@@ -1,3 +1,5 @@
+import {provenanceMap} from '../logic/provenance.js';
+import {driverChartProblems} from '../logic/driverEditorProblems.js';
 /**
  * OriginalShell — the ONE hook behind `OriginalShell.vue` (1-to-1: one component, one hook).
  *
@@ -886,6 +888,13 @@ export function useOriginalShell(options?: { sealedReadouts?: typeof createSeale
   }
   /** A radiator whose figures cannot be used: the first refused figure's box on the Passive Radiator tab, or the tab alone. */
   function refusalTarget(refusal: ChartRefusal): RefusalTarget | null {
+    if (refusal.field === 'prNum') {
+      // The radiator count's box is on the Passive Radiator tab, not the Box tab the refusal's place names.
+      return {boxId: 'og-pr-count', go: () => {
+        showProblemTab('enclosure');
+        void nextTick(() => document.getElementById('og-pr-count')?.focus());
+      }};
+    }
     if (refusal.field !== RADIATOR_REFUSAL_FIELD) return null;
     const figure = project.value.box.passiveRadiator.radiator.spec.invalidFigures[0];
     const boxId = figure === undefined ? null : radiatorFigureBoxId(figure.key, false);
@@ -894,7 +903,12 @@ export function useOriginalShell(options?: { sealedReadouts?: typeof createSeale
       if (boxId !== null) void nextTick(() => document.getElementById(boxId)?.focus());
     }};
   }
+  const driverProvenance = provenanceMap(engine.driver.routeFormulas());
   const problemBar = useProblemBar({
+    driverChartProblems: () => driverChartProblems(project.value.driver, driverProvenance, field => {
+      presentationState.driverProblemField = field;
+      goToRefusalPlace('DriverEditor');
+    }, presentationState.driverDraftErrors),
     problems: projectProblems, openCharts, issues: allIssues,
     hasCurves: computed(() => curvesData.value !== null), hasMaxCurves: computed(() => maxData.value != null),
     onPhone: false, goToPlace: goToRefusalPlace, refusalTarget, unitTokens,

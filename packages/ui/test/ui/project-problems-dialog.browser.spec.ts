@@ -1,8 +1,7 @@
-import {fileURLToPath} from 'node:url';
 import {expect, test} from '../fixtures.js';
+import {passiveRadiatorWithInvalidMcost} from '../fixtures/driverProblemProjects.js';
 import {problemBar} from '../fixtures/problemBar.js';
 
-const sample = fileURLToPath(new URL('../../../../docs/samples/sample_project_passive-radiator.wpr', import.meta.url));
 
 const skins = [
   {name: 'desktop', width: 1280, height: 720, shortHeight: 152, shell: '.original-root', modal: '.modal', close: 'h2 .x', backdrop: 'rgba(4, 8, 14, 0.66)'},
@@ -13,7 +12,7 @@ for (const skin of skins) {
   test(`${skin.name}: the project problems list uses the app window and closes with its title bar button`, async ({page}, testInfo) => {
     await page.setViewportSize({width: skin.width, height: skin.height});
     await page.goto('/');
-    await page.locator(skin.shell).locator('input[type=file]').setInputFiles(sample);
+    await page.locator(skin.shell).locator('input[type=file]').setInputFiles(passiveRadiatorWithInvalidMcost());
     await expect(page.locator('.flash, .mob-flash-banner')).toBeHidden();
 
     const more = problemBar(page).getByRole('button', {name: 'All 2 problems', exact: true});

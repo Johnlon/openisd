@@ -81,7 +81,7 @@ const radiatorChartInputs = ChartInputs.RADIATOR;
         <button type="button" role="tab" :aria-selected="tab === 'general'" :class="{on: tab === 'general'}" @click="tab = 'general'">General</button>
         <button type="button" role="tab" :aria-selected="tab === 'parameters'" :class="{on: tab === 'parameters'}" @click="tab = 'parameters'">Parameters</button>
       </div>
-      <div class="prd-legend"><i class="g"></i>Entered <i class="b"></i>Calculated <i class="k"></i>Not Available <span class="prd-key chart-key"><i class="chart-key-dot" :style="{background: ChartInputs.DOT_COLOUR}"></i>{{ ChartInputs.KEY_TEXT }}</span></div>
+      <div class="prd-legend"><i class="g"></i>Entered <i class="b"></i>Calculated <i class="k"></i>Not Available <span class="prd-key chart-key"><i class="chart-key-dot"></i>{{ ChartInputs.KEY_TEXT }}</span></div>
       <div class="prd-scroll">
         <template v-if="tab === 'general'">
           <div class="prd-band">General</div>

@@ -37,6 +37,10 @@ async function typeInto(page: Page, key: string, text: string): Promise<void> {
   await input.pressSequentially(text);
 }
 
+async function showProblemList(page: Page, viewport: Viewport): Promise<void> {
+  if (viewport === 'phone') await dialogProblemBar(page).getByRole('button', {name: 'Show', exact: true}).click();
+}
+
 for (const viewport of ['desktop', 'phone'] as const) {
   test.describe(`${viewport} Driver Editor numeric problems`, () => {
     test.beforeEach(async ({page}) => { await openEditor(page, viewport); });
@@ -44,14 +48,15 @@ for (const viewport of ['desktop', 'phone'] as const) {
     test('a numeric problem keeps its text and red mark when another tab is opened and the Parameters tab is shown again', async ({page}) => {
       await typeInto(page, 'Qts', '0');
       await expect(box(page, 'Qts')).toHaveClass(/inp-bad/);
-      await expect(dialogProblemBar(page).locator('.problem-bar-text')).toHaveText('Qts is 0. It must be greater than 0. Change it to a number above 0.');
+      await showProblemList(page, viewport);
+      await expect(dialogProblemBar(page).locator('.driver-problem-list li').first()).toHaveText('Qts is 0. It must be greater than 0. Change it to a number above 0.');
 
       await tabButton(page, 'Advanced').click();
       await expect(box(page, 'Qts'), 'the other tab is really hidden, not drawn over this one').toBeHidden();
       await expect(box(page, 'Gloss')).toBeVisible();
       await expect(page.getByRole('button', {name: 'Parameters', exact: true}), 'the sentence is the bar\'s alone: the tab name carries no warning sign').toBeVisible();
       await expect(tabButton(page, 'Parameters')).not.toHaveClass(/de-tab-refused/);
-      await expect(dialogProblemBar(page).locator('.problem-bar-text'), 'the bar still says it on another tab').toHaveText(/^Qts is 0\./);
+      await expect(dialogProblemBar(page).locator('.driver-problem-list li').first(), 'the bar still says it on another tab').toHaveText(/^Qts is 0\./);
       await tabButton(page, 'Parameters').click();
 
       await expect(box(page, 'Qts')).toHaveValue(/^0(?:\.0+)?$/);

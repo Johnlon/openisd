@@ -255,6 +255,11 @@ const modalRootEl = ref<HTMLElement | null>(null);
 onMounted(() => {
   if (requestedProblemField === null) return;
   void nextTick(() => {
+    const entry = problemBar.entries.value.find(item => item.boxId === driverEditorBoxId(requestedProblemField));
+    if (entry !== undefined) {
+      problemBar.open(entry);
+      return;
+    }
     const field = Array.from(modalRootEl.value?.querySelectorAll<HTMLElement>('[data-field-key]') ?? [])
       .find(element => element.dataset.fieldKey === requestedProblemField);
     field?.scrollIntoView({block: 'nearest'});
@@ -374,7 +379,7 @@ function fxClass(fieldKey: string): string {
 
 /** The classes a row takes while the provenance inspector is on: fed by the inspected field, and the ƒ mark. */
 function inspectClass(fieldKey: string): string {
-  return `${feedsClass(fieldKey)} ${fxClass(fieldKey)}`.trim();
+  return [feedsClass(fieldKey), fxClass(fieldKey)].filter(Boolean).join(' ');
 }
 
 function getFieldStyle(fieldKey: string) {
@@ -443,11 +448,6 @@ function closeProvenance(): void {
 // group is marked, because none of them is more wrong than the others. Like every other DQ
 // state here it blocks nothing: the driver still simulates, saves and exports.
 
-// Three lists, never merged: a missing Brand does not blank a chart, a missing Fs does not stop
-// the driver being filed, and values that disagree with each other do neither — every one of
-// them is present and every chart plots from them as stated. One strip claiming one consequence
-// for all three is a statement the human has to go and disprove.
-
 // The editor's own filing key. The engine has never heard of Brand or Model — a driver
 // without them plots perfectly and simply cannot be FILED, because `<brand>/<model>` is what
 // My Drivers, the project and the export filename all look it up by.
@@ -463,11 +463,19 @@ const identityReasons = computed<DqReason[]>(() => {
 // What the dialog's bar says: figures that are not legal values, then the blank figures the charts need (only
 // the boxes a person types into: Mms, Cms, Rms and BL follow from them and carry nothing). Brand and Model are
 // asked for only after a save was refused.
-const figureProblems = computed(() => { void trigger.value; return driverEditorFigures(draftDriver.value); });
+const figureProblems = computed(() => { void trigger.value; return driverEditorFigures(draftDriver.value, provenance); });
+if (subject.kind === 'project') {
+  watch(() => figureProblems.value.invalid, errors => { presentationState.driverDraftErrors = errors; }, {immediate: true});
+  onBeforeUnmount(() => { presentationState.driverDraftErrors = []; });
+}
 
 function goToDriverBox(id: string, field: string): void {
   tab.value = driverEditorTabFor(field);
-  void nextTick(() => document.getElementById(id)?.focus());
+  void nextTick(() => {
+    const input = document.getElementById(id);
+    input?.scrollIntoView({block: 'nearest'});
+    input?.focus();
+  });
 }
 
 // The stated values contradict each other. The charts plot from the stated values regardless,
@@ -502,7 +510,7 @@ const identityMissing = computed(() => {
   return !r.brand?.trim() || !r.model?.trim();
 });
 const identityMsgOpen = ref(false);
-/** The strip says what the red bar says once a save was refused for it: one sentence in one place. */
+/** The problem list takes over the filing message after a refused save. */
 const identityStripReasons = computed(() => identityMsgOpen.value ? [] : identityReasons.value);
 watch(identityMissing, missing => { if (!missing) identityMsgOpen.value = false; });
 
@@ -526,12 +534,12 @@ const dialogProblems = computed(() => {
   const figures = driverEditorProblems(figureProblems.value.invalid, figureProblems.value.blanks, field => goToDriverBox(driverEditorBoxId(field), field));
   if (!identityMsgOpen.value || !identityMissing.value) return figures;
   const field = !driverRaw.value.brand?.trim() ? 'brand' : 'model';
-  return [{severity: 'error' as const, text: 'Brand and Model are both required to save a driver. Enter the missing one.',
+  return [{severity: 'error' as const, missing: true as const, text: 'Brand and Model are both required to save a driver. Enter the missing one.',
     boxId: `de-text-${field}`, go: () => goToDriverBox(`de-text-${field}`, field)}, ...figures];
 });
 const problemBar = useProblemBar({
   problems: dialogProblems, openCharts: ref([]), issues: ref([]), hasCurves: ref(false), hasMaxCurves: ref(false),
-  onPhone: props.skin !== undefined, goToPlace: () => undefined,
+  onPhone: props.skin !== undefined, quietBlanks: true, goToPlace: () => undefined,
 });
 
 // OK — the draft becomes the design or saves to My Drivers.
@@ -582,6 +590,7 @@ function toggleDisagree() {
   if (inspectProvenance.value) logging.flash(PhoneEditorText.CLOSE_PROVENANCE_FIRST);
   else disagreeOpen.value = !disagreeOpen.value;
 }
+const openProblemList = figureProblems.value.blanks.some(problem => problem.field === requestedProblemField && problem.guidance !== undefined);
 const modalStyle = computed(() => props.skin === undefined ? undefined : {...props.skin.rowVars, '--de-fx': `'${PhoneEditorText.FX_MARK}'`});
 
 const fileInput = ref<HTMLInputElement | null>(null);
@@ -840,11 +849,7 @@ const {helpSection, showHelp, closeHelp} = useDriverEditorHelp();
             </div>
           </div>
         </div>
-      <!-- What is wrong, and what it actually costs. Saving is never blocked by any of them —
-           each strip states its own consequence instead, so the human keeps their typing. Three
-           strips, not one: a missing Brand does not blank a chart, a missing Fs does not stop
-           the driver being filed, and values that merely disagree do neither — they are all
-           present, so every chart plots from them as stated. Per-field red borders stay. -->
+      <!-- Filing requires both parts of the driver name. -->
       <div class="de-strips">
         <div v-if="identityStripReasons.length" class="de-incomplete"
              :title="reasonTitle(identityStripReasons)">
@@ -895,7 +900,7 @@ const {helpSection, showHelp, closeHelp} = useDriverEditorHelp();
         </label>
       </div>
 
-      <div class="de-problem-bar"><ProblemBar :bar="problemBar" /></div>
+      <div class="de-problem-bar"><ProblemBar :bar="problemBar" driver-list :phone="Boolean(skin)" :open-list="openProblemList" /></div>
       <p v-if="saveFailure" class="de-save-failure" role="alert">{{ saveFailure }}</p>
 
       <div class="de-footer">
@@ -903,7 +908,7 @@ const {helpSection, showHelp, closeHelp} = useDriverEditorHelp();
           <span class="de-legend-item"><span class="de-sw value-e"></span>Entered</span>
           <span class="de-legend-item"><span class="de-sw value-c"></span>Calculated</span>
           <span class="de-legend-item"><span class="de-sw value-n"></span>Not entered</span>
-          <span class="de-legend-item chart-key"><i class="chart-key-dot" :style="{background: ChartInputs.DOT_COLOUR}"></i>{{ ChartInputs.KEY_TEXT }}</span>
+          <span class="de-legend-item chart-key"><i class="chart-key-dot"></i>{{ ChartInputs.KEY_TEXT }}</span>
         </div>
         <div class="de-btns">
           <input type="file" ref="fileInput" style="display:none" @change="handleFileLoaded" :accept="DriverFileFormat.ACCEPT">

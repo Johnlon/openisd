@@ -1,3 +1,5 @@
+import {provenanceMap} from '../logic/provenance.js';
+import {driverChartProblems} from '../logic/driverEditorProblems.js';
 /**
  * `MobileShell.vue`'s hook — routing between the Design tabs and the full-screen Graph
  * destination, plus the manual skin switch and the no-project empty state. One hook, one
@@ -303,7 +305,15 @@ export function useMobileShell(): MobileShellApi {
       void nextTick(() => document.getElementById('mob-pr-edit')?.click());
     }};
   }
+  const driverProvenance = provenanceMap(engine.driver.routeFormulas());
   const problemBar = useProblemBar({
+    driverChartProblems: () => {
+      const driver = focusedProject()?.driver;
+      return driver === undefined ? [] : driverChartProblems(driver, driverProvenance, field => {
+        presentationState.driverProblemField = field;
+        goToRefusalPlace('DriverEditor');
+      }, presentationState.driverDraftErrors);
+    },
     problems: projectProblems, openCharts: chartSelection.openCharts, issues: allIssues,
     hasCurves: computed(() => curvesData.value !== null), hasMaxCurves: computed(() => maxData.value != null),
     onPhone: true, goToPlace: goToRefusalPlace, refusalTarget,

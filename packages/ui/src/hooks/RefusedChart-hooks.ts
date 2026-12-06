@@ -17,9 +17,10 @@ export interface RefusedChartProps {
 
 export function useRefusedChart(props: RefusedChartProps) {
   const bar = useProblemBarApi();
-  const rows = computed<RefusedRow[]>(() => bar === null || props.caution ? [] : refusedChartRows(bar.entries.value));
-  const plain = computed<readonly string[]>(() => rows.value.length > 0 || props.caution ? [] : props.sentences ?? []);
+  const rows = computed<RefusedRow[]>(() => bar === null || props.caution ? [] : refusedChartRows(bar.chartEntries.value));
+  const driverProblem = computed(() => props.caution ? null : bar?.driverProblem.value ?? null);
+  const plain = computed<readonly string[]>(() => rows.value.length > 0 || props.caution || driverProblem.value !== null ? [] : props.sentences ?? []);
   const cautionRow = computed(() => props.caution ?? '');
-  const listed = computed(() => rows.value.length + plain.value.length > 0 || cautionRow.value !== '');
-  return {rows, plain, listed, cautionRow, openCaution: (): void => { bar?.goToPlace('DriverEditor'); }, open: (row: RefusedRow): void => { bar?.open(row.entry); }};
+  const listed = computed(() => rows.value.length + plain.value.length > 0 || cautionRow.value !== '' || driverProblem.value !== null);
+  return {rows, plain, listed, cautionRow, driverProblem, viewProblems: (): void => { if (driverProblem.value !== null) bar?.open(driverProblem.value); }, openCaution: (): void => { bar?.goToPlace('DriverEditor'); }, open: (row: RefusedRow): void => { bar?.open(row.entry); }};
 }

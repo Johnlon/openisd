@@ -8,8 +8,7 @@
  *   writes `cell.set(v, precision)`; an emptied box writes `cell.clear()`, never 0.
  * - DQ is a ⚠ button when the cell carries flags. A tap or click opens the reason as a popup
  *   under the glyph, out of the grid; a `title` alone is never shown on a touch screen.
- *   A box whose error the bottom bar states carries no ⚠: the bar is the sentence and the box is
- *   outlined red (problem display v2). A refused entry keeps its ⚠, since only the box knows of it.
+ *   The marker explains the problem at the box. The problem bar also outlines invalid values.
  * - UNIT is the field's unit toggle, in a fixed-width slot that is kept even when empty.
  *
  * The root is a 4-track grid. A parent grid can make it `subgrid` so every field in a column
@@ -30,7 +29,7 @@ import {CellClass, cellClassOf} from '../../logic/driverCells.js';
 import {dqOfCell, fieldMarkSeverity, marksReason, warningsOfCell} from '../../logic/cellDataQuality.js';
 import {useFieldNotePlacement} from '../../hooks/useFieldNotePlacement.js';
 import {tabOf, useRefusalLedger} from '../../logic/refusalLedger.js';
-import {useProblemBoxes} from '../../hooks/problemBar.js';
+import {useProblemBarApi, useProblemBoxes} from '../../hooks/problemBar.js';
 
 const props = withDefaults(defineProps<UIFieldCommon & {binding: UIBinding}>(), {
   required: false,
@@ -135,21 +134,27 @@ const refusal = ref('');
 /** The ⚠ sentence: a refused entry first, since it is what the person is looking at. */
 const inputProblem = ref('');
 const preferInputProblem = ref(false);
-const reason = computed(() => refusal.value || (preferInputProblem.value && inputProblem.value ? inputProblem.value : view.value.reason) || inputProblem.value || countProblem.value);
+const reason = computed(() => refusal.value || (quietBlank.value || editorListExplains.value ? '' : listedProblem.value || (preferInputProblem.value && inputProblem.value ? inputProblem.value : view.value.reason) || inputProblem.value || countProblem.value));
 
-/** The bottom bar states this box's error: the box shows no mark or note of its own. */
+/** The problem display can supply the same explanation to the field marker. */
 const problemBoxes = useProblemBoxes();
+const problemBar = useProblemBarApi();
+const quietBlank = computed(() => problemBar?.quietBlanks === true && view.value.value === null);
+const listedProblem = computed(() => problemBar?.entries.value.find(entry => !entry.missing && entry.boxId === id.value)?.text ?? '');
 const barred = computed(() => refusal.value === '' && problemBoxes?.value.has(id.value) === true);
+/** A stored invalid driver figure already has its explanation in the editor list. */
+const editorListExplains = computed(() => problemBar?.quietBlanks === true && barred.value);
+const markerSeverity = computed(() => refusal.value || barred.value ? 'error' : view.value.severity);
 
 const ledger = useRefusalLedger();
 const ledgerOwner = Symbol('UIFieldBody');
 function setInputProblem(text: string, open: boolean): void {
   inputProblem.value = text;
   preferInputProblem.value = open;
-  reasonOpen.value = open && text !== '';
+  reasonOpen.value = open && text !== '' && !barred.value;
   flagTab();
 }
-/** The tab holding this box is marked for its entry's problem, unless the bar states it (then the box's red outline is the only mark). */
+/** Flag the tab for an input problem that has yet to reach the problem list. */
 function flagTab(): void { ledger?.flag(ledgerOwner, tabOf(root.value), barred.value ? '' : inputProblem.value); }
 onMounted(flagTab);
 watch(barred, flagTab);
@@ -212,7 +217,7 @@ function write(v: number | null, precision?: number): void {
   <div ref="root" @focusout="closeOnFocusLeave" :data-field="field.value" :data-problem="barred ? 'error' : undefined" :data-access="readonly ? 'readonly' : 'writable'" :style="drivesCharts ? [columnVars, dotVars] : columnVars" :class="['ui-field', {'ui-field-readout': readonly, 'ui-field-defaulted': defaulted === true, 'ui-field-stored': defaulted === false, 'ui-field-drives-charts': drivesCharts}]">
     <label class="ui-field-label" :for="id" :title="field.description || undefined">{{ label ?? field.label }}</label>
     <span class="ui-field-dq">
-      <button v-if="reason && !barred" type="button" class="ui-field-dq-btn" :data-severity="refusal ? 'error' : view.severity" :title="reason" :aria-expanded="reasonOpen"
+      <button v-if="reason" type="button" class="ui-field-dq-btn" :data-severity="markerSeverity" :title="reason" :aria-expanded="reasonOpen"
         aria-label="Why this value is flagged" @click.stop="reasonOpen = !reasonOpen">&#9888;</button>
     </span>
     <span class="ui-field-value">
@@ -222,8 +227,8 @@ function write(v: number | null, precision?: number): void {
           @change="event => { const value = selectedOption(event, field.countOptions()); if (value !== null) write(value); }">
           <option v-for="option in countChoices" :key="option.value" :value="option.value" :disabled="!legalCounts.has(option.value)">{{ option.label }}</option>
         </select>
-        <NumInput v-else :id="id" :class="[view.provenanceClass, view.dqClasses]" :data-dq-severity="view.severity" :model-value="view.value" :field="field"
-          :validate-stored="binding.kind !== 'clearable' || binding.cell.entered" :half-width="view.precision" :mandatory="view.mandatory" :min="min" :max="max" :allow-out-of-range="allowOutOfRange" :stepper="stepper" :spin="spin" :blank-refused="binding.kind === 'fixed'"
+        <NumInput v-else :id="id" :class="[view.provenanceClass, quietBlank ? {} : view.dqClasses]" :data-dq-severity="view.severity" :model-value="view.value" :field="field"
+          :validate-stored="binding.kind !== 'clearable' || binding.cell.entered" :half-width="view.precision" :mandatory="view.mandatory && !quietBlank" :min="min" :max="max" :allow-out-of-range="allowOutOfRange" :stepper="stepper" :spin="spin" :blank-refused="binding.kind === 'fixed'"
           @update:model-value="write" @refusal="text => refusal = text" @problem="setInputProblem">
           <template #unit><UnitToggle :field="field" unit-class="ui-field-unit" /></template>
         </NumInput>
@@ -233,7 +238,7 @@ function write(v: number | null, precision?: number): void {
     <span v-if="deviation" class="ui-field-dev">
       <WinisdDeviationCue :deviation="deviation" />
     </span>
-    <span v-if="reasonOpen && reason && !barred" ref="noteEl" :style="noteStyle" :class="['ui-field-note', {'ui-field-note-warning': noteTone === 'warning' || (view.severity === 'caution' && refusal === '')}]" :data-severity="refusal ? 'error' : view.severity" role="note">{{ reason }}</span>
+    <span v-if="reasonOpen && reason" ref="noteEl" :style="noteStyle" :class="['ui-field-note', {'ui-field-note-warning': noteTone === 'warning' || (view.severity === 'caution' && refusal === '')}]" :data-severity="markerSeverity" role="note">{{ reason }}</span>
   </div>
 </template>
 
@@ -272,7 +277,7 @@ function write(v: number | null, precision?: number): void {
 .ui-field.ui-field-drives-charts > label { position: relative; }
 .ui-field.ui-field-drives-charts > label::after {
   content: ''; position: absolute; top: calc(50% - var(--engine-dot-size) / 2); margin-left: var(--engine-dot-gap);
-  width: var(--engine-dot-size); height: var(--engine-dot-size); border-radius: 50%; background: var(--engine-dot-colour);
+  width: var(--engine-dot-size); height: var(--engine-dot-size); border-radius: 50%; background: var(--engine-dot-colour); border: var(--chart-input-dot-border, 0); box-sizing: border-box;
 }
 .ui-field-value :deep(input.calculated) { color: var(--acc); }
 .ui-field-value :deep(input.greyed) { background: #e9e9e9; }

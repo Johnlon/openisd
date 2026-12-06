@@ -1,9 +1,8 @@
-import {fileURLToPath} from 'node:url';
 import type {Page} from '@playwright/test';
 import {expect, test} from '../fixtures.js';
+import {passiveRadiatorWithInvalidMcost} from '../fixtures/driverProblemProjects.js';
 import {problemBar} from '../fixtures/problemBar.js';
 
-const sample = fileURLToPath(new URL('../../../../docs/samples/sample_project_passive-radiator.wpr', import.meta.url));
 const skins = [
   {name: 'desktop', width: 1280, height: 720, shell: '.original-root'},
   {name: 'phone', width: 390, height: 844, shell: '.mobile-root'},
@@ -12,7 +11,7 @@ const skins = [
 async function openSample(page: Page, skin: typeof skins[number]): Promise<void> {
   await page.setViewportSize({width: skin.width, height: skin.height});
   await page.goto('/');
-  await page.locator(skin.shell).locator('input[type=file]').setInputFiles(sample);
+  await page.locator(skin.shell).locator('input[type=file]').setInputFiles(passiveRadiatorWithInvalidMcost());
   await expect(page.locator('.flash, .mob-flash-banner')).toBeHidden();
 }
 

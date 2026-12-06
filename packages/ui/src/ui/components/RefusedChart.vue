@@ -6,7 +6,7 @@
 import {useRefusedChart, type RefusedChartProps} from '../../hooks/RefusedChart-hooks.js';
 
 const props = defineProps<RefusedChartProps>();
-const { rows, plain, listed, cautionRow, open, openCaution } = useRefusedChart(props);
+const { rows, plain, listed, cautionRow, driverProblem, viewProblems, open, openCaution } = useRefusedChart(props);
 </script>
 
 <template>
@@ -19,6 +19,9 @@ const { rows, plain, listed, cautionRow, open, openCaution } = useRefusedChart(p
         </li>
         <li v-if="cautionRow">
           <button type="button" class="refused-row" @click="openCaution()"><span class="refused-mark refused-mark-caution" aria-hidden="true"></span><span class="refused-text">{{ cautionRow }}</span></button>
+        </li>
+        <li v-if="driverProblem">
+          <button type="button" class="refused-row" @click="viewProblems()"><span class="refused-mark" aria-hidden="true"></span><span class="refused-text">View problems</span></button>
         </li>
         <li v-for="text in plain" :key="text" class="refused-row refused-plain"><span class="refused-mark" aria-hidden="true"></span><span class="refused-text">{{ text }}</span></li>
       </ul>

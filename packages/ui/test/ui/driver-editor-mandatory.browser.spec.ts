@@ -67,28 +67,32 @@ test('brand and model fields are mandatory, have bold borders, and turn red when
   await fsInput.focus();
   await expect(fsInput).toBeFocused();
   await clearWithKeyboard(fsInput);
-  await expect(fsInput).toHaveClass(/de-input-empty/);
+  await expect(fsInput).toHaveValue('');
+  await expect(fsInput).not.toHaveClass(/de-input-empty/);
   await expect(fsInput).toBeFocused();
 
   // Vas empty check without losing focus
   await vasInput.focus();
   await expect(vasInput).toBeFocused();
   await clearWithKeyboard(vasInput);
-  await expect(vasInput).toHaveClass(/de-input-empty/);
+  await expect(vasInput).toHaveValue('');
+  await expect(vasInput).not.toHaveClass(/de-input-empty/);
   await expect(vasInput).toBeFocused();
 
   // Re empty check without losing focus
   await reInput.focus();
   await expect(reInput).toBeFocused();
   await clearWithKeyboard(reInput);
-  await expect(reInput).toHaveClass(/de-input-empty/);
+  await expect(reInput).toHaveValue('');
+  await expect(reInput).not.toHaveClass(/de-input-empty/);
   await expect(reInput).toBeFocused();
 
   // Sd empty check without losing focus
   await sdInput.focus();
   await expect(sdInput).toBeFocused();
   await clearWithKeyboard(sdInput);
-  await expect(sdInput).toHaveClass(/de-input-empty/);
+  await expect(sdInput).toHaveValue('');
+  await expect(sdInput).not.toHaveClass(/de-input-empty/);
   await expect(sdInput).toBeFocused();
 });
 
@@ -158,7 +162,7 @@ const brandInputOf = (page: import('@playwright/test').Page) => page.locator('.d
 /** The dialog's own red bar, which carries the sentence for each error. */
 const dialogBar = (page: import('@playwright/test').Page) => page.locator('.de-modal .problem-bar');
 
-test('a missing Brand says so in the dialog bar instead of a dead button, and a click on it lands the caret on the box', async ({ page }) => {
+test('a missing Brand says so in the dialog bar instead of a dead button, and its list entry lands the caret on the box', async ({ page }) => {
   await openParameters(page);
   await editorTab(page, 'General');          // Brand only exists on this pane
   await clearWithKeyboard(brandInputOf(page));
@@ -168,7 +172,7 @@ test('a missing Brand says so in the dialog bar instead of a dead button, and a 
   await expect(dialogBar(page)).toContainText('Brand and Model are both required');
   await expect(page.locator('.de-modal')).toBeVisible();   // nothing was committed
 
-  await dialogBar(page).click();
+  await dialogBar(page).getByRole('button', {name: /Brand and Model are both required/}).click();
   await expect(brandInputOf(page)).toBeFocused();
 
   await brandInputOf(page).fill('Acme');
@@ -183,7 +187,7 @@ test('Copy to My Drivers and Export are gated the same way', async ({ page }) =>
 
   await copyBtn(page).click();
   await expect(dialogBar(page)).toContainText('Brand and Model are both required');
-  await dialogBar(page).click();
+  await dialogBar(page).getByRole('button', {name: /Brand and Model are both required/}).click();
   await expect(brandInputOf(page)).toBeFocused();
 
   await exportBtn(page).click();
@@ -193,7 +197,7 @@ test('Copy to My Drivers and Export are gated the same way', async ({ page }) =>
 /**
  * The incompleteness panel keeps the separation: a missing Brand stops the driver being FILED
  * under a name and changes no curve (an amber strip); a missing Fs blanks every chart and has
- * nothing to do with filing (one sentence in the dialog's red bar and a red box, no strip);
+ * nothing to do with filing (one line in the pink list and no red box);
  * stated values that disagree with each other do neither, because all of them are present and
  * every chart plots from them as stated (an amber strip).
  * Collapsing them would tell the user their charts are blank because they have not typed a
@@ -222,13 +226,13 @@ test('a missing Brand raises the IDENTITY strip only, and blanks no chart', asyn
   await expect(exportBtn(page)).toBeEnabled();
 });
 
-test('a missing Fs raises the red bar only, and the driver can still be filed', async ({ page }) => {
+test('a missing Fs appears in the pink list, and the driver can still be filed', async ({ page }) => {
   await openParameters(page);
   await clearWithKeyboard(field(page, 'Fs'));
   await field(page, 'Fs').blur();
 
   await expect(dialogBar(page)).toBeVisible();
-  await expect(dialogBar(page)).toContainText('Fs is blank. Enter Fs');
+  await expect(dialogBar(page)).toContainText('resonance (Fs) is not set. Enter Fs, or Mms and Cms, or EBP and Qes, or η0, Qes and Vas, or Rme, Qes and Mms, or Qes, BL, Mms and Re.');
   await expect(page.locator('.de-incomplete', { hasText: 'charts stay blank' })).toHaveCount(0);
 
   // Brand and Model are untouched, so the driver still has a name to be filed under.
@@ -289,9 +293,9 @@ test('two of Qts/Qes/Qms are needed to simulate — the bar asks for the one the
   await clearWithKeyboard(field(page, 'Qts'));
   await clearWithKeyboard(field(page, 'Qes'));
   await field(page, 'Qms').blur();
-  // No single Q is mandatory: the bar asks for the one the circuit needs (Qes), not for Qts, which then follows.
-  await expect(dialogBar(page)).toContainText('Qes is blank. Enter Qes');
-  await expect(dialogBar(page)).not.toContainText('Qts');
+  // No single Q is mandatory: the bar asks for the one the circuit needs (Qes), with Qts listed as one way to calculate Qes.
+  await expect(dialogBar(page)).toContainText('Qes is not set. Enter Qes, or Qts and Qms, or η0, Fs and Vas, or Fs, Mms, Re and BL.');
+  await expect(dialogBar(page).locator('.driver-problem-list li')).not.toHaveText(/^Qts is not set/);
   await expect(okBtn(page)).toBeEnabled();
 });
 

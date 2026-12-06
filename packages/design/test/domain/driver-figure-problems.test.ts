@@ -38,4 +38,18 @@ describe('driverFigureErrors', () => {
     expect(errors[0]?.field).toBe('Mms_kg');
     expect(errors[0]?.text).toMatch(/is 0 .*It must be greater than 0\. Change it to a number above 0\.$/);
   });
+
+  it.each([0, -0.001])('states an Mmd of %s kg once, in words, with no engine limit line', mass => {
+    const errors = driverFigureErrors(driverFromSpec(engine, {...WITHOUT_VAS, Mmd_kg: mass, Sd_m2: 0.0005}), 'editor')
+      .filter(error => error.field === 'Mmd_kg');
+    expect(errors).toHaveLength(1);
+    expect(errors[0]?.text).toMatch(/^Mmd is -?\d+ g\. It must be greater than 0\./);
+  });
+
+  it('states an Mmd of 1 kg once', () => {
+    const errors = driverFigureErrors(driverFromSpec(engine, {...WITHOUT_VAS, Mmd_kg: 1, Sd_m2: 0.0005}), 'editor')
+      .filter(error => error.field === 'Mmd_kg');
+    expect(errors).toHaveLength(1);
+    expect(errors[0]?.text).toBe('Mmd is 1000 g. It must be no more than 100 g. Change it to a smaller number.');
+  });
 });

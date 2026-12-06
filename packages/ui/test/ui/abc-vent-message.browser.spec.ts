@@ -49,14 +49,17 @@ async function boxOf(row: Locator, field: Locator) {
   return {width: box?.width, height: box?.height, below: (box?.y ?? 0) - (anchor?.y ?? 0)};
 }
 
-/** The bar says the reason once, the field's box is outlined red with no mark or popup of its own, and no row moved. */
+/** The bar says the reason once, the field's box is outlined red with its marker (closed, explaining on hover or tap), and no row moved. */
 async function checkBarAndBox(page: Page, field: Locator, resonance: Locator, skin: string): Promise<void> {
   const before = await boxOf(resonance, field);
   await goToBarSentence(page);
   await saveShot(page, skin);
   await expect(problemBar(page).getByText(UNREACHABLE)).toHaveCount(1);
   await expect(field.locator('input').first()).toHaveCSS('outline-color', PROBLEM_RED);
-  await expect(field.locator('.ui-field-dq-btn, .ui-field-note')).toHaveCount(0);
+  const marker = field.getByRole('button', {name: 'Why this value is flagged'});
+  await expect(marker).toHaveCount(1);
+  await expect(marker).toHaveAttribute('title', /\S/);
+  await expect(field.locator('.ui-field-note')).toHaveCount(0);
   expect(await boxOf(resonance, field)).toEqual(before);
 }
 

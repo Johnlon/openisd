@@ -113,8 +113,8 @@ test.describe('Mobile skin', () => {
 });
 
 const hosts = {
-  [WalkSkin.Phone]: {viewport: {width: 390, height: 844}, prepare: forceMobileSkin, open: openAMobileProject, place: 'Driver tab'},
-  [WalkSkin.Desktop]: {viewport: WALK_VIEWPORT.desktop, prepare: async () => {}, open: openAProject, place: 'Driver'},
+  [WalkSkin.Phone]: {viewport: {width: 390, height: 844}, prepare: forceMobileSkin, open: openAMobileProject},
+  [WalkSkin.Desktop]: {viewport: WALK_VIEWPORT.desktop, prepare: async () => {}, open: openAProject},
 };
 
 const blockedSteps = SHARED_STEPS.filter(([, id]) => id === 'shared/graph-blocked-message');
@@ -132,42 +132,40 @@ for (const [skin, , step] of blockedSteps) {
   test(`importing a driver with no figures shows how to restore SPL on ${skin}`, async ({page}) => {
     await importBlankDriver(page, skin, step);
     await expect(panel(page)).toBeVisible();
-    await expect(panel(page).getByRole('button', {name: /^Missing driver figures are cone area/})).toBeVisible();
+    const chartAction = panel(page).getByRole('button', {name: 'View problems', exact: true});
+    await expect(chartAction).toBeVisible();
+    await expect(panel(page).getByRole('button')).toHaveCount(1);
     const bar = problemBar(page);
     const sentence = problemBarText(page);
-    // One sentence: what is missing, then how to put it right, in the words the chart used to carry.
-    await expect(sentence).toHaveText('Can’t draw: Missing driver figures are cone area (Sd), coil resistance (Re), force factor (BL), compliance (Cms), moving mass (Mms) and mechanical resistance (Rms). '
-      + `Enter Fs, Qes, Qms, Vas, Re and Sd (or Dd) in ${hosts[skin].place} > Edit > Parameters.`);
-    await expect(sentence).toHaveCSS('font-weight', '700');
-    expect(Number.parseFloat(await sentence.evaluate(el => getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(15);
+    await expect(sentence).toHaveText('Fs is blank. Enter Fs, or Mms and Cms, or EBP and Qes, or η0, Qes and Vas, or Rme, Qes and Mms, or Qes, BL, Mms and Re.');
+    await expect(sentence).toHaveCSS('font-size', '14px');
     await expect(sentence).toHaveCSS('text-align', 'left');
     await expect(bar).toBeInViewport({ratio: 1});
     await expect.poll(() => bar.evaluate(el => [el.scrollWidth - el.clientWidth, el.scrollHeight - el.clientHeight])).toEqual([0, 0]);
     await expect(bar).not.toContainText(/needs|directly entered or derived|cannot be calculated yet/);
     await capture(page, `blocktext-${skin}.after`);
 
-    // The bar opens the driver editor on Parameters, where each missing figure's box says how to supply it.
-    await bar.click();
+    await chartAction.click();
     const editor = page.locator('.de-modal');
     await expect(editor).toBeVisible();
     await expect(editor.locator('[data-de-tab="Parameters"]')).toBeVisible();
-    // The dialog states it in its own red bar: the first blank figure the person types, "and 5 more", one red box each; the
-    // figures that follow from them (BL, Cms, Mms, Rms) are outlined nowhere and carry no triangle.
+    await expect(editor.locator('#de-in-Fs_hz')).toBeFocused();
     const dialogBar = editor.locator('.problem-bar');
-    await expect(dialogBar.locator('.problem-bar-text')).toHaveText('Fs is blank. Enter Fs to draw the charts.');
-    await expect(dialogBar.locator('.problem-bar-more')).toHaveText('and 5 more');
-    for (const key of ['Fs_hz', 'Qes', 'Qms', 'Vas_m3', 'Re_ohm', 'Sd_m2']) {
-      await expect(editor.locator(`[data-field-key="${key}"] input`).first()).toHaveCSS('outline-color', PROBLEM_RED);
-    }
-    for (const key of ['BL_Tm', 'Cms_m_per_N', 'Mms_kg', 'Rms_kg_per_s']) {
-      await expect(editor.locator(`[data-field-key="${key}"] input`).first()).not.toHaveCSS('outline-color', PROBLEM_RED);
+    await expect(dialogBar.getByRole('button', {name: '1 of 6', exact: true})).toBeVisible();
+    await expect(dialogBar.getByRole('button', {name: /^resonance \(Fs\) is not set/})).toHaveText(
+      'resonance (Fs) is not set. Enter Fs, or Mms and Cms, or EBP and Qes, or η0, Qes and Vas, or Rme, Qes and Mms, or Qes, BL, Mms and Re.');
+    for (const key of ['Fs_hz', 'Qes', 'Qms', 'Vas_m3', 'Re_ohm', 'Sd_m2', 'BL_Tm', 'Cms_m_per_N', 'Mms_kg', 'Rms_kg_per_s']) {
+      await expect(editor.locator(`#de-in-${key}`)).not.toHaveCSS('outline-color', PROBLEM_RED);
     }
     for (const key of ['Fs_hz', 'Qes', 'Qms', 'Vas_m3', 'Re_ohm', 'Sd_m2', 'BL_Tm', 'Cms_m_per_N', 'Mms_kg', 'Rms_kg_per_s']) {
       await expect(editor.locator(`[data-field-key="${key}"] .ui-field-dq-btn`)).toHaveCount(0);
     }
-    // The first click goes to Fs, each next one to the next box: five more reach Sd.
-    for (let step = 0; step < 6; step++) await dialogBar.click();
-    await expect(dialogBar.locator('.problem-bar-text')).toHaveText('Sd is blank. Enter Sd (or Dd) to draw the charts.');
+    const next = dialogBar.getByRole('button', {name: 'Next ›', exact: true});
+    for (let index = 0; index < 5; index++) await next.click();
+    await expect(editor.locator('#de-in-Sd_m2')).toBeFocused();
+    await expect(dialogBar.getByRole('button', {name: '6 of 6', exact: true})).toBeVisible();
+    await expect(dialogBar.getByRole('button', {name: /^cone area \(Sd\) is not set/})).toHaveText(
+      'cone area (Sd) is not set. Enter Sd (or Dd), or Vas and Cms, or Vd and Xmax.');
   });
 }
 
@@ -177,7 +175,11 @@ if (desktopStep === undefined) throw new Error('Missing desktop driver import st
 test('entering the suggested datasheet figures with Dd instead of Sd restores SPL', async ({page}) => {
   const skin = WalkSkin.Desktop;
   await importBlankDriver(page, skin, desktopStep);
-  await expect(problemBarText(page)).toContainText('Re and Sd (or Dd)');
+  await problemBar(page).getByRole('button', {name: 'All 6 problems', exact: true}).click();
+  const problems = page.getByRole('dialog', {name: 'Project problems'});
+  await expect(problems.locator('.problem-list-message').filter({hasText: /^Sd is blank/}))
+    .toHaveText('Sd is blank. Enter Sd (or Dd), or Vas and Cms, or Vd and Xmax.');
+  await problems.getByRole('button', {name: 'Close', exact: true}).click();
   await driverEditor(page, skin);
   const editor = page.locator('.de-modal');
   await editor.getByText('Parameters', {exact: true}).click();

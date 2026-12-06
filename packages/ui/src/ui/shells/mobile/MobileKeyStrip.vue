@@ -13,7 +13,7 @@ const ITEMS = [
 <template>
   <div class="mob-key-strip" role="note" aria-label="Value colours">
     <span v-for="item in ITEMS" :key="item.cell" class="mob-key-item" :class="item.cell"><i class="mob-key-sw"></i>{{ item.label }}</span>
-    <span class="mob-key-item chart-key"><i class="chart-key-dot" :style="{background: ChartInputs.DOT_COLOUR}"></i>{{ ChartInputs.KEY_TEXT }}</span>
+    <span class="mob-key-item chart-key"><i class="chart-key-dot"></i>{{ ChartInputs.KEY_TEXT }}</span>
   </div>
 </template>
 

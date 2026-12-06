@@ -17,6 +17,7 @@
  */
 import {reactive} from 'vue';
 import type {YRange} from '../types.js';
+import type {DriverFigureProblem} from './driverEditorProblems.js';
 import type {ChartId} from '@openisd/design/engine';
 import type {OpenISDProject} from '@openisd/design';
 import {NumberField} from '@openisd/design/fields';
@@ -78,6 +79,8 @@ export interface PresentationState {
   /** The What-if? panel is open. */
   editDriver: boolean;
   driverProblemField: string | null;
+  /** Problem messages from the open project driver editor, discarded when it closes. */
+  driverDraftErrors: readonly DriverFigureProblem[];
   radiatorProblemField: string | null;
   /** The Driver Editor modal (Brand/Model/Comment/Provided by) is open. */
   editDriverInfo: boolean;
@@ -130,6 +133,7 @@ export function createPresentationState(): PresentationState {
     browseOpen: false,
     editDriver: false,
     driverProblemField: null,
+    driverDraftErrors: [],
     radiatorProblemField: null,
     editDriverInfo: false,
     editDriverShowDisagreements: false,

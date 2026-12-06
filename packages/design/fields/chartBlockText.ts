@@ -75,7 +75,11 @@ export function chartFieldPlace(key: string): FieldPlace | undefined {
   return placeOf(key)?.place;
 }
 
-/** How a field is named in the line: its label, and on the phone its tab as well. */
+/** The label on the box named by a chart issue. */
+export function chartFieldLabel(key: string): string | undefined {
+  return placeOf(key)?.field.label;
+}
+
 function nameOf(place: Place, onPhone: boolean): string {
   return onPhone ? `${place.field.label} (${place.place === 'Options' ? 'Options' : `${place.place} tab`})` : place.field.label;
 }

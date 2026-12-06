@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import {nextTick, ref, useTemplateRef} from 'vue';
+import {computed, nextTick, ref, useId, useTemplateRef} from 'vue';
 import type {ProblemBarApi} from '../../hooks/problemBar.js';
 import type {BarEntry} from '../../logic/problemBar.js';
 
-const props = defineProps<{bar: ProblemBarApi; listProblems?: boolean; phone?: boolean}>();
+const props = defineProps<{bar: ProblemBarApi; driverList?: boolean; listProblems?: boolean; phone?: boolean; openList?: boolean}>();
+const expanded = ref(props.openList === true);
+const listId = useId();
 const title = 'Project problems';
 const listOpen = ref(false);
 const dialog = useTemplateRef<HTMLDialogElement>('problems');
@@ -29,22 +31,39 @@ function openProblem(entry: BarEntry): void {
   closeProblemList();
   props.bar.open(entry);
 }
+
+const missingFigures = computed(() => props.bar.entries.value.some(entry => entry.missing && entry.boxId?.startsWith('de-in-')));
 </script>
 
 <template>
-  <div v-if="bar.shown.value && listProblems && bar.more.value > 0" class="problem-bar problem-bar-with-list"
-       :class="{'problem-bar-note': bar.shown.value.note}" :data-count="bar.entries.value.length">
-    <button type="button" class="problem-bar-primary" :aria-label="bar.shown.value.text" @click="bar.activate()">
-      <span class="problem-bar-text" :role="bar.shown.value.note ? 'status' : 'alert'">{{ bar.shown.value.text }}</span>
-    </button>
-    <button ref="more" type="button" class="problem-bar-more" aria-haspopup="dialog" @click="showProblemList">All {{ bar.entries.value.length }} problems</button>
-    <slot />
-  </div>
-  <button v-else-if="bar.shown.value" type="button" class="problem-bar" :class="{'problem-bar-note': bar.shown.value.note}" :data-count="bar.entries.value.length" @click="bar.activate()">
-    <span class="problem-bar-text" :role="bar.shown.value.note ? 'status' : 'alert'">{{ bar.shown.value.text }}</span>
-    <span v-if="bar.more.value > 0" class="problem-bar-more">and {{ bar.more.value }} more</span>
-    <slot />
-  </button>
+  <section v-if="bar.shown.value" class="problem-bar" :class="{'problem-bar-note': bar.shown.value.note, 'problem-bar-list': driverList, 'problem-bar-phone': phone}"
+           :data-count="bar.entries.value.length" aria-label="Problems">
+    <div class="problem-bar-header">
+      <p v-if="driverList" class="problem-bar-heading">
+        {{ missingFigures ? 'Saves fine, but the charts stay blank because:' : 'Check these driver values:' }}
+      </p>
+      <button v-else type="button" class="problem-bar-primary" :aria-label="bar.shown.value.text" @click="bar.activate()">
+        <span class="problem-bar-text" aria-live="polite"><template v-if="bar.shown.value.guidance"><span v-for="(part, index) in bar.shown.value.guidance.parts" :key="index" :style="{color: part.color}">{{ part.text }}</span></template><template v-else>{{ bar.shown.value.text }}</template></span>
+      </button>
+      <button v-if="driverList && phone" type="button" :aria-expanded="expanded" :aria-controls="listId" @click="expanded = !expanded">
+        {{ expanded ? 'Hide' : 'Show' }}
+      </button>
+      <div class="problem-navigation" role="group" aria-label="Go to a problem">
+        <button type="button" @click="bar.move(-1)">‹ Previous</button>
+        <button type="button" :title="bar.shown.value.text" @click="bar.open(bar.shown.value)">{{ bar.position.value }} of {{ bar.entries.value.length }}</button>
+        <button type="button" @click="bar.move(1)">Next ›</button>
+      </div>
+      <button v-if="listProblems" ref="more" type="button" class="problem-bar-more" aria-haspopup="dialog" @click="showProblemList">
+        All {{ bar.entries.value.length }} {{ bar.entries.value.length === 1 ? 'problem' : 'problems' }}
+      </button>
+      <slot />
+    </div>
+    <ul v-if="driverList" v-show="!phone || expanded" :id="listId" class="driver-problem-list">
+      <li v-for="entry in bar.entries.value" :key="entry.boxId + entry.text" :class="{'driver-problem-error': !entry.missing}">
+        <button type="button" :aria-current="bar.selectedBox.value !== null && bar.selectedBox.value === entry.boxId ? 'true' : undefined" @click="bar.open(entry)"><strong>{{ entry.subject }}</strong><template v-if="entry.guidance"><span v-for="(part, index) in entry.guidance.parts" :key="index" :style="{color: part.color}">{{ index === 0 ? part.text.slice(entry.subject?.length ?? 0) : part.text }}</span></template><template v-else>{{ entry.text.slice(entry.subject?.length ?? 0) }}</template></button>
+      </li>
+    </ul>
+  </section>
   <dialog v-if="listOpen" ref="problems" :class="phone ? 'problem-list-sheet' : 'modal problem-list-modal'"
           :aria-label="title" @keydown.esc.stop @cancel.prevent="dismissProblemList">
     <h2 :class="{'problem-list-sheet-head': phone}">
@@ -54,7 +73,7 @@ function openProblem(entry: BarEntry): void {
     <div class="body">
       <ul class="problem-list" role="list">
         <li v-for="(entry, index) in bar.entries.value" :key="index">
-          <span class="problem-list-message">{{ entry.text }}</span>
+          <span class="problem-list-message"><template v-if="entry.guidance"><span v-for="(part, index) in entry.guidance.parts" :key="index" :style="{color: part.color}">{{ part.text }}</span></template><template v-else>{{ entry.text }}</template></span>
           <button type="button" class="problem-list-action" @click="openProblem(entry)">Go to {{ entry.fieldLabel ?? 'box' }}</button>
         </li>
       </ul>
@@ -66,46 +85,84 @@ function openProblem(entry: BarEntry): void {
 <style scoped>
 .problem-bar {
   flex: 0 0 auto;
-  display: flex;
-  align-items: center;
-  gap: 12px;
   width: 100%;
-  min-height: 40px;
   box-sizing: border-box;
   margin: 0;
-  padding: 6px 16px;
-  border: 0;
-  border-radius: 0;
-  background: #b3261e;
-  color: #fff;
-  font: inherit;
-  font-size: 15px;
-  line-height: 1.3;
-  text-align: left;
-  cursor: pointer;
+  padding: 5px 14px;
+  border-top: 1px solid var(--line);
+  background: color-mix(in srgb, #d9381e 8%, var(--bg));
+  color: var(--fg);
+  font-size: 14px;
+  line-height: 1.4;
 }
-.problem-bar:hover { background: #9c2019; }
-.problem-bar-note, .problem-bar-note:hover { background: #ffecb3; color: #3d2e00; }
-.problem-bar-note:focus-visible { outline-color: #3d2e00; }
-.problem-bar:focus-visible { outline: 3px solid #fff; outline-offset: -5px; }
-.problem-bar-text { flex: 1 1 auto; min-width: 0; font-weight: 700; overflow-wrap: anywhere; }
-.problem-bar-more { flex: none; white-space: nowrap; }
-span.problem-bar-more { text-decoration: underline; }
-button.problem-bar-more { min-height: 28px; padding-block: 3px; background: var(--panel); font-weight: 600; }
-.problem-bar-with-list, .problem-bar-with-list:hover { background: #b3261e; cursor: default; }
-.problem-bar-with-list.problem-bar-note { background: #ffecb3; }
-.problem-bar-primary {
-  align-self: stretch;
-  border: 0;
+.problem-bar-note { background: #ffecb3; color: #3d2e00; }
+.problem-bar-list { font-size: 11px; }
+.problem-bar-header { display: flex; align-items: center; gap: 4px 8px; }
+.problem-bar-text, .problem-bar-heading { flex: 1 1 auto; min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.problem-bar-heading { font-weight: 600; color: #b3261e; }
+.problem-navigation { display: flex; flex: none; align-items: center; gap: 4px; margin-left: auto; }
+.problem-bar-header button {
+  padding: 2px 7px;
+  color: var(--acc);
+  background: var(--panel);
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  font: inherit;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.problem-navigation button:nth-child(2) { color: inherit; background: transparent; border-color: transparent; font-weight: normal; }
+.problem-bar button:hover { text-decoration: underline; }
+.problem-bar button:focus-visible { outline: 2px solid var(--acc); }
+.driver-problem-list {
+  margin: 0;
+  padding-left: 1.2em;
+  list-style: disc outside;
+  max-height: 25vh;
+  overflow: auto;
+  color: var(--mut);
+}
+.driver-problem-list strong { color: var(--fg); }
+.driver-problem-list li::marker { font-size: 0.8em; }
+.driver-problem-list button {
   padding: 0;
+  border: 0;
   background: transparent;
   color: inherit;
   font: inherit;
-  cursor: pointer;
+  text-align: left;
 }
-.problem-bar-primary { flex: 1 1 auto; min-width: 0; text-align: left; }
-.problem-bar-primary:focus-visible, button.problem-bar-more:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
-.problem-bar-primary:hover .problem-bar-text { text-decoration: underline; }
+.driver-problem-error { color: #b3261e; font-weight: 700; }
+.problem-bar-phone { font-size: 12px; }
+.problem-bar-phone:not(.problem-bar-list) { font-size: 14px; }
+.problem-bar-phone .problem-bar-header { flex-wrap: wrap; }
+.problem-bar-phone.problem-bar-list .problem-navigation { justify-content: flex-end; width: 100%; }
+.problem-bar-phone button { min-height: 28px; }
+.problem-bar-phone .driver-problem-list { margin-top: 4px; }
+.problem-bar-phone .driver-problem-list button {
+  display: block;
+  width: 100%;
+  min-height: 26px;
+  overflow-wrap: anywhere;
+}
+.problem-bar:not(.problem-bar-list) .problem-bar-header { min-height: 29px; }
+.problem-bar-header .problem-bar-primary {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+.problem-bar-phone .problem-bar-primary { flex-basis: 100%; white-space: normal; }
+@media (max-width: 600px) {
+  .problem-bar:not(.problem-bar-list) .problem-bar-header { flex-wrap: wrap; }
+  .problem-bar-header .problem-bar-primary { flex-basis: 100%; }
+}
+.problem-bar-header .problem-bar-more { min-height: 28px; }
+.problem-bar-phone .problem-bar-header .problem-bar-more { min-height: 44px; }
 .problem-list-modal {
   width: min(32rem, 92vw);
   height: min(16rem, 86vh);

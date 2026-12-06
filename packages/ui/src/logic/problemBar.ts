@@ -1,14 +1,8 @@
-/**
- * What the bottom bar says about the project (problem display v2).
- *
- * One problem is one sentence, and the sentence is the bar: red, with the first error's sentence and
- * an "All N problems" button in the main window when there are several. A chart that cannot be drawn says why here ("Can't draw: ..."),
- * since its own area is left grey and empty. Excursion convention notes can be read in the bar after errors.
- */
 import {errorsForChart, TAB_META} from '@openisd/design/chart';
 import type {ChartId, DriverError} from '@openisd/design/engine';
-import {blockedChartFixLine, chartFieldPlace, negativeVentLengthText, NumberField, type FieldPlace} from '@openisd/design/fields';
+import {blockedChartFixLine, chartFieldLabel, chartFieldPlace, negativeVentLengthText, type FieldPlace} from '@openisd/design/fields';
 import type {ProjectProblemArea} from '@openisd/design';
+import type {DriverProblemGuidance} from './driverEditorProblems.js';
 import type {ProjectProblemAction} from './projectProblemSummary.js';
 
 /** Where a chart's refusal is put right: the Driver Editor, a tab, or the options dialog. */
@@ -36,6 +30,9 @@ export interface BarEntry {
   /** The id of the box the sentence is about, when it has one on a tab. */
   readonly boxId: string | null;
   readonly note?: true;
+  readonly missing?: true;
+  readonly subject?: string;
+  readonly guidance?: DriverProblemGuidance;
 }
 
 /** Where a refusal that no project problem states is put right, when its shell knows better than the tab alone. */
@@ -59,6 +56,9 @@ export interface BarNote {
 const SETTINGS_FIELDS = ['plot-window', 'application-settings', 'tone-generator'];
 const isMaxChart = (id: ChartId): boolean => id === 'MaxSPL' || id === 'MaxPwr';
 const sentence = (text: string): string => /[.!?]$/.test(text.trim()) ? text.trim() : `${text.trim()}.`;
+export const withoutDriverDirections = (text: string): string => text
+  .replace(/\s+Open Driver(?: tab)? > Edit(?: > Parameters)?\.$/, '')
+  .replace(/ in Driver(?: tab)? > Edit(?: > Parameters)?\.$/, '.');
 const core = (text: string): string => text.trim().replace(/[.\s]+$/, '');
 /** Two sentences that state the same thing: one holds the other. */
 function sameProblem(a: string, b: string): boolean {
@@ -129,7 +129,7 @@ export function problemBarEntries(problems: readonly ProjectProblemAction[], ref
       ?? problems.find(problem => sameProblem(problem.text, refusal.message));
     if (same === undefined) {
       const target = targetOf?.(refusal) ?? null;
-      const fieldLabel = NumberField.named(refusal.field)?.label;
+      const fieldLabel = chartFieldLabel(refusal.field);
       refused.push({text: cantDraw(refusal.charts, refusal.reason, refusal.fix),
         ...(fieldLabel === undefined ? {} : {fieldLabel}),
         go: target === null ? () => goToPlace(refusal.place) : target.go, boxId: target?.boxId ?? null});
@@ -147,10 +147,11 @@ export function problemBarEntries(problems: readonly ProjectProblemAction[], ref
 }
 
 function projectEntry(problem: ProjectProblemAction, ventLengthToken: string | undefined): BarEntry {
-  const key = problem.destinations?.[0]?.field.split('.').at(-1) ?? '';
-  const fieldLabel = NumberField.named(key)?.label;
+  const key = problem.destinations?.[0]?.field.split('.').at(-1) ?? problem.boxId?.replace(/^de-in-/, '') ?? '';
+  const fieldLabel = chartFieldLabel(key);
   const entry = {text: problem.text, go: problem.go, boxId: problem.boxId ?? null,
     ...(fieldLabel === undefined ? {} : {fieldLabel})};
+  if (problem.missing) return {...entry, missing: problem.missing, subject: problem.subject, guidance: problem.guidance};
   if (problem.negativeVentLength_m === undefined) return entry;
   return {...entry, text: negativeVentLengthText(problem.negativeVentLength_m, ventLengthToken)};
 }
@@ -181,7 +182,7 @@ export function problemBarNote(problems: readonly ProjectProblemAction[], openCh
     for (const message of chartMessages(id, issues, hasCurves, hasMaxCurves)) {
       if (message.level !== 'warn' || SETTINGS_FIELDS.some(field => message.field.startsWith(field))) continue;
       if (problems.some(problem => sameProblem(problem.text, message.message))) continue;
-      return {text: plainSentence(message, onPhone), go: null};
+      return {text: withoutDriverDirections(plainSentence(message, onPhone)), go: null};
     }
   }
   return null;
@@ -196,7 +197,7 @@ export function noteAreas(problems: readonly ProjectProblemAction[]): ReadonlySe
   return areas;
 }
 
-/** The ids of the boxes the bar's sentences are about: each is outlined red and carries no mark of its own. */
+/** The boxes containing values flagged by the problem display. */
 export function problemBoxIds(entries: readonly BarEntry[]): ReadonlySet<string> {
-  return new Set(entries.flatMap(entry => entry.note || entry.boxId === null ? [] : [entry.boxId]));
+  return new Set(entries.flatMap(entry => entry.note || entry.missing || entry.boxId === null ? [] : [entry.boxId]));
 }

@@ -73,6 +73,13 @@
 .joined-fields .ui-field.ui-field:is([data-field],.joined-field):has(input.dq-warn) {--joined-border-color:var(--acc2);}
 .joined-fields .ui-field.ui-field:is([data-field],.joined-field):has(input:is(.de-input-empty,.inp-bad)) {--joined-border-color:var(--bad);}
 .joined-fields .ui-field.ui-field:is([data-field],.joined-field) input:is(.de-input-empty,.inp-bad) {border-color:var(--joined-border-color) !important;}
+/* Keep the problem border continuous through the unit chip in the driver editor. */
+.joined-fields .de-modal .ui-field.ui-field[data-field][data-problem="error"] {
+  --joined-border-color:#b3261e;--joined-border-width:2px;--joined-border-style:solid;
+}
+.joined-fields.app-root-mobile .de-modal .ui-field.ui-field[data-field][data-problem="error"] {
+  --joined-border-color:var(--bad);
+}
 /* Reserve one cue track for the whole phone page, keeping all value and spinner edges aligned. */
 .joined-fields.app-root-mobile .mob-classic:has(.ui-field-dev) .ui-field:is([data-field],.joined-field) {--joined-model:24px;padding-right:2px;}
 

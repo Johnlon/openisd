@@ -192,7 +192,8 @@ function problemCollector(): {problems: ProjectProblem[]; add: (issue: DqIssue, 
       const label = NumberField.named(key)?.fullLabel;
       const subject = area === 'driver' ? 'Driver' : field.startsWith('radiator.') ? 'Passive radiator' : null;
       // A bad-value sentence already names its field: no prefix in front of it.
-      const namesItself = issue.kind === 'invalid-value' || issue.kind === 'negative-value';
+      const namesItself = issue.kind === 'invalid-value' || issue.kind === 'negative-value'
+        || (issue.kind === 'out-of-range' && label !== undefined && issue.text.startsWith(`${label} is `));
       const text = namesItself ? issue.text : [subject, label, issue.text].filter(Boolean).join(': ');
       const title = issue.kind === 'inconsistent-inputs'
         ? `${NumberField.named(issue.target)?.label ?? issue.target} differs by ${issue.gap}`
@@ -338,11 +339,12 @@ export function projectProblemsOf(project: OpenISDProject, issues: IssueEngine, 
  * The errors in a driver's own figures, as the project's problem list words them: the same sentence for the same
  * problem, each with the key of the box it is about. Used by the Driver Editor, whose bar sits inside the dialog.
  */
-export function driverFigureErrors(driver: Pick<OpenISDDriver, 'specs'>): readonly {readonly field: string; readonly text: string}[] {
+export function driverFigureErrors(driver: Pick<OpenISDDriver, 'specs'>, mode: 'errors' | 'editor' = 'errors'): readonly {readonly field: string; readonly text: string}[] {
   const {problems, cell} = problemCollector();
   const numeric: ProjectProblem[] = [];
   for (const [key, value] of Object.entries(driver.specs)) {
     if (key === 'c_m_per_s' || key === 'roo_kg_per_m3') continue;
+    if (mode === 'editor' && (!isNumericCell(value) || value.entered !== true || value.value === null)) continue;
     cell(value, 'driver', key);
     const field = NumberField.named(key);
     if (field === undefined || !isNumericCell(value)) continue;

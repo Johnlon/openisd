@@ -99,7 +99,7 @@ import {provideFeedbackServices} from './hooks/FeedbackDialog-hooks.js';
 import {provideAnnouncementCenter} from './hooks/Announcements-hooks.js';
 import {announcementEndpointsForHostname, createAnnouncementCenter} from './logic/announcementCenter.js';
 import {newUuid} from '@openisd/design';
-import {DesktopSizes, PhoneRowSizes, SkinFonts, trailOfLocation} from '@openisd/design/fields';
+import {ChartInputs, DesktopSizes, PhoneRowSizes, SkinFonts, trailOfLocation} from '@openisd/design/fields';
 import {createEngine} from '@openisd/design/engine';
 import {basicUtc, browserNameOf, formatDateTime, persistenceLine} from '@openisd/design/fields';
 import {announceLostKeys} from './logic/lostKeyNotice.js';
@@ -541,6 +541,7 @@ function startApp(store: OpenStore, overlay: LoadingOverlay | null, recordedProj
   };
 
   applySkinFonts();
+  document.documentElement.style.setProperty('--engine-dot-colour', ChartInputs.DOT_COLOUR_RGB);
   for (const [name, value] of DesktopSizes.cssVars()) document.documentElement.style.setProperty(name, value);
   for (const [name, value] of PhoneRowSizes.TAB.cssVars()) document.documentElement.style.setProperty(name, value);
   app.mount('#app');

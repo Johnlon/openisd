@@ -146,7 +146,7 @@ const diagnostics = injectDiagnosticsModal();
         <button type="button" class="mob-update-later" :aria-label="cloudSyncDisplay.hint.no" :title="cloudSyncDisplay.hint.no" @click="dismissHint">&#10005;</button>
       </div>
       </template>
-      <!-- The first error's sentence, red, directly above the tab bar on every tab; a pane carries its own. -->
+      <!-- Problem navigation stays directly above the tab bar. -->
       <ProblemBar v-if="pane === null && problemBar.shown.value" :bar="problemBar" list-problems phone />
       <component :is="problemBar.note.value.go ? 'button' : 'div'" v-else-if="pane === null && problemBar.note.value && !sheetTyping" class="mob-bar-note"
                  :type="problemBar.note.value.go ? 'button' : undefined" @click="problemBar.note.value.go?.()">{{ problemBar.note.value.text }}</component>
@@ -287,8 +287,6 @@ const diagnostics = injectDiagnosticsModal();
   background: var(--panel2); color: #6b4e00; font: inherit; font-size: 12px; line-height: 1.3; text-align: left;
 }
 button.mob-bar-note { min-height: 44px; text-decoration: underline; cursor: pointer; }
-.mobile-root :deep(.problem-bar) { min-height: 56px; padding: 8px 16px; font-size: 16px; }
-.mobile-root :deep(button.problem-bar-more) { min-height: 44px; }
 /* Re-declares the shared tokens, exactly as `.original-root` does in style.css, so the two
    skins can diverge later without one silently inheriting the other's values. The provenance
    colours (--good/--acc/--bad/--acc2) stay byte-identical to :root — that's what keeps the

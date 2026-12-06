@@ -722,7 +722,7 @@ const radiatorChartInputs = ChartInputs.RADIATOR;
       <DesktopHelpPanel v-if="helpPanel !== null" :title="helpPanel.title" :sections="helpPanel.sections" @close="closeHelp" />
     </div>
 
-    <!-- Project errors use the red bottom bar. The quiet key carries other notes. -->
+    <!-- Problem navigation shares the bottom edge with project status. -->
     <ProblemBar v-if="projectOpen && problemBar.shown.value" :bar="problemBar" list-problems>
       <span v-if="isModified" class="unsaved-label" title="This project has unsaved changes."><span class="unsaved-dot"></span>Unsaved changes</span>
     </ProblemBar>
@@ -868,7 +868,7 @@ const radiatorChartInputs = ChartInputs.RADIATOR;
 /* A note with no box of its own, said quietly at the end of the key. */
 .bar-note { min-width: 0; margin: 0; padding: 0; border: 0; background: none; color: #6b4e00; font: inherit; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 button.bar-note { cursor: pointer; text-decoration: underline; }
-.problem-bar .unsaved-label { color: #fff; margin-left: 0; }
+.problem-bar .unsaved-label { color: #633c00; margin-left: 0; }
 /* A tab holding notes: a small amber dot after its name, never a number. */
 .nav-note-dot { display: inline-block; width: 7px; height: 7px; margin-left: 5px; border-radius: 50%; background: #d68a00; vertical-align: middle; }
 /* A chart that cannot be drawn: grey and empty. The bottom bar says why. */
@@ -889,6 +889,10 @@ button.bar-note { cursor: pointer; text-decoration: underline; }
   --readout-bg:rgba(248,250,252,0.92);
   display:flex; flex-direction:column; width:100%; height:100vh; height:100dvh; background:#f2f2f2;
   overflow:hidden; color:#1a1a1a; font-family:var(--font-ui); font-size:14px;
+}
+/* Keep focus scrolling inside the desktop panes when this skin is used on a narrow screen. */
+@media (max-width: 600px) {
+  .original-root { overflow: clip; }
 }
 .original-root button:where(:not(.problem-bar, .bar-note)), .original-root select, .original-root input, .original-root textarea { font-family:inherit; font-size:14px; }
 

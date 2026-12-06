@@ -2,7 +2,7 @@ import {DesktopSizes} from './desktopSizes.js';
 import {NumberField} from './field.js';
 import {PhoneRowColumns} from './phoneRowSizes.js';
 
-/** The starting figures marked with a red dot. */
+/** The starting figures marked with a violet dot. */
 export class ChartInputs {
   /** The driver starting figures. */
   static readonly DRIVER: readonly NumberField[] = Object.freeze([
@@ -14,7 +14,7 @@ export class ChartInputs {
     NumberField.PR_SD_CM2, NumberField.PR_FS_HZ, NumberField.PR_VAS_L, NumberField.PR_QMS,
   ]);
 
-  /** The mark on such a box (QO532): a red dot this wide, this far right of
+  /** The mark on such a box (QO532): a dot this wide, this far right of
    *  the label text, (8 CSS px; 16 pixels in a 2x rendering). It is drawn over the row, so no box
    *  changes size, padding or font. */
   static readonly DOT_PX = 8;
@@ -41,10 +41,8 @@ export class ChartInputs {
     return ChartInputs.dotRoomPx(labelMarginRightPx - warning + PhoneRowColumns.LABEL_PAD_PX);
   }
 
-  /** Red, so the mark is not read as the blue of a calculated value. */
-  static readonly DOT_COLOUR = '#d32f2f';
-  /** The same colour as the browser reports it. */
-  static readonly DOT_COLOUR_RGB = 'rgb(211, 47, 47)';
+  /** The fill used by field dots and colour keys, in the browser's computed format. */
+  static readonly DOT_COLOUR_RGB = 'rgb(124, 58, 237)';
 
   /** The dot's entry in the colour key. */
   static readonly KEY_TEXT = 'Used by charts';
@@ -54,7 +52,6 @@ export class ChartInputs {
     return new Map([
       ['--engine-dot-size', `${ChartInputs.DOT_PX}px`],
       ['--engine-dot-gap', `${ChartInputs.DOT_GAP_PX}px`],
-      ['--engine-dot-colour', ChartInputs.DOT_COLOUR],
       ['--engine-dot-room', `${ChartInputs.DESKTOP_DOT_ROOM_PX}px`],
     ]);
   }

@@ -106,7 +106,12 @@ for (const phone of [false, true]) {
         await expectMass(page, 'Mmd', new RegExp(`^${mass * 1000}(\\.0+)?$`), 'e');
         await expectMass(page, 'Mms', /^$/, 'n');
         await expect(driverEditorField(page, 'Mmd').locator('input')).toHaveAttribute('data-dq-severity', 'error');
-        await expect(page.locator('.de-modal .problem-bar-text')).toContainText('Mmd');
+        await expect(page.locator('.de-modal .driver-problem-list')).toContainText('Mmd');
+        // One line says it, in plain words: no engine range line, no empty subject, no limit like 4.9e-324.
+        const lines = page.locator('.de-modal .driver-problem-list li').filter({hasText: 'Mmd'});
+        await expect(lines).toHaveCount(1);
+        await expect(lines.first()).not.toContainText(/e-\d+/);
+        await expect(lines.first()).not.toContainText('physical limit');
       });
     }
   });

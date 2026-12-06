@@ -145,10 +145,10 @@ export const SHARED_BRANCH_MAP:BranchMap={
   'conditional-branch-7586f29f27db56aa':{kind:'partOf',view:'editor-dimensions'}, // components/DriverEditorModal.vue:849
   'native-ui-46e960b79f5500b3':{kind:'partOf',view:'editor-dimensions'}, // components/DriverEditorModal.vue:902
   'conditional-branch-36998c990724113c':{kind:'view',view:'shared/driver-editor-incomplete-warning'}, // components/DriverEditorModal.vue:875
-  'conditional-branch-ac7c251470b91f7c':{kind:'partOf',view:'shared/driver-editor-incomplete-warning'}, // components/DriverEditorModal.vue:889
+  'conditional-branch-ac7c251470b91f7c':{kind:'partOf',view:'shared/driver-editor-incomplete-warning'}, // components/DriverEditorModal.vue:965
   'surface-root-eb28b7ecda38e68d':{kind:'partOf',view:'equations'}, // components/DriverEditorModal.vue:900
-  'conditional-branch-d5a7560ed8af1d7c':{kind:'partOf',view:'driver-dq'}, // components/DriverEditorModal.vue:911
-  'conditional-branch-232a9cdefd48dd15':{kind:'partOf',view:'driver-dq'}, // components/DriverEditorModal.vue:915
+  'conditional-branch-d5a7560ed8af1d7c':{kind:'partOf',view:'driver-dq'}, // components/DriverEditorModal.vue:987
+  'conditional-branch-232a9cdefd48dd15':{kind:'partOf',view:'driver-dq'}, // components/DriverEditorModal.vue:991
   'conditional-branch-7d07571234e1d490':{kind:'notAView',reason:'toolbar or button row of the driver editor'}, // components/DriverEditorModal.vue:920
   'native-ui-287bca5fd7cdf9be':{kind:'notAView',reason:'toolbar or button row of the driver editor'}, // components/DriverEditorModal.vue:921
   'native-ui-a671fee4b511eb21':{kind:'notAView',reason:'toolbar or button row of the driver editor'}, // components/DriverEditorModal.vue:925
@@ -291,10 +291,11 @@ export const SHARED_BRANCH_MAP:BranchMap={
   'surface-root-b7c451a71a22119e':{kind:'view',view:'shared/graph-context-menu'}, // components/GraphPanel.vue:386
   'conditional-branch-9ee92f1569113364':{kind:'partOf',view:'shared/graph-blocked-message'}, // components/GraphPanel.vue:383
   'conditional-branch-1be785fc8b447f49':{kind:'partOf',view:'shared/graph-blocked-message'}, // components/GraphPanel.vue:384
-  'conditional-branch-12751b7faa60532c':{kind:'partOf',view:'shared/graph-blocked-message'}, // components/RefusedChart.vue:15
+  'conditional-branch-12751b7faa60532c':{kind:'partOf',view:'shared/graph-blocked-message'}, // components/RefusedChart.vue: chart heading
+  'conditional-branch-cb6aa2fb894b75c8':{kind:'partOf',view:'shared/graph-blocked-message'}, // components/RefusedChart.vue: empty reason
   'conditional-branch-281f47c8b8ec10e5':{kind:'partOf',view:'shared/graph-blocked-message'}, // components/RefusedChart.vue:16
-  'conditional-branch-cb6aa2fb894b75c8':{kind:'partOf',view:'shared/graph-blocked-message'}, // components/RefusedChart.vue:22
   'conditional-branch-0180460f10cb335f':{kind:'partOf',view:'shared/graph-blocked-message'}, // components/RefusedChart.vue:20
+  'conditional-branch-8f8940052c839fb4':{kind:'partOf',view:'shared/graph-blocked-message'}, // components/RefusedChart.vue: View problems button
   'native-ui-daaf434cc32ba8a6':{kind:'partOf',view:'shared/graph-context-menu'}, // components/GraphPanel.vue:390
   'native-ui-7a7f5ed32ddeff6e':{kind:'partOf',view:'shared/graph-context-menu'}, // components/GraphPanel.vue:392
   'native-ui-5ab141662b9b1c51':{kind:'partOf',view:'shared/graph-context-menu'}, // components/GraphPanel.vue:393
@@ -481,12 +482,21 @@ export const SHARED_BRANCH_MAP:BranchMap={
   'surface-root-01c819c6acba7489':{kind:'partOf',view:'pr-info'}, // PRInfoDialog.vue panel
   'conditional-branch-32f96efa28ff34b6':{kind:'partOf',view:'pr-info'}, // PRInfoDialog.vue links
   'conditional-branch-da2cf44446df1003':{kind:'view',view:'shared/graph-blocked-message'}, // components/GraphPanel.vue: grey empty chart area
-  'conditional-branch-7f036d868b6f5061':{kind:'view',view:'shared/problem-bar'}, // components/ProblemBar.vue
-  'conditional-branch-3dd3e0a1f0b32323':{kind:'partOf',view:'shared/problem-bar'}, // components/ProblemBar.vue: problem bar with list trigger
-  'conditional-branch-0126e8531b1efd49':{kind:'partOf',view:'shared/problem-bar'}, // components/ProblemBar.vue: and N more
+  'conditional-branch-d0a2d754555f4e23':{kind:'view',view:'shared/problem-bar'}, // components/ProblemBar.vue: problem display
+  'conditional-branch-0b19470a7a3c91b4':{kind:'partOf',view:'shared/problem-bar'}, // components/ProblemBar.vue: editor heading
+  'conditional-branch-16347cb60f1dbf7c':{kind:'partOf',view:'shared/problem-bar'}, // components/ProblemBar.vue: main window line
+  'conditional-branch-10864396f7a9e41f':{kind:'partOf',view:'shared/problem-bar'}, // components/ProblemBar.vue: main window calculation guidance
+  'conditional-branch-9d51bef19ff46827':{kind:'partOf',view:'shared/problem-bar'}, // components/ProblemBar.vue: main window plain problem text
+  'conditional-branch-abfe2bbf84884c12':{kind:'partOf',view:'shared/problem-bar'}, // components/ProblemBar.vue: all problems button
+  'conditional-branch-fe4b13912e838cc7':{kind:'partOf',view:'shared/problem-bar'}, // components/ProblemBar.vue: phone Show and Hide
+  'conditional-branch-3214392fdaa9720f':{kind:'partOf',view:'shared/problem-bar'}, // components/ProblemBar.vue: editor list
+  'conditional-branch-97d50eeeee8e858b':{kind:'partOf',view:'shared/problem-bar'}, // components/ProblemBar.vue: editor calculation guidance
+  'conditional-branch-261ccaafddf03124':{kind:'partOf',view:'shared/problem-bar'}, // components/ProblemBar.vue: editor plain problem text
+  'conditional-branch-8a283f9e82f99d71':{kind:'partOf',view:'field-dq'}, // components/UIFieldBody.vue: field mark
+  'conditional-branch-b6e2144d357e42f3':{kind:'partOf',view:'field-dq'}, // components/UIFieldBody.vue: field note
   'conditional-branch-f6f54d8cb70a1248':{kind:'partOf',view:'shared/problem-bar'}, // components/ProblemBar.vue: project problems dialog
+  'conditional-branch-04f1adc2e0f52da3':{kind:'partOf',view:'shared/problem-bar'}, // components/ProblemBar.vue: project list calculation guidance
+  'conditional-branch-06db1149b501918b':{kind:'partOf',view:'shared/problem-bar'}, // components/ProblemBar.vue: project list plain problem text
   'native-ui-2dc3f06895fa42c7':{kind:'partOf',view:'shared/problem-bar'}, // components/ProblemBar.vue: project problems close button
   'conditional-branch-1ec56384d3632818':{kind:'notAView',reason:'style rules that outline the problem boxes'}, // components/ProblemBar.vue
-  'conditional-branch-fb6fbb9986e7e0da':{kind:'partOf',view:'field-dq'}, // components/UIFieldBody.vue: the mark
-  'conditional-branch-513d170178caedb5':{kind:'partOf',view:'field-dq'}, // components/UIFieldBody.vue: the note popup
 };

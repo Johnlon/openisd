@@ -71,11 +71,16 @@ export function maxMmd(area: number | undefined): number {
   return area !== undefined && area > 0 ? Math.min(absoluteMax, 200 * area) : absoluteMax;
 }
 
+/** A mass too large for the cone area, said in the Mmd box's own unit. A zero or negative Mmd raises nothing here:
+ *  the field's own invalid-value check states it, and a second line would only repeat it. */
 export function checkMmdRange(mass: number | undefined, area: number | undefined): readonly OutOfRangeIssue[] {
-  if (mass === undefined) return [];
-  if (mass <= 0) return [outOfRange('Mmd_kg', mass, Number.MIN_VALUE, 'below')];
+  if (mass === undefined || mass <= 0) return [];
   const max = maxMmd(area);
-  return mass > max ? [outOfRange('Mmd_kg', mass, max, 'above')] : [];
+  if (mass <= max) return [];
+  const field = NumberField.MMD_KG;
+  const display = (value: number): string => `${field.toDisplay(value)} ${field.unitLabel()}`.trim();
+  return [{...outOfRange('Mmd_kg', mass, max, 'above'),
+    text: `${field.fullLabel} is ${display(mass)}. It must be no more than ${display(max)}. Change it to a smaller number.`}];
 }
 
 /**

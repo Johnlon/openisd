@@ -1,0 +1,64 @@
+import {fileURLToPath} from 'node:url';
+import {expect, test} from '../fixtures.js';
+import {DELIBERATELY_OUT_OF_RANGE_XMAX_PROJECT, passiveRadiatorWithInvalidMcost} from '../fixtures/driverProblemProjects.js';
+import {problemBar, problemBarText} from '../fixtures/problemBar.js';
+
+const sealedSample = fileURLToPath(new URL('../../../../docs/samples/sample_project_sealed.wpr', import.meta.url));
+const skins = [
+  {name: 'desktop', width: 1280, height: 720, shell: '.original-root'},
+  {name: 'phone', width: 390, height: 844, shell: '.mobile-root'},
+];
+
+test('390 × 844 phone wraps the whole passive-radiator problem above the controls', async ({page}) => {
+  await page.setViewportSize({width: 390, height: 844});
+  await page.goto('/');
+  await page.locator('.mobile-root input[type=file]').setInputFiles(DELIBERATELY_OUT_OF_RANGE_XMAX_PROJECT);
+
+  const bar = problemBar(page);
+  const sentence = bar.locator('.problem-bar-primary');
+  await expect(sentence).toHaveText('Xmax is 19000 mm. Xmax is above its maximum — enter a value above 0, up to 500.00 mm.');
+  await expect(bar.getByRole('button', {name: 'All 1 problem'})).toBeVisible();
+  const {scrollWidth, clientWidth} = await sentence.evaluate(el => ({
+    scrollWidth: el.scrollWidth,
+    clientWidth: el.clientWidth,
+  }));
+  expect(scrollWidth, 'the whole problem sentence fits its button').toBeLessThanOrEqual(clientWidth);
+  const sentenceBox = await sentence.boundingBox();
+  const controlsBox = await bar.locator('.problem-navigation').boundingBox();
+  expect((sentenceBox?.y ?? Infinity) + (sentenceBox?.height ?? 0)).toBeLessThanOrEqual(controlsBox?.y ?? 0);
+});
+
+for (const skin of skins) {
+  test(`${skin.name}: the sealed sample has no problem line`, async ({page}) => {
+    await page.setViewportSize({width: skin.width, height: skin.height});
+    await page.goto('/');
+    await page.locator(`${skin.shell} input[type=file]`).setInputFiles(sealedSample);
+    await expect(page.getByText('sample_project_sealed.wpr', {exact: true}).first()).toBeVisible();
+    await expect(problemBar(page)).toHaveCount(0);
+  });
+
+  test(`${skin.name}: the pale problem line offers both step navigation and the full list`, async ({page}) => {
+    await page.setViewportSize({width: skin.width, height: skin.height});
+    await page.goto('/');
+    await page.locator(skin.shell).locator('input[type=file]').setInputFiles(passiveRadiatorWithInvalidMcost());
+    const bar = problemBar(page);
+    await expect(bar.getByRole('button', {name: 'All 2 problems'})).toBeVisible();
+    await expect(bar.getByText('1 of 2', {exact: true})).toBeVisible();
+    await expect(problemBarText(page)).toContainText('Mcost is 0 kg/s.');
+    await bar.getByRole('button', {name: 'Next ›', exact: true}).click();
+    await expect(page.locator('#pr-editor-xmax')).toBeFocused();
+    await expect(page.locator('#pr-editor-xmax')).toHaveCSS('animation-name', 'problem-box-lit');
+    await page.locator('.prd-panel').getByRole('button', {name: 'Close', exact: true}).click();
+    await expect(bar.getByText('2 of 2', {exact: true})).toBeVisible();
+    await expect(problemBarText(page)).toContainText('Xmax is 19000 mm.');
+    await bar.getByRole('button', {name: '‹ Previous', exact: true}).click();
+    await expect(page.locator('#de-in-Mcost_kg_per_s')).toBeFocused();
+    await expect(page.locator('#de-in-Mcost_kg_per_s')).toHaveCSS('animation-name', 'problem-box-lit');
+    await page.locator('.de-modal').getByRole('button', {name: 'Cancel', exact: true}).click();
+    await bar.getByRole('button', {name: 'All 2 problems'}).click();
+    const list = page.getByRole('dialog', {name: 'Project problems'});
+    await expect(list.getByRole('listitem')).toHaveCount(2);
+    await expect(list.getByRole('button', {name: 'Go to Mcost'})).toBeVisible();
+    await expect(list.getByRole('button', {name: 'Go to Xmax'})).toBeVisible();
+  });
+}

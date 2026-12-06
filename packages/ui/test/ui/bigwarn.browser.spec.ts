@@ -5,7 +5,7 @@ import {expect, openAMobileProject, openAProject, test} from '../fixtures.js';
 import {forceMobileSkin} from '../fixtures/mobileSkin.js';
 import {pasteNumber} from '../fixtures/numField.js';
 import {COMPLETE_DRIVER_PROJECT_OWPR, readSampleProject} from '../fixtures/sampleProject.js';
-import {expectNoProblemBar, expectProblemBox, noteDot, problemBar, problemBarText, PROBLEM_RED} from '../fixtures/problemBar.js';
+import {expectNoProblemBar, expectProblemBox, noteDot, problemBar, problemBarText, PROBLEM_BAR_PAINT, PROBLEM_RED} from '../fixtures/problemBar.js';
 
 async function screenshot(page: Page, testInfo: TestInfo, name: string): Promise<void> {
   await expect(page.locator('.flash, .mob-flash-banner')).toHaveCount(0);
@@ -17,6 +17,7 @@ async function screenshot(page: Page, testInfo: TestInfo, name: string): Promise
 for (const layout of ['desktop', 'phone', 'phone-desktop'] as const) {
   const phoneLayout = layout === 'phone';
   const touch = layout !== 'desktop';
+  const paint = PROBLEM_BAR_PAINT[phoneLayout ? 'phone' : 'desktop'];
 
   const showChart = phoneLayout
     ? (page: Page) => page.locator('.mob-tab', {hasText: /^Graph$/}).click()
@@ -52,10 +53,10 @@ for (const layout of ['desktop', 'phone', 'phone-desktop'] as const) {
       await expect(bar).toHaveAttribute('data-count', '1');
       await expect(problemBarText(page)).toHaveText(/^Can’t draw: Vent length -1\.00 cm is below zero\. Enter a vent length greater than zero\./);
       await expect(bar).toBeInViewport({ratio: 1});
-      await expect(problemBarText(page)).toHaveCSS('font-weight', '700');
-      await expect(bar).toHaveCSS('color', 'rgb(255, 255, 255)');
-      await expect(bar).toHaveCSS('background-color', PROBLEM_RED);
-      expect(Number.parseFloat(await bar.evaluate(el => getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(15);
+      await expect(problemBarText(page)).toHaveCSS('font-weight', '400');
+      await expect(bar).toHaveCSS('color', paint.text);
+      await expect(bar).toHaveCSS('background-color', paint.background);
+      expect(Number.parseFloat(await bar.evaluate(el => getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(14);
       expect((await bar.boundingBox())!.height).toBeGreaterThanOrEqual(phoneLayout ? 44 : 36);
       const fieldRect = (await field.boundingBox())!;
       const barRect = (await bar.boundingBox())!;
@@ -70,7 +71,7 @@ for (const layout of ['desktop', 'phone', 'phone-desktop'] as const) {
       await expect(bar).toBeInViewport({ratio: 1});
       await expect(problemBarText(page)).toContainText(/Vent length -1\.00 cm is below zero\. Enter a vent length greater than zero\./);
       await screenshot(page, testInfo, `${layout}-single`);
-      await bar.click();
+      await bar.locator('.problem-bar-primary').click();
       await expect(field).toBeFocused();
       await expect(field).toHaveValue(/^-1(?:\.0+)?$/);
       await expectProblemBox(field);
@@ -90,13 +91,13 @@ for (const layout of ['desktop', 'phone', 'phone-desktop'] as const) {
       await expect(problemBarText(page)).toContainText(/Vent length -1\.00 cm is below zero\. Enter a vent length greater than zero\./);
       // Five notes ride with the error: none is counted, in the bar or anywhere else.
       await expect(bar).toHaveAttribute('data-count', '1');
-      await expect(bar.locator('.problem-bar-more')).toHaveCount(0);
-      await expect(page.getByText(/\b\d+ (problems?|errors?|notes?|cautions?)\b/)).toHaveCount(0);
+      await expect(bar.getByRole('button', {name: 'All 1 problem', exact: true})).toBeVisible();
+      await expect(page.getByText(/\b\d+ (problems?|errors?|notes?|cautions?)\b/)).toHaveText('All 1 problem');
       await expect(page.locator('.gwarn, .problems-button')).toHaveCount(0);
       await expect(noteDot(driverTab(page))).toHaveCount(1);
       await screenshot(page, testInfo, `${layout}-chart`);
       await expect(page.getByTitle("Show this chart's data as a table, to copy or download as CSV")).toBeVisible();
-      await bar.click();
+      await bar.locator('.problem-bar-primary').click();
       await expect(page.getByRole('dialog', {name: 'Project problems'})).toHaveCount(0);
       await expect(lengthField(page)).toBeFocused();
     });
@@ -147,10 +148,10 @@ test('desktop: the error bar cannot be dismissed, says a new error is waiting, a
   await page.locator('.project-nav li', {hasText: /^Vented$/}).click();
   const bar = problemBar(page);
   await expect(bar).toHaveAttribute('data-count', '1');
-  // The bar is the sentence and nothing else: no control shrinks or closes it.
-  await expect(bar.locator('button')).toHaveCount(0);
+  // The list button opens details, and no control shrinks or closes the bar.
+  await expect(bar.getByRole('button', {name: 'All 1 problem', exact: true})).toBeVisible();
   await expect(page.getByRole('button', {name: /shrink|dismiss|close/i}).and(page.locator('.problem-bar *'))).toHaveCount(0);
-  await bar.click();
+  await bar.locator('.problem-bar-primary').click();
   await expect(bar).toBeVisible();
   await expect(page.locator('#og-vent-length')).toBeFocused();
 
@@ -160,10 +161,9 @@ test('desktop: the error bar cannot be dismissed, says a new error is waiting, a
   await expect(diameter).toHaveValue('-1');
   await expect(bar).toHaveAttribute('data-count', /[2-9]/);
   await expect(bar.getByRole('button', {name: /^All [2-9] problems$/})).toBeVisible();
-  // A second click steps to the next error.
+  // Next steps to the next error.
   const first = await problemBarText(page).innerText();
-  await bar.click();
-  await bar.click();
+  await bar.getByRole('button', {name: 'Next ›', exact: true}).click();
   await expect(problemBarText(page)).not.toHaveText(first);
 
   await page.reload();
@@ -181,7 +181,7 @@ test('reduced motion lights the box the bar goes to without animating it', async
   await pasteNumber(field, '-1');
   await field.blur();
   await page.locator('.project-nav li', {hasText: /^Box$/}).click();
-  await problemBar(page).click();
+  await problemBar(page).locator('.problem-bar-primary').click();
   await expect(field).toBeFocused();
   await expect(field).toHaveCSS('animation-name', 'none');
   await expect(field).toHaveCSS('outline-color', PROBLEM_RED);

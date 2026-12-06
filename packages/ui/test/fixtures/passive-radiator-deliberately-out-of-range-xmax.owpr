@@ -1,0 +1,225 @@
+{
+  "id": "a0035afc-a1a0-4dca-a824-2bf0969fbde6",
+  "label": "Passive radiator with deliberately out-of-range Xmax",
+  "schemaVersion": 7,
+  "saved": {
+    "driverEmbedding": {
+      "device": {
+        "uuid": {"value": "00000000-0000-0000-0000-000000000000"},
+        "manufacturer": {"value": "n/a"},
+        "brand": {"value": "Dayton Audio"},
+        "model": {"value": "E150HE-44"},
+        "sku": {"value": ""},
+        "driver_type": {"value": ["woofer"]},
+        "data_sources": {
+          "value": {}
+        },
+        "provided_by": {"value": "loudspeakerdatabase.com"},
+        "comment": {"value": "loudspeakerdatabase.com/Dayton/E150HE-44"},
+        "added": {"value": "20260621"},
+        "specs": {
+          "woofer": {
+            "Fs_hz": {"state": "E", "value": 40},
+            "Re_ohm": {"state": "E", "value": 1.65},
+            "Le_H": {"state": "E", "value": 0.0016},
+            "Znom_ohm": {"state": "E", "value": 4},
+            "Qts": {"state": "E", "value": 0.39},
+            "Qes": {"state": "E", "value": 0.45},
+            "Qms": {"state": "E", "value": 2.94},
+            "Vas_m3": {"state": "E", "value": 0.00764554137512141},
+            "Sd_m2": {"state": "E", "value": 0.009503},
+            "BL_Tm": {"state": "E", "value": 9.8},
+            "Mms_kg": {"state": "E", "value": 0.0266},
+            "Cms_m_per_N": {"state": "E", "value": 0.0006},
+            "Rms_kg_per_s": {"state": "E", "value": 2.44},
+            "Xmax_m": {"state": "E", "value": 0.0147},
+            "Xmax_convention": {"state": "L"},
+            "SPL_dB": {"state": "E", "value": 83.3},
+            "Pe_W": {"state": "E", "value": 400},
+            "Dd_m": {"state": "E", "value": 0.132},
+            "EBP_hz": {"state": "C", "value": 88.88888888888889, "precision": 2.098765432222649},
+            "numVC": {"state": "E", "value": 2},
+            "VCCon": {"state": "E", "value": "parallel"},
+            "Vd_m3": {"state": "E", "value": 0.0001397},
+            "no": {"state": "C", "value": 0.0010574431747295385, "precision": 5.1403487664114164e-05},
+            "SPLmax_dB": {"state": "C", "value": 106.32059991327962, "precision": 0.05542868102281773},
+            "SPLmaxLF_dB": {"state": "C", "value": 83.46833972212453, "precision": 0.0031087650853578452},
+            "USPL_dB": {"state": "C", "value": 90.16088926834674, "precision": 0.06316043884879718},
+            "alfaVC_per_K": {"state": "E", "value": 0.0039},
+            "gamma_m_per_s2_A": {"state": "C", "value": 368.421052631579, "precision": 2.572220023779437},
+            "Rme_kg_per_s": {"state": "C", "value": 14.856242592975732, "precision": 0.3786976626098948},
+            "Mpow_N_per_sqrtW": {"state": "C", "value": 7.6292896527829255, "precision": 0.05048447698507985},
+            "Gloss": {"state": "C", "value": 0.010561451802361094, "precision": 0.000299959600593043},
+            "c_m_per_s": {"state": "C", "value": 343.68412096215235},
+            "roo_kg_per_m3": {"state": "C", "value": 1.2009521771468228}
+          }
+        },
+        "schemaVersion": 7
+      },
+      "nDrivers": 1,
+      "driverWiring": "parallel",
+      "vcTempRise_K": 0,
+      "Rs_ohm": 0.1,
+      "driverAddedMass_kg": 0,
+      "loading": "standard",
+      "winisdIsobarik": false,
+      "alfaVC_per_K": 0.0039
+    },
+    "box": {
+      "boxType": "box-passive-radiator",
+      "sealed": {
+        "volume_m3": 0,
+        "losses": {"Ql": 10, "Qa": 100}
+      },
+      "vented": {
+        "chamber": {
+          "volume_m3": 0,
+          "losses": {"Ql": 10, "Qa": 100, "Qp": 100}
+        },
+        "vent": {
+          "shape": "round",
+          "width_m": null,
+          "count": {"state": "C", "value": 1},
+          "endCorrection_m": 0.613
+        }
+      },
+      "bandpass4": {
+        "rear": {
+          "volume_m3": 0,
+          "losses": {"Ql": 10, "Qa": 100}
+        },
+        "front": {
+          "volume_m3": 0,
+          "losses": {"Ql": 10, "Qa": 100, "Qp": 100}
+        },
+        "frontVent": {
+          "shape": "round",
+          "width_m": null,
+          "count": {"state": "C", "value": 1},
+          "endCorrection_m": 0.613
+        },
+        "Qiclfr": 100
+      },
+      "bandpass6": {
+        "rear": {
+          "volume_m3": 0,
+          "losses": {"Ql": 10, "Qa": 100, "Qp": 100}
+        },
+        "front": {
+          "volume_m3": 0,
+          "losses": {"Ql": 10, "Qa": 100, "Qp": 100}
+        },
+        "rearVent": {
+          "shape": "round",
+          "width_m": null,
+          "count": {"state": "C", "value": 1},
+          "endCorrection_m": 0.732
+        },
+        "frontVent": {
+          "shape": "round",
+          "width_m": null,
+          "count": {"state": "C", "value": 1},
+          "endCorrection_m": 0.732
+        },
+        "Qiclfr": 100
+      },
+      "abc": {
+        "rear": {
+          "volume_m3": 0,
+          "losses": {"Ql": 10, "Qa": 100, "Qp": 100}
+        },
+        "front": {
+          "volume_m3": 0,
+          "losses": {"Ql": 10, "Qa": 100, "Qp": 100}
+        },
+        "rearVent": {
+          "shape": "round",
+          "width_m": null,
+          "count": {"state": "C", "value": 1},
+          "endCorrection_m": 0.732
+        },
+        "frontVent": {
+          "shape": "round",
+          "width_m": null,
+          "count": {"state": "C", "value": 1},
+          "endCorrection_m": 0.732
+        },
+        "intraVent": {
+          "shape": "round",
+          "width_m": null,
+          "count": {"state": "C", "value": 1},
+          "endCorrection_m": 0.732
+        },
+        "Qiclfr": 100
+      },
+      "passiveRadiator": {
+        "volume_m3": 0.00372,
+        "tuning_goal_hz": {"state": "E", "value": 45.4014352480254},
+        "count": 1,
+        "addedMass_kg": {"state": "C", "value": 4.163336342344337e-17},
+        "resonanceWithAddedMass_hz": {"state": "C", "value": 29.99999999999999},
+        "systemTuning_hz": {"state": "C", "value": 45.4014352480254},
+        "losses": {"Ql": 10, "Qa": 100},
+        "component": {
+          "uuid": {"value": "00000000-0000-4000-8000-000000000002"},
+          "manufacturer": {"value": "WinISD import"},
+          "brand": {"value": "WinISD import"},
+          "model": {"value": "passive-radiator"},
+          "sku": {"value": ""},
+          "driver_type": {"value": ["passive-radiator"]},
+          "data_sources": {
+            "value": {}
+          },
+          "added": {"value": "20261205"},
+          "specs": {
+            "passive-radiator": {
+              "Fs_hz": {"state": "E", "value": 30},
+              "Qms": {"state": "E", "value": 3.3},
+              "Cms_m_per_N": {"state": "C", "value": 0.00037492929800054305},
+              "Mms_kg": {"state": "C", "value": 0.07506688163361924},
+              "Rms_kg_per_s": {"state": "C", "value": 4.287810252146778},
+              "Sd_m2": {"state": "E", "value": 0.0095},
+              "Vas_m3": {"state": "E", "value": 0.0048},
+              "Xmax_m": {"state": "E", "value": 19},
+              "Xmax_convention": {"state": "L"}
+            }
+          },
+          "schemaVersion": 7
+        }
+      }
+    },
+    "environment": {
+      "temperature_K": {"state": "E", "value": 293.15},
+      "humidity_pct": {"state": "E", "value": 30},
+      "pressure_Pa": {"state": "E", "value": 101325},
+      "c_m_per_s": {"state": "C", "value": 343.68412096215235, "precision": 0.01058681666773964},
+      "roo_kg_per_m3": {"state": "C", "value": 1.2009521771468228, "precision": 7.991087878322922e-05}
+    },
+    "signal": {
+      "power_W": {"state": "E", "value": 1},
+      "voltage_V": {"state": "C", "value": 1.3228756555322954}
+    },
+    "meta": {
+      "name": "",
+      "creator": "",
+      "created": "20261205",
+      "modified": "20261205",
+      "description": "The radiator Xmax is deliberately set to 19 m to exercise the out-of-range warning."
+    },
+    "filters": {"filters": []},
+    "advanced": {
+      "forceFlatResponse": false,
+      "useTransmissionLinePortModel": false,
+      "rgAtDriverSide": false,
+      "circuitModel": "winisd",
+      "splGraphIsXmaxLimited": false,
+      "winisdDriverModel": false,
+      "winisdVaModel": false,
+      "winisdWrapPhase": true,
+      "winisdFlatModel": true,
+      "winisdOneDriverImpedance": false
+    },
+    "charts": {}
+  },
+  "edited": null
+}

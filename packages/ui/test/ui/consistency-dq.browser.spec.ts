@@ -140,7 +140,7 @@ test('What-if: an entered low Fs keeps its alert icon, which opens the range rea
   await expect(page.locator('.what-if-panel .ui-field-dq-btn')).toHaveCount(0);
 });
 
-test('chart failure lists the missing circuit values returned by the sweep', async ({ page }) => {
+test('a chart that cannot be drawn for a driver with no figures points to its problems', async ({ page }) => {
   await page.goto('/');
   await openAProject(page, COMPLETE_OWPR);
 
@@ -153,16 +153,13 @@ test('chart failure lists the missing circuit values returned by the sweep', asy
   await page.locator('.de-footer button.pri', { hasText: 'OK' }).click();
   await page.locator('.de-body').waitFor({ state: 'hidden' });
 
-  // The chart that cannot be drawn lists what is missing in its own area, and the bottom bar says it too.
-  await expect(page.locator('.gblocked').first()).toBeVisible();
-  await expect(page.locator('.gblocked').first().getByRole('button', {name: /cone area \(Sd\)/})).toBeVisible();
+  // The chart that cannot be drawn offers one way to the driver's problems in its own area; the bottom bar names the first one.
+  const blocked = page.locator('.gblocked').first();
+  await expect(blocked).toBeVisible();
+  await expect(blocked.getByRole('button', {name: 'View problems', exact: true})).toBeVisible();
+  await expect(blocked.getByRole('button')).toHaveCount(1);
   const chartMessage = page.locator('.problem-bar .problem-bar-text');
   await expect(chartMessage).toBeVisible();
-  await expect(chartMessage).toContainText('cone area (Sd)');
-  await expect(chartMessage).toContainText('coil resistance (Re)');
-  await expect(chartMessage).toContainText('force factor (BL)');
-  await expect(chartMessage).toContainText('compliance (Cms)');
-  await expect(chartMessage).toContainText('moving mass (Mms)');
-  await expect(chartMessage).toContainText('mechanical resistance (Rms)');
+  await expect(chartMessage).toHaveText('Fs is blank. Enter Fs, or Mms and Cms, or EBP and Qes, or η0, Qes and Vas, or Rme, Qes and Mms, or Qes, BL, Mms and Re.');
   await expect(chartMessage).not.toContainText('Simulation produced no usable values');
 });

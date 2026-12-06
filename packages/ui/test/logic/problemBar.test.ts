@@ -154,8 +154,8 @@ describe('the quiet line for a chart with no limit', () => {
   it('is the plain sentence for the skin, never an internal name, and no red entry', () => {
     const issues: DriverError[] = [driverPrerequisiteMessage({output: 'maxspl', missing: ['Pe_W', 'Xmax_m']})];
     expect(problemBarNote([], ['MaxSPL'], issues, true, true)?.text)
-      .toBe('Maximum SPL has no limit yet. Enter a power rating (Pe) or an excursion limit (Xmax) in Driver > Edit.');
-    expect(problemBarNote([], ['MaxSPL'], issues, true, true, true)?.text).toContain('in Driver tab > Edit.');
+      .toBe('Maximum SPL has no limit yet. Enter a power rating (Pe) or an excursion limit (Xmax).');
+    expect(problemBarNote([], ['MaxSPL'], issues, true, true, true)?.text).toBe('Maximum SPL has no limit yet. Enter a power rating (Pe) or an excursion limit (Xmax).');
     expect(problemBarEntries([], chartRefusals(['MaxSPL'], issues, true, true, false), () => {})).toEqual([]);
   });
 });
@@ -169,15 +169,15 @@ describe('refusedChartRows', () => {
       problem({severity: 'caution', text: 'Outside the usual range.'}),
       problem({text: 'Air pressure is 0 Pa.', boxId: 'og-air-pressure'}),
     ], [
-      {reason: 'The missing driver figure is Re. Enter Re in Driver > Edit.', message: 'The missing driver figure is Re.', charts: [], place: 'DriverEditor', field: '', fix: ''},
+      {reason: 'The missing driver figure is Re. Enter Re.', message: 'The missing driver figure is Re.', charts: [], place: 'DriverEditor', field: '', fix: ''},
       {reason: 'No usable values.', message: 'No usable values', charts: ['GD'], place: null, field: '', fix: ''},
     ], goDriver);
     const rows = refusedChartRows(entries);
     expect(entries.map(entry => entry.text)).toEqual([
-      'Can’t draw: The missing driver figure is Re. Enter Re in Driver > Edit.', 'Can’t draw Group delay: No usable values.',
+      'Can’t draw: The missing driver figure is Re. Enter Re.', 'Can’t draw Group delay: No usable values.',
       'Num. of drivers is 0.', 'Air pressure is 0 Pa.']);
     expect(rows.map(row => row.text)).toEqual([
-      'The missing driver figure is Re. Enter Re in Driver > Edit.', 'No usable values.', 'Num. of drivers is 0.', 'Air pressure is 0 Pa.']);
+      'The missing driver figure is Re. Enter Re.', 'No usable values.', 'Num. of drivers is 0.', 'Air pressure is 0 Pa.']);
     expect(rows.map(row => row.entry)).toEqual(entries);
     expect(rows.some(row => /brand|usual range/.test(row.text))).toBe(false);
     rows[0]!.entry.go();

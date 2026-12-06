@@ -16,7 +16,7 @@ const ITEMS = [
     <span v-for="item in ITEMS" :key="item.cell" class="prov-legend-item">
       <span class="prov-legend-sw" :class="item.cell"></span>{{ item.label }}
     </span>
-    <span class="prov-legend-item chart-key"><i class="chart-key-dot" :style="{background: ChartInputs.DOT_COLOUR}"></i>{{ ChartInputs.KEY_TEXT }}</span>
+    <span class="prov-legend-item chart-key"><i class="chart-key-dot"></i>{{ ChartInputs.KEY_TEXT }}</span>
     <slot />
   </div>
 </template>
