@@ -438,6 +438,8 @@ export class WinIsdProjectConverter {
       if (sd != null) prValues.Sd = sd;
       if (xmax != null) prValues.Xmax = xmax;
       prValues.Me = box.passiveRadiator.addedMass_kg.value ?? 0;
+      const radiatorComment = radiator.comment.value;
+      if (radiatorComment != null) prValues.Comment = radiatorComment;
       values.PassiveRadiator = prValues;
     }
 
@@ -564,6 +566,7 @@ export class WinIsdProjectConverter {
         const fs = wpr.number('PassiveRadiator', 'Fs');
         const sd = wpr.number('PassiveRadiator', 'Sd');
         const xmax = wpr.number('PassiveRadiator', 'Xmax');
+        const radiatorComment = wpr.value('PassiveRadiator', 'Comment');
         if (Vr == null || Fr == null) {
           errors.push({
             level: 'error', field: 'Vr/Fr',
@@ -578,6 +581,7 @@ export class WinIsdProjectConverter {
           manufacturer: {value: 'WinISD import'}, driver_type: {value: ['passive-radiator']},
           uuid: {value: '00000000-0000-4000-8000-000000000002'},
           sku: {value: ''},
+          ...(radiatorComment != null ? {comment: {value: radiatorComment}} : {}),
           data_sources: {value: {}},
           specs: {
             'passive-radiator': {
