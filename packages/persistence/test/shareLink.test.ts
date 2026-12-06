@@ -110,8 +110,8 @@ describe('a share link that cannot be decoded', () => {
 
     const loaded = await loadOf(huge.slice(huge.indexOf('#')));
 
-    expect(Array.isArray(loaded)).toBe(true);
-    expect(String((loaded as string[])[0])).toMatch(/too large/);
+    if (!Array.isArray(loaded)) throw new Error('a link over the limit opened');
+    expect(String(loaded[0])).toMatch(/too large/);
   });
 
   it('still opens a link just under the limit as far as decoding goes', async () => {
@@ -119,6 +119,7 @@ describe('a share link that cannot be decoded', () => {
 
     const loaded = await loadOf(ok.slice(ok.indexOf('#')));
 
-    expect(String((loaded as string[])[0] ?? '')).not.toMatch(/too large/);
+    const problem: unknown = Array.isArray(loaded) ? loaded[0] : undefined;
+    expect(String(problem ?? '')).not.toMatch(/too large/);
   });
 });
