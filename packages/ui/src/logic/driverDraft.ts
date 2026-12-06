@@ -7,7 +7,7 @@
  * through the handle, and asks to commit; it never names `OpenISDDriver` or the domain's
  * wiring enum.
  */
-import {OpenISDDriver, OpenISDDriverStandalone, type VoiceCoilWiring} from '@openisd/design';
+import {OpenISDDriver, OpenISDDriverStandalone, type ExcursionConvention, type ExcursionFigure, type VoiceCoilWiring} from '@openisd/design';
 import {type SelectorOption, MEASURED_WIRING_NOT_STATED_LABEL, VC_CONNECTION_OPTIONS} from '@openisd/design/fields';
 import type {AppServices, OpenISDProject} from '@openisd/design';
 import type {Engine} from '@openisd/design/engine';
@@ -36,6 +36,7 @@ export interface DriverDraft {
   /** Set the coil wiring. The select's option list (`VC_CONNECTION_OPTIONS`) carries the domain's
    *  own wiring values, so the chosen option is written as-is — nothing to map. */
   setWiring(choice: VoiceCoilWiring): void;
+  setExcursionConvention(figure: ExcursionFigure, choice: ExcursionConvention | null): void;
   /** Say the maker did not state the measured wiring. */
   clearWiring(): void;
   /** Whether the draft currently derives unknowns. Every seed this session ever holds is a
@@ -111,6 +112,9 @@ export class DriverDrafts {
       setWiring(choice: VoiceCoilWiring) {
         const d = current;
         d.specs.VCCon.set(choice);
+      },
+      setExcursionConvention(figure, choice) {
+        current.specs.setExcursionConvention(figure, choice);
       },
       clearWiring() {
         current.specs.VCCon.clear();

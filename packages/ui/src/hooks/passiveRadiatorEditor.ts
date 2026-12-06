@@ -9,7 +9,7 @@
 import {libraryWriteReason} from '../logic/backupRefusal.js';
 import {computed, ref, shallowRef, triggerRef} from 'vue';
 import type {ComputedRef, Ref} from 'vue';
-import {OpenISDPassiveRadiatorStandalone} from '@openisd/design';
+import {OpenISDPassiveRadiatorStandalone, type ExcursionConvention, type ExcursionConventionEntryJson} from '@openisd/design';
 import type {MyPassiveRadiatorRepo} from '@openisd/persistence';
 import {type EnvironmentEngine, FixedAir, type PrEngine, type RouteFormulas} from '@openisd/design/engine';
 import {isoDay, NumberField} from '@openisd/design/fields';
@@ -85,6 +85,8 @@ export interface PassiveRadiatorEditorView {
   /** The inspected figure's card; null while Inspect Provenance is off or nothing is picked. */
   readonly provenance: ComputedRef<PassiveRadiatorProvenance | null>;
   readonly identity: ComputedRef<PassiveRadiatorIdentity>;
+  readonly xmaxConvention: ComputedRef<ExcursionConventionEntryJson | undefined>;
+  setXmaxConvention(choice: ExcursionConvention | null): void;
   setIdentity(key: PassiveRadiatorIdentityKey, value: string): void;
   setName(name: string): void;
   ok(): void;
@@ -225,6 +227,13 @@ export function createPassiveRadiatorEditor({myPassiveRadiators, resolve, radiat
 
   return {
     cells, title, name, savedNote, canSave, savedRevision, autoCalculate, inspect, provenance, identity,
+    xmaxConvention: computed(() => draft.value?.spec.excursionConvention('Xmax')),
+    setXmaxConvention(choice) {
+      const pr = draft.value;
+      if (pr === null) return;
+      pr.spec.setExcursionConvention('Xmax', choice);
+      triggerRef(draft);
+    },
     setIdentity(key, value) {
       const pr = draft.value;
       if (pr === null) return;

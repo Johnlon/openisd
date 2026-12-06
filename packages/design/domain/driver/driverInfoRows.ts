@@ -2,6 +2,15 @@ import { NumberField } from '../../fields/field.js';
 import type { ProvenanceLetter } from '../cell.js';
 import { DRIVER_SPEC_FIELD_NAMES, type NumericDriverSpecFieldName } from './driverSpecFieldName.js';
 import type { OpenISDDriver } from './openISDDriver.js';
+import { excursionType, excursionTypeNote, excursionTypeShown, type ExcursionFigure } from '../excursionConventionDisplay.js';
+
+interface DriverExcursionInfo {
+    readonly name: ExcursionFigure;
+    readonly type: string;
+    readonly provenance: ProvenanceLetter;
+    readonly warning: string;
+    readonly oneWay: string | null;
+}
 
 /** One row of the driver summary (the library preview and the Driver tab's Info): a spec field
  *  the driver holds, its value and unit already formatted, and whether it is stated or calculated. */
@@ -13,6 +22,7 @@ export interface DriverInfoRow {
     readonly value: string;
     readonly unit: string;
     readonly provenance: ProvenanceLetter;
+    readonly excursion?: DriverExcursionInfo;
 }
 
 /** A spec field with no `NumberField` of its own: its label and tooltip. */
@@ -38,6 +48,19 @@ function summaryValue(field: NumberField, value: number, precision: number | nul
     const mantissa = shown.split('e')[0];
     const digits = mantissa.replace(/\D/g, '').replace(/^0+/, '');
     return digits.length > NumberField.MIN_SIGNIFICANT ? SUMMARY_NUMBER.format(field.toDisplay(value)) : shown;
+}
+
+function excursionInfo(driver: OpenISDDriver, name: ExcursionFigure, field: NumberField): DriverExcursionInfo {
+    const entry = driver.specs.excursionConvention(name);
+    const type = excursionType(entry);
+    const oneWay = type.value === 'peak-to-peak' ? driver.specs.excursionLimit(name).value : null;
+    return {
+        name,
+        type: excursionTypeShown(entry),
+        provenance: entry?.state === 'E' || entry?.state === 'C' ? entry.state : 'N',
+        warning: type.value === '' ? excursionTypeNote(name, entry) : '',
+        oneWay: oneWay === null ? null : summaryValue(field, oneWay, driver.specs.excursionPrecision(name)),
+    };
 }
 
 /** The summary's first rows, the Thiele/Small set a reader looks for first; every other field
@@ -74,6 +97,9 @@ export function driverInfoRows(driver: OpenISDDriver): DriverInfoRow[] {
             value: summaryValue(display, v, cell.precision),
             unit: display.unitLabel(),
             provenance: cell.provenance,
+            excursion: key === 'Xmax_m' || key === 'Xlim_m'
+                ? excursionInfo(driver, key === 'Xmax_m' ? 'Xmax' : 'Xlim', display)
+                : undefined,
         });
     }
     return rows;

@@ -1,6 +1,7 @@
 import type { Calculatable, Calculated, Clearable, Entered, Precise, Readable, SimpleField, Unsolvable, Writable } from '../cell.js';
 import type { Air, IssueEngine, PrEngine, PrSpecIssue, PrSpecPrecision, PrSpecValues } from '../../engine/index.js';
-import type { PassiveRadiatorSpecsSection, RadiatorDeviceJson } from '../openisdSchema.js';
+import type { ExcursionConvention, ExcursionConventionEntryJson, PassiveRadiatorSpecsSection, RadiatorDeviceJson } from '../openisdSchema.js';
+import type { ExcursionFigure } from '../excursionConventionDisplay.js';
 import { prSpec } from '../box/prSpec.js';
 import { radiatorSection } from '../box/radiatorSection.js';
 
@@ -69,7 +70,19 @@ export class OpenIsdPassiveRadiatorSpec {
         this.weight_kg = prSpec(section, 'weight_kg');
     }
 
-    excursionLimit(field: 'Xmax' | 'Xlim', pr: PrEngine) {
+    excursionConvention(figure: ExcursionFigure): ExcursionConventionEntryJson | undefined {
+        return this.#section.value[figure === 'Xmax' ? 'Xmax_convention' : 'Xlim_convention'];
+    }
+
+    setExcursionConvention(figure: ExcursionFigure, value: ExcursionConvention | null): void {
+        const key = figure === 'Xmax' ? 'Xmax_convention' : 'Xlim_convention';
+        const next = {...this.#section.value};
+        if (value === null) delete next[key];
+        else next[key] = {state: 'E', value};
+        this.#section.set(next);
+    }
+
+    excursionLimit(field: ExcursionFigure, pr: PrEngine) {
         return pr.excursionLimit(this[`${field}_m`].value, this.#section.value[`${field}_convention`], field);
     }
 

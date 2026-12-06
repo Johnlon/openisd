@@ -110,6 +110,8 @@ for (const viewport of ['desktop', 'phone'] as const) {
       await expect(box(page, 'Mms_kg')).toBeFocused();
       await dialogBar(page).getByRole('button', {name: '‹ Previous'}).click();
       await expect(box(page, 'Vas_m3')).toBeFocused();
+      await dialogBar(page).getByRole('button', {name: '‹ Previous'}).click();
+      await expect(box(page, 'Mms_kg')).toBeFocused();
     });
   });
 }

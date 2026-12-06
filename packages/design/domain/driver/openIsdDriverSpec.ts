@@ -13,7 +13,8 @@ import type {
     Writable
 } from '../cell.js';
 import {absentCell, calculatedCell, DualWriteFieldImpl, enteredCell, entryField} from '../cell.js';
-import type {DriverDeviceJson, DriverSpecsSection, SpecEntryJson, WiringEntryJson} from '../openisdSchema.js';
+import type {DriverDeviceJson, DriverSpecsSection, ExcursionConvention, ExcursionConventionEntryJson, SpecEntryJson, WiringEntryJson} from '../openisdSchema.js';
+import type {ExcursionFigure} from '../excursionConventionDisplay.js';
 import {calculatedWiring, enteredWiring, VoiceCoilWiring} from '../voiceCoilWiring.js';
 import {inferMeasuredWiring, titleNamesSeveralCoils} from './wiringInference.js';
 import type {DriverContext} from './driverContext.js';
@@ -239,6 +240,18 @@ export class OpenIsdDriverSpec {
     readonly OuterY_m: Readable<number | null> & Entered & Calculated & Precise & Writable<number> & Clearable & Calculatable<number> & Unsolvable;
     readonly DVol_m3: Readable<number | null> & Entered & Calculated & Precise & Writable<number> & Clearable & Calculatable<number> & Unsolvable;
 
+    excursionConvention(figure: ExcursionFigure): ExcursionConventionEntryJson | undefined {
+        return this.#section.value[figure === 'Xmax' ? 'Xmax_convention' : 'Xlim_convention'];
+    }
+
+    setExcursionConvention(figure: ExcursionFigure, value: ExcursionConvention | null): void {
+        const key = figure === 'Xmax' ? 'Xmax_convention' : 'Xlim_convention';
+        const next = {...this.#section.value};
+        if (value === null) delete next[key];
+        else next[key] = {state: 'E', value};
+        this.#section.set(next);
+    }
+
     readonly #driver: DriverEngine;
     readonly #context: DriverContext;
     readonly #issueEngine: IssueEngine;
@@ -447,10 +460,14 @@ export class OpenIsdDriverSpec {
         this.DVol_m3 = f('DVol_m3');
     }
 
-    excursionLimit(field: 'Xmax' | 'Xlim') {
+    excursionLimit(field: ExcursionFigure) {
         const cell = this[`${field}_m`];
-        const convention = this.#section.value[`${field}_convention`];
+        const convention = this.excursionConvention(field);
         return this.#driver.excursionLimit(cell.value, convention, cell.entered || convention !== undefined ? field : undefined);
+    }
+
+    excursionPrecision(field: ExcursionFigure): number | null {
+        return this.#driver.excursionLimit(this[`${field}_m`].precision, this.excursionConvention(field)).value;
     }
 
     /** The solve sees one-way values and precision. Writes still go to the original cell. */
@@ -459,7 +476,7 @@ export class OpenIsdDriverSpec {
         const convention = this.#section.value.Xmax_convention;
         return {
             value: this.#driver.excursionLimit(cell.value, convention).value,
-            precision: this.#driver.excursionLimit(cell.precision, convention).value,
+            precision: this.excursionPrecision('Xmax'),
             entered: cell.entered,
             calculated: cell.calculated,
             dq: cell.dq,

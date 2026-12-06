@@ -13,11 +13,13 @@ import {cellClassOf} from '../../logic/driverCells.js';
 import {dqOfCell, dqReason} from '../../logic/cellDataQuality.js';
 import {chartQualityOf, useDriverDimensionLabels, useDriverEditorHelp, useMyDriverSave} from '../../hooks/DriverEditorModal-hooks.js';
 import {useFeatureUse} from '../../hooks/telemetryContext.js';
-import type {DqReason} from '@openisd/design';
+import type {DqReason, ExcursionFigure} from '@openisd/design';
+import {excursionChoiceOf, excursionTypeView} from '../../logic/excursionTypeView.js';
 import type {Calculated, Clearable, Entered, Precise, Readable, Writable} from '@openisd/design';
 import UIField from './UIField.vue';
 import UIFixedField from './UIFixedField.vue';
 import UIPickField from './UIPickField.vue';
+import ExcursionTypeSelect from './ExcursionTypeSelect.vue';
 import type {DriverEditorSkin} from './driverEditorSkin.js';
 import {provideCellScope} from './cellScope.js';
 import {provideEditedDriver} from '../../hooks/refusalSeen.js';
@@ -130,6 +132,8 @@ const driverRaw = computed(() => {
     added: isoDay(d.added.value ?? ''),
     sku: d.sku.value,
     VCCon: d.specs.VCCon.value,
+    XmaxConvention: d.specs.excursionConvention('Xmax'),
+    XlimConvention: d.specs.excursionConvention('Xlim'),
   };
 });
 
@@ -183,6 +187,12 @@ function setText(field: TextKey | 'comment', e: Event) {
  *  domain expects 'parallel'/'series'. */
 const WIRING_OPTIONS = wiringOptions();
 const WIRING_NOT_STATED = wiringNotStatedLabel();
+function setExcursionConvention(figure: ExcursionFigure, value: string) {
+  const choice = excursionChoiceOf(value);
+  if (choice === undefined) return;
+  draft.setExcursionConvention(figure, choice);
+  forceUpdate();
+}
 /** The Connection control's provenance mark. Read off the same cell every numeric field beside
  *  it is read off, so an unstated wiring shows calculated (the record's own 'C' parallel) and a
  *  chosen one shows entered — it was the one control in the dialog with no mark
@@ -752,13 +762,16 @@ const {helpSection, showHelp, closeHelp} = useDriverEditorHelp();
               <PhoneBand v-if="skin" :section="PhoneHelp.EDITOR_LARGE_SIGNAL" />
               <div v-else class="de-hdr">Large-Signal parameters<button type="button" class="de-help-button" aria-label="Help: Large-Signal parameters" @click="showHelp(PhoneHelp.EDITOR_LARGE_SIGNAL)">?</button></div>
               <div class="de-cols">
-                <UIField class="de-fld" :chart-inputs="driverChartInputs" :class="[skin?.field, inspectClass('Xmax_m')]" data-field-key="Xmax_m" input-id="de-in-Xmax_m" :style="getFieldStyle('Xmax_m')" :field="NumberField.XMAX_M" :cell="fieldOf('Xmax_m')" />
                 <UIField class="de-fld" :chart-inputs="driverChartInputs" :class="[skin?.field, inspectClass('Hc_m')]" data-field-key="Hc_m" input-id="de-in-Hc_m" :style="getFieldStyle('Hc_m')" :field="NumberField.HC_M" :cell="fieldOf('Hc_m')" />
                 <UIField class="de-fld" :chart-inputs="driverChartInputs" :class="[skin?.field, inspectClass('Hg_m')]" data-field-key="Hg_m" input-id="de-in-Hg_m" :style="getFieldStyle('Hg_m')" :field="NumberField.HG_M" :cell="fieldOf('Hg_m')" />
-
                 <UIField class="de-fld" :chart-inputs="driverChartInputs" :class="[skin?.field, inspectClass('Vd_m3')]" data-field-key="Vd_m3" input-id="de-in-Vd_m3" :style="getFieldStyle('Vd_m3')" :field="NumberField.VD_M3" :cell="fieldOf('Vd_m3')" />
-                <UIField class="de-fld" :chart-inputs="driverChartInputs" :class="[skin?.field, inspectClass('Xlim_m')]" data-field-key="Xlim_m" input-id="de-in-Xlim_m" :style="getFieldStyle('Xlim_m')" :field="NumberField.XLIM_M" :cell="fieldOf('Xlim_m')" />
                 <UIField class="de-fld" :chart-inputs="driverChartInputs" :class="[skin?.field, inspectClass('Pe_W')]" data-field-key="Pe_W" input-id="de-in-Pe_W" :style="getFieldStyle('Pe_W')" :field="NumberField.PE_W" :cell="fieldOf('Pe_W')" />
+                <UIField class="de-fld" :chart-inputs="driverChartInputs" :class="[skin?.field, inspectClass('Xmax_m')]" data-field-key="Xmax_m" input-id="de-in-Xmax_m" :style="getFieldStyle('Xmax_m')" :field="NumberField.XMAX_M" :cell="fieldOf('Xmax_m')" />
+                <ExcursionTypeSelect class="de-fld" :class="skin?.field" v-bind="excursionTypeView('Xmax', driverRaw.XmaxConvention)" input-id="de-in-Xmax-convention"
+                  @change="setExcursionConvention('Xmax', $event)" />
+                <UIField class="de-fld" :chart-inputs="driverChartInputs" :class="[skin?.field, inspectClass('Xlim_m')]" data-field-key="Xlim_m" input-id="de-in-Xlim_m" :style="getFieldStyle('Xlim_m')" :field="NumberField.XLIM_M" :cell="fieldOf('Xlim_m')" />
+                <ExcursionTypeSelect class="de-fld" :class="skin?.field" v-bind="excursionTypeView('Xlim', driverRaw.XlimConvention)" input-id="de-in-Xlim-convention"
+                  @change="setExcursionConvention('Xlim', $event)" />
               </div>
             </div>
 
@@ -1015,7 +1028,7 @@ const {helpSection, showHelp, closeHelp} = useDriverEditorHelp();
    so in short windows the editor's clipping edge and its help overlay both stay on screen. */
 /* position: relative anchors the format picker's scrim to the editor, not the viewport. */
 .de-problem-bar { flex: 0 0 auto; }
-.de-modal { position: relative !important; display: flex !important; flex-direction: column !important; width: 1100px !important; max-width: 96vw !important; min-height: min(550px, 96%) !important; max-height: 96% !important; flex-shrink: 0 !important; overflow: hidden !important; }
+.de-modal { position: relative !important; display: flex !important; flex-direction: column !important; width: 1110px !important; max-width: 96vw !important; min-height: min(550px, 96%) !important; max-height: 96% !important; flex-shrink: 0 !important; overflow: hidden !important; }
 .de-tabs { display: flex; gap: 2px; padding: 6px 12px 0; border-bottom: 1px solid var(--line); }
 .de-tab { padding: 5px 12px; border: 1px solid var(--line); border-bottom: none; border-radius: 3px 3px 0 0; background: var(--panel2); color: var(--fg); cursor: pointer; font: inherit; font-size: 14px; font-weight: 500; }
 .de-tab.on { background: var(--panel); font-weight: 600; }
@@ -1168,6 +1181,8 @@ input.value-n, .de-fld.value-n input, .de-modal select.value-n { color: var(--mu
 .de-desktop .de-params > .de-group,
 .de-desktop .de-params .de-cols { display: contents !important; }
 .de-desktop .de-params .de-hdr { grid-column: 1 / -1 !important; margin: 2px 0 0 !important; }
+/* The first heading keeps its 2px so its help button is not cut at the grid's top edge; the others sit flush on the row gap, which keeps the last rows clear of the footer at 800x600. */
+.de-desktop .de-params > .de-group:not(:first-of-type) > .de-hdr { margin: 0 !important; }
 .de-hdr { background: var(--panel2); text-align: center; font-size: 11px; padding: 1px 0; border-radius: 3px; margin-bottom: 2px; color: var(--mut); }
 .de-col { display: flex; flex-direction: column; }
 

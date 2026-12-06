@@ -10,7 +10,7 @@ import type {ComputedRef} from 'vue';
 import type {OpenISDProject} from '@openisd/design';
 import type {BundledPassiveRadiatorRepo, MyPassiveRadiatorRepo} from '@openisd/persistence';
 import type {RadiatorPicks} from '../logic/telemetry/radiatorPick.js';
-import {OpenISDPassiveRadiatorStandalone} from '@openisd/design';
+import {OpenISDPassiveRadiatorStandalone, excursionType, excursionTypeNote, excursionTypeShown} from '@openisd/design';
 import {createPassiveRadiatorEditor, type PassiveRadiatorFiles, type RadiatorEngineAreas, resolveInAppAir} from './passiveRadiatorEditor.js';
 
 /** One figure in the radiator's Info view. */
@@ -26,6 +26,12 @@ export interface PassiveRadiatorInfo {
   readonly type: string;
   readonly links: readonly PassiveRadiatorInfoLink[];
   readonly figures: readonly PassiveRadiatorInfoFigure[];
+  readonly excursion: {
+    readonly printed: PassiveRadiatorInfoFigure;
+    readonly calculated: PassiveRadiatorInfoFigure | null;
+    readonly type: string;
+    readonly warning: string;
+  };
   readonly lines: readonly PassiveRadiatorInfoLine[];
 }
 
@@ -81,6 +87,10 @@ export function createPassiveRadiatorActions({ project, myPassiveRadiators, bund
     // Each figure formatted and labelled by its field, as the driver's Info (driverDisplay `fmtField`).
     const fig = (field: NumberField, v: number | null): PassiveRadiatorInfoFigure =>
       ({ label: field.label, value: v === null ? '—' : field.format(v), unit: field.unitLabel() });
+    const entry = sp.excursionConvention('Xmax');
+    const type = excursionType(entry);
+    const printed = sp.Xmax_m.value;
+    const oneWay = type.value === 'peak-to-peak' ? sp.excursionLimit('Xmax', engine.pr).value : null;
     return {
       title: [r.brand.value, r.model.value].filter(t => t !== '').join(' ') || 'Unnamed passive radiator',
       type: 'Passive Radiator',
@@ -92,8 +102,16 @@ export function createPassiveRadiatorActions({ project, myPassiveRadiators, bund
         fig(NumberField.PR_VAS_L, sp.Vas_m3.value), fig(NumberField.PR_QMS, sp.Qms.value),
         fig(NumberField.PR_FS_HZ, sp.Fs_hz.value), fig(NumberField.PR_SD_CM2, sp.Sd_m2.value),
         fig(NumberField.MMS_KG, sp.Mms_kg.value), fig(NumberField.CMS_M_PER_N, sp.Cms_m_per_N.value),
-        fig(NumberField.RMS_KG_PER_S, sp.Rms_kg_per_s.value), fig(NumberField.PR_XMAX_MM, sp.Xmax_m.value),
+        fig(NumberField.RMS_KG_PER_S, sp.Rms_kg_per_s.value),
       ],
+      excursion: {
+        printed: fig(NumberField.PR_XMAX_MM, printed),
+        calculated: oneWay !== null
+          ? {...fig(NumberField.PR_XMAX_MM, oneWay), label: 'Xmax one-way (calculated)'}
+          : null,
+        type: excursionTypeShown(entry),
+        warning: type.value === '' ? excursionTypeNote('Xmax', entry) : '',
+      },
       lines: [
         { label: 'Brand', value: r.brand.value }, { label: 'Model', value: r.model.value },
         { label: 'Manufacturer', value: r.manufacturer.value }, { label: 'Measured by', value: r.providedBy.value ?? '' },

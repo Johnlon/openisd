@@ -11,6 +11,8 @@ import type {PassiveRadiatorStepCells} from '../../hooks/OriginalNewProject-hook
 import {ChartInputs, DateField, NumberField, TextField, WinisdDeviation} from '@openisd/design/fields';
 import type {PassiveRadiatorIdentityKey} from '../../hooks/passiveRadiatorEditor.js';
 import UIField from './UIField.vue';
+import ExcursionTypeSelect from './ExcursionTypeSelect.vue';
+import {excursionChoiceOf, excursionTypeView} from '../../logic/excursionTypeView.js';
 import {inputFrom, inputValue} from '../../logic/domEvents.js';
 import {provideCellScope} from './cellScope.js';
 import {PHONE_DRIVER_EDITOR_SKIN} from './driverEditorSkin.js';
@@ -18,7 +20,7 @@ import {useModalClose} from '../../logic/modalClose.js';
 
 const props = defineProps<{ editor: PassiveRadiatorEditorView; cells: PassiveRadiatorStepCells; phone?: boolean; initialField?: string | null }>();
 const {title, name, savedNote, autoCalculate, inspect, provenance, identity, setIdentity, ok, cancel, reset, saveToMyPRs,
-  setAutoCalculate, setInspect, inspectField, exportFile, importText} = props.editor;
+  xmaxConvention, setXmaxConvention, setAutoCalculate, setInspect, inspectField, exportFile, importText} = props.editor;
 
 // The copy's cells do not announce their writes (as the driver editor's draft), so this dialog is its own scope:
 // without it a typed figure is committed but its box redraws blank.
@@ -40,6 +42,10 @@ function fromMore(action: () => void): void { more.value = false; action(); }
 const modalClose = useModalClose(() => true, cancel, false);
 
 const fileEl = ref<HTMLInputElement | null>(null);
+function setXmaxType(value: string): void {
+  const choice = excursionChoiceOf(value);
+  if (choice !== undefined) setXmaxConvention(choice);
+}
 function pickImport(): void { fileEl.value?.click(); }
 async function onImport(e: Event): Promise<void> {
   const input = inputFrom(e);
@@ -103,6 +109,8 @@ const radiatorChartInputs = ChartInputs.RADIATOR;
                  :class="{'prd-inspected': provenance?.key === r.key, 'prd-feeds': provenance?.inputs.includes(r.key)}"
                  @click.capture="inspectField(r.key)" @focusin="inspectField(r.key)">
               <UIField :class="phone ? 'mob-ui-field' : undefined" stepper :input-id="r.id" :field="r.field" :cell="cells[r.key]" :deviation="r.deviation" :chart-inputs="radiatorChartInputs" />
+              <ExcursionTypeSelect v-if="r.key === 'Xmax_m'" class="prd-type" :class="phone ? 'mob-ui-field' : undefined" v-bind="excursionTypeView('Xmax', xmaxConvention)"
+                input-id="pr-editor-xmax-convention" @change="setXmaxType" />
             </div>
           </div>
         </template>
@@ -162,7 +170,8 @@ const radiatorChartInputs = ChartInputs.RADIATOR;
 .prd-text input, .prd-text textarea { box-sizing: border-box; width: 100%; padding: 5px 8px; font: inherit; font-size: 13px; border: 1px solid #bbb; border-radius: 3px; background: #fff; color: #222; }
 .prd-comment { grid-column: 1 / -1; }
 .prd-comment textarea { min-height: 60px; resize: vertical; }
-.prd-fields { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px 20px; }
+.prd-fields { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px 8px; }
+.prd-panel:not(.prd-phone) .prd-type { grid-template-columns: max-content minmax(0, 1fr) 16px; gap: 8px; margin-top: 6px; }
 .prd-panel:not(.prd-phone) .prd-fields :deep(.ui-field) { --joined-chip: 60px !important; }
 .prd-checks { display: flex; gap: 16px; padding: 8px 14px; border-top: 1px solid #ddd; }
 .prd-checks label { display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px; border: 1px solid #ccc; border-radius: 3px; background: #fff; }

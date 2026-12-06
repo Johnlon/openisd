@@ -131,7 +131,16 @@ export function useGraphPanel(props: GraphPanelProps, chartEngine: ChartEngineAr
   );
 
   const warningsDismissed = ref(false);
-  watch(warnings, () => { warningsDismissed.value = false; });
+  watch([project, warnings], ([nextProject, nextWarnings], [previousProject, previousWarnings]) => {
+    const same = nextProject === previousProject && nextWarnings.length === previousWarnings.length &&
+      nextWarnings.every((warning, index) => {
+        const previous = previousWarnings[index];
+        return warning.field === previous.field && warning.message === previous.message &&
+          warning.standIn === previous.standIn && warning.chartFix?.desktop === previous.chartFix?.desktop &&
+          warning.chartFix?.phone === previous.chartFix?.phone && warning.chartFix?.summary === previous.chartFix?.summary;
+      });
+    if (!same) warningsDismissed.value = false;
+  });
 
   function dismissWarnings() {
     warningsDismissed.value = true;

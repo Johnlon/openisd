@@ -5,6 +5,8 @@ import type {PresentationState} from './presentationState.js';
 
 import type {DriverProblemGuidance} from './driverEditorProblems.js';
 
+import type {DriverProblemGuidance} from './driverEditorProblems.js';
+
 export interface ProjectProblemAction extends Pick<ProjectProblem, 'negativeVentLength_m'> {
   /** A needed figure with no stated value. */
   readonly missing?: true;

@@ -1,5 +1,5 @@
 import {describe, expect, it, vi, beforeEach} from 'vitest';
-import {computed, defineComponent, h, provide} from 'vue';
+import {computed, defineComponent, h, nextTick, provide} from 'vue';
 import {renderToString} from 'vue/server-renderer';
 import {createEngine} from '@openisd/design/engine';
 import {OpenISDProject, ProjectBuilder} from '@openisd/design';
@@ -169,6 +169,35 @@ describe('GraphPanel-hooks', () => {
       const api = await renderHook({chartId: 'SPL'});
       expect(api.warningsDismissed.value).toBe(false);
       api.dismissWarnings();
+      expect(api.warningsDismissed.value).toBe(true);
+    });
+
+    it('keeps a warning dismissed when the chart redraws with the same warning', async () => {
+      const saved = openISDProjectSessionJsonSchema.parse(JSON.parse(readSampleProject().toString('utf8')));
+      saved.saved.box.vented.vent.length_m = {state: 'E', value: -0.01};
+      vi.stubGlobal('FileReader', class {
+        result: ArrayBuffer | null = null;
+        onload?: () => void;
+
+        async readAsArrayBuffer(file: File) {
+          this.result = await file.arrayBuffer();
+          this.onload?.();
+        }
+      });
+      await logic.designIO.importFile(new File([JSON.stringify(saved)], 'negative-port-length.owpr'));
+      const [project] = appState.openProjects();
+      if (!project) throw new Error('The sample project did not open');
+      const api = runHook(computed(() => project), () => useGraphPanel({chartId: 'SPL'}, logic.engine), logic);
+      await vi.waitFor(() => expect(api.viewPlot.value).not.toBeNull());
+      const warnings = api.warnings.value;
+      expect(warnings[0]?.message).toMatch(/^Vent length is -1 cm/);
+      api.dismissWarnings();
+
+      const plotBefore = api.viewPlot.value;
+      project.name.set('Renamed project');
+      await nextTick();
+      expect(api.viewPlot.value).not.toBe(plotBefore);
+      expect(api.warnings.value).toEqual(warnings);
       expect(api.warningsDismissed.value).toBe(true);
     });
     describe('Auto Y', () => {

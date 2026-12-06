@@ -18,6 +18,8 @@ export interface PreviewSpec {
   provenance: ProvenanceLetter | null;
   /** The tooltip; empty where the row has none. */
   title: string;
+  warning?: string;
+  excursionDetail?: boolean;
 }
 
 /** Everything the filter bar can ask of a driver, as data. The controls holding these values
@@ -101,9 +103,18 @@ export function specSummaryOf(driver: OpenISDDriver): {
 /** The preview pane's spec table for one driver: every spec field it holds (`driverInfoRows`),
  *  then its type. */
 export function previewSpecsOf(driver: OpenISDDriver): PreviewSpec[] {
-  const rows: PreviewSpec[] = driverInfoRows(driver).map(r => ({
-    kind: PreviewSpecKind.Number, label: r.label, value: r.value, unit: r.unit, provenance: r.provenance, title: r.title,
-  }));
+  const rows: PreviewSpec[] = [];
+  for (const r of driverInfoRows(driver)) {
+    const detail = r.excursion;
+    const row: PreviewSpec = {kind: PreviewSpecKind.Number, label: r.label, value: r.value, unit: r.unit,
+      provenance: r.provenance, title: r.title};
+    if (detail === undefined) { rows.push(row); continue; }
+    rows.push({...row, warning: detail.warning});
+    if (detail.oneWay !== null) rows.push({kind: PreviewSpecKind.Number, label: `${detail.name} one-way (calculated)`,
+      value: detail.oneWay, unit: r.unit, provenance: 'C', title: '', excursionDetail: true});
+    rows.push({kind: PreviewSpecKind.Text, label: `${detail.name} type`, value: detail.type, unit: '',
+      provenance: detail.provenance, title: '', excursionDetail: true});
+  }
   const canonical = chipsOf(driver).canonical;
   if (canonical && canonical !== DriverType.Unclassified.display) {
     rows.push({kind: PreviewSpecKind.Text, label: 'Type', value: canonical, provenance: null, title: ''});

@@ -57,6 +57,9 @@ export type { CompatSwitchKind } from './project/compatSwitch.js';
 export { OpenISDDriver, OpenISDDriverStandalone } from './driver/openISDDriver.js';
 export { driverInfoRows } from './driver/driverInfoRows.js';
 export type { DriverInfoRow } from './driver/driverInfoRows.js';
+export { EXCURSION_TYPES, LEGACY_EXCURSION_NOTE, excursionType, excursionTypeNote, excursionTypeShown } from './excursionConventionDisplay.js';
+export type { ExcursionFigure } from './excursionConventionDisplay.js';
+export type { ExcursionConvention, ExcursionConventionEntryJson } from './openisdSchema.js';
 export type { SealedBoxLosses } from './driver/openISDDriver.js';
 export type { DqReason } from './driver/openISDDriver.js';
 

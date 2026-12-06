@@ -418,9 +418,9 @@ onMounted(openedLibrary);
           <p v-if="statusErr" class="status err" role="alert">{{ statusMsg }}</p>
           <div class="prev-body">
             <div class="prev-specs">
-              <div v-for="s in previewData.specs" :key="s.label" class="spec-row"
-                   :class="s.provenance === null ? undefined : provenanceClassOf(s.provenance)" :title="s.title || undefined">
-                <span class="spec-lbl">{{ s.label }}</span>
+              <div v-for="s in previewData.specs" :key="s.label" class="spec-row" :data-spec-label="s.label"
+                   :class="[s.provenance === null ? undefined : provenanceClassOf(s.provenance), {'spec-excursion-detail': s.excursionDetail}]" :title="s.warning || s.title || undefined">
+                <span class="spec-lbl">{{ s.label }}<span v-if="s.warning" class="spec-warning" role="img" :aria-label="s.warning"></span></span>
                 <span class="spec-val" :class="{ 'has-unit-slot': s.kind === PreviewSpecKind.Number, 'spec-text': s.kind === PreviewSpecKind.Text }">
                   <b>{{ s.value }}</b>
                   <span v-if="s.kind === PreviewSpecKind.Number" class="spec-unit" :aria-hidden="!s.unit">{{ s.unit }}</span>
@@ -716,6 +716,11 @@ onMounted(openedLibrary);
   border-bottom: 1px solid #ececec;
 }
 .driver-library.dl-phone .spec-row { column-gap: 4px; padding-inline: 2px; }
+.driver-library .spec-row.spec-excursion-detail { grid-column: span 2; }
+@media (max-width: 340px) {
+  .driver-library.dl-phone .spec-row.spec-excursion-detail { grid-column: 1 / -1; }
+}
+.driver-library .spec-warning::after { content: ' ⚠'; }
 .driver-library.dl-phone .spec-row:has(> .has-unit-slot) {
   grid-template-columns: minmax(0, 1fr) max-content;
 }

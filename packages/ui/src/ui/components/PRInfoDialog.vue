@@ -14,8 +14,21 @@ useEscToClose(() => true, () => emit('close'));
     <div class="pri-panel" role="dialog" :aria-label="info.title">
       <div class="pri-head"><span>{{ info.title }}</span><button type="button" class="pri-x" aria-label="Close" @click="emit('close')">&#10005;</button></div>
       <div class="pri-body">
-                <div class="pri-grid">
+        <div class="pri-grid">
           <div v-for="f in info.figures" :key="f.label" class="pri-cell"><span class="pri-l">{{ f.label }}</span><b class="pri-v">{{ f.value }}</b><span class="pri-u">{{ f.unit }}</span></div>
+          <div class="pri-excursion">
+            <div class="pri-cell" data-figure-label="Xmax">
+              <span class="pri-l">Xmax <span v-if="info.excursion.warning" role="img" :aria-label="info.excursion.warning" :title="info.excursion.warning">&#9888;</span></span>
+              <b class="pri-v">{{ info.excursion.printed.value }}</b><span class="pri-u">{{ info.excursion.printed.unit }}</span>
+            </div>
+            <div v-if="info.excursion.calculated" class="pri-cell pri-calculated" :data-figure-label="info.excursion.calculated.label">
+              <span class="pri-l">{{ info.excursion.calculated.label }}</span>
+              <b class="pri-v">{{ info.excursion.calculated.value }}</b><span class="pri-u">{{ info.excursion.calculated.unit }}</span>
+            </div>
+            <div class="pri-cell pri-excursion-type" data-figure-label="Xmax type">
+              <span class="pri-l">Xmax type</span><b class="pri-t">{{ info.excursion.type }}</b>
+            </div>
+          </div>
           <div class="pri-cell pri-type"><span class="pri-l">Type</span><b class="pri-t">{{ info.type }}</b></div>
         </div>
         <div v-if="info.links.length > 0" class="pri-links"><a v-for="l in info.links" :key="l.url" :href="l.url" target="_blank" rel="noopener">{{ l.label }}</a></div>
@@ -35,6 +48,10 @@ useEscToClose(() => true, () => emit('close'));
 .pri-star { font-size: 24px; color: #aaa; margin-bottom: 8px; }
 .pri-grid { display: grid; grid-template-columns: repeat(4, 170px); column-gap: 0; margin-bottom: 14px; }
 .pri-cell { display: grid; grid-template-columns: 70px 50px 40px; align-items: center; padding: 3px 0; border-bottom: 1px solid #e3e3e3; margin-right: 10px; }
+.pri-excursion { grid-column: 1 / -1; width: min(100%, 340px); }
+.pri-grid .pri-excursion .pri-cell { grid-template-columns: minmax(0, 1fr) 55px 40px; }
+.pri-grid .pri-excursion .pri-excursion-type { grid-template-columns: minmax(0, 1fr) auto; }
+.pri-calculated .pri-v { color: var(--acc); }
 .pri-v { text-align: right; padding-right: 6px; font-size: 11px; }
 .pri-u { color: #666; }
 .pri-type { grid-column: span 2; grid-template-columns: 70px auto; }
