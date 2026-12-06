@@ -206,7 +206,7 @@ const usableReadingJsonSchema = z.strictObject({
  *  here and every exhaustive match sees it. */
 export const UNPARSED_REJECTION_REASONS = ['no-numeric-value', 'unit-not-recognised', 'multiple-values'] as const;
 /** Why a number WAS read but is refused: a digit merged in from an ohm glyph, or a number outside the
- *  field's physical band (a unit slip such as `750 kHz` for 750 Hz, or `-0.55 mH`). The refused number
+ *  field's usual band (a unit slip such as `750 kHz` for 750 Hz, or `-0.55 mH`). The refused number
  *  stays in `read_value`; it never wins (ruling QO934, QO935). */
 export const PARSED_REJECTION_REASONS = ['ohm-glyph-merged-as-digit', 'out-of-physical-range'] as const;
 export type UnparsedRejectionReason = typeof UNPARSED_REJECTION_REASONS[number];
@@ -337,7 +337,7 @@ const calculatedEntrySchema = z.strictObject({
 });
 
 /** A spec field where no reading wins (T018): every
- *  reading is rejected ("N/A", "banana") or physically impossible (a passive radiator's Sd of
+ *  reading is rejected ("N/A", "banana") or far outside the usual band (a passive radiator's Sd of
  *  9 m²). `state:'N'`, no `value`. The rejected readings stay on the entry only so the Driver
  *  Editor can say what the maker printed under Re and BL (`unknownVoiceCoilReading`); QO420
  *  (open) decides whether that note goes, and with it these readings. */

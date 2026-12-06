@@ -22,8 +22,8 @@
  *
  * Two bands, not one. `limits` is what the input accepts; `plausible` is what a real driver's
  * value looks like, and a value between them is enterable but carries a data-quality warning.
- * `plausible` absorbed `PHYSICAL_RANGE` (`engine/physicalRange.ts`), which stated the same fact
- * for 22 driver quantities in its own table.
+ * The `plausible` bands are the usual measured ranges for loudspeaker drivers (`engine/physicalRange.ts`
+ * reads them); a field with no usual bound carries the widest band.
  *
  * `floor` is the third fact, which neither band answers: whether zero and negatives are
  * admissible at all. `Qts` has a `limits` floor of 0 and a `floor` of 'positive'. It absorbed
@@ -825,7 +825,7 @@ export class NumberField extends Field {
     limits: {min: 0.01, max: 1000},
     floor: "positive",
     precision: 3,
-    plausible: {min: 0.1, max: 64.0},
+    plausible: {min: Number.MIN_VALUE, max: Number.MAX_VALUE},
     description: "DC Voice Coil Resistance (Re)\nResistance across the voice coil terminals, measured with DC.",
   });
   static readonly LE_H = new NumberField({

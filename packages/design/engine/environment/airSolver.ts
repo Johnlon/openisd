@@ -466,7 +466,7 @@ export function solveAir(inputs: AirInputs, appAir: AppAir): AirSolution {
       : above ? `${airShown(name, typed.value)}. It can't be above ${shownAt(max)}. Change it to ${shownAt(max)} or less.`
         : `${airShown(name, typed.value)}. It can't be below ${shownAt(min)}. Change it to ${shownAt(min)} or more.`;
     issues.push({kind: 'out-of-range', field: name, target: name, fields: [name], value: typed.value,
-      side: above ? 'above' : 'below', limit: above ? max : min, text});
+      side: above ? 'above' : 'below', lo: min, hi: max, text});
   }
 
   return {

@@ -76,8 +76,8 @@ export interface TargetUnreachableIssue {
   readonly text: string;
 }
 
-/** An entered driver field outside its physically possible band (D5/D14) — `PHYSICAL_RANGE`'s
- *  own `lo`/`hi`, not a plausibility opinion. Shares the `'out-of-range'` literal with
+/** An entered driver field outside the usual band for loudspeaker drivers (`NumberField.plausible`: typical
+ *  measured values, not a law of physics) — not a plausibility opinion on the box. Shares the `'out-of-range'` literal with
  *  `VentedPlausibilityIssue`'s own variant (same event, two different domains); the two are
  *  never confused because their OTHER fields differ (`field`/`limit`/`side` here,
  *  `quantity`/`min`/`max` there) — every switch on `DqIssue.kind` narrows the `'out-of-range'`
@@ -86,7 +86,8 @@ export interface OutOfRangeIssue {
   readonly kind: 'out-of-range';
   readonly field: string;
   readonly value: number;
-  readonly limit: number;
+  readonly lo: number;
+  readonly hi: number;
   readonly side: 'below' | 'above';
   readonly text: string;
 }
@@ -226,13 +227,19 @@ export function outsideNormalBand<Q extends string>(target: Q, text: string): No
   return {kind: 'outside-normal-band', target, fields: [target], text};
 }
 
-/** A driver field outside its physically possible band (D14). */
+/** A driver field outside the usual band `lo`..`hi` for loudspeaker drivers (SI values). The sentence names the
+ *  field's unit when the field is known, and leaves the unit out when it is not. */
 export function outOfRange(
-  field: string, value: number, limit: number, side: 'below' | 'above',
+  field: string, value: number, lo: number, hi: number, side: 'below' | 'above',
 ): OutOfRangeIssue {
+  const spec = NumberField.named(field);
+  const show = (si: number): string => String(Number((spec === undefined ? si : spec.toDisplay(si)).toPrecision(6)));
+  const unit = spec === undefined ? '' : spec.unitLabel();
+  const withUnit = (text: string): string => `${text} ${unit}`.trim();
+  const label = spec === undefined ? plainNames(field) : spec.fullLabel;
   return {
-    kind: 'out-of-range', field, value, limit, side,
-    text: plainNames(`${field} ${decimal(value)} is ${side} the physical limit ${decimal(limit)}.`),
+    kind: 'out-of-range', field, value, lo, hi, side,
+    text: `${label} is ${withUnit(show(value))}, ${side} the usual range for loudspeaker drivers (${show(lo)}–${withUnit(show(hi))}).`,
   };
 }
 

@@ -465,7 +465,7 @@ export class OpenISDBox implements Box {
             count: defaultedField(focus(pr, 'count'), 1),
             get countDq(): readonly string[] {
                 const count = focus(pr, 'count').value;
-                return count >= 1 ? [] : [engine.issues.outOfRange(NumberField.PR_NUM.label, count, 1, 'below').text];
+                return count >= 1 ? [] : [`${NumberField.PR_NUM.label} is ${count}. It must be at least 1. Pick 1 or more.`];
             },
             // The count the charts use: a saved count below 1 is shown as saved and charted as one radiator.
             workingCount: (): number => {

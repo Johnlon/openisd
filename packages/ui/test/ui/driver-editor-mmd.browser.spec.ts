@@ -111,7 +111,7 @@ for (const phone of [false, true]) {
         const lines = page.locator('.de-modal .driver-problem-list li').filter({hasText: 'Mmd'});
         await expect(lines).toHaveCount(1);
         await expect(lines.first()).not.toContainText(/e-\d+/);
-        await expect(lines.first()).not.toContainText('physical limit');
+        await expect(lines.first()).not.toContainText('usual range');
       });
     }
   });

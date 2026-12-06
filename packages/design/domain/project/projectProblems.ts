@@ -1,4 +1,4 @@
-import type {DqIssue, OutOfRangeIssue, FilterEngine, IssueEngine, PrEngine} from '../../engine/index.js';
+import type {DqIssue, FilterEngine, IssueEngine, PrEngine} from '../../engine/index.js';
 import type {OpenISDProject} from './openISDProject.js';
 import type {TuningField, VentPort} from '../box/box.js';
 import type {OpenISDDriver} from '../driver/openISDDriver.js';
@@ -174,12 +174,6 @@ export function numericProjectProblems(project: OpenISDProject): ProjectProblem[
   return problems;
 }
 
-/** A value past its physical limit, worded like the other bad-value rows: label, value and unit, then the limit with its unit. */
-function physicalLimitSentence(issue: OutOfRangeIssue, field: NumberField): string {
-  const show = (si: number): string => `${field.toDisplay(si)} ${field.unitLabel()}`.trim();
-  return `${field.fullLabel} is ${show(issue.value)}. It is ${issue.side} the physical limit ${show(issue.limit)}.`;
-}
-
 /** Collects the problems that cells' data-quality issues raise: one problem per issue, the issue shared by several boxes listing each as a destination. */
 function problemCollector(): {problems: ProjectProblem[]; add: (issue: DqIssue, area: ProjectProblemArea, field: string) => void;
   cell: (value: unknown, area: ProjectProblemArea, field: string) => void} {
@@ -208,9 +202,7 @@ function problemCollector(): {problems: ProjectProblem[]; add: (issue: DqIssue, 
       // A bad-value sentence already names its field: no prefix in front of it.
       const namesItself = issue.kind === 'invalid-value' || issue.kind === 'negative-value'
         || (issue.kind === 'out-of-range' && label !== undefined && issue.text.startsWith(`${label} is `));
-      const text = namesItself ? issue.text : issue.kind === 'out-of-range' && 'field' in issue && NumberField.named(issue.field) !== undefined
-        ? physicalLimitSentence(issue, NumberField.named(issue.field)!)
-        : [subject, label, issue.text].filter(Boolean).join(': ');
+      const text = namesItself ? issue.text : [subject, label, issue.text].filter(Boolean).join(': ');
       const title = issue.kind === 'inconsistent-inputs'
         ? `${NumberField.named(issue.target)?.label ?? issue.target} differs by ${issue.gap}`
         : undefined;

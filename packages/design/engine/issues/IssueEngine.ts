@@ -34,8 +34,8 @@ export interface IssueEngine {
   inconsistentInputs<Q extends string>(
     target: Q, fields: readonly Q[], formula: string, expected: number, actual: number, relative: number,
   ): CalculationIssue<Q>;
-  /** A driver field outside its physically possible band (D14). */
-  outOfRange(field: string, value: number, limit: number, side: 'below' | 'above'): OutOfRangeIssue;
+  /** A driver field outside the usual band `lo`..`hi` for loudspeaker drivers (SI values). */
+  outOfRange(field: string, value: number, lo: number, hi: number, side: 'below' | 'above'): OutOfRangeIssue;
   /** A stated target past the maximum this geometry can produce. */
   targetUnreachable(target: string, maxReachable_hz: number): TargetUnreachableIssue;
   /** A driver with `numVC` ≥ 2 coils whose measured wiring is not stated (warning). */

@@ -1,11 +1,10 @@
 /**
- * Physical/simulation sanity checks on a driver's own entered SI values (D5). The bands live on
- * the fields themselves — `NumberField.plausible` in `packages/design/fields/field.ts` — so a
- * quantity states once what a real driver's value looks like. They were ported verbatim from
- * the scraper's `SpecField.range_lo`/`range_hi` declarations
- * (`winisd_tools/scrapers/scrapers/lib/record_registries.py`, deleted there once they existed
- * here; every value's source and its own `(field, lo, hi)` triple is listed at
- * `docs/plans/PLAN_RETIRE_CALCS_FROM_SCRAPERS.md` §6).
+ * Usual-range checks on a driver's own entered SI values (D5). The bands live on the fields
+ * themselves — `NumberField.plausible` in `packages/design/fields/field.ts` — so a quantity
+ * states once what a real driver's measured value looks like. They are typical measured ranges
+ * for loudspeaker drivers, ported from the scraper's `SpecField.range_lo`/`range_hi`
+ * declarations (`winisd_tools/scrapers/scrapers/lib/record_registries.py`); they are not
+ * limits of physics, which the fields' own entry limits (`floor`, `limits`) state.
  *
  * A field with nothing narrower known carries its entry band as its plausible band, so there is
  * no "no check at all" case — a value the input would refuse is not plausible either.
@@ -57,9 +56,9 @@ export function checkRange(params: DriverSolverParams): readonly OutOfRangeIssue
     const value = field.value;
     if (!field.entered || value == null || value === 0 || name === 'Mmd_kg') continue;
     if (value < spec.plausible.min) {
-      issues.push(outOfRange(name, value, spec.plausible.min, 'below'));
+      issues.push(outOfRange(name, value, spec.plausible.min, spec.plausible.max, 'below'));
     } else if (value > spec.plausible.max) {
-      issues.push(outOfRange(name, value, spec.plausible.max, 'above'));
+      issues.push(outOfRange(name, value, spec.plausible.min, spec.plausible.max, 'above'));
     }
   }
   return issues;
@@ -79,7 +78,7 @@ export function checkMmdRange(mass: number | undefined, area: number | undefined
   if (mass <= max) return [];
   const field = NumberField.MMD_KG;
   const display = (value: number): string => `${field.toDisplay(value)} ${field.unitLabel()}`.trim();
-  return [{...outOfRange('Mmd_kg', mass, max, 'above'),
+  return [{...outOfRange('Mmd_kg', mass, 0, max, 'above'),
     text: `${field.fullLabel} is ${display(mass)}. It must be no more than ${display(max)}. Change it to a smaller number.`}];
 }
 
@@ -110,8 +109,8 @@ export function isPhysicallyPlausible(field: string, value: number): boolean {
 export function rangeIssue(field: string, value: number): OutOfRangeIssue | undefined {
   const spec = NumberField.named(field);
   if (!spec) return undefined;
-  if (value < spec.plausible.min) return outOfRange(field, value, spec.plausible.min, 'below');
-  if (value > spec.plausible.max) return outOfRange(field, value, spec.plausible.max, 'above');
+  if (value < spec.plausible.min) return outOfRange(field, value, spec.plausible.min, spec.plausible.max, 'below');
+  if (value > spec.plausible.max) return outOfRange(field, value, spec.plausible.min, spec.plausible.max, 'above');
   return undefined;
 }
 

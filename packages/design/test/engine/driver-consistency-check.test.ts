@@ -75,7 +75,7 @@ describe('Engine.checkConsistency', () => {
 
     it('reports an inconsistent-inputs issue when Qts contradicts Qes/Qms', () => {
       // 3.5 is a genuine, large disagreement with Qes/Qms's implied ~0.35 (D12), and — deliberately
-      // — still inside Qts's own physical band (0.01–5.0, D5/O4): this test is about the
+      // — still inside Qts's own usual band (0.01–5.0, D5/O4): this test is about the
       // inconsistent-inputs channel alone, not the range channel (`physicalRange.test.ts` covers
       // that one).
       const Qes = 0.4, Qms = 3.0;

@@ -73,7 +73,7 @@ test.describe('loaded values no design can use', () => {
     await expectChartRefused(page, /^Num\. of PRs is 0\. It must be at least 1\. Pick 1 or more\.$/);
     // The count is listed once: no second row for the same box.
     await expect(chartBlocked(page).getByRole('button', {name: /Num\. of PRs/})).toHaveCount(1);
-    await expect(chartBlocked(page)).not.toContainText('physical limit');
+    await expect(chartBlocked(page)).not.toContainText('usual range');
     await expect(problemBarText(page)).toHaveText(/^Can.t draw: Num\. of PRs is 0\. It must be at least 1\. Pick 1 or more\.$/);
     await goToBarProblem(page, /Num\. of PRs is 0/);
     const count = page.locator('#og-pr-count');

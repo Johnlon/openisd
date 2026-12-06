@@ -271,7 +271,7 @@ describe('driverYmlToOpenisdAndWdr', () => {
       assert.equal(at(re, 'readings', 'manufacturer_datasheet', 'actual_reading'), 'banana');
     });
 
-    // The scraper refuses a reading that parses outside the field's physical band (QO934/QO935):
+    // The scraper refuses a reading that parses outside the field's usual band (QO934/QO935):
     // wavecor/tw030wa21 Fs printed "750 kHz" on the sheet and "750 Hz" on the page.
     it('a reading refused as out-of-physical-range is a known reason: kept, no unknown-reason warning, the other source wins', () => {
       const record: unknown = parse(daytonDriverYml());
@@ -285,7 +285,7 @@ describe('driverYmlToOpenisdAndWdr', () => {
       const {openisd, errors} = new DriverRecordConverter(engine).driverYmlToOpenisdAndWdr(stringifyYaml(record));
       assert.ok(openisd !== null, `errors: ${JSON.stringify(errors)}`);
       assert.deepEqual(errors.filter(e => e.message.includes('unrecognised rejection reason')), []);
-      assert.deepEqual(errors.filter(e => e.message.includes('physical limit') && e.field.endsWith('Fs_hz')), []);
+      assert.deepEqual(errors.filter(e => e.message.includes('usual range') && e.field.endsWith('Fs_hz')), []);
       const fs = at(parse(openisd), 'specs', 'woofer', 'Fs_hz');
       assert.equal(at(fs, 'state'), 'E');
       assert.equal(at(fs, 'value'), 750);

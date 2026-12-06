@@ -39,10 +39,12 @@ describe('OpenIsdDriverSpec — reads of a record no resolve has touched', () =>
   });
 });
 
-describe('OpenIsdDriverSpec.resolve — a range mark on a quantity with no field of its own', () => {
-  it('marks the driver\'s Re when its terminal Re is out of range', () => {
+describe('OpenIsdDriverSpec.resolve — Re has no usual-range bounds', () => {
+  it('puts no usual-range mark on the driver\'s Re, however large or small', () => {
     const driver = OpenISDDriver.empty(engine);
-    driver.specs.Re_ohm.set(1_000_000);
-    expect(driver.specs.Re_ohm.dq.some(issue => issue.kind === 'out-of-range')).toBe(true);
+    for (const value of [0.01, 1_000_000]) {
+      driver.specs.Re_ohm.set(value);
+      expect(driver.specs.Re_ohm.dq.some(issue => issue.kind === 'out-of-range')).toBe(false);
+    }
   });
 });
