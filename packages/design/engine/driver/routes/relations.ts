@@ -14,6 +14,13 @@ export function mmsFromMmd(mass: number, area: number, density: number): number 
   return mass + (16 / 3) * density * Math.sqrt(area / Math.PI) ** 3;
 }
 
+/** The cone mass left once the air load is taken off Mms; null when Mms does not exceed the air load (no real cone mass). */
+export function mmdFromMms(mass: number, area: number, density: number): number | null {
+  if (mass <= 0 || area <= 0 || density <= 0) return null;
+  const mmd = mass - (16 / 3) * density * Math.sqrt(area / Math.PI) ** 3;
+  return mmd > 0 ? mmd : null;
+}
+
 export const MMS_FROM_MMD = Object.freeze({
   ...new Relation('Mms = Mmd + (16/3)·ρ·(Sd/π)^(3/2)', 'Mms_kg',
     Object.freeze(['Mms_kg', 'Mmd_kg', 'Sd_m2', 'roo_kg_per_m3']),

@@ -6,6 +6,7 @@ import {
   EBP_AFTER_FIXED_POINT_ROUTE,
   FS_ROUTES,
   MMS_FROM_FS_CMS_ROUTES,
+  MMD_FROM_MMS_ROUTE,
   MMS_FROM_MMD_ROUTE,
   MOTOR_ROUTES,
   Q_ROUTES,
@@ -21,6 +22,7 @@ import type {DriverRoute} from './SolveRoute.js';
 export const DRIVER_ROUTES: readonly DriverRoute[] = Object.freeze([
   ...SD_DD_ROUTES,              // 1
   MMS_FROM_MMD_ROUTE,          // Moving mass from the stated cone mass and air load
+  MMD_FROM_MMS_ROUTE,          // Cone mass from the moving mass and air load
   ...Q_ROUTES,                  // 2
   ...FS_ROUTES,                 // 3
   ...MMS_FROM_FS_CMS_ROUTES,    // 3b

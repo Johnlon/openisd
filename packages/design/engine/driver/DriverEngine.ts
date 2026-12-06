@@ -380,6 +380,7 @@ export class DriverEngineImpl implements DriverEngine {
     writeDriverBack(params.Qes, solved.Qes, widths.Qes); writeDriverBack(params.Qms, solved.Qms, widths.Qms); writeDriverBack(params.Qts, solved.Qts, widths.Qts);
     writeDriverBack(params.Vas_m3, solved.Vas_m3, widths.Vas_m3); writeDriverBack(params.Sd_m2, solved.Sd_m2, widths.Sd_m2); writeDriverBack(params.Dd_m, solved.Dd_m, widths.Dd_m);
     writeDriverBack(params.BL_Tm, solved.BL_Tm, widths.BL_Tm); writeDriverBack(params.Mms_kg, solved.Mms_kg, widths.Mms_kg);
+    writeDriverBack(params.Mmd_kg, solved.Mmd_kg, widths.Mmd_kg);
     writeDriverBack(params.Cms_m_per_N, solved.Cms_m_per_N, widths.Cms_m_per_N); writeDriverBack(params.Rms_kg_per_s, solved.Rms_kg_per_s, widths.Rms_kg_per_s);
     writeDriverBack(params.EBP_hz, solved.EBP_hz, widths.EBP_hz); writeDriverBack(params.Xmax_m, solved.Xmax_m, widths.Xmax_m); writeDriverBack(params.Vd_m3, solved.Vd_m3, widths.Vd_m3);
     writeDriverBack(params.Hc_m, solved.Hc_m, widths.Hc_m); writeDriverBack(params.Hg_m, solved.Hg_m, widths.Hg_m); writeDriverBack(params.Pe_W, solved.Pe_W, widths.Pe_W);

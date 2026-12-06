@@ -2,7 +2,7 @@ import {efficiencyConstant} from '../../efficiency.js';
 import {TAU} from './constants.js';
 import {SolveRoute} from './SolveRoute.js';
 import type {DriverRoute} from './SolveRoute.js';
-import {BL_FROM_QES, Q_PARALLEL, FS_FROM_MASS_AND_COMPLIANCE, QES_FROM_MOTOR, RME_FROM_MOTIONAL, EBP_FROM_Q, VAS_FROM_COMPLIANCE, RMS_FROM_Q, MMS_FROM_MMD, mmsFromMmd} from './relations.js';
+import {BL_FROM_QES, Q_PARALLEL, FS_FROM_MASS_AND_COMPLIANCE, QES_FROM_MOTOR, RME_FROM_MOTIONAL, EBP_FROM_Q, VAS_FROM_COMPLIANCE, RMS_FROM_Q, MMS_FROM_MMD, mmsFromMmd, mmdFromMms} from './relations.js';
 
 /** Block 2: Qts, Qes and Qms in parallel; any two give the third. */
 export const Q_ROUTES: readonly DriverRoute[] = Object.freeze([
@@ -13,6 +13,10 @@ export const Q_ROUTES: readonly DriverRoute[] = Object.freeze([
 
 export const MMS_FROM_MMD_ROUTE = Object.freeze(new SolveRoute('Mms_kg', ['Mmd_kg', 'Sd_m2', 'roo_kg_per_m3'],
   MMS_FROM_MMD.formula, v => mmsFromMmd(v.Mmd_kg, v.Sd_m2, v.roo_kg_per_m3)).inRelation(MMS_FROM_MMD));
+
+/** Mmd from a stated or calculated Mms: the same equation solved the other way. Left blank when the air load is not below Mms. */
+export const MMD_FROM_MMS_ROUTE = Object.freeze(new SolveRoute('Mmd_kg', ['Mms_kg', 'Sd_m2', 'roo_kg_per_m3'],
+  'Mmd = Mms - (16/3)·ρ·(Sd/π)^(3/2)', v => mmdFromMms(v.Mms_kg, v.Sd_m2, v.roo_kg_per_m3)));
 
 /**
  * Block 3: Fs, WinISD's five routes in WinISD's own priority order (`docs/design/WINISD_SCHEMA.md`
