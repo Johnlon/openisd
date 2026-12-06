@@ -13,8 +13,11 @@ const PIN_PHRASES: readonly RegExp[] = [
 ];
 const COMMENT_LINE = /^\s*(\/\/|\*|\/\*)/;
 
-/** `it.fails`, `test.fails` (also chained, as in `it.concurrent.fails`) and the `{fails: true}` test option. */
-const FAILS_CALL = /\b(?:it|test)(?:\.\w+)*\.fails\b|\bfails\s*:\s*true\b/;
+/**
+ * Vitest `it.fails` / `test.fails` (also chained, as in `it.concurrent.fails`), the `{fails: true}` test option, and the
+ * Playwright `test.fail(` / `test.fail.each` forms (also chained). `fixme` is a skip, found by `skippedTests`.
+ */
+const FAILS_CALL = /\b(?:it|test)(?:\.\w+)*\.(?:fails|fail)\b|\bfails\s*:\s*true\b/;
 
 /** No test is an expected fail, whatever it names: it only says two things disagree. A test asserts what is right and passes. */
 export function expectedFailTests(file: TestFile): readonly string[] {
@@ -45,6 +48,57 @@ export function skippedTests(file: TestFile): readonly string[] {
   return found;
 }
 
+/**
+ * A table of faults a test lets through (`KNOWN`, `KnownFault`, `BREAKING_TODAY`, `EXPECTED_FAIL...`), whether or not it has
+ * entries, and the word "excused" in code or a test name. The match is on comment lines too: a comment that explains an excuse table
+ * means one exists.
+ */
+const EXCUSE_TABLE = /\b(?:KNOWN|KNOWN_\w+|KnownFault\w*|BREAKING_TODAY\w*|EXPECTED_FAIL\w*)\b/;
+const EXCUSED_WORD = /\bexcused\b/i;
+
+export function excuseTables(file: TestFile): readonly string[] {
+  const found: string[] = [];
+  file.text.split('\n').forEach((line, i) => {
+    if (EXCUSE_TABLE.test(line) || (EXCUSED_WORD.test(line) && !COMMENT_LINE.test(line))) found.push(`${file.path}:${i + 1}: excuse table or "excused" (a fault fails its test; there is no list of faults to let through)`);
+  });
+  return found;
+}
+
+/** `.only` narrows the run to a few tests; `fit` and `fdescribe` are the Jasmine forms. */
+const ONLY_CALL = /\b(?:it|test|describe)(?:\.\w+)*\.only\b|\b(?:fit|fdescribe)\s*\(/;
+
+export function onlyTests(file: TestFile): readonly string[] {
+  const found: string[] = [];
+  file.text.split('\n').forEach((line, i) => {
+    if (ONLY_CALL.test(line) && !COMMENT_LINE.test(line)) found.push(`${file.path}:${i + 1}: .only narrows the run (remove it)`);
+  });
+  return found;
+}
+
 export function defectPinFindings(files: readonly TestFile[]): readonly string[] {
-  return files.flatMap((f) => [...expectedFailTests(f), ...pinPhrasesWithoutBugFile(f), ...skippedTests(f)]);
+  return files.flatMap((f) => [...expectedFailTests(f), ...pinPhrasesWithoutBugFile(f), ...skippedTests(f), ...excuseTables(f), ...onlyTests(f)]);
+}
+
+/** A test runner config file: Playwright, Vitest or Vite configs anywhere, and any `*.config.*` under `scripts/`. */
+export function isTestConfigPath(path: string): boolean {
+  return /(?:^|\/)(?:playwright|vitest|vite)[^/]*\.config\.[cm]?[jt]s$/.test(path) || /^scripts\/[^/]*\.config\.[cm]?[jt]s$/.test(path);
+}
+
+/** A test file: any script under a `test/` folder of a package, or named `*.test.*` / `*.spec.*`. */
+export function isTestFilePath(path: string): boolean {
+  return /\.(?:[cm]?[jt]s|tsx)$/.test(path) && (/\.(?:test|spec)\.[cm]?[jt]sx?$/.test(path) || /(?:^|\/)test\//.test(path));
+}
+
+const CONFIG_FILTER = /\b(?:testIgnore|grepInvert|grep)\s*:/;
+const CONFIG_RETRY = /\b(?:retries|retry)\s*:\s*(?!0\s*[,}]?\s*(?:\/\/.*)?$)\S/;
+
+/** A test config never filters tests out (`testIgnore`, `grep`, `grepInvert`) and never retries (`retries` or `retry` above 0). */
+export function configFindings(file: TestFile): readonly string[] {
+  const found: string[] = [];
+  file.text.split('\n').forEach((line, i) => {
+    if (COMMENT_LINE.test(line)) return;
+    if (CONFIG_FILTER.test(line)) found.push(`${file.path}:${i + 1}: test filter in a test config (every test runs, always)`);
+    if (CONFIG_RETRY.test(line)) found.push(`${file.path}:${i + 1}: retries in a test config (a flaky test is a bug, not a retry)`);
+  });
+  return found;
 }
