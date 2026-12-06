@@ -105,6 +105,6 @@ it.each([5, 6])('opens a layout-%i project with the current chart calculation an
   const project = repoOver({}, told).readProjectText(dump.openisd_state);
   if (Array.isArray(project)) throw new Error(project.join('; '));
   expect(project.box.sealed.resonance_hz.value).toBeCloseTo(67.53, 2);
-  expect(project.box.sealed.q_tc.value).toBe(0.7101774159567577);
+  expect(project.box.sealed.q_tc.value).toBeCloseTo(0.7101774160, 9);
   expect(told).not.toHaveBeenCalled();
 });

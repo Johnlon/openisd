@@ -358,7 +358,7 @@ describe('Engine.solveDriver', () => {
 
     it('solves Hc bi-directionally when Hg and Xmax are provided (underhung default)', () => {
       const res = solveConsistencyGroup({ Hg_m: 0.008, Xmax_m: 0.003 });
-      assert.equal(res.Hc_m, 0.002, 'Hc must solve to Hg - 2*Xmax = 0.002 m');
+      assert.ok(Math.abs(num(res.Hc_m) - 0.002) < 1e-12, 'Hc must solve to Hg - 2*Xmax = 0.002 m');
     });
 
     it('solves Hg bi-directionally when Hc and Xmax are provided', () => {

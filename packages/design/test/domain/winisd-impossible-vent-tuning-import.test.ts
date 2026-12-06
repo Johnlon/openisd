@@ -18,7 +18,7 @@ describe('WinISD import with an impossible port tuning', () => {
 
     expect(value.box.vented.tuning_goal_hz.value).toBe(1000);
     expect(value.box.vented.tuning_goal_hz.entered).toBe(true);
-    expect(value.box.vented.vent.length_m.value).toBe(0.3693294561775361);
+    expect(value.box.vented.vent.length_m.value).toBeCloseTo(0.3693294562, 9);
     expect(errors).toContainEqual(expect.objectContaining({
       level: 'warn', field: 'VentRear Fr',
       message: '1000 Hz cannot determine a positive port length; the stated tuning and saved port length were kept.',

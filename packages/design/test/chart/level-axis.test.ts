@@ -98,31 +98,37 @@ describe('LevelAxis', () => {
 
   describe('LevelAxis.drag — pan and zoom in display space', () => {
     const range = (a: LevelAxis | null) => a && { min: a.min, max: a.max };
+    // Computed axis ends: compare to 9 decimal places, never to the last digit.
+    const expectRange = (got: { min: number; max: number } | null, want: { min: number; max: number }) => {
+      expect(got).not.toBeNull();
+      expect(got!.min).toBeCloseTo(want.min, 9);
+      expect(got!.max).toBeCloseTo(want.max, 9);
+    };
     const lin = new LevelAxis(-40, 10, false);
     const log = new LevelAxis(0.1, 100, true);
     const zero = new LevelAxis(0, 10, false);
 
     it('pan', () => {
       expect(range(lin.drag('pan', 0.15))).toEqual({ min: -47.5, max: 2.5 });
-      expect(range(log.drag('pan', -0.3))).toEqual({ min: 0.7943282347242813, max: 794.3282347242814 });
+      expectRange(range(log.drag('pan', -0.3)), { min: 0.7943282347242813, max: 794.3282347242814 });
       expect(range(zero.drag('pan', 2))).toEqual({ min: -20, max: -10 });
     });
 
     it('zoomTop drags the top end; collapsing past 5 % of the span is refused', () => {
       expect(range(lin.drag('zoomTop', 0.15))).toEqual({ min: -40, max: 2.5 });
-      expect(range(log.drag('zoomTop', -0.3))).toEqual({ min: 0.1, max: 794.3282347242814 });
+      expectRange(range(log.drag('zoomTop', -0.3)), { min: 0.1, max: 794.3282347242814 });
       expect(zero.drag('zoomTop', 2)).toBeNull();
     });
 
     it('zoomBot drags the bottom end', () => {
       expect(range(lin.drag('zoomBot', 0.15))).toEqual({ min: -47.5, max: 10 });
-      expect(range(log.drag('zoomBot', -0.3))).toEqual({ min: 0.7943282347242813, max: 100 });
+      expectRange(range(log.drag('zoomBot', -0.3)), { min: 0.7943282347242813, max: 100 });
       expect(range(zero.drag('zoomBot', 2))).toEqual({ min: -20, max: 10 });
     });
 
     it('zoomSym zooms about the centre', () => {
-      expect(range(lin.drag('zoomSym', 0.15))).toEqual({ min: -43.75, max: 13.749999999999996 });
-      expect(range(log.drag('zoomSym', -0.3))).toEqual({ min: 0.2818382931264455, max: 35.481338923357534 });
+      expectRange(range(lin.drag('zoomSym', 0.15)), { min: -43.75, max: 13.749999999999996 });
+      expectRange(range(log.drag('zoomSym', -0.3)), { min: 0.2818382931264455, max: 35.481338923357534 });
       expect(range(zero.drag('zoomSym', 2))).toEqual({ min: -10, max: 20 });
     });
   });

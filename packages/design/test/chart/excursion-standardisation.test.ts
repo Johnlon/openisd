@@ -139,7 +139,7 @@ describe('the picked passive radiator limit', () => {
     project.powerDrive_W.set(10);
     const spec = project.box.passiveRadiator.radiator.spec;
     assert.equal(spec.Xmax_m.value, 0.016);
-    assert.equal(spec.displacement(engine.pr), 0.0095 * 0.008);
+    assert.ok(Math.abs(spec.displacement(engine.pr)! - 0.0095 * 0.008) < 1e-15);
     const sweep = project.sweep(grid).values;
     assert.ok(sweep);
     const plot = {...grid, prXmax: project.passiveRadiatorOneWayXmax_m ?? undefined};

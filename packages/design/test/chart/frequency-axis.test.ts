@@ -126,25 +126,31 @@ describe('FrequencyAxis', () => {
     const at10to1000 = new FrequencyAxis(10, 1000);
     const at1to10 = new FrequencyAxis(1, 10);
     const range = (a: FrequencyAxis | null) => a && { min: a.fmin, max: a.fmax };
+    // Computed axis ends: compare to 9 decimal places, never to the last digit.
+    const expectRange = (got: { min: number; max: number } | null, want: { min: number; max: number }) => {
+      expect(got).not.toBeNull();
+      expect(got!.min).toBeCloseTo(want.min, 9);
+      expect(got!.max).toBeCloseTo(want.max, 9);
+    };
 
     it('pan', () => {
-      expect(range(at10to1000.drag('pan', 0.125))).toEqual({ min: 5.623413251903491, max: 562.341325190349 });
-      expect(range(at1to10.drag('pan', -0.75))).toEqual({ min: 5.623413251903491, max: 56.23413251903491 });
+      expectRange(range(at10to1000.drag('pan', 0.125)), { min: 5.623413251903491, max: 562.341325190349 });
+      expectRange(range(at1to10.drag('pan', -0.75)), { min: 5.623413251903491, max: 56.23413251903491 });
     });
 
     it('zoomLo drags the low end', () => {
-      expect(range(at10to1000.drag('zoomLo', 0.125))).toEqual({ min: 17.78279410038923, max: 1000 });
+      expectRange(range(at10to1000.drag('zoomLo', 0.125)), { min: 17.78279410038923, max: 1000 });
       expect(range(at1to10.drag('zoomLo', -0.75))).toEqual({ min: 1, max: 10 });
     });
 
     it('zoomHi drags the high end', () => {
-      expect(range(at10to1000.drag('zoomHi', 0.125))).toEqual({ min: 10, max: 1778.2794100389228 });
-      expect(range(at1to10.drag('zoomHi', -0.75))).toEqual({ min: 1, max: 1.7782794100389228 });
+      expectRange(range(at10to1000.drag('zoomHi', 0.125)), { min: 10, max: 1778.2794100389228 });
+      expectRange(range(at1to10.drag('zoomHi', -0.75)), { min: 1, max: 1.7782794100389228 });
     });
 
     it('zoomSym zooms about the centre', () => {
-      expect(range(at10to1000.drag('zoomSym', 0.125))).toEqual({ min: 13.33521432163324, max: 749.8942093324558 });
-      expect(range(at1to10.drag('zoomSym', -0.75))).toEqual({ min: 1, max: 23.71373705661655 });
+      expectRange(range(at10to1000.drag('zoomSym', 0.125)), { min: 13.33521432163324, max: 749.8942093324558 });
+      expectRange(range(at1to10.drag('zoomSym', -0.75)), { min: 1, max: 23.71373705661655 });
     });
 
     it('never goes below 1 Hz or above 40 kHz, and keeps 0.1 decade', () => {
