@@ -16,7 +16,9 @@ import {
 import {createStoreOpening, type StoreOpening} from '../src/repos/storeGate.js';
 import {createMemoryStorage, type ListableStorage} from '../src/storage/keyValueStorage.js';
 import {createQuotaStorage} from './fixtures/quotaStorage.js';
-import {FIXED_NOW_MS} from './fixtures/repoOn.js';
+import {APP_RULES, backupOn, FIXED_NOW_MS} from './fixtures/repoOn.js';
+import {storeCases} from './fixtures/goldens.js';
+import {dumpOf} from './fixtures/storeSummary.js';
 
 const BUILD = createBuildStamp('v20260301T040506Z');
 const OLD_BUILD = 'v20260101T0101Z';
@@ -139,6 +141,63 @@ describe('a store of an older layout', () => {
     const exported = readEnvelope(opening.exportRaw());
     assert.ok(exported.kind === 'ok');
     assert.equal(exported.snapshot.data[OPENISD_PROJECTS_KEY], 'p'.repeat(120), 'the export holds the live data');
+  });
+
+  it.each(['one-project', 'many-projects', 'open-sessions', 'custom-drivers'])(
+    'retries the %s layout 6 to 7 upgrade after a backup fit but the rewrite did not',
+    name => {
+      const fixture = storeCases().find(c => c.name === name);
+      assert.ok(fixture !== undefined);
+      const initial = fixture.dumps.get(6);
+      const expected = fixture.dumps.get(7);
+      assert.ok(initial !== undefined && expected !== undefined);
+      const withBackup = createMemoryStorage(initial);
+      assert.equal(backupOn(withBackup).take('startUpRewrite').kind, 'taken');
+      const limit = withBackup.keys().reduce((sum, key) => sum + key.length + (withBackup.get(key)?.length ?? 0), 0);
+      const raw = createQuotaStorage(limit, initial);
+      const upgrade = (storage: ListableStorage) => createStoreOpening(storage, {
+        build: BUILD, now: () => FIXED_NOW_MS, rules: {...APP_RULES, layout: 7},
+        memoryStorage: createMemoryStorage, projectRewritten: () => undefined,
+      }, () => undefined);
+
+      const blocked = upgrade(raw);
+      assert.ok(blocked.kind === 'blocked');
+      assert.equal(blocked.reason, 'noRoom');
+      assert.deepEqual(dumpOf(raw), initial);
+      assert.equal(raw.keys().filter(key => key.startsWith(OPENISD_BACKUP_PREFIX)).length, 1);
+
+      const saved = Object.fromEntries(raw.keys().flatMap(key => {
+        const value = raw.get(key);
+        return value === null ? [] : [[key, value]];
+      }));
+      const retry = createQuotaStorage(limit * 3, saved);
+      assert.equal(upgrade(retry).kind, 'ready');
+      assert.deepEqual(dumpOf(retry), expected);
+    },
+  );
+
+  it('rolls back the data and build stamp when the new layout stamp is refused', () => {
+    const storage = olderStore();
+    let refuseLayout = true;
+    const raw: ListableStorage = {
+      ...storage,
+      set(key, value) {
+        if (key !== OPENISD_STORAGE_LAYOUT_KEY || !refuseLayout) storage.set(key, value);
+      },
+    };
+    const blocked = createStoreOpening(raw, deps(3), () => undefined);
+    assert.ok(blocked.kind === 'blocked');
+    assert.equal(blocked.reason, 'noRoom');
+    assert.equal(raw.get(OPENISD_STORAGE_LAYOUT_KEY), '1');
+    assert.equal(raw.get(OPENISD_STORAGE_BUILD_KEY), OLD_BUILD);
+    assert.equal(raw.get(OPENISD_PROJECTS_KEY), 'projects');
+    assert.equal(backupKeys(raw).length, 1);
+
+    refuseLayout = false;
+    ready(createStoreOpening(raw, deps(3), () => undefined));
+    assert.equal(raw.get(OPENISD_STORAGE_LAYOUT_KEY), '3');
+    assert.equal(raw.get(OPENISD_STORAGE_BUILD_KEY), BUILD.text);
+    assert.equal(raw.get(OPENISD_PROJECTS_KEY), 'projects+2+3');
   });
 
   it('stops when a layout has no migration step', () => {
