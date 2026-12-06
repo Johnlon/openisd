@@ -7,12 +7,12 @@ import DriverLibrary from '../../components/DriverLibrary.vue';
 import {useMobileManageDriversTab} from '../../../hooks/MobileManageDriversTab-hooks.js';
 
 const emit = defineEmits<{ chosen: [] }>();
-useMobileManageDriversTab(() => emit('chosen'));
+useMobileManageDriversTab();
 </script>
 
 <template>
   <div class="mob-drivers-wrap">
-    <DriverLibrary class="mob-drivers-library" show-name :host="DriverListMode.Manage" phone />
+    <DriverLibrary class="mob-drivers-library" show-name :host="DriverListMode.Manage" phone @chosen="emit('chosen')" />
   </div>
 </template>
 

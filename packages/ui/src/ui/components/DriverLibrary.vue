@@ -59,6 +59,15 @@ const {
   myDriversRead, exportedThisSession, exportBrokenEntry, removeBrokenEntry,
 } = driverBrowsing;
 
+const emit = defineEmits<{ chosen: [] }>();
+
+async function usePreviewDriver() {
+  const driver = previewDriver.value;
+  if (!driver) return;
+  await chooseDriver(driver);
+  if (!statusErr.value) emit('chosen');
+}
+
 const numericFilters = {fsMin, fsMax, rangeFrom, rangeTo, sdMin, sdMax};
 
 function numberBox(input: HTMLInputElement) {
@@ -462,7 +471,7 @@ onMounted(openedLibrary);
           <div v-if="props.host === DriverListMode.Manage" class="prev-footer">
             <button class="cancel-btn" @click="pickDriver(null)"
                     title="Back to the driver list — nothing is changed">Cancel</button>
-            <button class="use-btn" @click="chooseDriver(previewDriver)"
+            <button class="use-btn" @click="usePreviewDriver"
                     title="Open this driver in the editor — it replaces the design only when you press OK">Use</button>
           </div>
         </div>
