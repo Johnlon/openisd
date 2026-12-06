@@ -7,7 +7,6 @@ import {
   wrapDoc,
   unwrapDoc,
 } from '@openisd/design/cloud';
-import { keepPreparedCopy } from './docHelpers.js';
 import type { KeptCopy, LocalDoc, LocalDocs, LocalRead, PreparedConflict } from '../localDocs.js';
 import type { ProjectRepo } from '../../repos/projectRepo.js';
 import { createLayoutMigrator, type LayoutRules, type StoreData } from '../../repos/layoutMigration.js';
@@ -118,4 +117,11 @@ function projectNameOfBody(body: string): string | null {
   } catch {
     return null;
   }
+}
+
+/** Saves a prepared conflict copy and marks it kept; 'refused' when there was nothing to keep or the save failed. */
+export function keepPreparedCopy(prepared: PreparedConflict | null): KeptCopy | 'refused' {
+  if (prepared === null || prepared.save() === 'refused') return 'refused';
+  prepared.kept();
+  return prepared.copy;
 }

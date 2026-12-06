@@ -8,7 +8,7 @@ import {
   wrapDoc,
   unwrapDoc,
 } from '@openisd/design/cloud';
-import { keepPreparedCopy } from './docHelpers.js';
+import { keepPreparedCopy } from './projectDocs.js';
 import type { KeptCopy, LocalDoc, LocalDocs, LocalRead, PreparedConflict } from '../localDocs.js';
 import type { SavedEntries } from '../../repos/savedEntries.js';
 import { createLayoutMigrator, type LayoutRules, type StoreData } from '../../repos/layoutMigration.js';
