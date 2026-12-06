@@ -286,6 +286,7 @@ export interface SweepParams {
   prMadd?: number;
   prCms?: number;
   prRms?: number;
+  /** Per-radiator one-way Xmax in metres, used by the maximum power and SPL curves. */
   prXmax?: number;
   /** WinISD `.wpr` `[Box] Fr`. For a passive-radiator box, the resonance this box and this
    *  radiator actually produce together (`PassiveRadiatorBox.systemTuning_hz`, NOT the

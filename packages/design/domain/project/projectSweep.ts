@@ -631,6 +631,9 @@ export function sweepPlanOf(source: ProjectSweepSource, P: FrequencyGrid): Sweep
     if (paramIssues.length || Vb === null) return {kind: 'blocked', issues: paramIssues};
     const sweep = sweepParamsOf(source, P, source.driveVoltage_V, box, Vb);
     const maxCurves = sweepParamsOf(source, P, 2.83, box, Vb);
+    if (box === 'box-passive-radiator') {
+        maxCurves.prXmax = undefinedIfNull(source.box.passiveRadiator.radiator.spec.excursionLimit('Xmax', source.engine.pr).value);
+    }
     const checks = source.engine.issues;
     const issues = [...workingLosses(checks, sweep), ...workingDriverInputs(checks, sweep), ...statedTuningIssues(source, box), ...workingBoxInputs(checks, source, box, sweep)];
     for (const filter of source.filters.value) {

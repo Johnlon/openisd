@@ -114,7 +114,7 @@ describe('OpenISDProject sweep', () => {
   });
 
   // Regression for bugs/archive/BUG_20261003*.md
-  it('a radiator Qms, Sd, Fs or Vas edit (not Xmax) notifies the project and changes its sweep job', () => {
+  it('radiator edits notify the project, and Xmax changes only the maximum-curve inputs', () => {
     const engine = createEngine();
     const project = drivenSealed(engine, 0.03);
     project.box.boxType.set('box-passive-radiator');
@@ -136,15 +136,21 @@ describe('OpenISDProject sweep', () => {
     const report = edits.map(([name, edit]) => {
       let notified = 0;
       const stop = project.subscribe(() => { notified++; });
-      const before = JSON.stringify(project.sweepPlan(grid));
+      const before = project.sweepPlan(grid);
       edit();
-      const after = JSON.stringify(project.sweepPlan(grid));
+      const after = project.sweepPlan(grid);
       stop();
-      return `${name}: notified=${notified} jobChanged=${before !== after}`;
+      if (before.kind !== 'ready' || after.kind !== 'ready') throw new Error('Sweep job was blocked');
+      const sweepChanged = JSON.stringify(before.job.sweep) !== JSON.stringify(after.job.sweep);
+      const maxChanged = JSON.stringify(before.job.maxCurves) !== JSON.stringify(after.job.maxCurves);
+      return {name, notified, sweepChanged, maxChanged};
     });
     expect(report).toEqual([
-      'Qms: notified=1 jobChanged=true', 'Sd: notified=1 jobChanged=true', 'Xmax: notified=1 jobChanged=false',
-      'Fs: notified=1 jobChanged=true', 'Vas: notified=1 jobChanged=true',
+      {name: 'Qms', notified: 1, sweepChanged: true, maxChanged: true},
+      {name: 'Sd', notified: 1, sweepChanged: true, maxChanged: true},
+      {name: 'Xmax', notified: 1, sweepChanged: false, maxChanged: true},
+      {name: 'Fs', notified: 1, sweepChanged: true, maxChanged: true},
+      {name: 'Vas', notified: 1, sweepChanged: true, maxChanged: true},
     ]);
   });
 

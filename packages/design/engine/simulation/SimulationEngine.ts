@@ -762,7 +762,7 @@ export class SimulationEngineImpl implements SimulationEngine {
   }
 
   /**
-   * Maximum SPL and power curves — sweep at 2.83 V then scale to Xmax and Pe limits.
+   * Maximum SPL and power curves — sweep at 2.83 V then scale to driver and radiator Xmax and Pe limits.
    * Voltage limit: v_Xmax = 2.83 · (Xmax / x_at_2.83V)
    * Power limit:   v_Pe   = √(Pe · Re)  — Pe is thermal power into Re, per T/S definition.
    *   https://en.wikipedia.org/wiki/Thiele/Small_parameters#Other_parameters
@@ -802,19 +802,24 @@ export class SimulationEngineImpl implements SimulationEngine {
     const Re = hotRe(drv.values.Re_terminal_ohm!, P.alfaVC ?? 0, P.vcTempRise ?? 0) * isobarikImpedanceScale(physicalPairWiring(P)) + (P.Rs != null && P.Rs > 0 ? P.Rs : 0);
     const drvXmax_m = drv.values.Xmax_m;
     const xmaxUsable = drvXmax_m != null && drvXmax_m > 0;
+    const prXmax = P.prXmax;
+    const prXmaxUsable = box === 'box-passive-radiator' && prXmax !== undefined && Number.isFinite(prXmax) && prXmax > 0;
     const maxspl: number[] = [], maxpwr: number[] = [], xlim: boolean[] = [];
     for (let i = 0; i < base.fs.length; i++) {
       const excAt283 = base.exc[i] / 1000;
       const vXmax = (excAt283 > 0 && xmaxUsable) ? 2.83 * (drvXmax_m! / excAt283) : Infinity;
+      const prExcAt283 = base.excPR[i] / 1000;
+      const vPrXmax = prExcAt283 > 0 && prXmaxUsable ? 2.83 * (prXmax / prExcAt283) : Infinity;
+      const vTravel = Math.min(vXmax, vPrXmax);
       const vPe   = Pe != null ? Math.sqrt(Pe * Re) : Infinity;
-      const vUse  = Math.min(vXmax, vPe);
+      const vUse  = Math.min(vTravel, vPe);
       maxspl.push(base.spl[i] + 20 * Math.log10(vUse / 2.83));
       maxpwr.push(vUse * vUse / Re);
-      xlim.push(vXmax < vPe);
+      xlim.push(vTravel < vPe);
     }
     // Neither limit stated → vUse is Infinity at every point: a correct answer (unbounded), not a
     // gap, so it is never reported through `issues` — only as this advisory (QO143).
-    const unbounded = Pe == null && !xmaxUsable;
+    const unbounded = Pe == null && !xmaxUsable && !prXmaxUsable;
     const driverPrerequisites: DriverPrerequisite[] = unbounded
       ? [
           { output: 'maxspl', missing: ['Pe_W', 'Xmax_m'] },
