@@ -1,0 +1,1 @@
+# one line per redrawn picture: <picture path><TAB><reason>
