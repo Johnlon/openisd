@@ -170,9 +170,16 @@ export function createStoreOpening(
     restore(key) {
       const text = backup.read(key);
       if (text === null) return openingAfterFailedRestore();
+      const layoutBefore = raw.get(OPENISD_STORAGE_LAYOUT_KEY);
+      const buildBefore = raw.get(OPENISD_STORAGE_BUILD_KEY);
       const repo = createBackupRepo(createStampedStore(raw, stamp, true), backup, deps.now, rules, onReplaced);
       const result = repo.importAll(text, {replaceEverything: true});
-      if (result.kind !== 'ok') return openingAfterFailedRestore();
+      if (result.kind !== 'ok') {
+        // The data was rolled back; the stamps the restore lowered must go back too, or an older tab could write.
+        if (layoutBefore !== null) raw.set(OPENISD_STORAGE_LAYOUT_KEY, layoutBefore);
+        if (buildBefore !== null) raw.set(OPENISD_STORAGE_BUILD_KEY, buildBefore);
+        return openingAfterFailedRestore();
+      }
       return createStoreOpening(raw, deps, onReplaced);
     },
     readOnly(key) {

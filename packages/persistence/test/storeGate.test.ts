@@ -276,6 +276,27 @@ describe('a store of a newer layout', () => {
     assert.equal(live.snapshot.data[OPENISD_PROJECTS_KEY], 'projects from the future');
   });
 
+  it('a restore refused part way rolls the data back and keeps the layout and build stamps of the newer store', () => {
+    const inner = newerStore();
+    const second = `${OPENISD_BACKUP_PREFIX}v20260201T0000Z`;
+    inner.set(second, envelopeText({
+      layout: 2, build: BuildStamp.ofStored('v20260201T0000Z'), exportedAt: '20260201T000000Z',
+      data: {[OPENISD_PROJECTS_KEY]: 'old projects', [OPENISD_MY_DRIVERS_KEY]: 'old drivers'},
+    }, false, 'manual'));
+    const raw: ListableStorage = {
+      ...inner,
+      set(key, value) {
+        if (key === OPENISD_MY_DRIVERS_KEY) return undefined;
+        return inner.set(key, value);
+      },
+    };
+    const opening = newer(raw).restore(second);
+    assert.equal(opening.kind, 'newer');
+    assert.equal(raw.get(OPENISD_STORAGE_LAYOUT_KEY), '4');
+    assert.equal(raw.get(OPENISD_STORAGE_BUILD_KEY), 'v20270101T0000Z');
+    assert.equal(raw.get(OPENISD_PROJECTS_KEY), 'projects from the future');
+  });
+
   it('a restore that cannot be made leaves the store as it was, still refusing', () => {
     const storage = newerStore();
     const opening = newer(storage).restore(`${OPENISD_BACKUP_PREFIX}vnone`);
