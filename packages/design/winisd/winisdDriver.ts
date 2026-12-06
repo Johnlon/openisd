@@ -90,6 +90,15 @@ function isNonNumericRow(value: string | undefined): boolean {
  *
  *  `slot` is the row's position in the 49-mark ParState row — named at every call site, so no
  *  key-to-slot table exists to drift from the format. */
+/** Every key a `.wdr` states, by its lower-case spelling → the spelling this class reads. */
+const KNOWN_WDR_KEYS: ReadonlyMap<string, string> = new Map([
+    'Brand', 'Model', 'Manufacturer', 'ProvidedBy', 'Comment', 'DateAdded', 'DateModified', 'ParState',
+    'Qts', 'Znom', 'Fs', 'Pe', 'SPL', 'Re', 'Le', 'fLe', 'KLe', 'BL', 'Xmax', 'Cms', 'Qms', 'Qes', 'Rms',
+    'Mms', 'Sd', 'Vas', 'Dia', 'Vd', 'no', 'Dd', 'EBP', 'numVC', 'Hc', 'Hg', 'SPLmax', 'SPLmaxLF', 'USPL',
+    'alfaVC', 'Rt', 'Ct', 'gamma', 'Rme', 'Mpow', 'Mcost', 'Gloss', 'VCCon', 'c', 'roo', 'Thick', 'Depth',
+    'MagDepth', 'Magnet', 'Basket', 'Outer', 'Vcd', 'DVol',
+].map(k => [k.toLowerCase(), k]));
+
 function readWdrRow(
     raw: Record<string, string>,
     marks: readonly CellState[] | null,
@@ -220,10 +229,14 @@ export class WinISDDriver {
         // parsing is unaffected. `''` is where `parseIni` files any lines before the `[Driver]`
         // header, so a block passed without its header still reads.
         const parsed = parseIni(text);
-        const section = parsed.Driver ?? parsed[''] ?? {};
+        // Windows profile files ignore capital letters in section and key names: the section and
+        // every key the class knows are matched without regard to case.
+        const sectionName = Object.keys(parsed).find(n => n.toLowerCase() === 'driver');
+        const section = (sectionName === undefined ? parsed[''] : parsed[sectionName]) ?? {};
         const raw: Record<string, string> = {};
         let parState: string | undefined;
-        for (const [key, rawVal] of Object.entries(section)) {
+        for (const [fileKey, rawVal] of Object.entries(section)) {
+            const key = KNOWN_WDR_KEYS.get(fileKey.toLowerCase()) ?? fileKey;
             // A newline embedded in a string field arrives as WINISD_NEWLINE_SENTINEL (the file's
             // single 0xA4 byte, re-expanded by `winisdBytesToText`). Decoding it per value, after
             // the section is parsed, keeps a comment's newlines from being mistaken for line
