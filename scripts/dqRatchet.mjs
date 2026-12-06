@@ -15,7 +15,7 @@
 import {existsSync, readdirSync, readFileSync, writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 
-export const RULING_RE = /^QO[0-9]+$/;
+export const RULING_RE = /^(QO[0-9]+|TASK-[0-9]+)$/;
 const SHOW_MAX = 50;
 
 export function kindOf(line) {
@@ -72,7 +72,7 @@ function main([cmd, dir, baselinePath, ruling]) {
     console.error('usage: dqRatchet.mjs scan <dir> | check|write <dir> <baseline.json> [QO<n>]');
     return 2;
   }
-  if (ruling !== undefined && !RULING_RE.test(ruling)) { console.error(`dqRatchet: bad ruling id "${ruling}" (want QO<n>)`); return 2; }
+  if (ruling !== undefined && !RULING_RE.test(ruling)) { console.error(`dqRatchet: bad ruling id "${ruling}" (want QO<n> or TASK-<n>)`); return 2; }
   const {counts, lines} = scan(dir);
   if (cmd === 'scan') { console.log(JSON.stringify({counts, lines}, null, 2)); return 0; }
   const baseline = readBaseline(baselinePath);
@@ -84,7 +84,7 @@ function main([cmd, dir, baselinePath, ruling]) {
   if (!up.length) return 0;
   const total = up.reduce((n, r) => n + r.to - r.from, 0);
   if (ruling) { console.error(`dqRatchet: ${total} more dq.alert line(s) allowed by ruling ${ruling}`); return 0; }
-  console.error(`dqRatchet: dq.alert counts rose (${up.length} kind(s)); a rise needs --dq-ruling QO<n>`);
+  console.error(`dqRatchet: dq.alert counts rose (${up.length} kind(s)); a rise needs --dq-ruling QO<n> or TASK-<n>`);
   for (const r of up) {
     console.error(`  ${r.kind}  ${r.from} -> ${r.to}`);
     const all = lines[r.kind];
