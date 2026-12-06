@@ -143,22 +143,29 @@ describe('a store of an older layout', () => {
     assert.equal(exported.snapshot.data[OPENISD_PROJECTS_KEY], 'p'.repeat(120), 'the export holds the live data');
   });
 
-  it.each(['one-project', 'many-projects', 'open-sessions', 'custom-drivers'])(
-    'retries the %s layout 7 to 8 upgrade after a backup fit but the rewrite did not',
-    name => {
+  const RETRY_CASES = ['one-project', 'many-projects', 'open-sessions', 'custom-drivers'];
+  // Layout 7 to 8 ends at the layout-8 golden. Layout 6 to 7 runs today's writer, so it ends where the same
+  // upgrade ends with room to spare.
+  it.each(RETRY_CASES.flatMap(name => [6, 7].map(from => ({name, from}))))(
+    'retries the $name layout $from upgrade after a backup fit but the rewrite did not',
+    ({name, from}) => {
       const fixture = storeCases().find(c => c.name === name);
       assert.ok(fixture !== undefined);
-      const initial = fixture.dumps.get(7);
-      const expected = fixture.dumps.get(8);
-      assert.ok(initial !== undefined && expected !== undefined);
+      const initial = fixture.dumps.get(from);
+      assert.ok(initial !== undefined);
+      const upgrade = (storage: ListableStorage) => createStoreOpening(storage, {
+        build: BUILD, now: () => FIXED_NOW_MS, rules: {...APP_RULES, layout: from + 1},
+        memoryStorage: createMemoryStorage, projectRewritten: () => undefined,
+      }, () => undefined);
+      const roomy = createMemoryStorage(initial);
+      assert.equal(upgrade(roomy).kind, 'ready');
+      const expected = from === 7 ? fixture.dumps.get(8) : dumpOf(roomy);
+      assert.ok(expected !== undefined);
+      assert.equal(expected[OPENISD_STORAGE_LAYOUT_KEY], String(from + 1));
       const withBackup = createMemoryStorage(initial);
       assert.equal(backupOn(withBackup).take('startUpRewrite').kind, 'taken');
       const limit = withBackup.keys().reduce((sum, key) => sum + key.length + (withBackup.get(key)?.length ?? 0), 0);
       const raw = createQuotaStorage(limit, initial);
-      const upgrade = (storage: ListableStorage) => createStoreOpening(storage, {
-        build: BUILD, now: () => FIXED_NOW_MS, rules: {...APP_RULES, layout: 8},
-        memoryStorage: createMemoryStorage, projectRewritten: () => undefined,
-      }, () => undefined);
 
       const blocked = upgrade(raw);
       assert.ok(blocked.kind === 'blocked');

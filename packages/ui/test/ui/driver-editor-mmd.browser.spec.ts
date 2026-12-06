@@ -83,7 +83,7 @@ for (const phone of [false, true]) {
       const exported = readFileSync(await file.path(), 'utf8');
       const {Mmd_kg: _mmd, ...withoutMmd} = figures;
       await importDriver(page, driverFile({...withoutMmd, Mms_kg: entered(0.043, 0.0005)}));
-      await expectMass(page, 'Mmd', /^$/, 'n');
+      await expectMass(page, 'Mmd', /^36\.23$/, 'c');
       await expectMass(page, 'Mms', /^43(\.0+)?$/, 'e');
       await importDriver(page, exported);
       await expectMass(page, 'Mmd', /^39\.70?$/, 'e');
