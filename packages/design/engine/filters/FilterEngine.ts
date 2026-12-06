@@ -179,7 +179,8 @@ export class FilterEngineImpl implements FilterEngine {
 
   fromWpr(typeNum: number, fields: readonly string[]): WprFilterImport {
     const parsed = (kind: FilterType, result: FilterSpec | 'malformed'): WprFilterImport => {
-      if (result === 'malformed') return defaultedWprFilter(this, kind, fields);
+      // `Number('')` is 0, so a blank field would otherwise load as a stated 0 with no warning.
+      if (result === 'malformed' || fields.some(field => field.trim() === '')) return defaultedWprFilter(this, kind, fields);
       return {filter: {...result, enabled: enabledFromWprFields(fields, true)}, warning: null};
     };
     switch (typeNum) {

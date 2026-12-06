@@ -781,7 +781,12 @@ export class WinIsdProjectConverter {
    * import/export dispatch").
    */
   #importFilters(wpr: WinISDProject, errors: DriverError[]): Filter[] {
-    const count = wpr.number('Filters', 'Count') ?? 0;
+    const stated = wpr.number('Filters', 'Count') ?? 0;
+    // A count with a fraction states no extra entry: load the whole entries and say so.
+    const count = Math.floor(stated);
+    if (count !== stated) {
+      errors.push({level: 'warn', field: 'Filters', message: `Count ${stated} is not a whole number — only the ${count} complete filter entries were loaded`});
+    }
     const filters: Filter[] = [];
     for (let i = 0; i < count; i++) {
       const typeRaw = wpr.value('Filters', `filter${i}type`);
