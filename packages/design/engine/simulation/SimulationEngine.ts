@@ -709,6 +709,8 @@ export class SimulationEngineImpl implements SimulationEngine {
         portGainSpl[i] += gainDb; // ...and the vented/bandpass4 port branch, same reasoning
         rearGainSpl[i] += gainDb; // ...and the bandpass6/abc rear port
         H[i] = cScale(H[i], a);
+        // Conventional amplifier power follows the applied voltage gain squared; WinISD's own model leaves it out.
+        if (!winisdVa) va[i] *= a * a;
       }
     }
 
