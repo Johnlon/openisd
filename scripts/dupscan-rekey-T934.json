@@ -80,6 +80,74 @@
   "copy|packages/design/engine/boxes/AbcBox.ts|packages/design/engine/boxes/Bandpass6Box.ts|56c314107af0": {
    "to": "copy|packages/design/engine/boxes/AbcBox.ts|packages/design/engine/boxes/Bandpass6Box.ts|806f78704f8b",
    "why": "The AbcBox/Bandpass6Box class preamble (constructor, solve's destructuring, the lossless case's Qp). On the base the comment-insensitive scan finds one copy, AbcBox.ts:11-30 = Bandpass6Box.ts:10-28, holding two previous-form copies: this one (lines 11-21 = 10-20) and 280c236f6777 (24-30 = 22-28, the chamber tuning). T934 moved the chamber tuning into port.ts:tunedChamber and marks 280c236f6777 resolved; what is left is this preamble running on into the first tunedChamber call in each file. Same two files, same count 1, nothing copied anew. Reviewed and kept by Codex, T934 review 4."
+  },
+  "copy|packages/ui/src/ui/components/CloudSyncBadge.vue|packages/ui/src/ui/components/CloudSyncDialog.vue|1f2b2f64a4f5": {
+   "to": "copy|packages/ui/src/ui/components/CloudSyncBadge.vue|packages/ui/src/ui/components/CloudSyncDialog.vue|be5b18ee88f5",
+   "why": "The allowed copy was edited inside on develop since release 7.0.962 (same files, same rule); it is the same finding, now read under its new key. Not new duplication: the owner ruled this release carries it (post-release task to remove)."
+  },
+  "copy|packages/ui/src/ui/components/ChartDataDialog.vue|packages/ui/src/ui/components/ConfirmDialog.vue|bfaad0e56377": {
+   "to": "copy|packages/ui/src/ui/components/ChartDataDialog.vue|packages/ui/src/ui/components/ConfirmDialog.vue|6c9360255824",
+   "why": "The allowed copy was edited inside on develop since release 7.0.962 (same files, same rule); it is the same finding, now read under its new key. Not new duplication: the owner ruled this release carries it (post-release task to remove)."
+  },
+  "copy|packages/persistence/src/cloud/docs/savedEntryDocs.ts|packages/persistence/src/cloud/docs/singletonDocs.ts|e4182eaf8bf4": {
+   "to": "copy|packages/persistence/src/cloud/docs/savedEntryDocs.ts|packages/persistence/src/cloud/docs/singletonDocs.ts|2b6e1a184fc9",
+   "why": "The allowed copy was edited inside on develop since release 7.0.962 (same files, same rule); it is the same finding, now read under its new key. Not new duplication: the owner ruled this release carries it (post-release task to remove)."
+  },
+  "copy|packages/ui/src/hooks/SealedAlignment-hooks.ts|packages/ui/src/hooks/VentedAlignment-hooks.ts|406df8228d5b": {
+   "to": "copy|packages/ui/src/hooks/SealedAlignment-hooks.ts|packages/ui/src/hooks/VentedAlignment-hooks.ts|513e4c1fc58f",
+   "why": "The allowed copy was edited inside on develop since release 7.0.962 (same files, same rule); it is the same finding, now read under its new key. Not new duplication: the owner ruled this release carries it (post-release task to remove)."
+  },
+  "copy|packages/ui/src/hooks/MobileBoxTab-hooks.ts|packages/ui/src/ui/shells/mobile/MobileBoxTab.vue|c2d2cd3a8458": {
+   "to": "copy|packages/ui/src/hooks/MobileBoxTab-hooks.ts|packages/ui/src/ui/shells/mobile/MobileBoxTab.vue|76be7fdc5add",
+   "why": "The allowed copy was edited inside on develop since release 7.0.962 (same files, same rule); it is the same finding, now read under its new key. Not new duplication: the owner ruled this release carries it (post-release task to remove)."
+  },
+  "copy|packages/persistence/src/repos/myDriverRepo.ts|packages/persistence/src/repos/myPassiveRadiatorRepo.ts|a7b704cf3f31": {
+   "to": "copy|packages/persistence/src/repos/myDriverRepo.ts|packages/persistence/src/repos/myPassiveRadiatorRepo.ts|b4681b0a48cc",
+   "why": "The allowed copy was edited inside on develop since release 7.0.962 (same files, same rule); it is the same finding, now read under its new key. Not new duplication: the owner ruled this release carries it (post-release task to remove)."
+  },
+  "copy|packages/design/engine/boxes/AbcBox.ts|packages/design/engine/boxes/AbcBox.ts|05f7cfecf7d2": {
+   "to": "copy|packages/design/engine/boxes/AbcBox.ts|packages/design/engine/boxes/AbcBox.ts|7114778e3536",
+   "why": "The allowed copy was edited inside on develop since release 7.0.962 (same files, same rule); it is the same finding, now read under its new key. Not new duplication: the owner ruled this release carries it (post-release task to remove)."
+  },
+  "copy|packages/design/domain/driver/openIsdDriverSpec.ts|packages/design/engine/driver/DriverEngine.ts|0cd295b74a82": {
+   "to": "copy|packages/design/domain/driver/openIsdDriverSpec.ts|packages/design/engine/driver/DriverEngine.ts|0122f67b388c",
+   "why": "The allowed copy was edited inside on develop since release 7.0.962 (same files, same rule); it is the same finding, now read under its new key. Not new duplication: the owner ruled this release carries it (post-release task to remove)."
+  },
+  "copy|packages/design/domain/driver/openIsdDriverSpec.ts|packages/design/engine/physicalRange.ts|a34072a74806": {
+   "to": "copy|packages/design/domain/driver/openIsdDriverSpec.ts|packages/design/engine/physicalRange.ts|e03c54529f2c",
+   "why": "The allowed copy was edited inside on develop since release 7.0.962 (same files, same rule); it is the same finding, now read under its new key. Not new duplication: the owner ruled this release carries it (post-release task to remove)."
+  },
+  "copy|packages/design/chart/series.ts|packages/design/chart/series.ts|2374c4cb5a8b": {
+   "to": "copy|packages/design/chart/series.ts|packages/design/chart/series.ts|f26fa3f4494d",
+   "why": "The allowed copy was edited inside on develop since release 7.0.962 (same files, same rule); it is the same finding, now read under its new key. Not new duplication: the owner ruled this release carries it (post-release task to remove)."
+  },
+  "copy|packages/ui/src/hooks/GraphPanel-hooks.ts|packages/ui/src/hooks/OriginalShell-hooks.ts|bdfd434e5dbb": {
+   "to": "copy|packages/ui/src/hooks/GraphPanel-hooks.ts|packages/ui/src/hooks/OriginalShell-hooks.ts|13bb2f316869",
+   "why": "The allowed copy was edited inside on develop since release 7.0.962 (same files, same rule); it is the same finding, now read under its new key. Not new duplication: the owner ruled this release carries it (post-release task to remove)."
+  },
+  "copy|packages/persistence/src/cloud/syncEngine.ts|packages/persistence/src/cloud/syncEngine.ts|4ef72b9c7915": {
+   "to": "copy|packages/persistence/src/cloud/syncEngine.ts|packages/persistence/src/cloud/syncEngine.ts|410be15ac7bf",
+   "why": "The allowed copy was edited inside on develop since release 7.0.962 (same files, same rule); it is the same finding, now read under its new key. Not new duplication: the owner ruled this release carries it (post-release task to remove)."
+  },
+  "sig|unit-factor|packages/design/chart/axis.ts|if (a >= 1000) return (v / 1000).toFixed(1) + 'k';": {
+   "to": "sig|unit-factor|packages/design/chart/axis.ts|if (a >= 1000) return (v / 1000).toFixed(Math.max(1, decimalsForStep(step / 1000))) + 'k';",
+   "why": "The allowed line was edited inside on develop since release 7.0.962 (same file, same rule); it is the same finding, now read under its new key. Not new duplication: the owner ruled this release carries it (post-release task to remove)."
+  },
+  "sig|display-rounding|packages/design/chart/axis.ts|if (a >= 1000) return (v / 1000).toFixed(1) + 'k';": {
+   "to": "sig|display-rounding|packages/design/chart/axis.ts|if (a >= 1000) return (v / 1000).toFixed(Math.max(1, decimalsForStep(step / 1000))) + 'k';",
+   "why": "The allowed line was edited inside on develop since release 7.0.962 (same file, same rule); it is the same finding, now read under its new key. Not new duplication: the owner ruled this release carries it (post-release task to remove)."
+  },
+  "sig|display-rounding|packages/design/chart/axis.ts|return v.toFixed(a >= 100 ? 0 : a >= 10 ? 1 : 2) + ' ' + unit;": {
+   "to": "sig|display-rounding|packages/design/chart/axis.ts|return v.toFixed(Math.max(a >= 10 ? 0 : a >= 1 ? 1 : 2, decimalsForStep(step)));",
+   "why": "The allowed line was edited inside on develop since release 7.0.962 (same file, same rule); it is the same finding, now read under its new key. Not new duplication: the owner ruled this release carries it (post-release task to remove)."
+  },
+  "sig|display-rounding|packages/design/chart/axis.ts|return v.toFixed(2);": {
+   "to": "sig|display-rounding|packages/design/chart/axis.ts|return v.toFixed(a >= 100 ? 0 : a >= 10 ? 1 : small) + ' ' + unit;",
+   "why": "The allowed line was edited inside on develop since release 7.0.962 (same file, same rule); it is the same finding, now read under its new key. Not new duplication: the owner ruled this release carries it (post-release task to remove)."
+  },
+  "sig|drive-voltage-power|packages/design/domain/project/projectSweep.ts|maxCurves: sweepParamsOf(source, P, 2.83, box, Vb),": {
+   "to": "sig|drive-voltage-power|packages/design/domain/project/projectSweep.ts|const maxCurves = sweepParamsOf(source, P, 2.83, box, Vb);",
+   "why": "The allowed line was edited inside on develop since release 7.0.962 (same file, same rule); it is the same finding, now read under its new key. Not new duplication: the owner ruled this release carries it (post-release task to remove)."
   }
  }
 }

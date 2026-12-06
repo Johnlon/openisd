@@ -604,7 +604,9 @@ const onBase = baseFindings?.counts ?? null;
 // Existing and migrated allowances are capped by the current key's count on the base tree.
 const allowedCount = k => {
   const fromBase = onBase !== null && (k in baseAllow.list || typeof allow[k].was === 'string');
-  return Math.min(allow[k].count, fromBase ? (onBase[k] ?? 0) : Infinity);
+  // A re-keyed entry is capped by what its old key matched on the base: its new key cannot match there, the code changed since.
+  const baseKey = typeof allow[k].was === 'string' && !(k in baseAllow.list) ? allow[k].was : k;
+  return Math.min(allow[k].count, fromBase ? (onBase[baseKey] ?? 0) : Infinity);
 };
 const counts = {};
 const knownLargeCopies = [];
