@@ -77,7 +77,8 @@ test.describe('Unit toggle', () => {
     await expect(unit).toHaveText('kg');
     expect(parseFloat(await amc.inputValue())).toBeCloseTo(0.1, 6); // now shown in kg
     await unit.click();                              // kg → oz
-    await unit.click();                              // oz → g
+    await unit.click();                              // oz → lb
+    await unit.click();                              // lb → g
     await expect(unit).toHaveText('g');
     expect(parseFloat(await amc.inputValue())).toBeCloseTo(100, 4); // the display-unit switch changed only the display
   });
