@@ -764,4 +764,22 @@ describe('every import and export says what it did', () => {
     expect(retainedName).toBeNull();
     expect(flash).toHaveBeenCalledWith('Project saved as Picked name.owpr');
   });
+  it('Save As keeps an edit made while the file was being written marked unsaved', async () => {
+    appState.newProject();
+    const project = appState.requireFocusedProject();
+    project.name.set('Written project');
+    project.save();
+    const result = {name: 'Written project.owpr', cancelled: false, written: true};
+    let finishWriting: () => void = () => { throw new Error('The write has not started'); };
+    const saveAs = vi.fn(() => new Promise<typeof result>(resolve => { finishWriting = () => resolve(result); }));
+    const {io, flash} = ioWith({...fakeFileStorage(result), saveAs});
+
+    const saving = io.saveProjectAs();
+    project.description.set('typed while the file was being written');
+    finishWriting();
+    await saving;
+
+    expect(project.isModified()).toBe(true);
+    expect(flash).toHaveBeenCalledWith('Project saved as Written project.owpr. Later changes stay marked unsaved.');
+  });
 });

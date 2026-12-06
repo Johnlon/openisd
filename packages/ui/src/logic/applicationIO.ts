@@ -274,8 +274,10 @@ export function createApplicationIO(deps: {
     const project = requireFocusedProject();
     const currentName = project.name.value;
     const suggested = projectFilename(hadOpenFile ? copyOfName(currentName) : currentName);
+    const textWritten = project.toOwprText();
     const result = await deps.projectRepo.saveToNewFile(project, owprNaming(suggested));
     if (result.cancelled) return;
+    const editedDuringWrite = project.toOwprText() !== textWritten;
     const fileName = result.name ?? suggested;
     project.name.set(projectNameFromFilename(fileName));
     if (!result.written) {
@@ -283,10 +285,10 @@ export function createApplicationIO(deps: {
       flash(project.isModified() ? `Project downloaded as ${fileName}. It stays marked unsaved.` : `Project downloaded as ${fileName}`);
       return;
     }
-    project.save();
+    if (!editedDuringWrite) project.save();
     if (project !== focusedProject()) deps.fileStorage.forget();
     recordSave('owpr', project);
-    flash(`Project saved as ${fileName}`);
+    flash(editedDuringWrite ? `Project saved as ${fileName}. Later changes stay marked unsaved.` : `Project saved as ${fileName}`);
   }
 
   // shareLink() carries the WHOLE app state (see persist.ts's
