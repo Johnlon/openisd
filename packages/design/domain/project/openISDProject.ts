@@ -545,10 +545,6 @@ export class OpenISDProject {
         this.#notify();
     }
 
-    get sweepN(): SimpleField<number | null> {
-        return this.#chartsView().sweepN;
-    }
-
     /** A record ENTERS the process here. A record carries no identity, so one is minted — two
      *  wraps of one record are two independently editable projects, which is what opening a FILE
      *  twice should give. */
@@ -945,7 +941,6 @@ export class OpenISDProject {
             loading: this.loading,
             winisdIsobarik: this.winisdIsobarik,
             coilAlfaVC_per_K: this.driveLoad.alfaVC_per_K,
-            sweepN: this.sweepN,
             driveVoltage_V: this.#signalOver(root).sweepVoltage_V,
             signalNotes: this.#signalOver(root).sweepNotes,
             numericNotes: () => numericProjectProblems(this).map(problem => problem.text),

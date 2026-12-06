@@ -234,14 +234,6 @@ describe('OpenISDBox alignments', () => {
       expect(solve).toHaveBeenCalled();
     });
 
-    it('sweepN stores a point count and clears back to absent', () => {
-      const p = project();
-      p.sweepN.set(200);
-      expect(p.sweepN.value).toBe(200);
-      p.sweepN.set(null);
-      expect(p.sweepN.value).toBeNull();
-    });
-
     it('P and V dq writes are not stored in the record (QO414)', () => {
       const engine = createEngine();
       const p = new ProjectBuilder(driverFrom({

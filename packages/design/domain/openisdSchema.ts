@@ -950,7 +950,8 @@ export type OpenISDAdvancedJson = z.infer<typeof openISDAdvancedJsonSchema>;
  *  `OpenISDProject` holds them as plain in-memory instance state, never in this schema; see
  *  `OpenISDProject.cursorF` etc. */
 const openISDChartsJsonSchema = z.strictObject({
-    N: z.number().optional(),
+    /** Read and discarded: a file cannot choose the chart point count (the app always uses its own). Never written. */
+    N: z.unknown().transform(() => undefined).optional(),
     graphs: z.array(z.string()).optional(),
     /** The project's trace/legend colour, a CSS colour; absent until the project is first opened. */
     traceColor: z.string().optional(),

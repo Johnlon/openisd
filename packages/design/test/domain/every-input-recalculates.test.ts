@@ -37,7 +37,7 @@ import {SheetMode} from '../../fields/sheetMode.js';
 
 import {driverFromSpec} from '../fixtures/recordBuilders.js';
 
-/** No point count, so the project's own `sweepN` decides it. */
+/** No point count, so the engine's own default decides it. */
 const GRID: FrequencyGrid = {fmin: 10, fmax: 1000};
 const engine = createEngine();
 
@@ -292,7 +292,6 @@ const PROJECT_SETTINGS: Readonly<Record<SettingKey, SettingCase>> = {
   cursorLocked: exempt('chart cursor: view state'),
   dragRange: exempt('chart zoom: view state'),
   traceColor: exempt('chart colour: view state'),
-  sweepN: moves(p => p.sweepN.set(25)),
   powerDrive_W: moves(p => p.powerDrive_W.set(25)),
   driveVoltage_V: moves(p => p.driveVoltage_V.set(5)),
   envTempK: moves(p => p.envTempK.set(310)),

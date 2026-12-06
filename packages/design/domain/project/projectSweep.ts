@@ -56,7 +56,6 @@ export interface ProjectSweepSource {
     /** The coefficient the coil is heated with, already chosen between the driver's and the project's
      *  (`OpenISDProject.driveLoad`, `Engine.driver.coilAlfaVC_per_K`). A value, read once, like `driveVoltage_V`. */
     readonly coilAlfaVC_per_K: number;
-    readonly sweepN: SimpleField<number | null>;
     readonly driveVoltage_V: number;
     readonly signalNotes: readonly string[];
     readonly numericNotes: () => readonly string[];
@@ -109,7 +108,7 @@ function sweepParamsOf(source: ProjectSweepSource, P: FrequencyGrid, eg: number,
          Vb, eg,
         fmin: P.fmin,
         fmax: P.fmax,
-        N: P.N ?? undefinedIfNull(source.sweepN.value),
+        N: P.N,
         nDrivers: source.nDrivers.value,
         driverWiring: source.driverWiring.value,
         winisdOneDriverImpedance: source.winisdOneDriverImpedance.value,

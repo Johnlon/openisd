@@ -198,5 +198,4 @@ export function cycleTraceColor(project: OpenISDProject, open: readonly OpenISDP
 /** Copy the persisted chart definition, preserving the target's design and trace identity. */
 export function copyChartDefinition(source: OpenISDProject, target: OpenISDProject): void {
   target.graphs.set([...source.graphs.value]);
-  target.sweepN.set(source.sweepN.value);
 }

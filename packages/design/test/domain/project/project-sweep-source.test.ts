@@ -21,7 +21,7 @@ function sourceOf(p: OpenISDProject, engine: ReturnType<typeof createEngine>, ai
     winisdTlPortNoEndCorrection: p.winisdTlPortNoEndCorrection, rgAtDriverSide: p.rgAtDriverSide,
     useTransmissionLinePortModel: p.useTransmissionLinePortModel, forceFlatResponse: p.forceFlatResponse,
     filters: p.filters, driverAddedMass_kg: p.driverAddedMass_kg, vcTempRise_K: p.vcTempRise_K, loading: p.loading,
-    coilAlfaVC_per_K: p.driveLoad.alfaVC_per_K, sweepN: p.sweepN, driveVoltage_V: 2.83, signalNotes: [], numericNotes: () => [], air, airIssues: [], engine,
+    coilAlfaVC_per_K: p.driveLoad.alfaVC_per_K, driveVoltage_V: 2.83, signalNotes: [], numericNotes: () => [], air, airIssues: [], engine,
     ventIssues: [], rearVentIssues: [], prIssues: [],
   };
 }
