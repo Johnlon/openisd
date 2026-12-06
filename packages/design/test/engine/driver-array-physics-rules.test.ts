@@ -85,8 +85,9 @@ describe('R4, Iso-Barik pair in half the box at the same amplifier voltage', () 
 
   it.each([
     {pairs: 4, oneDriverImpedance: false, impedanceRatio: 0.25},
-    {pairs: 2, oneDriverImpedance: true, impedanceRatio: 1},
-  ])('charts $pairs parallel pairs with "Impedance of one driver" $oneDriverImpedance', ({
+    {pairs: 2, oneDriverImpedance: true, impedanceRatio: 0.5},
+    {pairs: 2, oneDriverImpedance: false, impedanceRatio: 0.5},
+  ])('charts $pairs parallel pairs, Iso-Barik compatibility off (switch disabled), with its stored value $oneDriverImpedance', ({
     pairs, oneDriverImpedance, impedanceRatio,
   }) => {
     const project = atSameVoltage(imported(wpr).project);

@@ -921,6 +921,7 @@ export class OpenISDProject {
             nDrivers: this.nDrivers,
             driverWiring: this.driverWiring,
             winisdOneDriverImpedance: this.winisdOneDriverImpedance,
+            winisdOneDriverImpedanceApplies: this.winisdOneDriverImpedanceApplies,
             Rs_ohm: this.Rs_ohm,
             circuitModel: this.circuitModel,
             winisdDriverModel: this.winisdDriverModel,

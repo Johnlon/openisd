@@ -34,6 +34,7 @@ export interface ProjectSweepSource {
     readonly nDrivers: SimpleField<number>;
     readonly driverWiring: SimpleField<'parallel' | 'series'>;
     readonly winisdOneDriverImpedance: SimpleField<boolean>;
+    readonly winisdOneDriverImpedanceApplies: boolean;
     readonly Rs_ohm: SimpleField<number>;
     readonly circuitModel: SimpleField<'winisd' | 'gyrator' | 'winisdGyrator'>;
     readonly winisdDriverModel: SimpleField<boolean>;
@@ -111,7 +112,7 @@ function sweepParamsOf(source: ProjectSweepSource, P: FrequencyGrid, eg: number,
         N: P.N,
         nDrivers: source.nDrivers.value,
         driverWiring: source.driverWiring.value,
-        winisdOneDriverImpedance: source.winisdOneDriverImpedance.value,
+        winisdOneDriverImpedance: source.winisdOneDriverImpedanceApplies && source.winisdOneDriverImpedance.value,
         Rs: source.Rs_ohm.value,
         circuitModel: engineCircuitModel(source.circuitModel.value, source.winisdDriverModel.value),
         winisdVaModel: source.winisdVaModel.value,
