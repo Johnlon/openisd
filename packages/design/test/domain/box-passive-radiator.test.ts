@@ -32,6 +32,23 @@ describe('the passive radiator a box holds', () => {
     expect(r.dataSource('manufacturer_datasheet')).toBeNull();
   });
 
+  it('replaces the radiator record when the edited radiator has no comment', () => {
+    const box = project().box.passiveRadiator;
+    box.radiator.comment.set('Original radiator note');
+    box.count.set(2);
+    box.addedMass_kg.set(0.05);
+    const replacement = OpenISDPassiveRadiatorStandalone.empty(fixedAppContext('replacement'));
+    replacement.model.set('Replacement radiator');
+    expect(replacement.clonePassiveRadiator()).not.toHaveProperty('comment');
+
+    box.holdEditedPR(replacement);
+
+    expect(box.radiator.model.value).toBe('Replacement radiator');
+    expect(box.radiator.comment.value).toBe(replacement.comment.value);
+    expect(box.count.value).toBe(2);
+    expect(box.addedMass_kg.value).toBe(0.05);
+  });
+
   it('a box switched to passive radiator solves its blank radiator rather than skipping it', () => {
     const p = project();
     p.box.boxType.set('box-passive-radiator');

@@ -481,7 +481,7 @@ export class OpenISDBox implements Box {
                 getRadiator().spec.adoptDatasheetFigures();
             },
             holdEditedPR: (edited: OpenISDPassiveRadiatorStandalone) => {
-                prSlot.set({ ...prSlot.value, ...edited.clonePassiveRadiator() });
+                prSlot.set(edited.clonePassiveRadiator());
             },
             get radiator() {
                 return getRadiator();
