@@ -8,6 +8,8 @@
 export const NUMBER_TEXT = /^-?\d*[.,]?\d*$/;
 /** The first number in a pasted text: "12.5 Hz", "-3", "1,5", ".5", "7.", "2.857e-5". */
 const NUMBER_IN_TEXT = /(-?(?:\d+[.,]?\d*|[.,]\d+))(?:[eE]([-+]?\d+))?/;
+/** Beyond this power of ten no double is written, and its plain form would be hundreds of digits long: refused, not built. */
+const MAX_PASTED_EXPONENT = 400;
 /** What follows a number that is only part of one: another separator and digits ("1,234.56"), or
  *  digits after a space ("12 000"). Such a text can be read two ways. */
 const MORE_OF_THE_NUMBER = /^(?:[.,]|[ \u00a0\u202f]+)\d/;
@@ -55,7 +57,9 @@ export function numberInPaste(pasted: string): string | null {
   if (MORE_OF_THE_NUMBER.test(text.slice(found.index + whole.length))) return null;
   const number = mantissa.replace(',', '.');
   if (exponent === undefined) return number;
-  return Number.isFinite(Number(`${number}e${exponent}`)) ? plainDecimal(number, Number(exponent)) : null;
+  const power = Number(exponent);
+  if (Math.abs(power) > MAX_PASTED_EXPONENT) return null;
+  return Number.isFinite(Number(`${number}e${exponent}`)) ? plainDecimal(number, power) : null;
 }
 
 /** Pasting `pasted` at the caret, or over the selection: its number goes in; with no number, or a result that is no number, the paste is refused. */

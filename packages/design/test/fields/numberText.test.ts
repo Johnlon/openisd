@@ -98,6 +98,12 @@ describe('pastedEdit', () => {
     expect(result(pastedEdit(box('|'), '2.857e-5'))).toBe('0.00002857|');
     expect(result(pastedEdit(box('[1]'), '\u22123.5'))).toBe('-3.5|');
   });
+  it('refuses a pasted exponent so large or small that its plain form cannot be written, without throwing', () => {
+    expect(() => pastedEdit(box('|'), '1e-99999999999')).not.toThrow();
+    expect(result(pastedEdit(box('|'), '1e-99999999999'))).toBeNull();
+    expect(result(pastedEdit(box('|'), '1e-999999'))).toBeNull();
+    expect(result(pastedEdit(box('|'), '1e999999'))).toBeNull();
+  });
   it('adds at the caret in the middle', () => {
     expect(result(pastedEdit(box('1|3'), 'x 2 y'))).toBe('12|3');
   });
