@@ -265,6 +265,7 @@ class DriverSpecsWoofer(Strict):
     Sd_m2: SpecEntry = None
     BL_Tm: SpecEntry = None
     Mms_kg: SpecEntry = None
+    Mmd_kg: SpecEntry = None
     Cms_m_per_N: SpecEntry = None
     Rms_kg_per_s: SpecEntry = None
     Xmax_m: SpecEntry = None

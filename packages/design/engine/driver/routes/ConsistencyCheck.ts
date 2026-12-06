@@ -65,6 +65,7 @@ export class ConsistencyCheck {
     const issues: CalculationIssue<RouteQuantity>[] = [];
     for (const rel of this.relations) {
       if (rel.onlyWhenTargetEntered && entered[rel.target] == null) continue;
+      if (rel.enteredInputs.some(field => entered[field] == null)) continue;
       const targetTerm = terms.get(rel.target);
       if (targetTerm === undefined) continue;
       const others: {readonly field: RouteQuantity; readonly value: number; readonly delta: number}[] = [];

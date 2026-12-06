@@ -27,7 +27,7 @@ const engine = createEngine();
 export interface TestSolverQuantities {
   Fs_hz?: number; Re_ohm?: number; Znom_ohm?: number; Le_H?: number; fLe_hz?: number;
   KLe_H_sqrtHz?: number; Qes?: number; Qms?: number; Qts?: number; Vas_m3?: number;
-  Sd_m2?: number; Dd_m?: number; BL_Tm?: number; Mms_kg?: number; Cms_m_per_N?: number;
+  Sd_m2?: number; Dd_m?: number; BL_Tm?: number; Mms_kg?: number; Mmd_kg?: number; Cms_m_per_N?: number;
   Rms_kg_per_s?: number; EBP_hz?: number; Xmax_m?: number; Vd_m3?: number; Hc_m?: number;
   Hg_m?: number; Pe_W?: number; no?: number; SPLref_dB?: number; SPL_dB?: number;
   USPL_dB?: number; SPLmax_dB?: number; SPLmaxLF_dB?: number; Rme_kg_per_s?: number;
@@ -136,7 +136,7 @@ function sweepValues(d: TestSolverQuantities): DriverValues {
       Fs_hz: d.Fs_hz ?? null, Re_ohm: d.Re_ohm ?? null, Znom_ohm: d.Znom_ohm ?? null, Le_H: d.Le_H ?? null,
       fLe_hz: d.fLe_hz ?? null, KLe_H_sqrtHz: d.KLe_H_sqrtHz ?? null, Qes: d.Qes ?? null,
       Qms: d.Qms ?? null, Qts: d.Qts ?? null, Vas_m3: d.Vas_m3 ?? null, Sd_m2: d.Sd_m2 ?? null,
-      Dd_m: d.Dd_m ?? null, BL_Tm: d.BL_Tm ?? null, Mms_kg: d.Mms_kg ?? null, Cms_m_per_N: d.Cms_m_per_N ?? null,
+      Dd_m: d.Dd_m ?? null, BL_Tm: d.BL_Tm ?? null, Mms_kg: d.Mms_kg ?? null, Mmd_kg: d.Mmd_kg ?? null, Cms_m_per_N: d.Cms_m_per_N ?? null,
       Rms_kg_per_s: d.Rms_kg_per_s ?? null, EBP_hz: d.EBP_hz ?? null, Xmax_m: d.Xmax_m ?? null,
       Vd_m3: d.Vd_m3 ?? null, Hc_m: d.Hc_m ?? null, Hg_m: d.Hg_m ?? null, Pe_W: d.Pe_W ?? null,
       no: d.no ?? null, SPLref_dB: d.SPLref_dB ?? null, SPL_dB: d.SPL_dB ?? null, USPL_dB: d.USPL_dB ?? null,
@@ -161,7 +161,7 @@ function driverHandlesFrom(d: TestSolverQuantities): DriverSolverParams {
     fLe_hz: fakeSolverField(d.fLe_hz ?? null), KLe_H_sqrtHz: fakeSolverField(d.KLe_H_sqrtHz ?? null),
     Qes: fakeSolverField(d.Qes ?? null), Qms: fakeSolverField(d.Qms ?? null), Qts: fakeSolverField(d.Qts ?? null),
     Vas_m3: fakeSolverField(d.Vas_m3 ?? null), Sd_m2: fakeSolverField(d.Sd_m2 ?? null), Dd_m: fakeSolverField(d.Dd_m ?? null),
-    BL_Tm: fakeSolverField(d.BL_Tm ?? null), Mms_kg: fakeSolverField(d.Mms_kg ?? null),
+    BL_Tm: fakeSolverField(d.BL_Tm ?? null), Mms_kg: fakeSolverField(d.Mms_kg ?? null), Mmd_kg: fakeSolverField(d.Mmd_kg ?? null),
     Cms_m_per_N: fakeSolverField(d.Cms_m_per_N ?? null), Rms_kg_per_s: fakeSolverField(d.Rms_kg_per_s ?? null),
     EBP_hz: fakeSolverField(d.EBP_hz ?? null), Xmax_m: fakeSolverField(d.Xmax_m ?? null), Vd_m3: fakeSolverField(d.Vd_m3 ?? null),
     Hc_m: fakeSolverField(d.Hc_m ?? null), Hg_m: fakeSolverField(d.Hg_m ?? null), Pe_W: fakeSolverField(d.Pe_W ?? null),
@@ -189,7 +189,7 @@ function bagFromDriverHandles(p: DriverSolverParams): TestSolverQuantities {
     fLe_hz: p.fLe_hz.value ?? undefined, KLe_H_sqrtHz: p.KLe_H_sqrtHz.value ?? undefined,
     Qes: p.Qes.value ?? undefined, Qms: p.Qms.value ?? undefined, Qts: p.Qts.value ?? undefined,
     Vas_m3: p.Vas_m3.value ?? undefined, Sd_m2: p.Sd_m2.value ?? undefined, Dd_m: p.Dd_m.value ?? undefined,
-    BL_Tm: p.BL_Tm.value ?? undefined, Mms_kg: p.Mms_kg.value ?? undefined,
+    BL_Tm: p.BL_Tm.value ?? undefined, Mms_kg: p.Mms_kg.value ?? undefined, Mmd_kg: p.Mmd_kg.value ?? undefined,
     Cms_m_per_N: p.Cms_m_per_N.value ?? undefined, Rms_kg_per_s: p.Rms_kg_per_s.value ?? undefined,
     EBP_hz: p.EBP_hz.value ?? undefined, Xmax_m: p.Xmax_m.value ?? undefined, Vd_m3: p.Vd_m3.value ?? undefined,
     Hc_m: p.Hc_m.value ?? undefined, Hg_m: p.Hg_m.value ?? undefined, Pe_W: p.Pe_W.value ?? undefined,

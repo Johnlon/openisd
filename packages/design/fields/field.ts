@@ -849,6 +849,16 @@ export class NumberField extends Field {
     formula: "Mms = 1/((2π·Fs)²·Cms)",
     description: "Moving Mass (Mms)\nTotal mass of the diaphragm, voice coil, former and the air it loads.",
   });
+  static readonly MMD_KG = new NumberField({
+    value: "Mmd_kg",
+    label: "Mmd",
+    display: {kind: 'switchable', group: 'mass', base: 'g'},
+    limits: {min: 0, max: 10},
+    floor: "positive",
+    precision: 2,
+    plausible: {min: Number.MIN_VALUE, max: 2},
+    description: "Moving mass of the cone without the air load, as some makers print it.",
+  });
   static readonly SD_M2 = new NumberField({
     value: "Sd_m2",
     label: "Sd",

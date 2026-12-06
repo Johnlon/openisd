@@ -29,14 +29,14 @@ import type {
 import {approximateCharts, missingDependencies, resultRefused} from '../consistency.js';
 import type {CalculationIssue, CalculationPrerequisite, NormalBandIssue, OutOfRangeIssue, WiringIssue} from '../consistency.js';
 import {geometryRefusal} from '../dvolRelation.js';
-import {basketRangeWarning, checkRange, isPhysicallyPlausible, rangeIssue, whatIfRangeWarning} from '../physicalRange.js';
+import {basketRangeWarning, checkMmdRange, checkRange, isPhysicallyPlausible, rangeIssue, whatIfRangeWarning} from '../physicalRange.js';
 import type {DriverWorkingSet} from '../solvers/driverQuantities.js';
 import {coilAlfaVC_per_K, convertWiring, hotRe, perCoilResistanceFactor} from '../solvers/driverQuantities.js';
 import type {WiringConversion, WiredMotor} from '../solvers/driverQuantities.js';
 import type {EbpSuitability, SweepResult, Wiring} from '../types.js';
 import {
   BL_FROM_QES_CMS_ROUTE, CMS_FROM_VAS_SD_ROUTE, ConsistencyCheck, DRIVER_RELATIONS, DRIVER_ROUTE_FORMULAS, DRIVER_ROUTES, EBP_AFTER_FIXED_POINT_ROUTE,
-  efficiencyBandwidthProduct, FS_FROM_MASS_CMS_ROUTE, MMS_FROM_FS_CMS_ROUTE, QES_FROM_FS_MMS_RE_BL_ROUTE, QMS_FROM_FS_MMS_RMS_ROUTE,
+  efficiencyBandwidthProduct, FS_FROM_MASS_CMS_ROUTE, MMS_FROM_FS_CMS_ROUTE, MMS_FROM_MMD_ROUTE, QES_FROM_FS_MMS_RE_BL_ROUTE, QMS_FROM_FS_MMS_RMS_ROUTE,
   QTS_FROM_QES_QMS_ROUTE, RMS_FROM_FS_MMS_QMS_ROUTE, RouteGroup, VAS_FROM_CMS_SD_ROUTE, withQuantity,
 } from './routes/index.js';
 import {driverCircuitFieldIssues} from './circuitDiagnostics.js';
@@ -100,7 +100,7 @@ type NumericDriverQuantityName = Exclude<DriverQuantityName, 'wiring' | 'numVC'>
 /** Every numeric driver quantity — what a calculated value's inherited width is measured over. */
 const NUMERIC_QUANTITY_NAMES = Object.freeze([
   'Fs_hz', 'Re_ohm', 'Znom_ohm', 'Le_H', 'fLe_hz', 'KLe_H_sqrtHz', 'Qes', 'Qms', 'Qts', 'Vas_m3',
-  'Sd_m2', 'Dd_m', 'BL_Tm', 'Mms_kg', 'Cms_m_per_N', 'Rms_kg_per_s', 'EBP_hz', 'Xmax_m', 'Vd_m3',
+  'Sd_m2', 'Dd_m', 'BL_Tm', 'Mms_kg', 'Mmd_kg', 'Cms_m_per_N', 'Rms_kg_per_s', 'EBP_hz', 'Xmax_m', 'Vd_m3',
   'Hc_m', 'Hg_m', 'Pe_W', 'no', 'SPLref_dB', 'SPL_dB', 'USPL_dB', 'SPLmax_dB', 'SPLmaxLF_dB',
   'Rme_kg_per_s', 'Mpow_N_per_sqrtW', 'Mcost_kg_per_s', 'gamma_m_per_s2_A', 'Gloss', 'Vcd_m',
   'Depth_m', 'MagDepth_m', 'Magnet_m', 'DVol_m3', 'c_m_per_s', 'roo_kg_per_m3',
@@ -171,6 +171,8 @@ export interface DriverEngine {
    *  stated `c_m_per_s`/`roo_kg_per_m3`, which come back as `air`'s. The handle solve above runs
    *  this same group. */
   solveValues(stated: DriverWorkingSet, air: Air): DriverWorkingSet;
+  /** The Mms implied by Mmd, Sd and the supplied air, when the inputs are usable. */
+  mmsFromMmd(mmd: number | null, sd: number | null, air: Air): number | null;
   /** `values` as WinISD's circuit takes them (study of WinISD, `fr_45e090`):
    *  Cms derived from Vas and Sd, then Mms derived from Fs and that Cms, Rms from Fs, that Mms and Qms, and the terminal BL from Re, Fs, Qes and that
    *  Cms. The stated Cms, Mms and Rms are not read. A driver with a Qts but neither Qes nor Qms gets WinISD's fallback,
@@ -347,7 +349,7 @@ export class DriverEngineImpl implements DriverEngine {
       fLe_hz: enteredDriverValue(params.fLe_hz), KLe_H_sqrtHz: enteredDriverValue(params.KLe_H_sqrtHz),
       Qes: enteredDriverValue(params.Qes), Qms: enteredDriverValue(params.Qms), Qts: enteredDriverValue(params.Qts),
       Vas_m3: enteredDriverValue(params.Vas_m3), Sd_m2: enteredDriverValue(params.Sd_m2), Dd_m: enteredDriverValue(params.Dd_m),
-      BL_Tm: enteredDriverValue(params.BL_Tm), Mms_kg: enteredDriverValue(params.Mms_kg),
+      BL_Tm: enteredDriverValue(params.BL_Tm), Mms_kg: enteredDriverValue(params.Mms_kg), Mmd_kg: enteredDriverValue(params.Mmd_kg),
       Cms_m_per_N: enteredDriverValue(params.Cms_m_per_N), Rms_kg_per_s: enteredDriverValue(params.Rms_kg_per_s),
       EBP_hz: enteredDriverValue(params.EBP_hz), Xmax_m: enteredDriverValue(params.Xmax_m), Vd_m3: enteredDriverValue(params.Vd_m3),
       Hc_m: enteredDriverValue(params.Hc_m), Hg_m: enteredDriverValue(params.Hg_m), Pe_W: enteredDriverValue(params.Pe_W),
@@ -367,6 +369,7 @@ export class DriverEngineImpl implements DriverEngine {
     const solved = this.solveValues(working, air);
     const issues: DriverIssue[] = [
       ...this.checkConsistency(working, params, air), ...checkRange(params),
+      ...checkMmdRange(working.Mmd_kg, solved.Sd_m2),
     ];
     issues.push(...geometryRefusals(working, solved));
     const widths = this.calculatedWidths(working, solved, air, field => params[field].precision ?? 0);
@@ -422,6 +425,11 @@ export class DriverEngineImpl implements DriverEngine {
     if (r.BL_terminal_Tm == null && r.BL_Tm != null) r.BL_terminal_Tm = r.BL_Tm;
 
     return r;
+  }
+
+  mmsFromMmd(mmd: number | null, sd: number | null, air: Air): number | null {
+    if (mmd === null || sd === null) return null;
+    return MMS_FROM_MMD_ROUTE.value({Mmd_kg: mmd, Sd_m2: sd, roo_kg_per_m3: air.rho()});
   }
 
   /** The consistency group alone, without the terminal values. */

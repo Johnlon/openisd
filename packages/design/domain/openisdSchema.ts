@@ -77,6 +77,7 @@ export interface DriverSpecsSection {
     readonly Sd_m2?: SpecEntryJson;
     readonly BL_Tm?: SpecEntryJson;
     readonly Mms_kg?: SpecEntryJson;
+    readonly Mmd_kg?: SpecEntryJson;
     readonly Cms_m_per_N?: SpecEntryJson;
     readonly Rms_kg_per_s?: SpecEntryJson;
     readonly Xmax_m?: SpecEntryJson;
@@ -444,7 +445,7 @@ const driverRolesField = valueFieldOf(
 const driverSpecsSectionJsonSchema = (e: typeof specEntryJsonSchema, d: typeof driverDimensionEntryJsonSchema) => z.strictObject({
     Fs_hz: e, Re_ohm: e, Le_H: e, fLe_hz: e, KLe_H_sqrtHz: e, Znom_ohm: e,
     Qts: e, Qes: e, Qms: e, Vas_m3: e, Sd_m2: e, BL_Tm: e,
-    Mms_kg: e, Cms_m_per_N: e, Rms_kg_per_s: e, Xmax_m: e, Xmax_convention: excursionConventionEntryJsonSchema,
+    Mms_kg: e, Mmd_kg: e, Cms_m_per_N: e, Rms_kg_per_s: e, Xmax_m: e, Xmax_convention: excursionConventionEntryJsonSchema,
     Xlim_m: e, Xlim_convention: excursionConventionEntryJsonSchema, SPL_dB: e,
     Pe_W: e, Dd_m: e, EBP_hz: e, numVC: e, VCCon: wiringEntryJsonSchema,
     Vd_m3: e, no: e, SPLmax_dB: e, SPLmaxLF_dB: e, USPL_dB: e, alfaVC_per_K: e,

@@ -2,7 +2,7 @@ import {efficiencyConstant} from '../../efficiency.js';
 import {TAU} from './constants.js';
 import {SolveRoute} from './SolveRoute.js';
 import type {DriverRoute} from './SolveRoute.js';
-import {BL_FROM_QES, Q_PARALLEL, FS_FROM_MASS_AND_COMPLIANCE, QES_FROM_MOTOR, RME_FROM_MOTIONAL, EBP_FROM_Q, VAS_FROM_COMPLIANCE, RMS_FROM_Q} from './relations.js';
+import {BL_FROM_QES, Q_PARALLEL, FS_FROM_MASS_AND_COMPLIANCE, QES_FROM_MOTOR, RME_FROM_MOTIONAL, EBP_FROM_Q, VAS_FROM_COMPLIANCE, RMS_FROM_Q, MMS_FROM_MMD, mmsFromMmd} from './relations.js';
 
 /** Block 2: Qts, Qes and Qms in parallel; any two give the third. */
 export const Q_ROUTES: readonly DriverRoute[] = Object.freeze([
@@ -10,6 +10,9 @@ export const Q_ROUTES: readonly DriverRoute[] = Object.freeze([
   new SolveRoute('Qes', ['Qts', 'Qms'], 'Qes = (Qts × Qms) / (Qms - Qts)', v => v.Qts * v.Qms / (v.Qms - v.Qts), v => v.Qms > v.Qts).inRelation(Q_PARALLEL),
   new SolveRoute('Qms', ['Qts', 'Qes'], 'Qms = (Qts × Qes) / (Qes - Qts)', v => v.Qts * v.Qes / (v.Qes - v.Qts), v => v.Qes > v.Qts).inRelation(Q_PARALLEL),
 ]);
+
+export const MMS_FROM_MMD_ROUTE = Object.freeze(new SolveRoute('Mms_kg', ['Mmd_kg', 'Sd_m2', 'roo_kg_per_m3'],
+  MMS_FROM_MMD.formula, v => mmsFromMmd(v.Mmd_kg, v.Sd_m2, v.roo_kg_per_m3)).inRelation(MMS_FROM_MMD));
 
 /**
  * Block 3: Fs, WinISD's five routes in WinISD's own priority order (`docs/design/WINISD_SCHEMA.md`

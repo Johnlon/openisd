@@ -650,7 +650,8 @@ export function openIsdDriverToWinIsdDriver(
     wdrRow(errors, spec.Qms, true, "Qms"),
     wdrRow(errors, spec.Qes, true, "Qes"),
     wdrRow(errors, spec.Rms_kg_per_s, true, "Rms"),
-    wdrRow(errors, spec.Mms_kg, true, "Mms"),
+    // WinISD stores Mms, including when OpenISD derived it from Mmd. There is no Mmd row.
+    wdrRow(errors, spec.Mms_kg, !spec.mmsCalculatedFromMmd, "Mms"),
     wdrRow(errors, spec.Sd_m2, true, "Sd"),
     wdrRow(errors, spec.Vas_m3, true, "Vas"),
     // Dia is Dd's old name; WinISD hides its box and writes 0, unmarked, in every file (QO398).
@@ -1021,10 +1022,12 @@ export class DriverRecordConverter {
     warnings: DriverError[]
   ): ProjectedEntry {
     const { readings } = scraped;
-    const originResult = selectOrigin(readings, field, (f, v) => this.engine.driver.isPhysicallyPlausible(f, v));
-    // A reading outside the selection band never becomes a value (T018: the field is N
-    // and the .wdr comment lists it). The tools still read the normal-band mark as a warning
-    // (winisd_tools BUG_20260823 range/calc marks; AI triage of calculation-field failures).
+    const plausibleOrigin = selectOrigin(readings, field, (f, v) => this.engine.driver.isPhysicallyPlausible(f, v));
+    // If every numeric Mmd reading is invalid, keep the winning reading for correction in the editor.
+    // The solver also checks the value against the cone area once both are available.
+    const originResult = field === "Mmd_kg" && plausibleOrigin.kind === "none"
+      ? selectOrigin(readings, field, () => true)
+      : plausibleOrigin;
     for (const [, r] of Object.entries(readings).sort(byRoleName)) {
       if (!isUsable(r)) continue;
       // An exact printed zero in a field that is physically positive is the same as not provided

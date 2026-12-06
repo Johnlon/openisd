@@ -30,7 +30,7 @@ type RangedDriverField = Exclude<keyof DriverSolverParams, 'wiring' | 'numVC'>;
 
 const RANGED_QUANTITIES = [
   'Fs_hz', 'Re_ohm', 'Znom_ohm', 'Le_H', 'fLe_hz', 'KLe_H_sqrtHz', 'Qes', 'Qms', 'Qts', 'Vas_m3',
-  'Sd_m2', 'Dd_m', 'BL_Tm', 'Mms_kg', 'Cms_m_per_N', 'Rms_kg_per_s', 'EBP_hz', 'Xmax_m', 'Vd_m3',
+  'Sd_m2', 'Dd_m', 'BL_Tm', 'Mms_kg', 'Mmd_kg', 'Cms_m_per_N', 'Rms_kg_per_s', 'EBP_hz', 'Xmax_m', 'Vd_m3',
   'Hc_m', 'Hg_m', 'Pe_W', 'no', 'SPLref_dB', 'SPL_dB', 'USPL_dB', 'SPLmax_dB', 'SPLmaxLF_dB',
   'Rme_kg_per_s', 'Mpow_N_per_sqrtW', 'Mcost_kg_per_s', 'gamma_m_per_s2_A', 'Gloss', 'Vcd_m',
   'Depth_m', 'MagDepth_m', 'Magnet_m', 'DVol_m3', 'c_m_per_s', 'roo_kg_per_m3',
@@ -55,7 +55,7 @@ export function checkRange(params: DriverSolverParams): readonly OutOfRangeIssue
     if (!spec) continue;
     const field = params[name];
     const value = field.value;
-    if (!field.entered || value == null || value === 0) continue;
+    if (!field.entered || value == null || value === 0 || name === 'Mmd_kg') continue;
     if (value < spec.plausible.min) {
       issues.push(outOfRange(name, value, spec.plausible.min, 'below'));
     } else if (value > spec.plausible.max) {
@@ -63,6 +63,19 @@ export function checkRange(params: DriverSolverParams): readonly OutOfRangeIssue
     }
   }
   return issues;
+}
+
+/** A generous ceiling of 200 kg/m² allows for the coil and former as well as the cone. */
+export function maxMmd(area: number | undefined): number {
+  const absoluteMax = NumberField.MMD_KG.plausible.max;
+  return area !== undefined && area > 0 ? Math.min(absoluteMax, 200 * area) : absoluteMax;
+}
+
+export function checkMmdRange(mass: number | undefined, area: number | undefined): readonly OutOfRangeIssue[] {
+  if (mass === undefined) return [];
+  if (mass <= 0) return [outOfRange('Mmd_kg', mass, Number.MIN_VALUE, 'below')];
+  const max = maxMmd(area);
+  return mass > max ? [outOfRange('Mmd_kg', mass, max, 'above')] : [];
 }
 
 /**

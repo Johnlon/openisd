@@ -54,6 +54,7 @@ program.
 | `KLe_H_sqrtHz` | `KLe` | H·√Hz | Voice-coil **semi**-inductance, after Vanderkooy. `KLe = Le·√(2π·fLe)`. WH · CF · GH |
 | `BL_Tm` | `BL` | T·m | Magnetic induction crossed with the wire length in the airgap — the motor force factor. WH |
 | `Mms_kg` | `Mms` | kg | Mechanical mass of the moving parts, **including** the air load. WH |
+| `Mmd_kg` | `Mmd` | kg | Optional moving mass without air load, displayed in grams. Used with Sd and air density to calculate a missing Mms. |
 | `Cms_m_per_N` | `Cms` | m/N | Compliance of the driver — the inverse of spring stiffness. WH |
 | `Rms_kg_per_s` | `Rms` | kg/s | Mechanical damping from friction, including the resistive part of the radiation load. Larger `Qms` gives smaller `Rms`. WH |
 | `Sd_m2` | `Sd` | m² | Effective surface area of the diaphragm. WH |

@@ -45,6 +45,7 @@ const FLOORS: Readonly<Record<DriverSpecFieldName, ValueFloor>> = Object.freeze(
     Sd_m2: NumberField.SD_M2.floor,
     BL_Tm: NumberField.BL_TM.floor,
     Mms_kg: NumberField.MMS_KG.floor,
+    Mmd_kg: NumberField.MMD_KG.floor,
     Cms_m_per_N: NumberField.CMS_M_PER_N.floor,
     Rms_kg_per_s: NumberField.RMS_KG_PER_S.floor,
     Xmax_m: NumberField.XMAX_M.floor,
@@ -117,7 +118,7 @@ function floorIssue(key: DriverSpecFieldName, v: number, issues: IssueEngine): D
  *  `string[]` regardless of what the object's own type declares. */
 const DRIVER_QUANTITY_NAMES = [
     'Fs_hz', 'Re_ohm', 'Znom_ohm', 'Le_H', 'fLe_hz', 'KLe_H_sqrtHz', 'Qes', 'Qms', 'Qts', 'Vas_m3',
-    'Sd_m2', 'Dd_m', 'BL_Tm', 'Mms_kg', 'Cms_m_per_N', 'Rms_kg_per_s', 'EBP_hz', 'Xmax_m', 'Vd_m3',
+    'Sd_m2', 'Dd_m', 'BL_Tm', 'Mms_kg', 'Mmd_kg', 'Cms_m_per_N', 'Rms_kg_per_s', 'EBP_hz', 'Xmax_m', 'Vd_m3',
     'Hc_m', 'Hg_m', 'Pe_W', 'no', 'SPLref_dB', 'SPL_dB', 'USPL_dB', 'SPLmax_dB', 'SPLmaxLF_dB',
     'Rme_kg_per_s', 'Mpow_N_per_sqrtW', 'Mcost_kg_per_s', 'gamma_m_per_s2_A', 'Gloss', 'Vcd_m',
     'Depth_m', 'MagDepth_m', 'Magnet_m', 'DVol_m3', 'c_m_per_s', 'roo_kg_per_m3',
@@ -175,6 +176,7 @@ export class OpenIsdDriverSpec {
     readonly Vas_m3: Readable<number | null> & Entered & Calculated & Precise & Writable<number> & Clearable & Calculatable<number> & Unsolvable;
     readonly Sd_m2: Readable<number | null> & Entered & Calculated & Precise & Writable<number> & Clearable & Calculatable<number> & Unsolvable;
     readonly BL_Tm: Readable<number | null> & Entered & Calculated & Precise & Writable<number> & Clearable & Calculatable<number> & Unsolvable;
+    readonly Mmd_kg: SpecNumberField;
     readonly Mms_kg: Readable<number | null> & Entered & Calculated & Precise & Writable<number> & Clearable & Calculatable<number> & Unsolvable;
     readonly Cms_m_per_N: Readable<number | null> & Entered & Calculated & Precise & Writable<number> & Clearable & Calculatable<number> & Unsolvable;
     readonly Rms_kg_per_s: Readable<number | null> & Entered & Calculated & Precise & Writable<number> & Clearable & Calculatable<number> & Unsolvable;
@@ -400,6 +402,7 @@ export class OpenIsdDriverSpec {
         this.Sd_m2 = f('Sd_m2');
         this.BL_Tm = f('BL_Tm');
         this.Mms_kg = f('Mms_kg');
+        this.Mmd_kg = f('Mmd_kg');
         this.Cms_m_per_N = f('Cms_m_per_N');
         this.Rms_kg_per_s = f('Rms_kg_per_s');
         this.Xmax_m = f('Xmax_m');
@@ -469,7 +472,7 @@ export class OpenIsdDriverSpec {
     /** T11: every driver quantity `solveDriver` can derive is written back into the record as a
      *  `'C'` entry — the record is a CACHE the solver keeps current, never a value computed
      *  fresh at read time and left unstored (supersedes the earlier QO127 stated-only design, where nothing
-     *  was written back). Runs the engine over this window's own 44 handles, caches the
+     *  was written back). Runs the engine over this window's own 45 handles, caches the
      *  issues, and returns them; `air` is the driver's own resolved `{ rho, c }`. */
     resolve(air: Air): readonly DriverIssue[] {
         const wiringIssues = this.#resolveWiring();
@@ -477,7 +480,7 @@ export class OpenIsdDriverSpec {
             Fs_hz: this.Fs_hz, Re_ohm: this.Re_ohm, Znom_ohm: this.Znom_ohm, Le_H: this.Le_H,
             fLe_hz: this.fLe_hz, KLe_H_sqrtHz: this.KLe_H_sqrtHz, Qes: this.Qes, Qms: this.Qms,
             Qts: this.Qts, Vas_m3: this.Vas_m3, Sd_m2: this.Sd_m2, Dd_m: this.Dd_m, BL_Tm: this.BL_Tm,
-            Mms_kg: this.Mms_kg, Cms_m_per_N: this.Cms_m_per_N, Rms_kg_per_s: this.Rms_kg_per_s,
+            Mms_kg: this.Mms_kg, Mmd_kg: this.Mmd_kg, Cms_m_per_N: this.Cms_m_per_N, Rms_kg_per_s: this.Rms_kg_per_s,
             EBP_hz: this.EBP_hz, Xmax_m: this.#solverXmax(), Vd_m3: this.Vd_m3, Hc_m: this.Hc_m, Hg_m: this.Hg_m,
             Pe_W: this.Pe_W, no: this.no, SPLref_dB: NO_SLOT, SPL_dB: this.SPL_dB,
             USPL_dB: this.USPL_dB, SPLmax_dB: this.SPLmax_dB, SPLmaxLF_dB: this.SPLmaxLF_dB,
@@ -500,6 +503,13 @@ export class OpenIsdDriverSpec {
         this.#issues = [...shown, ...wiringIssues];
         this.#markDq(params, this.#issues);
         return this.#issues;
+    }
+
+    /** True when the current calculated mass depends on the OpenISD Mmd route. */
+    get mmsCalculatedFromMmd(): boolean {
+        if (!this.Mms_kg.calculated || !this.Mmd_kg.entered) return false;
+        const mass = this.#driver.mmsFromMmd(this.Mmd_kg.value, this.Sd_m2.value, this.#context.air());
+        return mass !== null && mass === this.Mms_kg.value;
     }
 
     /** The entries a What-if write of `value` into `key` moves, each keeping its own state: the engine's What-if rule over the boxes as they show now. */
@@ -560,7 +570,7 @@ export class OpenIsdDriverSpec {
     }
 
     /** Clears `dq` on every quantity, then applies each issue's OWN formula only to the handles
-     *  that issue names — 44 independent quantities, where one relation's DQ has nothing to do
+     *  that issue names — 45 independent quantities, where one relation's DQ has nothing to do
      *  with an unrelated field (S2-7d2). `DRIVER_QUANTITY_NAMES` is the handle list stated where
      *  the compiler can check it; `Object.keys(handles)` would answer `string[]`. */
     #markDq(
@@ -585,9 +595,9 @@ export class OpenIsdDriverSpec {
         });
     }
 
-    /** This spec's 44 handles, shaped as `DriverSolverParams` for `SimulationEngine.sweep()`/
+    /** This spec's 45 handles, shaped as `DriverSolverParams` for `SimulationEngine.sweep()`/
      *  `maxCurves()` (S2-10: "`OpenIsdDriverSpec` structurally satisfies `DriverSolverParams`")
-     *  — true for 40 of the 44 by name; the other four are ADAPTED: `SPLref_dB`/
+     *  — true for 41 of the 45 by name; the other four are ADAPTED: `SPLref_dB`/
      *  `Re_terminal_ohm`/`BL_terminal_Tm` have no storage slot (`NO_SLOT`), and `wiring` is
      *  spelled `VCCon` here and carries a `VoiceCoilWiring` member, not the bare
      *  `'series'|'parallel'` union.
@@ -664,7 +674,7 @@ function valuesOf(p: DriverSolverParams): DriverValues {
         Fs_hz: p.Fs_hz.value, Re_ohm: p.Re_ohm.value, Znom_ohm: p.Znom_ohm.value, Le_H: p.Le_H.value,
         fLe_hz: p.fLe_hz.value, KLe_H_sqrtHz: p.KLe_H_sqrtHz.value, Qes: p.Qes.value, Qms: p.Qms.value,
         Qts: p.Qts.value, Vas_m3: p.Vas_m3.value, Sd_m2: p.Sd_m2.value, Dd_m: p.Dd_m.value,
-        BL_Tm: p.BL_Tm.value, Mms_kg: p.Mms_kg.value, Cms_m_per_N: p.Cms_m_per_N.value, Rms_kg_per_s: p.Rms_kg_per_s.value,
+        BL_Tm: p.BL_Tm.value, Mms_kg: p.Mms_kg.value, Mmd_kg: p.Mmd_kg.value, Cms_m_per_N: p.Cms_m_per_N.value, Rms_kg_per_s: p.Rms_kg_per_s.value,
         EBP_hz: p.EBP_hz.value, Xmax_m: p.Xmax_m.value, Vd_m3: p.Vd_m3.value, Hc_m: p.Hc_m.value,
         Hg_m: p.Hg_m.value, Pe_W: p.Pe_W.value, no: p.no.value, SPLref_dB: p.SPLref_dB.value,
         SPL_dB: p.SPL_dB.value, USPL_dB: p.USPL_dB.value, SPLmax_dB: p.SPLmax_dB.value, SPLmaxLF_dB: p.SPLmaxLF_dB.value,

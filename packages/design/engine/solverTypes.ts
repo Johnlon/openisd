@@ -132,6 +132,7 @@ export interface DriverSolverParams {
   Dd_m: SolverField;
   BL_Tm: SolverField;
   Mms_kg: SolverField;
+  Mmd_kg: SolverField;
   Cms_m_per_N: SolverField;
   Rms_kg_per_s: SolverField;
   EBP_hz: SolverField;

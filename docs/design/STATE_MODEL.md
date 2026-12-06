@@ -80,3 +80,24 @@ the user made.
 - Put the behaviour in a hook (`*-hooks.ts`), not in a `.vue` file — see
   [ARCHITECTURE.md §7](../../ARCHITECTURE.md#7-patterns-and-coupling-rules): "Components decide
   nothing."
+
+## Driver moving mass
+
+The shared woofer and tweeter spec section accepts an optional `Mmd_kg` entry in
+kilograms. The bridge selects its reading and precision through the same source
+roles as the other figures. Raw readings and source-selection details stay in
+the scraper record, and OpenISD stores the selected entry and record-level
+source links.
+
+When usable Mmd and Sd are available, the driver solver can calculate a missing
+Mms using the project's air density. The low-frequency added mass of one face
+of a circular piston in a rigid baffle is `(8/3) × ρ × a³`, where
+`a = √(Sd/π)`. OpenISD adds this mass for each face. See
+[Steven L. Garrett, Understanding Acoustics, §12.8.3, Eq. 12.126](https://link.springer.com/chapter/10.1007/978-3-030-44787-8_12).
+OpenISD marks the result calculated, retains an entered Mms, and checks all
+three entered figures for disagreement beyond their rounding precision.
+
+Invalid Mmd is kept as entered and flagged. A usable Mmd is positive and at most
+2 kg. With a positive Sd available, it is also limited to 200 kg per square
+metre of cone area as a physical sanity check. An invalid Mmd cannot supply
+Mms through the air-load route.

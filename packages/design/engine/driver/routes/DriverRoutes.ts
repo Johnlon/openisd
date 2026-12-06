@@ -6,6 +6,7 @@ import {
   EBP_AFTER_FIXED_POINT_ROUTE,
   FS_ROUTES,
   MMS_FROM_FS_CMS_ROUTES,
+  MMS_FROM_MMD_ROUTE,
   MOTOR_ROUTES,
   Q_ROUTES,
   RMS_QMS_MMS_ROUTES,
@@ -13,12 +14,13 @@ import {
 import type {DriverRoute} from './SolveRoute.js';
 
 /**
- * The driver's 58 routes in the order one pass runs them. The order is the data: it decides which
+ * The driver's routes in the order one pass runs them. The order is the data: it decides which
  * route fills a quantity when several could (WinISD's own site order, FINDING-027/028), so a
  * route is never moved without a case in test/domain/driver-consistency-solver-golden.test.ts failing.
  */
 export const DRIVER_ROUTES: readonly DriverRoute[] = Object.freeze([
   ...SD_DD_ROUTES,              // 1
+  MMS_FROM_MMD_ROUTE,          // Moving mass from the stated cone mass and air load
   ...Q_ROUTES,                  // 2
   ...FS_ROUTES,                 // 3
   ...MMS_FROM_FS_CMS_ROUTES,    // 3b

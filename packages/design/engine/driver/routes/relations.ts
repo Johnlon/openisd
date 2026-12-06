@@ -1,4 +1,6 @@
+import type {RouteQuantity} from './SolveRoute.js';
 import {Relation} from './Relation.js';
+import {maxMmd} from '../../physicalRange.js';
 import {TAU} from './constants.js';
 import {referenceEfficiency, splAt283V, splFromEfficiency} from '../../efficiency.js';
 
@@ -6,6 +8,20 @@ export const Q_PARALLEL = Object.freeze(new Relation('Qts = Qes·Qms/(Qes+Qms)',
   (v) => v.Qes! * v.Qms! / (v.Qes! + v.Qms!)));
 export const FS_FROM_MASS_AND_COMPLIANCE = Object.freeze(new Relation('Fs = 1/(2π·√(Mms·Cms))', 'Fs_hz', Object.freeze(['Fs_hz', 'Mms_kg', 'Cms_m_per_N']),
   (v) => 1 / (TAU * Math.sqrt(v.Mms_kg! * v.Cms_m_per_N!))));
+// Low-frequency radiation mass of a baffled circular piston, summed over its two faces.
+export function mmsFromMmd(mass: number, area: number, density: number): number | null {
+  if (mass <= 0 || mass > maxMmd(area) || area <= 0 || density <= 0) return null;
+  return mass + (16 / 3) * density * Math.sqrt(area / Math.PI) ** 3;
+}
+
+export const MMS_FROM_MMD = Object.freeze({
+  ...new Relation('Mms = Mmd + (16/3)·ρ·(Sd/π)^(3/2)', 'Mms_kg',
+    Object.freeze(['Mms_kg', 'Mmd_kg', 'Sd_m2', 'roo_kg_per_m3']),
+    ({Mmd_kg, Sd_m2, roo_kg_per_m3}) => Mmd_kg == null || Sd_m2 == null || roo_kg_per_m3 == null
+      ? NaN : mmsFromMmd(Mmd_kg, Sd_m2, roo_kg_per_m3) ?? NaN, 0, true),
+  enteredInputs: Object.freeze<RouteQuantity[]>(['Mmd_kg', 'Sd_m2']),
+});
+
 export const RMS_FROM_Q = Object.freeze(new Relation('Rms = 2π·Fs·Mms/Qms', 'Rms_kg_per_s', Object.freeze(['Rms_kg_per_s', 'Fs_hz', 'Mms_kg', 'Qms']),
   (v) => TAU * v.Fs_hz! * v.Mms_kg! / v.Qms!));
 export const QES_FROM_MOTOR = Object.freeze(new Relation('Qes = 2π·Fs·Mms·Re/Bl²', 'Qes', Object.freeze(['Qes', 'Fs_hz', 'Mms_kg', 'Re_ohm', 'BL_Tm']),
@@ -69,6 +85,7 @@ export const USPL_FROM_EFFICIENCY = Object.freeze(new Relation('USPL = 10·log�
 export const DRIVER_RELATIONS: readonly Relation[] = Object.freeze([
   Q_PARALLEL,
   FS_FROM_MASS_AND_COMPLIANCE,
+  MMS_FROM_MMD,
   RMS_FROM_Q,
   QES_FROM_MOTOR,
   BL_FROM_QES,

@@ -276,7 +276,7 @@ export class DriverRoundTripCheck {
    * describes (VCCon's presence read, a non-calculable field's derived-value-marked-E write, `c`/
    * `roo`'s air model) — none of them changes a VALUE, only which of `entered`/`calculated` labels
    * it. `Xlim_m`, and every OID field with no `.wdr` row at all, are out of scope for that
-   * comparison: nothing in a `.wdr` can carry them, so `driver1` and `driver3` disagreeing there is
+   * comparison (including `Mmd_kg`): nothing in a `.wdr` can carry them, so `driver1` and `driver3` disagreeing there is
    * the format's own limit, not a defect in this code.
    */
   wdrRecordRoundTripDiffs(

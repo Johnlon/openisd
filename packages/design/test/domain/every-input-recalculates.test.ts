@@ -199,6 +199,13 @@ const CHANGE_FACTORS: ReadonlyMap<NumericDriverSpecFieldName, number> = new Map(
 const DRIVER_FIELD_PREPARE: ReadonlyMap<NumericDriverSpecFieldName, (project: OpenISDProject) => void> = new Map([
   // WinISD's default circuit leaves the voice-coil inductance out ("Simulate voice coil inductance" off).
   ['Le_H', project => project.circuitModel.set('gyrator')],
+  // Mmd supplies Mms only when it is missing. Let Fs and Vas follow the moving mass and compliance.
+  ['Mmd_kg', project => {
+    project.driver.specField('Mms_kg').clear();
+    project.driver.specField('Fs_hz').clear();
+    project.driver.specField('Vas_m3').clear();
+    project.driver.specField('Mmd_kg').set(0.025);
+  }],
   // The coil heats only with a temperature rise; the driver's own AlfaVC then heats it (QO953.c16, T917).
   ['alfaVC_per_K', project => project.vcTempRise_K.set(60)],
 ]);
