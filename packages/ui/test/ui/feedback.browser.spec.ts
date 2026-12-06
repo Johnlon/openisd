@@ -65,6 +65,14 @@ async function expectDialogFits(page: Page): Promise<void> {
   expect(problems).toEqual({sideways: false, cut: [], outside: [], pageScrolls: false});
 }
 
+/** The prompt comes 2 s after the splash closes. A clock that runs in real time lets a slow run reach that
+ *  before the test's own clicks are done, so the dialog covers them; time moves here only with runFor. */
+async function frozenClock(page: Page): Promise<void> {
+  const start = new Date('2026-01-01T09:00:00Z');
+  await page.clock.install({time: start});
+  await page.clock.pauseAt(new Date(start.getTime() + 1000));
+}
+
 test.describe('desktop skin', () => {
   test.use({viewport: DESKTOP});
 
@@ -127,7 +135,7 @@ test.describe('desktop skin', () => {
 
   test('the prompt is not offered on the 1st or 2nd launch, offers itself on the 3rd once the splash is closed, and a Not now keeps it quiet on the next launch', async ({page}) => {
     await standInCollector(page);
-    await page.clock.install();
+    await frozenClock(page);
     await page.goto('/');
     await closeFirstVisitSplash(page);
     await openAProject(page);
@@ -152,7 +160,7 @@ test.describe('desktop skin', () => {
 
   test('saving never offers the prompt', async ({page}) => {
     await standInCollector(page);
-    await page.clock.install();
+    await frozenClock(page);
     await page.goto('/');
     await closeFirstVisitSplash(page);
     await openAProject(page);
@@ -217,7 +225,7 @@ test.describe('an existing user on the new build', () => {
 
   test('gets the question on the first load after the saved welcome-screen mark', async ({page}) => {
     await standInCollector(page);
-    await page.clock.install();
+    await frozenClock(page);
     await page.addInitScript(() => {
       localStorage.setItem('openisd_view', JSON.stringify({ui: {splashSeen: true}}));
       localStorage.removeItem('openisd_feedback_ask_v1');
