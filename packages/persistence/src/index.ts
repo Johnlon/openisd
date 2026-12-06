@@ -10,7 +10,7 @@ export {
 
 // The envelope both saved libraries share. A consumer names `BrokenEntry` (the unreadable-entry
 // surface); the envelope itself is storage's own business and is not exported.
-export type { BrokenEntry, SavedWrite } from './repos/savedEntries.js';
+export type { BrokenEntry, SavedWrite, SavedWriteFailure } from './repos/savedEntries.js';
 
 export {
   MY_DRIVERS_KEY, type MyDriversRead,

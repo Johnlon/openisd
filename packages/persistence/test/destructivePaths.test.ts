@@ -61,8 +61,8 @@ function dumpOf(build: (storage: ListableStorage) => void): Record<string, strin
   return Object.fromEntries(scratch.keys().map(k => [k, scratch.get(k) ?? '']));
 }
 
-const withDrivers = (): Record<string, string> => dumpOf(s => { myDriverRepoOn(s, engine).upsert(aDriver()); });
-const withRadiators = (): Record<string, string> => dumpOf(s => { myPassiveRadiatorRepoOn(s).upsert(aRadiator()); });
+const withDrivers = (): Record<string, string> => dumpOf(s => { myDriverRepoOn(s, engine).upsert(aDriver(), undefined); });
+const withRadiators = (): Record<string, string> => dumpOf(s => { myPassiveRadiatorRepoOn(s).upsert(aRadiator(), undefined); });
 const projectsOf = (...texts: string[]): string => JSON.stringify({
   version: 1, entries: texts.map((text, i) => ({id: `id-${i + 1}`, text, modified: `2026-01-0${i + 1}T00:00:00Z`})),
 });

@@ -23,7 +23,7 @@ const emit = defineEmits<{
   define: [];
 }>();
 
-const {filter, fSaved, fBundled, bundledStatus, favoritesOnly, isFavorite, toggleFavorite, toggleFavoritesOnly, remove, close} = usePRBrowser(() => emit('close'), props.editor.savedRevision);
+const {filter, fSaved, fBundled, bundledStatus, savedStatus, favoritesOnly, isFavorite, toggleFavorite, toggleFavoritesOnly, remove, close} = usePRBrowser(() => emit('close'), props.editor.savedRevision);
 function onBackdrop(e: MouseEvent) { if (e.target === e.currentTarget) close(); }
 useEscToClose(() => true, close);
 </script>
@@ -41,7 +41,8 @@ useEscToClose(() => true, close);
 
         <div class="pr-lib">
           <div class="pr-lib-hdr">Saved</div>
-          <div v-if="!fSaved.length" style="color:var(--mut);font-size:11px;padding:4px 8px">
+          <div v-if="savedStatus" class="pr-lib-status" role="alert" style="color:var(--bad);font-size:11px;padding:4px 8px">{{ savedStatus }}</div>
+          <div v-else-if="!fSaved.length" style="color:var(--mut);font-size:11px;padding:4px 8px">
             {{ filter ? 'No saved passive radiators match.' : 'No saved passive radiators yet — define one below, or Save from the passive radiator editor.' }}
           </div>
           <div v-for="e in fSaved" :key="e.id" class="pr-lib-item">

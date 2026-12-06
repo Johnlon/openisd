@@ -11,7 +11,7 @@ import {readDriverFileText} from '../../logic/driverFileText.js';
 import {driverImportNote, driverToWdrBytes} from '../../logic/fileImportExport.js';
 import {cellClassOf} from '../../logic/driverCells.js';
 import {dqOfCell, dqReason} from '../../logic/cellDataQuality.js';
-import {chartQualityOf, commitMyDriver, useDriverDimensionLabels, useDriverEditorHelp} from '../../hooks/DriverEditorModal-hooks.js';
+import {chartQualityOf, useDriverDimensionLabels, useDriverEditorHelp, useMyDriverSave} from '../../hooks/DriverEditorModal-hooks.js';
 import {useFeatureUse} from '../../hooks/telemetryContext.js';
 import type {DqReason} from '@openisd/design';
 import type {Calculated, Clearable, Entered, Precise, Readable, Writable} from '@openisd/design';
@@ -33,7 +33,6 @@ import MobileKeyStrip from '../shells/mobile/MobileKeyStrip.vue';
 import PhoneBand from '../shells/mobile/PhoneBand.vue';
 import PhoneHelpSheet from '../shells/mobile/PhoneHelpSheet.vue';
 import SaveToLibraryDialog from './SaveToLibraryDialog.vue';
-import type {SaveNameField} from '../../hooks/saveNameField.js';
 import {getProvenanceInfo, provenanceMap} from '../../logic/provenance.js';
 import {editableFrom, elementFrom, inputFrom, selectedOption, selectValue} from '../../logic/domEvents.js';
 import {FIELD_EDIT_MODE} from '../../logic/fieldEditMode.js';
@@ -106,58 +105,15 @@ const chartQuality = computed(() => {
   return chartQualityOf(draftDriver.value, editingProject ? project.value.air : null);
 });
 
-const saveFailure = ref('');
-
-/** OK on a myDriver subject: save the draft under its uuid — in place, same identity. A save
- *  that would CHANGE the driver's brand/model first asks the ONE ruled question (rename in
- *  place vs save as copy) via `renameQuestionOpen`; by the time this runs, that is decided. */
-function commitToMyDrivers(driver: typeof draft.driver, replacesOpened: boolean): boolean {
-  if (subject.kind !== 'myDriver') throw new Error('commitToMyDrivers called on a project subject');
-  const saved = commitMyDriver(myDrivers, featureUse, driver, replacesOpened ? subject.openedAs : '');
-  saveFailure.value = saved ? '' : 'Saved drivers are read-only until the storage problem is resolved';
-  return saved;
-}
-
-/** The saved entry this editor session opened, as it stands in storage — the comparison base
- *  for the rename question. Null when the subject is new or storage is not readable. */
-function savedEntryForSubject(): typeof draft.driver | null {
-  if (subject.kind !== 'myDriver' || !subject.openedAs) return null;
-  // The uuid is the REPOSITORY's key, held beside the driver rather than on it — a driver
-  // carries no identity of its own (the id is not on the driver, it is the key into the
-  // open driver map).
-  return myDrivers.list().find(e => e.uuid === subject.openedAs)?.driver ?? null;
-}
-
-/** A save is a RENAME when the draft's brand/model differ from the SAVED entry's. */
-function saveWouldRename(): boolean {
-  const saved = savedEntryForSubject();
-  if (!saved) return false;
-  return saved.brand.value !== draftDriver.value.brand.value
-    || saved.model.value !== draftDriver.value.model.value;
-}
-
-// The ONE question (QO81 rename ruling, "option 3"): rename this driver in place (same uuid),
-// or save as a copy (new uuid, the original untouched). Two real actions; Clone stays the
-// explicit fork elsewhere.
-const renameQuestionOpen = ref(false);
-
-function saveRenameInPlace(): void {
-  renameQuestionOpen.value = false;
-  if (!commitToMyDrivers(draftDriver.value, true)) return;
-  logging.flash('Saved to My Drivers');
-  selection.closeEditor();
-  emit('close');
-}
-
-function saveAsCopy(): void {
-  renameQuestionOpen.value = false;
-  // A copy is a DIFFERENT driver (QO81): its own record identity, never the source's — sharing
-  // the source's uuid would make the two rows answer to one favourites entry.
-  if (!commitToMyDrivers(driverDrafts.copyAsNew(draftDriver.value), false)) return;
-  logging.flash('Saved as a copy to My Drivers');
-  selection.closeEditor();
-  emit('close');
-}
+const {
+  saveFailure, copiedMsg, saveMyDialogOpen, renameQuestionOpen, saveMyFields, canSave,
+  openSaveMyDialog, confirmSaveToMyDrivers, saveRenameInPlace, saveAsCopy,
+} = useMyDriverSave({
+  myDrivers, featureUse, logging, subject, driver: () => draftDriver.value,
+  copyAsNew: driver => driverDrafts.copyAsNew(driver),
+  draftChanged: forceUpdate,
+  close: () => { selection.closeEditor(); emit('close'); },
+});
 
 // A DISPLAY VIEW of the draft, not a second model: every value is read back out of the draft
 // through its own accessors, so the template binds to one shape while the draft stays the only
@@ -525,75 +481,6 @@ const inconsistentInputReasons = computed<readonly DqReason[]>(() => {
 /** The full-text tooltip for a `.de-incomplete` strip — one line per reason, subject and text
  *  rejoined, since a native `title` attribute cannot render `<strong>`. */
 const reasonTitle = (reasons: readonly DqReason[]) => reasons.map(r => `${r.subject} ${r.text}`).join('\n');
-
-/**
- * Copy to My Drivers — the draft as it stands becomes a saved driver, DISCONNECTED: no link
- * back to whatever is being edited, so later edits here do not follow it. Available whichever
- * driver the editor was opened on.
- *
- * A saved driver IS its `<brand>/<model>`, so this overwrites the entry already holding that
- * identity and adds one when none does. Nothing else in the editor is disturbed — the dialog
- * stays open and the project's driver is untouched until OK.
- */
-const copiedMsg = ref('');
-const saveMyDialogOpen = ref(false);
-const saveBrand = ref('');
-const saveModel = ref('');
-const isCopyAction = ref(false);
-const saveMyFields: readonly SaveNameField[] = [
-  { label: 'Brand', placeholder: 'Brand name', text: saveBrand, inputClass: 'save-brand-input' },
-  { label: 'Model', placeholder: 'Model (e.g. E150HE-44)', text: saveModel, inputClass: 'save-model-input' },
-];
-
-
-// Same-name drivers COEXIST under uuid identity (QO81): a name collision overwrites nothing,
-// so there is no overwrite warning to show.
-
-function openSaveMyDialog(forCopy: boolean = false) {
-  // A saved driver IS its <brand>/<model>. There is no separate `name` to fall back to —
-  // brand + model IS the name.
-  saveBrand.value = driverRaw.value.brand || '';
-  saveModel.value = driverRaw.value.model || '';
-  isCopyAction.value = forCopy;
-  saveMyDialogOpen.value = true;
-}
-
-function confirmSaveToMyDrivers() {
-  if (!saveBrand.value.trim() || !saveModel.value.trim()) return;
-  saveFailure.value = '';
-  draftDriver.value.brand.set(saveBrand.value.trim());
-  draftDriver.value.model.set(saveModel.value.trim());
-  forceUpdate();
-
-  if (isCopyAction.value) {
-    // A copy is a DIFFERENT driver: fresh identity, never an overwrite (QO81). `upsert` with no
-    // uuid mints a new REPOSITORY key regardless, but the driver's own record uuid — what
-    // favourites key off — travels with the record unless reassigned here.
-    const saved = myDrivers.upsert(driverDrafts.copyAsNew(draftDriver.value));
-    saveMyDialogOpen.value = false;
-    if (!saved) {
-      saveFailure.value = 'Saved drivers are read-only — copy not stored';
-      return;
-    }
-    copiedMsg.value = 'Copied to My Drivers';
-    logging.flash(copiedMsg.value);
-    setTimeout(() => { copiedMsg.value = ''; }, 2000);
-  } else if (saveWouldRename()) {
-    saveMyDialogOpen.value = false;
-    renameQuestionOpen.value = true;   // the ONE question; its two buttons finish the save
-  } else {
-    saveMyDialogOpen.value = false;
-    // No saved entry backs this session (e.g. Edit on a library/bundled driver's overview, or a
-    // brand-new driver) — this save FILES a new My Drivers entry, so it needs its own record
-    // identity rather than the source's (the bug: editing a library driver and saving it kept
-    // that driver's own uuid, so its favourite star stayed linked to the library original's).
-    const opened = savedEntryForSubject() != null;
-    if (!commitToMyDrivers(opened ? draftDriver.value : driverDrafts.copyAsNew(draftDriver.value), opened)) return;
-    logging.flash('Saved to My Drivers');
-    selection.closeEditor();
-    emit('close');
-  }
-}
 
 function copyToMyDrivers() {
   if (!requireIdentity()) return;
@@ -1091,7 +978,7 @@ const {helpSection, showHelp, closeHelp} = useDriverEditorHelp();
       </div>
       <SaveToLibraryDialog v-if="saveMyDialogOpen" title="Save to My Drivers"
         note="Confirm or update the Brand and Model to save this driver in My Drivers."
-        :fields="saveMyFields" :can-save="!!saveBrand.trim() && !!saveModel.trim()" save-label="Save to My Drivers" :phone="skin !== undefined"
+        :fields="saveMyFields" :can-save="canSave" save-label="Save to My Drivers" :phone="skin !== undefined"
         @save="confirmSaveToMyDrivers" @cancel="saveMyDialogOpen = false" />
     </div>
     <EquationInspectorModal

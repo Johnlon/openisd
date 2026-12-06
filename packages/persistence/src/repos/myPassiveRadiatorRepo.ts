@@ -53,7 +53,7 @@ export function createMyPassiveRadiatorRepo(storage: KeyValueStorage, backup: St
     },
     upsert: (pr, uuid) => {
       const res = library.upsert(pr, uuid);
-      if (res !== null) onSaved();
+      if (typeof res !== 'string') onSaved();
       return res;
     },
     remove: (uuid) => {

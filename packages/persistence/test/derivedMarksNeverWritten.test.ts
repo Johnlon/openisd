@@ -31,7 +31,7 @@ describe('data-quality marks are never written', () => {
 
   it('a driver with a known disagreement saved to My Drivers is stored without marks, and still shows its warning after load', () => {
     const storage = createMemoryStorage();
-    myDriverRepoOn(storage, engine).upsert(bcDriver());
+    myDriverRepoOn(storage, engine).upsert(bcDriver(), undefined);
     noMarks(storage.get(MY_DRIVERS_KEY) ?? '');
 
     const back = myDriverRepoOn(storage, engine).list();

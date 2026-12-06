@@ -30,12 +30,12 @@ function setupPr(initialData: Record<string, string> = {}) {
 
 describe('savedEntries', () => {
   it.each([
-    { operation: 'add', write: (entries: ReturnType<typeof setupDriver>['entries']) => entries.upsert('new'), failure: null },
-    { operation: 'update', write: (entries: ReturnType<typeof setupDriver>['entries']) => entries.upsert('new', 'old'), failure: null },
-    { operation: 'replace all', write: (entries: ReturnType<typeof setupDriver>['entries']) => entries.replaceAll(['new']), failure: 'refused' },
-    { operation: 'remove', write: (entries: ReturnType<typeof setupDriver>['entries']) => entries.remove('old'), failure: 'refused' },
-    { operation: 'remove broken', write: (entries: ReturnType<typeof setupDriver>['entries']) => entries.removeBroken(0), failure: 'refused' },
-    { operation: 'delete all', write: (entries: ReturnType<typeof setupDriver>['entries']) => entries.deleteAll(), failure: 'refused' },
+    { operation: 'add', write: (entries: ReturnType<typeof setupDriver>['entries']) => entries.upsert('new', undefined), failure: 'readFailed' },
+    { operation: 'update', write: (entries: ReturnType<typeof setupDriver>['entries']) => entries.upsert('new', 'old'), failure: 'readFailed' },
+    { operation: 'replace all', write: (entries: ReturnType<typeof setupDriver>['entries']) => entries.replaceAll(['new']), failure: 'readFailed' },
+    { operation: 'remove', write: (entries: ReturnType<typeof setupDriver>['entries']) => entries.remove('old'), failure: 'readFailed' },
+    { operation: 'remove broken', write: (entries: ReturnType<typeof setupDriver>['entries']) => entries.removeBroken(0), failure: 'readFailed' },
+    { operation: 'delete all', write: (entries: ReturnType<typeof setupDriver>['entries']) => entries.deleteAll(), failure: 'readFailed' },
   ])('refuses to $operation when reading the saved list throws', ({ write, failure }) => {
     const raw = JSON.stringify({ entries: [{ uuid: 'old', record: 'old' }, 'broken'] });
     const { storage, entries } = setupDriver({ [OPENISD_MY_DRIVERS_KEY]: raw });
@@ -94,9 +94,8 @@ describe('savedEntries', () => {
 
   it('upsert mints fresh uuid when none provided', () => {
     const { entries } = setupDriver();
-    const res = entries.upsert({ brand: 'Peerless' });
-    expect(res).not.toBeNull();
-    if (res === null) return;
+    const res = entries.upsert({ brand: 'Peerless' }, undefined);
+    if (typeof res === 'string') throw new Error(`Expected a saved entry, got ${res}`);
     expect(res.overwrote).toBe(false);
     expect(res.uuid).toBeDefined();
 
@@ -161,7 +160,9 @@ describe('savedEntries', () => {
     if (before.kind !== 'ok') throw new Error('the bucket must read');
     expect(before.broken.map(b => b.label)).toEqual(['Probe probe-191919', '(unnamed entry)']);
 
-    expect(entries.upsert({ brand: 'B' })).not.toBeNull();
+    const added = entries.upsert({ brand: 'B' }, undefined);
+    if (typeof added === 'string') throw new Error(`Expected a saved entry, got ${added}`);
+    expect(typeof added.uuid).toBe('string');
     expect(entries.remove('d-1')).toBe('done');
 
     const after = entries.read();

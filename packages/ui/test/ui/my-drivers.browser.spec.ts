@@ -308,7 +308,7 @@ test('Load File refuses to save when My Drivers cannot be read', async ({ appPag
       name: 'bench.wdr', mimeType: 'application/x-winisd-driver', buffer: Buffer.from(DISK_WDR),
     });
     await expect.soft(page.locator('.flash')).toHaveText(
-      'Could not import bench.wdr: saved drivers are read-only until the storage problem is resolved',
+      'Could not import bench.wdr: Saved library could not be read.',
     );
   } finally {
     await originalRead.evaluate(getItem => { Storage.prototype.getItem = getItem; });

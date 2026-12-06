@@ -71,8 +71,8 @@ describe('the driver list filters', () => {
     const project = files.projectFromText(readFileSync(GOLDEN, 'utf8'), ProjectFileFormat.Wpr).value;
     if (!project) throw new Error('the golden must load');
     const mine = project.driver.detach();
-    const saved = myDriverRepo.upsert(mine);
-    if (!saved) throw new Error('the driver must save');
+    const saved = myDriverRepo.upsert(mine, undefined);
+    if (typeof saved === 'string') throw new Error('the driver must save');
     const browsing = createDriverBrowsingState({perf: silentPerf(), 
       driverRepo: createBundledDriverRepo({
         bundle: () => Promise.reject(new Error('catalogue not used')), engine, maxAge_ms: 1, now: Date.now,

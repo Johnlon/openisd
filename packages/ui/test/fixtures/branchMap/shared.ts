@@ -346,6 +346,7 @@ export const SHARED_BRANCH_MAP:BranchMap={
   'surface-root-dcddd1748866bf19':{kind:'view',view:'pr-picker'}, // components/PRBrowser.vue:28
   'surface-root-6725d672783b021d':{kind:'partOf',view:'pr-picker'}, // components/PRBrowser.vue:29
   'native-ui-38702c7f40412bb8':{kind:'notAView',reason:'button in the passive radiator browser'}, // components/PRBrowser.vue:30
+  'conditional-branch-9595edc2ad1778f6':{kind:'partOf',view:'pr-picker'}, // components/PRBrowser.vue saved storage notice
   'conditional-branch-ddbc5f6890864423':{kind:'partOf',view:'pr-picker'}, // components/PRBrowser.vue:40
   'conditional-branch-bf80fcf8650296f8':{kind:'partOf',view:'pr-picker'}, // components/PRBrowser.vue:49
   'native-ui-1086f507ff632ade':{kind:'notAView',reason:'button in the passive radiator browser'}, // components/PRBrowser.vue:51

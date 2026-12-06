@@ -6,6 +6,7 @@
  * figures the typed ones give, Inspect Provenance says how a figure is worked out. The build choices (count, added mass,
  * tuning) are the project's, never here (QO946.c38).
  */
+import {libraryWriteReason} from '../logic/backupRefusal.js';
 import {computed, ref, shallowRef, triggerRef} from 'vue';
 import type {ComputedRef, Ref} from 'vue';
 import {OpenISDPassiveRadiatorStandalone} from '@openisd/design';
@@ -264,8 +265,8 @@ export function createPassiveRadiatorEditor({myPassiveRadiators, resolve, radiat
       const copy = copyOf(pr);
       copy.model.set(name.value.trim());
       const result = myPassiveRadiators.upsert(copy, savedUuid);
-      if (result === null) {
-        savedNote.value = 'Not copied: your saved passive radiators cannot be written.';
+      if (typeof result === 'string') {
+        savedNote.value = `Copy not saved. ${libraryWriteReason(result)}`;
         return;
       }
       savedUuid = result.uuid;

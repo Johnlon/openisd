@@ -116,11 +116,13 @@ export function createStorageLog(storage: ListableStorage, now: () => number): S
         keys: () => inner.keys(),
         get: (key, onError) => inner.get(key, onError),
         set(key, value) {
-          inner.set(key, value);
+          const failure = inner.set(key, value);
+          if (failure !== undefined) return failure;
           if (isStoreDataKey(key) && !present.has(key) && inner.get(key) === value) {
             present.add(key);
             amendLast(key, value.length);
           }
+          return undefined;
         },
         remove(key) {
           inner.remove(key);

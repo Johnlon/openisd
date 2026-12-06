@@ -1,9 +1,11 @@
-import {NO_ROOM_TO_BACK_UP, type SavedWrite} from '@openisd/persistence';
-import type {Logging} from '../logging/flash.js';
+import {NO_ROOM_TO_BACK_UP, type SavedWriteFailure} from '@openisd/persistence';
 
-/** Tell the user when a write that removes or replaces saved data was refused because the
- *  whole-store backup that must come first did not fit (T058). Nothing was changed. Any other
- *  outcome says nothing here. */
-export function flashIfNoRoom(logging: Pick<Logging, 'flash'>, outcome: SavedWrite): void {
-  if (outcome === 'noRoom') logging.flash(NO_ROOM_TO_BACK_UP);
+export function libraryWriteReason(failure: SavedWriteFailure): string {
+  switch (failure) {
+    case 'readFailed': return 'Saved library could not be read.';
+    case 'storageFull': return 'Browser storage is full.';
+    case 'writeFailed': return 'Browser storage could not be written.';
+    case 'noRoom': return NO_ROOM_TO_BACK_UP;
+    case 'refused': return 'The saved library could not be changed.';
+  }
 }

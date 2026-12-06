@@ -9,8 +9,7 @@ import {readDriverFileText} from './driverFileText.js';
 import {DriverFileFormat, sniff} from '../fileFormat.js';
 import {DriverScope} from '../driverScope.js';
 import type {Logging} from '../logging/flash.js';
-import {flashIfNoRoom} from './backupRefusal.js';
-import {NO_ROOM_TO_BACK_UP} from '@openisd/persistence';
+import {libraryWriteReason} from './backupRefusal.js';
 import type {ExportNotice} from './exportNotice.js';
 import type {ConfirmPort} from './confirmPort.js';
 import type {
@@ -20,6 +19,7 @@ import type {
     MyDriverRepo,
     MyDriversRead,
     PrefsRepo,
+    SavedWrite,
 } from '@openisd/persistence';
 import {
     displayNameOf,
@@ -508,16 +508,21 @@ export function createDriverBrowsingState(deps: DriverBrowsingStateDeps): Driver
 
   function deleteAllMyDrivers(): string | null {
     const wiped = myDriverRepo.deleteAll();
-    if (wiped === 'noRoom') return NO_ROOM_TO_BACK_UP;
-    if (wiped === 'refused') return 'Saved drivers are read-only until the storage problem is resolved';
+    if (wiped !== 'done') return `Drivers not deleted. ${libraryWriteReason(wiped)}`;
     exportedThisSession.value = false;
     reloadMyDrivers();
     return null;
   }
 
+  function showLibraryChange(outcome: SavedWrite, message: string): void {
+    statusErr.value = outcome !== 'done';
+    statusMsg.value = outcome === 'done' ? '' : `${message} ${libraryWriteReason(outcome)}`;
+    if (outcome === 'done') reloadMyDrivers();
+    else logging.flash(statusMsg.value);
+  }
+
   function removeBrokenEntry(key: number): void {
-    flashIfNoRoom(logging, myDriverRepo.removeBroken(key));
-    reloadMyDrivers();
+    showLibraryChange(myDriverRepo.removeBroken(key), 'Driver not deleted.');
   }
 
   /** Empty the user's saved-driver list, back to the built-in demo samples. */
@@ -529,18 +534,14 @@ export function createDriverBrowsingState(deps: DriverBrowsingStateDeps): Driver
       cancelLabel: 'Cancel',
     });
     if (!confirmed) return;
-    const reset = myDriverRepo.replaceAll([]);
-    flashIfNoRoom(logging, reset);
-    if (reset === 'refused') logging.flash('Saved drivers are read-only until the storage problem is resolved');
-    if (reset === 'done') reloadMyDrivers();
+    showLibraryChange(myDriverRepo.replaceAll([]), 'Drivers not reset.');
   }
 
   /** Delete one saved driver by its storage uuid — the key the repo minted, never the display
    *  label (two unnamed drivers would both read as the same empty string). */
   function deleteMyDriver(uuid: string): void {
     if (!uuid) return;
-    flashIfNoRoom(logging, myDriverRepo.remove(uuid));
-    reloadMyDrivers();
+    showLibraryChange(myDriverRepo.remove(uuid), 'Driver not deleted.');
   }
 
   // ---- sources ---------------------------------------------------------------------------
@@ -656,9 +657,9 @@ export function createDriverBrowsingState(deps: DriverBrowsingStateDeps): Driver
       if (!res.ok) { failed(res.error); return; }
       // A FILE IMPORT always mints a fresh identity (QO81): the file's own uuid is provenance,
       // never the store key — importing twice yields two entries.
-      const saved = myDriverRepo.upsert(res.driver);
+      const saved = myDriverRepo.upsert(res.driver, undefined);
       reloadMyDrivers();
-      if (!saved) { failed('saved drivers are read-only until the storage problem is resolved'); return; }
+      if (typeof saved === 'string') { failed(libraryWriteReason(saved)); return; }
       statusErr.value = false;
       statusMsg.value = '';
       logging.flash(`Driver imported to My Drivers: ${displayNameOf(res.driver)}${res.note}`);
@@ -678,11 +679,12 @@ export function createDriverBrowsingState(deps: DriverBrowsingStateDeps): Driver
   function cloneDriver(d: OpenISDDriverStandalone): void {
     const copy = d.detach();
     copy.renameToCopy(() => deps.appState.appContext.newId());
-    const saved = myDriverRepo.upsert(copy);
+    const saved = myDriverRepo.upsert(copy, undefined);
     reloadMyDrivers();
-    if (!saved) {
+    if (typeof saved === 'string') {
       statusErr.value = true;
-      statusMsg.value = 'Saved drivers are read-only until the storage problem is resolved';
+      statusMsg.value = `Driver not cloned. ${libraryWriteReason(saved)}`;
+      logging.flash(statusMsg.value);
       return;
     }
     deps.featureUse.feature('driver_clone');

@@ -694,8 +694,8 @@ describe('useOgNewProject — passive-radiator step', () => {
 
   it('a saved radiator chosen at step 4 is the one the project is built with', () => {
     const repos = testPassiveRadiators();
-    const saved = repos.saved.upsert(testRadiator('Saved PR'));
-    if (saved === null) throw new Error('memory storage refused the save');
+    const saved = repos.saved.upsert(testRadiator('Saved PR'), undefined);
+    if (typeof saved === 'string') throw new Error('memory storage refused the save');
     const wizard = atBoxTypeStep(repos);
     wizard.next();
 
@@ -712,8 +712,8 @@ describe('useOgNewProject — passive-radiator step', () => {
 
   it('a radiator picked in the wizard is counted: bundled by its id, saved as mine', async () => {
     const repos = testPassiveRadiators({ index: () => Promise.resolve([]), load: () => Promise.resolve(testRadiator('Bundled PR')) });
-    const saved = repos.saved.upsert(testRadiator('Saved PR'));
-    if (saved === null) throw new Error('memory storage refused the save');
+    const saved = repos.saved.upsert(testRadiator('Saved PR'), undefined);
+    if (typeof saved === 'string') throw new Error('memory storage refused the save');
     const radiatorPicks: RadiatorPicks = {bundled: vi.fn(), saved: vi.fn()};
     const engine = createEngine();
     const wizard = useOgNewProject({ appState: createAppStateFixture().appState, passiveRadiators: repos, areas: engine, initialDriver: createTestDriver(engine), radiatorPicks });

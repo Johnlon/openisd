@@ -48,10 +48,18 @@ export interface BrokenEntry {
 /** How a write that removes or replaces entries ended. */
 export type SavedWrite =
   | 'done'
+  | SavedWriteFailure;
+
+export type SavedWriteFailure =
+  | 'readFailed'
+  | 'storageFull'
+  | 'writeFailed'
   /** The whole-store backup that must come first did not fit; nothing was changed. */
   | 'noRoom'
-  /** Not done: storage could not be read or written, the bucket is damaged, or the entry is absent. */
+  /** The bucket is damaged or the entry is absent. */
   | 'refused';
+
+export type SavedUpsert = { uuid: string; overwrote: boolean } | SavedWriteFailure;
 
 /** How a library read ended. */
 export type SavedRead<T> =
@@ -68,9 +76,8 @@ export type SavedRead<T> =
 export interface SavedRecordRepoWrites<T> {
   /** Replace the whole collection. Each entry mints a fresh uuid. */
   replaceAll(list: T[]): SavedWrite;
-  /** Save one record. `uuid` absent mints a fresh identity (a new entry); `uuid` present overwrites that entry. Returns
-   *  the uuid it was saved under; null = refused (read-only). */
-  upsert(record: T, uuid?: string): { uuid: string; overwrote: boolean } | null;
+  /** Save under the requested uuid or mint a fresh one when none is supplied. */
+  upsert(record: T, uuid: string | undefined): SavedUpsert;
   /** Remove the saved record with this uuid. */
   remove(uuid: string): SavedWrite;
   /** Remove ONE broken entry by its `BrokenEntry.key` — the surface challenges first. */
@@ -102,9 +109,8 @@ export interface SavedEntries<T> {
   /** Replace the whole collection. Requires a readable bucket. Each entry
    *  mints a fresh uuid. */
   replaceAll(next: T[]): SavedWrite;
-  /** Save one. `uuid` absent mints a fresh identity (a new entry); `uuid` present overwrites
-   *  that entry. Returns the uuid it was saved under; null = refused (read-only). */
-  upsert(value: T, uuid?: string): { uuid: string; overwrote: boolean } | null;
+  /** Save under the requested uuid or mint a fresh one when none is supplied. */
+  upsert(value: T, uuid: string | undefined): SavedUpsert;
   /** Remove the entry with this uuid. Requires a readable bucket. */
   remove(uuid: string): SavedWrite;
   /** Remove the entry with this uuid. Requires a readable bucket. */
@@ -168,17 +174,23 @@ function entriesOf(list: readonly unknown[]): SavedEntry[] {
   return list.filter(isSavedEntry);
 }
 
+function storageFailureOf(error: unknown): SavedWriteFailure {
+  return error instanceof Error && error.name === 'QuotaExceededError' ? 'storageFull' : 'writeFailed';
+}
+
 export function createSavedEntries<T>(storage: KeyValueStorage, spec: SavedEntriesSpec<T>, backup: StorageBackup): SavedEntries<T> {
   /** A failed read has no value. A successful read returns null for an absent key. */
   function rawString(): { ok: true; raw: string | null } | { ok: false } {
     try { return { ok: true, raw: storage.get(spec.key, 'throwOnError') }; } catch { return { ok: false }; }
   }
 
-  function write(entries: readonly unknown[]): boolean {
+  function write(entries: readonly unknown[]): SavedWrite {
     try {
-      storage.set(spec.key, stringifyWithOverflow({ entries }, {}));
-      return true;
-    } catch { return false; }
+      const failure = storage.set(spec.key, stringifyWithOverflow({ entries }, {}));
+      return failure === undefined ? 'done' : storageFailureOf(failure.error);
+    } catch (error) {
+      return storageFailureOf(error);
+    }
   }
 
   /** The full read, plus the raw slots each value came from (for write-back). */
@@ -232,14 +244,12 @@ export function createSavedEntries<T>(storage: KeyValueStorage, spec: SavedEntri
 
   /** A broken element is written back as it was read, a slot or not: it is the only copy, and it leaves the bucket
    *  only by `removeBroken` or `deleteAll`. */
-  function writeBack(slots: SavedEntry[], brokenRaw: unknown[]): boolean {
+  function writeBack(slots: SavedEntry[], brokenRaw: unknown[]): SavedWrite {
     return write([...slots, ...brokenRaw]);
   }
 
-  /** The outcome of a guarded write that reports whether it wrote. */
-  function writeResult(guarded: Guarded<boolean>): SavedWrite {
-    if (guarded.kind === 'refused') return 'noRoom';
-    return guarded.value ? 'done' : 'refused';
+  function writeResult(guarded: Guarded<SavedWrite>): SavedWrite {
+    return guarded.kind === 'refused' ? 'noRoom' : guarded.value;
   }
 
   const kind: 'driver' | 'pr' = spec.key === OPENISD_MY_PASSIVE_RADIATORS_KEY ? 'pr' : 'driver';
@@ -255,32 +265,32 @@ export function createSavedEntries<T>(storage: KeyValueStorage, spec: SavedEntri
 
     replaceAll(next) {
       const { state } = readFull();
-      if (state.kind !== 'ok') return 'refused';
+      if (state.kind !== 'ok') return state.kind === 'unavailable' ? 'readFailed' : 'refused';
       const replaced = backup.guard('overwrite', () => writeBack(next.map(v => ({ uuid: newUuid(), record: spec.snapshot(v) })), []));
       return writeResult(replaced);
     },
 
     upsert(value, uuid) {
       const { state, slots, brokenRaw } = readFull();
-      if (state.kind !== 'ok') return null;
+      if (state.kind !== 'ok') return state.kind === 'unavailable' ? 'readFailed' : 'refused';
       const id = uuid ?? newUuid();
       const idx = slots.findIndex(s => s.uuid === id);
       const nextSlots = [...slots];
-      if (idx >= 0) {
-        nextSlots[idx] = { uuid: id, record: spec.snapshot(value) };
-        const guarded = backup.guard('overwrite', () => writeBack(nextSlots, brokenRaw));
-        if (guarded.kind === 'refused' || !guarded.value) return null;
-        return { uuid: id, overwrote: true };
+      const slot = { uuid: id, record: spec.snapshot(value) };
+      if (idx < 0) {
+        nextSlots.push(slot);
+        const result = writeBack(nextSlots, brokenRaw);
+        return result === 'done' ? { uuid: id, overwrote: false } : result;
       }
-      nextSlots.push({ uuid: id, record: spec.snapshot(value) });
-      const ok = writeBack(nextSlots, brokenRaw);
-      return ok ? { uuid: id, overwrote: false } : null;
+      nextSlots[idx] = slot;
+      const result = writeResult(backup.guard('overwrite', () => writeBack(nextSlots, brokenRaw)));
+      return result === 'done' ? { uuid: id, overwrote: true } : result;
     },
 
     remove(uuid) {
       if (!uuid) return 'refused'; // an unminted identity names nothing — refuse, never guess
       const { state, slots, brokenRaw } = readFull();
-      if (state.kind !== 'ok') return 'refused';
+      if (state.kind !== 'ok') return state.kind === 'unavailable' ? 'readFailed' : 'refused';
       const kept = slots.filter(s => s.uuid !== uuid);
       if (kept.length === slots.length) return 'refused';
       const removed = backup.guard('delete', () => writeBack(kept, brokenRaw));
@@ -293,7 +303,7 @@ export function createSavedEntries<T>(storage: KeyValueStorage, spec: SavedEntri
 
     removeBroken(key) {
       const { state, slots, brokenRaw } = readFull();
-      if (state.kind !== 'ok') return 'refused';
+      if (state.kind !== 'ok') return state.kind === 'unavailable' ? 'readFailed' : 'refused';
       if (key < 0 || key >= brokenRaw.length) return 'refused';
       const removed = backup.guard('delete', () => writeBack(slots, brokenRaw.filter((_, i) => i !== key)));
       return writeResult(removed);
@@ -305,7 +315,7 @@ export function createSavedEntries<T>(storage: KeyValueStorage, spec: SavedEntri
     },
 
     deleteAll() {
-      if (!rawString().ok) return 'refused';
+      if (!rawString().ok) return 'readFailed';
       return writeResult(backup.guard('delete', () => write([])));
     },
   };

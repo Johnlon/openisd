@@ -37,9 +37,11 @@ export function createStampedStore(inner: ListableStorage, stamp: StoreStamp, re
       if (!restoring && isStoreDataKey(key) && held !== null && held > stamp.layout) {
         throw new Error('A newer OpenISD has updated this browser\'s saved data. Reload this tab to keep working; nothing was lost.');
       }
-      inner.set(key, value);
+      const failure = inner.set(key, value);
+      if (failure !== undefined) return failure;
       if (isStoreDataKey(key)) stampStore(inner, stamp);
       if (restoring && isStoreDataKey(key) && storedLayout(inner) !== stamp.layout) inner.set(OPENISD_STORAGE_LAYOUT_KEY, String(stamp.layout));
+      return undefined;
     },
     remove: key => { inner.remove(key); },
     watch: (key, onChange) => inner.watch(key, onChange),

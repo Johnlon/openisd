@@ -1,7 +1,7 @@
 import type {InjectionKey, Ref} from 'vue';
 import {computed, ref} from 'vue';
 import {useApp} from '../logic/app.js';
-import {flashIfNoRoom} from '../logic/backupRefusal.js';
+import {libraryWriteReason} from '../logic/backupRefusal.js';
 import {bundledPassiveRadiatorRows, type PassiveRadiatorRow, passiveRadiatorRows} from '../logic/driverDisplay.js';
 
 export interface PRBrowserAPI {
@@ -10,6 +10,7 @@ export interface PRBrowserAPI {
   readonly fBundled: Readonly<Ref<readonly ReturnType<typeof passiveRadiatorRows>[number][]>>;
   /** Why the bundled section is empty when the index could not be fetched; '' otherwise. */
   readonly bundledStatus: Readonly<Ref<string>>;
+  readonly savedStatus: Readonly<Ref<string>>;
   /** The Favorites button: when on, both sections show only starred radiators. */
   readonly favoritesOnly: Readonly<Ref<boolean>>;
   isFavorite(id: string): boolean;
@@ -24,15 +25,23 @@ export const PRBrowserKey: InjectionKey<PRBrowserAPI> = Symbol('PRBrowserAPI');
 
 /** `savedRevision`: the passive-radiator editor's count of Save to My PRs writes; the Saved list re-reads on each. */
 export function usePRBrowser(emit: (event: 'close') => void, savedRevision?: Readonly<Ref<number>>): PRBrowserAPI {
-  const { myPassiveRadiators, bundledPassiveRadiators, prefs, logging } = useApp();
+  const { myPassiveRadiators, bundledPassiveRadiators, prefs } = useApp();
   const filter = ref('');
 
   /** Bumped by a removal here; with the editor's `savedRevision`, what makes the Saved list re-read the library. */
   const removals = ref(0);
-  const savedRows = computed(() => {
+  const saved = computed(() => {
     void removals.value; void savedRevision?.value;
-    return passiveRadiatorRows(myPassiveRadiators.list().map(e => ({ id: e.uuid, radiator: e.passiveRadiator })));
+    return myPassiveRadiators.read();
   });
+  const removeError = ref('');
+  const savedStatus = computed(() => {
+    if (removeError.value) return removeError.value;
+    return saved.value.kind === 'ok' ? '' : 'Saved passive radiators could not be read.';
+  });
+  const savedRows = computed(() => saved.value.kind === 'ok'
+    ? passiveRadiatorRows(saved.value.passiveRadiators.map(e => ({ id: e.uuid, radiator: e.passiveRadiator })))
+    : []);
   // The bundled section lists the catalogue index — rows keyed by record uuid, fetched when this
   // browser opens (the repo holds them after the first time). A fetch that fails is shown in the
   // section instead of an empty list.
@@ -60,8 +69,9 @@ export function usePRBrowser(emit: (event: 'close') => void, savedRevision?: Rea
   const fBundled = computed(() => matching(bundledRows.value, filter.value.trim().toLowerCase()));
 
   function remove(uuid: string): void {
-    flashIfNoRoom(logging, myPassiveRadiators.remove(uuid));
-    removals.value++;
+    const result = myPassiveRadiators.remove(uuid);
+    removeError.value = result === 'done' ? '' : `Radiator not deleted. ${libraryWriteReason(result)}`;
+    if (result === 'done') removals.value++;
   }
 
   function close(): void {
@@ -73,6 +83,7 @@ export function usePRBrowser(emit: (event: 'close') => void, savedRevision?: Rea
     fSaved,
     fBundled,
     bundledStatus,
+    savedStatus,
     favoritesOnly,
     isFavorite,
     toggleFavorite,

@@ -45,7 +45,7 @@ export function createSavedEntryDocs(deps: SavedEntryDocsDeps): LocalDocs {
       return 'refused';
     }
     const res = repo.upsert(record, doc.id.uuid);
-    return res !== null ? 'done' : 'refused';
+    return typeof res === 'string' ? 'refused' : 'done';
   }
 
   function remove(id: DocId): 'done' | 'refused' {
