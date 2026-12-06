@@ -449,11 +449,14 @@ export class SimulationEngineImpl implements SimulationEngine {
   }
 
   /**
-   * First frequency (low→high, Hz) where SPL reaches within `dropDb` of the passband peak.
+   * First frequency (low→high, Hz) where SPL rises to within `dropDb` of the passband peak.
+   * Null when no level crossing happens inside the swept range: if the first point is already
+   * within `dropDb` of the peak, the sweep's left edge is not a cutoff.
    */
   rolloffFreq(sw: SweepResult, dropDb: number): number | null {
     const ref = this.passbandRef(sw.spl);
-    for (let i = 0; i < sw.fs.length; i++) {
+    if (sw.spl.length > 0 && sw.spl[0] >= ref - dropDb) return null;
+    for (let i = 1; i < sw.fs.length; i++) {
       if (sw.spl[i] >= ref - dropDb) return sw.fs[i];
     }
     return null;
