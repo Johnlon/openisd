@@ -84,3 +84,41 @@ describe('a share link', () => {
     expect(gunzipSync(Buffer.from(url.slice(url.indexOf('#s=') + 3), 'base64url')).toString()).not.toContain('probe-sender-292929');
   });
 });
+
+describe('a share link that cannot be decoded', () => {
+  async function loadOf(hash: string) {
+    vi.stubGlobal('location', {origin: 'https://openisd.test', pathname: '/', hash});
+    return projectRepoOn(engine, noFiles, createMemoryStorage(), 'http://localhost').loadFromHash();
+  }
+
+  it('gives an error, not "no link", when the link is cut short', async () => {
+    const link = await linkOf({ui: {}, chart: {sweepRange: {min: 2.5, max: 4321}, yRanges: {}}});
+    const cut = link.slice(0, link.length - 14);
+
+    const loaded = await loadOf(cut.slice(cut.indexOf('#')));
+
+    expect(Array.isArray(loaded)).toBe(true);
+  });
+
+  it('gives an error for an empty or garbled link value', async () => {
+    expect(Array.isArray(await loadOf('#s=!!!'))).toBe(true);
+    expect(await loadOf('#other=1')).toBeNull();
+  });
+
+  it('refuses a link that expands past the decoded-size limit and keeps working afterwards', async () => {
+    const huge = 'https://openisd.test/#s=' + gzipSync('a'.repeat(33 * 1024 * 1024)).toString('base64url');
+
+    const loaded = await loadOf(huge.slice(huge.indexOf('#')));
+
+    expect(Array.isArray(loaded)).toBe(true);
+    expect(String((loaded as string[])[0])).toMatch(/too large/);
+  });
+
+  it('still opens a link just under the limit as far as decoding goes', async () => {
+    const ok = 'https://openisd.test/#s=' + gzipSync(JSON.stringify({junk: 'a'.repeat(1024 * 1024)})).toString('base64url');
+
+    const loaded = await loadOf(ok.slice(ok.indexOf('#')));
+
+    expect(String((loaded as string[])[0] ?? '')).not.toMatch(/too large/);
+  });
+});

@@ -295,13 +295,34 @@ async function gzipEncodeBase64Url(json: string): Promise<string> {
   return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
+/** The most decoded bytes a share link may expand to. A project file is well under a megabyte;
+ *  this stops a small crafted link from expanding until the browser runs out of memory. */
+const MAX_SHARE_DECODED_BYTES = 32 * 1024 * 1024;
+
+class ShareLinkTooLarge extends Error {}
+
 async function gzipDecodeBase64Url(encoded: string): Promise<string> {
   const binary = atob(encoded.replace(/-/g, '+').replace(/_/g, '/'));
   const bytes = new Uint8Array(binary.length);
   for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
   const decompressed = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
-  const buf = await new Response(decompressed).arrayBuffer();
-  return new TextDecoder().decode(buf);
+  const reader = decompressed.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const {done, value} = await reader.read();
+    if (done) break;
+    total += value.length;
+    if (total > MAX_SHARE_DECODED_BYTES) {
+      await reader.cancel();
+      throw new ShareLinkTooLarge();
+    }
+    chunks.push(value);
+  }
+  const whole = new Uint8Array(total);
+  let at = 0;
+  for (const chunk of chunks) { whole.set(chunk, at); at += chunk.length; }
+  return new TextDecoder().decode(whole);
 }
 
 /** A stored record a project is read from, and where its pre-repair text is kept. */
@@ -660,7 +681,12 @@ function migrateEntries<T extends { text: string }>(entries: readonly T[]): { en
       const m = (location.hash || '').match(/[#&]s=([^&]+)/);
       if (!m) return null;
       let parsed: unknown;
-      try { parsed = JSON.parse(await gzipDecodeBase64Url(m[1])); } catch { return null; }
+      try { parsed = JSON.parse(await gzipDecodeBase64Url(m[1])); } catch (e) {
+        // A link was supplied but cannot be read: say so. Null is only for no link at all.
+        return [e instanceof ShareLinkTooLarge
+          ? 'share link is too large to open'
+          : 'share link is damaged or incomplete'];
+      }
       // Every reader upgrades (bugs/BUG_20260822_share_links_and_file_imports_bypass_the_
       // schema_upgrade.md). A payload already at the current schema passes through unchanged,
       // so `sharePayload()` below stays the one validator for the current shape.
