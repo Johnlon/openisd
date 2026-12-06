@@ -1594,6 +1594,19 @@
         }
       },
       {
+        "field": "Mmd_kg",
+        "specimen": null,
+        "valueWidth": 169,
+        "rowHeight": 40,
+        "rowWidth": 372,
+        "unit": {
+          "leftFromValueRight": -40,
+          "rightFromValueRight": 0,
+          "topFromValueTop": 0,
+          "height": 34
+        }
+      },
+      {
         "field": "Cms_m_per_N",
         "specimen": null,
         "valueWidth": 169,
@@ -2397,6 +2410,11 @@
       "date": "2026-11-30",
       "task": "QO535",
       "reason": "The phone What-if gained Qts, Sensitivity, Cms and Rms rows and its unit chips widened to 46 px on purpose (the sheet keeps the chip and number rails constant as units change). The four rows take the box widths frozen for the sheet's other rows."
+    },
+    {
+      "date": "2026-12-06",
+      "task": "TASK-3105",
+      "reason": "The driver editor's Parameters tab gained the optional Mmd row (moving mass without air load, TASK-2809, e3f1de031) directly below Mms, on phone and desktop. The new row takes the box width and unit chip offsets frozen for Mms, the same kind of figure in the same unit; no other row changes."
     }
   ]
 }
