@@ -34,8 +34,10 @@ export interface ToneOsc {
   frequency: ToneParam;
   connect(dest: ToneSink): void;
   start(): void;
-  stop(): void;
+  /** Stop at the given audio-clock time. */
+  stop(when: number): void;
   disconnect(): void;
+  onended: ((ev: Event) => void) | null;
 }
 export interface ToneGain {
   gain: ToneParam;
@@ -79,6 +81,7 @@ export function createToneGenerator(makeCtx: () => ToneCtx = () => new AudioCont
   let osc: ToneOsc | null = null;
   let gain: ToneGain | null = null;
   let startGeneration = 0;
+  let requestedHz = DEFAULT_TONE_FREQUENCY;   // latest frequency asked for, kept while start() is waiting on resume()
 
   return {
     start(freqHz: number): void {
@@ -87,6 +90,7 @@ export function createToneGenerator(makeCtx: () => ToneCtx = () => new AudioCont
         this.resume();
         return;
       }   // already playing → just retune
+      requestedHz = freqHz;
       ctx ??= makeCtx();
       const context = ctx;
       const generation = ++startGeneration;
@@ -96,7 +100,7 @@ export function createToneGenerator(makeCtx: () => ToneCtx = () => new AudioCont
         const o = context.createOscillator();
         const g = context.createGain();
         o.type = 'sine';
-        o.frequency.setValueAtTime(workingToneFrequency(freqHz), context.currentTime);
+        o.frequency.setValueAtTime(workingToneFrequency(requestedHz), context.currentTime);
         g.gain.setValueAtTime(0, context.currentTime);
         g.gain.linearRampToValueAtTime(GAIN, context.currentTime + RAMP);   // fade in
         o.connect(g);
@@ -109,6 +113,7 @@ export function createToneGenerator(makeCtx: () => ToneCtx = () => new AudioCont
     },
 
     setFrequency(freqHz: number): void {
+      requestedHz = freqHz;
       if (osc && ctx) {
         const t = ctx.currentTime;
         osc.frequency.cancelScheduledValues(t);
@@ -130,9 +135,11 @@ export function createToneGenerator(makeCtx: () => ToneCtx = () => new AudioCont
       gain.gain.cancelScheduledValues(t);
       gain.gain.setValueAtTime(gain.gain.value, t);
       gain.gain.linearRampToValueAtTime(0, t + RAMP);   // fade out
-      osc.stop();
-      osc.disconnect();
-      gain.disconnect();
+      // Stop and disconnect only after the fade-out has played.
+      const o = osc;
+      const g = gain;
+      o.onended = () => { o.disconnect(); g.disconnect(); };
+      o.stop(t + RAMP);
       osc = null; gain = null;
     },
 
