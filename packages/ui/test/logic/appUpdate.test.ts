@@ -252,12 +252,13 @@ describe('AppUpdate', () => {
     expect(t.reload).toHaveBeenCalledTimes(1);
   });
 
-  it('forceRefresh still reloads when update() fails', async () => {
-    const t = build();
+  it('forceRefresh keeps the worker and caches when update() fails, so offline start still works', async () => {
+    const t = build(false, [`workbox-precache-v2-${SCOPE}`]);
     await t.update.attach(t.registration);
     t.registration.updateFails = true;
     await t.update.forceRefresh();
-    expect(t.registration.unregistered).toBe(1);
+    expect(t.registration.unregistered).toBe(0);
+    expect(t.caches.deleted).toEqual([]);
     expect(t.reload).toHaveBeenCalledTimes(1);
   });
 });
