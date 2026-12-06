@@ -418,8 +418,8 @@ onMounted(openedLibrary);
           <p v-if="statusErr" class="status err" role="alert">{{ statusMsg }}</p>
           <div class="prev-body">
             <div class="prev-specs">
-              <div v-for="s in previewData.specs" :key="s.label" class="spec-row" :data-spec-label="s.label"
-                   :class="[s.provenance === null ? undefined : provenanceClassOf(s.provenance), {'spec-excursion-detail': s.excursionDetail}]" :title="s.warning || s.title || undefined">
+              <div v-for="s in previewData.specs" :key="s.label" :data-spec-label="s.label"
+                   :class="[s.excursionDetail ? 'spec-detail' : 'spec-row', s.provenance === null ? undefined : provenanceClassOf(s.provenance)]" :title="s.warning || s.title || undefined">
                 <span class="spec-lbl">{{ s.label }}<span v-if="s.warning" class="spec-warning" role="img" :aria-label="s.warning"></span></span>
                 <span class="spec-val" :class="{ 'has-unit-slot': s.kind === PreviewSpecKind.Number, 'spec-text': s.kind === PreviewSpecKind.Text }">
                   <b>{{ s.value }}</b>
@@ -706,7 +706,9 @@ onMounted(openedLibrary);
   .driver-library.dl-phone .prev-specs { grid-template-columns: minmax(0, 1fr); }
 }
 .driver-library.dl-phone .prev-name { flex: none; overflow-wrap: anywhere; }
-.driver-library .spec-row {
+/* A detail line (an excursion figure's type or its one-way value) looks like a summary row but is not one: it names no stored field. */
+.driver-library .spec-row,
+.driver-library .spec-detail {
   display: grid;
   grid-template-columns: fit-content(40%) minmax(0, 1fr);
   align-items: baseline;
@@ -715,13 +717,14 @@ onMounted(openedLibrary);
   font-size: 11px;
   border-bottom: 1px solid #ececec;
 }
-.driver-library.dl-phone .spec-row { column-gap: 4px; padding-inline: 2px; }
-.driver-library .spec-row.spec-excursion-detail { grid-column: span 2; }
+.driver-library.dl-phone .spec-row, .driver-library.dl-phone .spec-detail { column-gap: 4px; padding-inline: 2px; }
+.driver-library .spec-detail { grid-column: span 2; }
 @media (max-width: 340px) {
-  .driver-library.dl-phone .spec-row.spec-excursion-detail { grid-column: 1 / -1; }
+  .driver-library.dl-phone .spec-detail { grid-column: 1 / -1; }
 }
 .driver-library .spec-warning::after { content: ' ⚠'; }
-.driver-library.dl-phone .spec-row:has(> .has-unit-slot) {
+.driver-library.dl-phone .spec-row:has(> .has-unit-slot),
+.driver-library.dl-phone .spec-detail:has(> .has-unit-slot) {
   grid-template-columns: minmax(0, 1fr) max-content;
 }
 .driver-library .spec-lbl {
@@ -752,8 +755,8 @@ onMounted(openedLibrary);
 }
 .driver-library .spec-val.spec-text, .driver-library .spec-val.spec-text b {text-align:left;}
 /* Stated values green, calculated blue: the app's Entered/Calculated key. */
-.driver-library .spec-row.value-e .spec-val b { color: var(--good); }
-.driver-library .spec-row.value-c .spec-val b { color: var(--acc); }
+.driver-library .spec-row.value-e .spec-val b, .driver-library .spec-detail.value-e .spec-val b { color: var(--good); }
+.driver-library .spec-row.value-c .spec-val b, .driver-library .spec-detail.value-c .spec-val b { color: var(--acc); }
 .driver-library .spec-unit {
   white-space: nowrap;
   text-align: left;

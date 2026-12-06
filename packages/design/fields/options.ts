@@ -37,6 +37,12 @@ export const VC_CONNECTION_OPTIONS: readonly SelectorOption<VoiceCoilWiring>[] =
   Object.freeze({ value: 'series', label: 'Series' }),
 ]);
 
+/** The two ways an excursion figure (Xmax, Xlim) can be quoted. A third, blank choice (not stated) is added by the editor. */
+export const EXCURSION_TYPE_OPTIONS: readonly SelectorOption[] = Object.freeze([
+  Object.freeze({ value: 'peak-to-peak', label: 'Peak-to-peak' }),
+  Object.freeze({ value: 'one-way', label: 'One-way' }),
+]);
+
 /** How a project's several drivers are wired to the amplifier ("Driver wiring", ticket 519). The VALUES are the engine's own `DriverWiring`. */
 export const DRIVER_WIRING_OPTIONS: readonly SelectorOption<DriverWiring>[] = Object.freeze([
   Object.freeze({ value: 'parallel', label: 'Parallel' }),

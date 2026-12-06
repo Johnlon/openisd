@@ -767,10 +767,10 @@ const {helpSection, showHelp, closeHelp} = useDriverEditorHelp();
                 <UIField class="de-fld" :chart-inputs="driverChartInputs" :class="[skin?.field, inspectClass('Vd_m3')]" data-field-key="Vd_m3" input-id="de-in-Vd_m3" :style="getFieldStyle('Vd_m3')" :field="NumberField.VD_M3" :cell="fieldOf('Vd_m3')" />
                 <UIField class="de-fld" :chart-inputs="driverChartInputs" :class="[skin?.field, inspectClass('Pe_W')]" data-field-key="Pe_W" input-id="de-in-Pe_W" :style="getFieldStyle('Pe_W')" :field="NumberField.PE_W" :cell="fieldOf('Pe_W')" />
                 <UIField class="de-fld" :chart-inputs="driverChartInputs" :class="[skin?.field, inspectClass('Xmax_m')]" data-field-key="Xmax_m" input-id="de-in-Xmax_m" :style="getFieldStyle('Xmax_m')" :field="NumberField.XMAX_M" :cell="fieldOf('Xmax_m')" />
-                <ExcursionTypeSelect class="de-fld" :class="skin?.field" v-bind="excursionTypeView('Xmax', driverRaw.XmaxConvention)" input-id="de-in-Xmax-convention"
+                <ExcursionTypeSelect class="de-fld" :class="skin?.field" data-field-key="Xmax_type" v-bind="excursionTypeView('Xmax', driverRaw.XmaxConvention)" input-id="de-in-Xmax-convention"
                   @change="setExcursionConvention('Xmax', $event)" />
                 <UIField class="de-fld" :chart-inputs="driverChartInputs" :class="[skin?.field, inspectClass('Xlim_m')]" data-field-key="Xlim_m" input-id="de-in-Xlim_m" :style="getFieldStyle('Xlim_m')" :field="NumberField.XLIM_M" :cell="fieldOf('Xlim_m')" />
-                <ExcursionTypeSelect class="de-fld" :class="skin?.field" v-bind="excursionTypeView('Xlim', driverRaw.XlimConvention)" input-id="de-in-Xlim-convention"
+                <ExcursionTypeSelect class="de-fld" :class="skin?.field" data-field-key="Xlim_type" v-bind="excursionTypeView('Xlim', driverRaw.XlimConvention)" input-id="de-in-Xlim-convention"
                   @change="setExcursionConvention('Xlim', $event)" />
               </div>
             </div>

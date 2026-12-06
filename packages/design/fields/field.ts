@@ -53,7 +53,7 @@ import type {SelectorOption} from './options.js';
 import type {SpinRule} from './spinnerStep.js';
 import {
   BOX_TYPE_OPTIONS, END_CORRECTION_OPTIONS, FILTER_TYPE_OPTIONS,
-  DRIVER_WIRING_OPTIONS, SEALED_ALIGNMENT_OPTIONS, VC_CONNECTION_OPTIONS, VENT_SHAPE_OPTIONS,
+  DRIVER_WIRING_OPTIONS, EXCURSION_TYPE_OPTIONS, SEALED_ALIGNMENT_OPTIONS, VC_CONNECTION_OPTIONS, VENT_SHAPE_OPTIONS,
 } from './options.js';
 
 /** What a field is, for the one place that shows it as text — the diagnostics list. Branching
@@ -1501,6 +1501,18 @@ export class EnumField extends Field {
     label: "Coil wiring",
     options: VC_CONNECTION_OPTIONS,
     description: "Coil wiring: as the maker measured it\nHow the voice coils were wired when the maker measured this driver (Series or Parallel). It says what the published Re and BL mean; it changes no figure. Leave it Not stated if the datasheet does not say. The wiring you use in a project is that project's own Coil wiring, on its Driver tab.",
+  });
+  static readonly XMAX_TYPE = new EnumField({
+    value: "Xmax_type",
+    label: "Xmax type",
+    options: EXCURSION_TYPE_OPTIONS,
+    description: "Xmax type\nHow the maker quoted Xmax: one-way (from rest to the end of the stroke) or peak-to-peak (the whole travel, both directions). It says what the printed Xmax figure means; it changes no figure. Leave it blank if the datasheet does not say.",
+  });
+  static readonly XLIM_TYPE = new EnumField({
+    value: "Xlim_type",
+    label: "Xlim type",
+    options: EXCURSION_TYPE_OPTIONS,
+    description: "Xlim type\nHow the maker quoted Xlim: one-way (from rest to the end of the stroke) or peak-to-peak (the whole travel, both directions). It says what the printed Xlim figure means; it changes no figure. Leave it blank if the datasheet does not say.",
   });
   /** The project's coil wiring (QO941), named as the driver's `VCCon` and labelled the same; its help says which is which (QO942.c58). */
   static readonly PROJECT_VCCON = new EnumField({

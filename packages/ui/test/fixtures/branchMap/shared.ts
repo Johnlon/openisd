@@ -229,7 +229,7 @@ export const SHARED_BRANCH_MAP:BranchMap={
   'conditional-branch-bdaa9783417038cc':{kind:'partOf',view:'driver-summary-manage'}, // components/DriverLibrary.vue:316
   'conditional-branch-2ac8b8c3a55a64f2':{kind:'partOf',view:'driver-summary-manage'}, // components/DriverLibrary.vue:321
   'conditional-branch-4c613a4790f75c71':{kind:'partOf',view:'driver-summary-manage'}, // components/DriverLibrary.vue:323
-  'conditional-branch-2e610570915559ff':{kind:'partOf',view:'driver-summary-manage'}, // components/DriverLibrary.vue:332
+  'conditional-branch-9e1198b513882b5d':{kind:'partOf',view:'driver-summary-manage'}, // components/DriverLibrary.vue:423
   'conditional-branch-6bf00e0f5b4c5b98':{kind:'partOf',view:'driver-summary-manage'}, // components/DriverLibrary.vue:336
   'conditional-branch-058698c354c66914':{kind:'partOf',view:'driver-summary-manage'}, // components/DriverLibrary.vue:341
   'conditional-branch-e1d89dc720a47589':{kind:'partOf',view:'driver-summary-manage'}, // components/DriverLibrary.vue:343
@@ -510,6 +510,7 @@ export const SHARED_BRANCH_MAP:BranchMap={
   'conditional-branch-fb5c40251acd84f9':{kind:'partOf',view:'shared/problem-bar'}, // components/ProblemSentence.vue: choices list, plain sentence
   'conditional-branch-2ffcb6aee1844f4e':{kind:'partOf',view:'shared/problem-bar'}, // components/ProblemSentence.vue: sentence parts
   'conditional-branch-227b99252594e1e9':{kind:'partOf',view:'driver-summary-manage'}, // components/DriverLibrary.vue:423
+  'conditional-branch-ba5e1bcd67b3ae6d':{kind:'partOf',view:'driver-summary-manage'}, // components/DriverLibrary.vue:426
   'conditional-branch-e4c2a9b8311f38e7':{kind:'partOf',view:'editor-parameters'}, // components/ExcursionTypeSelect.vue:25
   'conditional-branch-ecab8c44a2a41dce':{kind:'partOf',view:'pr-edit'}, // components/PREditorDialog.vue:112
   'conditional-branch-725a8dc03836774f':{kind:'partOf',view:'pr-info'}, // components/PRInfoDialog.vue:21
