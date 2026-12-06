@@ -40,7 +40,7 @@ const missingFigures = computed(() => props.bar.entries.value.some(entry => entr
            :data-count="bar.entries.value.length" aria-label="Problems">
     <div class="problem-bar-header">
       <p v-if="driverList" class="problem-bar-heading">
-        {{ missingFigures ? 'Saves fine, but the charts stay blank because:' : 'Check these driver values:' }}
+        {{ missingFigures ? 'Saves fine, but the charts stay blank:' : 'Check these driver values:' }} {{ bar.shown.value.text }}
       </p>
       <button v-else type="button" class="problem-bar-primary" :aria-label="bar.shown.value.text" @click="bar.activate()">
         <span class="problem-bar-text" aria-live="polite"><template v-if="bar.shown.value.guidance"><span v-for="(part, index) in bar.shown.value.guidance.parts" :key="index" :style="{color: part.color}">{{ part.text }}</span></template><template v-else>{{ bar.shown.value.text }}</template></span>

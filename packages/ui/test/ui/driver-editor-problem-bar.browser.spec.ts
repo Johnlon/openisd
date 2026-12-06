@@ -54,7 +54,7 @@ for (const viewport of ['desktop', 'phone'] as const) {
       await expect(dialogBar(page)).toHaveCount(1);
       await expect(dialogBar(page)).not.toHaveCSS('background-color', PROBLEM_RED);
       await expect(dialogBar(page)).not.toContainText(/and \d+ more/);
-      await expect(dialogBar(page)).toContainText('Saves fine, but the charts stay blank because:');
+      await expect(dialogBar(page)).toContainText('Saves fine, but the charts stay blank: equivalent volume (Vas) is not set. Enter Vas, or Cms and Sd, or η0, Qes and Fs.');
       await expect(page.locator('.de-modal .de-incomplete')).toHaveCount(0);
       await showList(page, viewport);
       await expect(rows(page)).toHaveCount(1);
