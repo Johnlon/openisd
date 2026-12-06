@@ -16,13 +16,13 @@ async function deliverAndExpectOffer(page: Page): Promise<void> {
 test('desktop: an unfinished named project survives a page coming back into view', async({page})=>{
  const name=await fillWizardToName(page);
  await page.locator('html').dispatchEvent('visibilitychange');
- await expect(name).toHaveValue('Sunday vented draft',{timeout:2000});
+ await expect(name).toHaveValue('Sunday vented draft');
 });
 
 test('desktop: an unfinished named project survives an arriving update, which is offered instead', async({page})=>{
  const name=await fillWizardToName(page);
  await deliverAndExpectOffer(page);
- await expect(name).toHaveValue('Sunday vented draft',{timeout:2000});
+ await expect(name).toHaveValue('Sunday vented draft');
 });
 
 test('phone: an open New project wizard survives an arriving update, which is offered instead', async({page})=>{
@@ -33,7 +33,7 @@ test('phone: an open New project wizard survives an arriving update, which is of
  await expect(wizard).toBeVisible();
  await page.getByText('Tang Band W5-1138SMF').click();
  await deliverAndExpectOffer(page);
- await expect(wizard).toBeVisible({timeout:2000});
+ await expect(wizard).toBeVisible();
 });
 
 async function fillWizardToName(page: Page) {
