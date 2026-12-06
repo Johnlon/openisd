@@ -54,4 +54,17 @@ reset; g rm -q "$PIC"; commit
 out="$(run)"; rc=$?
 [ $rc = 1 ] && ok "a deleted picture is refused unless listed and approved" || bad "deleted picture should fail, rc=$rc: $out"
 
+# --approved-file: the approved list read from disk (the evidence repo), not from this repo's commit.
+OUTSIDE="$SCRATCH.approved.tsv"
+reset; printf 'picture TWO' > "$SCRATCH/$PIC"; printf '%s\tfont changed\n' "$PIC" > "$SCRATCH/$R"; commit
+printf '%s\t%s\tlabel moved\n' "$PIC" "$(sha 'picture TWO')" > "$OUTSIDE"
+out="$(node "$REPO/scripts/visual/redraw-check.mjs" --repo "$SCRATCH" --base base --head HEAD --reasons "$R" --approved-file "$OUTSIDE" 2>&1)"; rc=$?
+[ $rc = 0 ] && ok "--approved-file: a picture approved in a list outside the repo passes" || bad "--approved-file approved should pass, rc=$rc: $out"
+printf '%s\t%s\tlabel moved\n' "$PIC" "$(sha 'picture OTHER')" > "$OUTSIDE"
+out="$(node "$REPO/scripts/visual/redraw-check.mjs" --repo "$SCRATCH" --base base --head HEAD --reasons "$R" --approved-file "$OUTSIDE" 2>&1)"; rc=$?
+[ $rc = 1 ] && echo "$out" | grep -q "not on the approved" && ok "--approved-file: another picture's approval is refused" || bad "--approved-file wrong hash should fail, rc=$rc: $out"
+rm -f "$OUTSIDE"
+out="$(node "$REPO/scripts/visual/redraw-check.mjs" --repo "$SCRATCH" --base base --head HEAD --reasons "$R" --approved-file "$OUTSIDE" 2>&1)"; rc=$?
+[ $rc = 1 ] && ok "--approved-file: a missing list is an empty list" || bad "--approved-file missing list should fail, rc=$rc: $out"
+
 [ "$fails" = 0 ] && echo "redraw-check.test: all passed" || { echo "redraw-check.test: $fails failed"; exit 1; }
