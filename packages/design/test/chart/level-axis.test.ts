@@ -1,4 +1,5 @@
 import {describe, it, expect} from 'vitest';
+import {expectClose} from '../fixtures/expectClose.js';
 import {LevelAxis} from '../../chart/axis.js';
 
 describe('LevelAxis', () => {
@@ -98,11 +99,11 @@ describe('LevelAxis', () => {
 
   describe('LevelAxis.drag — pan and zoom in display space', () => {
     const range = (a: LevelAxis | null) => a && { min: a.min, max: a.max };
-    // Computed axis ends: compare to 9 decimal places, never to the last digit.
+    // Computed axis ends: agreement to 15 significant digits.
     const expectRange = (got: { min: number; max: number } | null, want: { min: number; max: number }) => {
       expect(got).not.toBeNull();
-      expect(got!.min).toBeCloseTo(want.min, 9);
-      expect(got!.max).toBeCloseTo(want.max, 9);
+      expectClose(got!.min, want.min);
+      expectClose(got!.max, want.max);
     };
     const lin = new LevelAxis(-40, 10, false);
     const log = new LevelAxis(0.1, 100, true);

@@ -1,4 +1,5 @@
 import type {TestSolverQuantities} from './testSolver.js';
+import {expectClose} from '../fixtures/expectClose.js';
 import {sweepDriverIn, solveConsistencyGroup} from './testSolver.js';
 /**
  * Moist-air properties — WinISD's own model of ρ and c from temperature, relative humidity and
@@ -218,9 +219,9 @@ describe('environmentIssues — out-of-range entered air inputs', () => {
 // T934: the engine's one home for the acoustic compliance of a volume of air, C = V / (rho c^2).
 describe('airCompliance', () => {
   it('30 L of air at rho 1.2, c 343 is 0.030 / (1.2 x 343 x 343)', () => {
-    assert.ok(Math.abs(airCompliance(0.030, 1.2, 343) / (0.030 / (1.2 * 343 * 343)) - 1) < 1e-12);
+    expectClose(airCompliance(0.030, 1.2, 343), 0.030 / (1.2 * 343 * 343));
   });
   it('doubles with the volume', () => {
-    assert.ok(Math.abs(airCompliance(0.060, 1.2, 343) / (2 * airCompliance(0.030, 1.2, 343)) - 1) < 1e-12);
+    expectClose(airCompliance(0.060, 1.2, 343), 2 * airCompliance(0.030, 1.2, 343));
   });
 });

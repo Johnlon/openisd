@@ -1,4 +1,5 @@
 import {describe, it, expect} from 'vitest';
+import {expectClose} from '../fixtures/expectClose.js';
 import {crossingFrequency, interpolatedY, snapFrequency, wrapSegments} from '../../chart/sample.js';
 
 describe('snapFrequency — nearest peak or trough on one side of the cursor', () => {
@@ -35,7 +36,7 @@ describe('snapFrequency — nearest peak or trough on one side of the cursor', (
 
 describe('interpolatedY', () => {
   it('interpolates linearly between the straddling points', () => {
-    expect(interpolatedY([10, 100, 1000], [0, 10, 40], 31.6227766)).toBeCloseTo(2.4025307333, 9);
+    expectClose(interpolatedY([10, 100, 1000], [0, 10, 40], 31.6227766), 2.4025307333333332);
     expect(interpolatedY([10, 100, 1000], [0, 10, 40], 550)).toBe(25);
   });
 

@@ -2,6 +2,7 @@
  * Driver wiring, engine part (ticket Johnlon/openisd#519, plan docs/plans/PLAN_20261116_DRIVER_WIRING.md sections 5.1, 7, 8):
  * what ONE of n identical drivers sees, and the Signal-tab power/voltage relation that follows from it.
  */
+import {expectClose} from '../fixtures/expectClose.js';
 import {describe, expect, it} from 'vitest';
 import {amplifierVoltage, combinedOfN, driverDrive, eachOfN, oneBoxOfN} from '../../engine/array/driverWiring.js';
 import type {SweepParams} from '../../engine/types.js';
@@ -97,11 +98,11 @@ describe('Signal solve with a driver wiring (plan section 7, DA215-8 x4, Re 6.8 
 // T934: the engine's one home for scaling by the driver count.
 describe('combinedOfN and eachOfN: n identical drivers taken together, and one of them', () => {
   it('combinedOfN adds a figure across n drivers: 4 cones of 0.0123 m2 are 0.0492 m2', () => {
-    expect(combinedOfN(0.0123, 4)).toBeCloseTo(0.0123 * 4, 12);
+    expectClose(combinedOfN(0.0123, 4), 0.0123 * 4);
     expect(combinedOfN(40, 1)).toBe(40);
   });
   it('eachOfN gives one driver its share, and n alike elements side by side: 30 L for 3 drivers is 10 L each', () => {
-    expect(eachOfN(0.030, 3)).toBeCloseTo(0.030 / 3, 12);
+    expectClose(eachOfN(0.030, 3), 0.030 / 3);
     expect(eachOfN(1, 4)).toBe(0.25);
   });
 });
@@ -111,7 +112,7 @@ describe('oneBoxOfN: one of n drivers\' share of the box', () => {
   it('divides the volumes, the port areas and the radiator count by n and leaves one driver', () => {
     const one = oneBoxOfN(P, 2);
     expect([one.nDrivers, one.prNum]).toEqual([1, 1]);
-    [one.Vb, one.Vf, one.Sp, one.Spr, one.SpIntra].forEach((got, i) => expect(got).toBeCloseTo([0.03, 0.01, 0.002, 0.005, 0.0015][i]!, 12));
+    [one.Vb, one.Vf, one.Sp, one.Spr, one.SpIntra].forEach((got, i) => expectClose(got, [0.03, 0.01, 0.002, 0.005, 0.0015][i]!));
     expect(one.eg).toBe(2.83);
   });
   it('leaves out what the box does not have', () => {

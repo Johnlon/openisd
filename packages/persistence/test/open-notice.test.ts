@@ -2,6 +2,7 @@
  * A stored project opens as its text states it (here a passive-radiator count of 0): nothing is repaired on load,
  * so no repair is reported by any way of opening it.
  */
+import {expectClose} from '../../design/test/fixtures/expectClose.js';
 import {describe, expect, it, vi} from 'vitest';
 import {createProjectRepo, type ProjectRepairReport} from '../src/repos/projectRepo.js';
 import type {FileStorage} from '../src/storage/fileStorage.js';
@@ -105,6 +106,6 @@ it.each([5, 6])('opens a layout-%i project with the current chart calculation an
   const project = repoOver({}, told).readProjectText(dump.openisd_state);
   if (Array.isArray(project)) throw new Error(project.join('; '));
   expect(project.box.sealed.resonance_hz.value).toBeCloseTo(67.53, 2);
-  expect(project.box.sealed.q_tc.value).toBeCloseTo(0.7101774160, 9);
+  expectClose(project.box.sealed.q_tc.value, 0.7101774159567577);
   expect(told).not.toHaveBeenCalled();
 });

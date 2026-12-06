@@ -141,7 +141,7 @@ Each has a gate test where it can be enforced:
   current wrong one.
   The answer to a failing test is to fix the app and fix the test, never to excuse, mark or pin it. A test that pins a defect as correct is itself a defect and gets a bug file.
   Gate: `architecture-tests-never-pin-a-defect.test.ts`.
-- **Comparing a computed number to its last digit:** compare computed numbers with a tolerance (`toBeCloseTo`), never to the last digit; exact comparison is only for values stored or shown as typed.
+- **Comparing a computed number with a loose or last-digit check:** compare exactly wherever possible. A calculated number may differ only in floating-point noise: agreement to 15 significant digits passes (use `expectClose`). Values stored or shown as typed are compared exactly.
 - A file named after a layer ("wiring", "logic", "app", "advanced"), a bug, a ticket or a
   behaviour sentence ("tab-scroll", "blur-must-notify").
 

@@ -1,4 +1,5 @@
 import {describe, it, expect} from 'vitest';
+import {expectClose} from '../fixtures/expectClose.js';
 import assert from 'node:assert/strict';
 import {FrequencyAxis} from '../../chart/axis.js';
 
@@ -126,11 +127,11 @@ describe('FrequencyAxis', () => {
     const at10to1000 = new FrequencyAxis(10, 1000);
     const at1to10 = new FrequencyAxis(1, 10);
     const range = (a: FrequencyAxis | null) => a && { min: a.fmin, max: a.fmax };
-    // Computed axis ends: compare to 9 decimal places, never to the last digit.
+    // Computed axis ends: agreement to 15 significant digits.
     const expectRange = (got: { min: number; max: number } | null, want: { min: number; max: number }) => {
       expect(got).not.toBeNull();
-      expect(got!.min).toBeCloseTo(want.min, 9);
-      expect(got!.max).toBeCloseTo(want.max, 9);
+      expectClose(got!.min, want.min);
+      expectClose(got!.max, want.max);
     };
 
     it('pan', () => {
