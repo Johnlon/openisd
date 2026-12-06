@@ -90,13 +90,6 @@ function adhocPort() {
 if (!process.env.OPENISD_TEST_PORT) process.env.OPENISD_TEST_PORT = adhocPort();
 const PORT = process.env.OPENISD_TEST_PORT;
 
-// Specs that reach a third-party site. The default gate must depend on THIS repo only:
-// combined with "A SKIP IS A FAIL" below, an outage at micka.de would otherwise turn
-// `npx playwright test` and the post-land run red for a cause outside the codebase.
-// They stay fully runnable — `npm run test:crosscheck` sets OPENISD_EXTERNAL=1, and so can
-// any ad-hoc run: `OPENISD_EXTERNAL=1 npx playwright test <path>`.
-const EXTERNAL_NETWORK_SPECS = ['**/micka-crosscheck.browser.spec.ts'];
-
 // The suite's app: built once BEFORE Playwright starts (scripts/build-test-app.sh; the GitHub Actions suite builds it
 // in one job and every shard serves it, .github/workflows/suite.yml), then served by the webServer below.
 // One bundle dir per PORT, like the dist dir: concurrent runs never empty each other's catalogue (T489).
@@ -107,7 +100,6 @@ const SERVE_TEST_APP = `OPENISD_DRIVERS_BUNDLE_DIR=${TEST_BUNDLE_DIR} node_modul
 export default defineConfig({
   testDir: './packages/ui/test',
   testMatch: '**/*.browser.spec.ts',
-  testIgnore: process.env.OPENISD_EXTERNAL === '1' ? [] : EXTERNAL_NETWORK_SPECS,
   // Hang guards, not pace-setters. A passing step returns the moment its condition holds, so a
   // long limit costs nothing on green; it only stops a spec flickering red when the machine is
   // loaded by other sessions. A genuinely hung step still dies at the limit. There is NO whole-test
