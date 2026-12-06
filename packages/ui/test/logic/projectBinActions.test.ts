@@ -19,6 +19,7 @@ class FakeConfirm implements ConfirmPort {
 function harness(answer: boolean, opts: {openId?: string; unsaved?: boolean; binResult?: 'done' | 'refused'} = {}) {
   const open = [projectOf(), projectOf()];
   const calls: string[] = [];
+  const stored = {text: 'before the edit'};
   const appState = {
     openProjects: () => open,
     removeProject: (index: number) => { calls.push(`close ${index}`); },
@@ -26,14 +27,16 @@ function harness(answer: boolean, opts: {openId?: string; unsaved?: boolean; bin
   };
   const repo = {
     storedIdOf: (p: OpenISDProject) => (p === open[1] ? opts.openId ?? null : null),
-    saveToStorage: () => { calls.push('save'); return {kind: 'saved' as const}; },
+    saveToStorage: () => { calls.push('save'); stored.text = 'with the edit'; return {kind: 'saved' as const}; },
+    storedEntryOf: (id: string) => ({id, text: stored.text, modified: 'stamp'}),
+    restoreStoredEntry: (entry: {text: string}) => { calls.push('restore'); stored.text = entry.text; return 'done' as const; },
   };
   const bin = {
     moveToBin: (id: string) => { calls.push(`bin ${id}`); return opts.binResult ?? 'done'; },
     deleteForever: (id: string) => { calls.push(`forever ${id}`); return 'done' as const; },
     emptyBin: () => { calls.push('empty'); return 'done' as const; },
   };
-  return {appState, repo, bin, confirm: new FakeConfirm(answer), calls};
+  return {appState, repo, bin, confirm: new FakeConfirm(answer), calls, stored};
 }
 
 describe('Bin actions', () => {
@@ -60,6 +63,13 @@ describe('Bin actions', () => {
     const h = harness(true, {openId: 'p-1', binResult: 'refused'});
     expect(await moveToBin(h.appState, h.repo, h.bin, h.confirm, 'p-1', 'Sub 12')).toBe('refused');
     expect(h.calls).toEqual(['bin p-1']);
+  });
+
+  it('a refused Move to Bin leaves the stored project as it was before the move, not with the edit saved into it', async () => {
+    const h = harness(true, {openId: 'p-1', unsaved: true, binResult: 'refused'});
+    expect(await moveToBin(h.appState, h.repo, h.bin, h.confirm, 'p-1', 'Sub 12')).toBe('refused');
+    expect(h.stored.text).toBe('before the edit');
+    expect(h.calls).toEqual(['save', 'bin p-1', 'restore']);
   });
 
   it('Delete forever and Empty Bin ask first, saying the backup is taken', async () => {
