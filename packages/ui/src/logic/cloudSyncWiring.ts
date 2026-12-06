@@ -243,6 +243,7 @@ export function createCloudSyncWiring(deps: CloudSyncWiringDeps): CloudSyncWirin
   const scheduler = createSyncScheduler({
     engine: scheduledEngine,
     session,
+    ledger,
     namer,
     timer,
     now,

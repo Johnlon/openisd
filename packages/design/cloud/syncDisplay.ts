@@ -4,7 +4,7 @@ import {type ConflictCopy, type SyncStatus, conflictKeptText, conflictKind, conf
 import {cloudFaultText} from './cloudTypes.js';
 import {type SyncActivity, activityForDisplay, syncActivityLine} from './syncActivity.js';
 
-export type SyncTone = 'muted' | 'accent' | 'good' | 'warn' | 'bad';
+export type SyncTone = 'muted' | 'accent' | 'good' | 'warn' | 'bad' | 'paused';
 export type SyncGlyph = 'cloudOff' | 'cloudBusy' | 'cloudDone' | 'cloudSlash' | 'cloudAlert';
 export type SyncTap = 'openDialog' | 'reconnect';
 
@@ -35,6 +35,8 @@ export interface SyncDisplay {
   readonly conflictNotice: { readonly text: string; readonly button: string } | null;
   readonly dialog: SyncDialogModel;
 }
+
+const ACCOUNT_PAUSED_MESSAGE = 'You are signed in to a different Google account, so syncing has stopped. Your projects stay on this device until you press Start syncing.';
 
 export type SyncDialogAction = 'connect' | 'syncNow' | 'reconnect' | 'disconnect';
 
@@ -230,6 +232,21 @@ export function syncDisplayOf(inputs: SyncDisplayInputs): SyncDisplay {
       break;
     }
 
+    case 'accountPaused': {
+      glyph = 'cloudAlert';
+      tone = 'paused';
+      badge = null;
+      shortText = 'Sync paused';
+      text = ACCOUNT_PAUSED_MESSAGE;
+      tooltip = text;
+      account = status.account;
+      buttons = [
+        {action: 'reconnect', label: 'Start syncing', enabled: true, primary: true},
+        buttonOf('disconnect', inputs.configured),
+      ];
+      break;
+    }
+
     case 'reconnect': {
       glyph = 'cloudAlert';
       tone = 'warn';
@@ -292,15 +309,20 @@ export function syncDisplayOf(inputs: SyncDisplayInputs): SyncDisplay {
     }
   }
 
-  const strip = inputs.configured && status.kind === 'reconnect' && !inputs.updateBannerShown && !inputs.reconnectDismissed
-    ? {
-        text: status.changes > 0
-          ? `⚠ Google needs you to connect again. ${formatCountOf(status.changes, 'change')} not synced.`
-          : '⚠ Google needs you to connect again.',
-        button: 'Reconnect',
-        dismiss: APP_UPDATE_TEXT.later,
-      }
-    : null;
+  const showStrip = inputs.configured && !inputs.updateBannerShown && !inputs.reconnectDismissed;
+  let strip: SyncDisplay['strip'] = null;
+  if (showStrip && status.kind === 'accountPaused') {
+    strip = {text: ACCOUNT_PAUSED_MESSAGE, button: 'Start syncing', dismiss: 'Later'};
+  }
+  if (showStrip && status.kind === 'reconnect') {
+    strip = {
+      text: status.changes > 0
+        ? `⚠ Google needs you to connect again. ${formatCountOf(status.changes, 'change')} not synced.`
+        : '⚠ Google needs you to connect again.',
+      button: 'Reconnect',
+      dismiss: APP_UPDATE_TEXT.later,
+    };
+  }
 
   const hint = inputs.configured && inputs.launches >= 2 && status.kind === 'off' && !inputs.hintDismissed
     ? {

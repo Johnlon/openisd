@@ -44,7 +44,12 @@ export function createCloudSyncAPI(sync: CloudSync | null, uiStore: CloudUiStore
 
   if (sync) {
     const unwatch = sync.watch(() => {
-      status.value = sync.status();
+      const next = sync.status();
+      if (next.kind === 'accountPaused' &&
+          (status.value.kind !== 'accountPaused' || next.account !== status.value.account)) {
+        reconnectDismissed.value = false;
+      }
+      status.value = next;
       conflicts.value = sync.conflicts();
       activity.value = sync.activity();
       projectsNotOnDrive.value = sync.projectsNotOnDrive();
@@ -158,7 +163,12 @@ export function useCloudSyncUi(
   }
 
   function reconnect(): void {
-    cloudSyncAPI.sync?.reconnect();
+    const status = cloudSyncAPI.status.value;
+    if (status.kind === 'accountPaused') {
+      void cloudSyncAPI.sync?.startSyncing(status.account);
+    } else {
+      cloudSyncAPI.sync?.reconnect();
+    }
   }
 
   async function disconnect(): Promise<void> {

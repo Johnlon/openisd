@@ -58,6 +58,7 @@ class FakeSyncScheduler implements SyncScheduler {
   onSave(): void {}
   onReconnect(): void {}
   onTick(): void {}
+  async startSyncing(): Promise<void> {}
 
   syncNow(): Promise<void> {
     this.syncNowCalls++;
@@ -110,6 +111,8 @@ class FakeSyncLedger implements SyncLedger {
     return '';
   }
   rememberNames(): void {}
+  account(): null { return null; }
+  useAccount(): boolean { return true; }
   forgetAll(): void {
     this.forgetAllCalls++;
     this.storedConflicts = [];

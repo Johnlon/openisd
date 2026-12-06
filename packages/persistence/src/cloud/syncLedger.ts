@@ -79,6 +79,7 @@ interface StoredLedger {
   /** The name each synced doc was last known by, by its Drive file name: what a deletion is named by
    *  once the doc itself is gone. */
   readonly names: Readonly<Record<string, string>>;
+  readonly account?: string;
   readonly v2?: unknown;
 }
 
@@ -281,7 +282,9 @@ function parseStoredLedger(obj: unknown): StoredLedger | null {
     for (const [key, value] of Object.entries(namesVal)) if (typeof value === 'string') names[key] = value;
   }
 
+  const account = field(obj, 'account');
   return {
+    ...(typeof account === 'string' && account !== '' ? { account } : {}),
     rows: parsedRows,
     cursor,
     conflicts: parsedConflicts,
@@ -400,6 +403,10 @@ export interface SyncLedger {
   nameOf(id: DocId): string;
   /** Remember each doc's current name. */
   rememberNames(named: readonly (readonly [DocId, string])[]): void;
+  /** The Drive account this device's sync ledger belongs to. */
+  account(): string | null;
+  /** Starts a fresh Drive baseline on an approved account change. */
+  useAccount(account: string): boolean;
   forgetAll(): void;
 }
 
@@ -602,6 +609,22 @@ export function createSyncLedger(deps: { readonly storage: KeyValueStorage; read
       const raw = JSON.stringify({ ...ledger, v2 });
       storage.set(LEDGER_KEY, raw);
       return storage.get(LEDGER_KEY) === raw;
+    },
+
+    account() {
+      return load().account ?? null;
+    },
+
+    useAccount(account) {
+      const ledger = load();
+      if (ledger.account === account) return true;
+      if (ledger.account === undefined) {
+        save({ ...ledger, account });
+      } else {
+        // A cursor and file IDs from the old Drive are meaningless on the new one.
+        save({ ...ledger, account, rows: [], cursor: null });
+      }
+      return load().account === account;
     },
 
     forgetAll() {

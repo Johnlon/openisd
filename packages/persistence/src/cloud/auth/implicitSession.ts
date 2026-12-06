@@ -150,7 +150,7 @@ export function createImplicitSession(deps: ImplicitSessionDeps): CloudSession {
             return { kind: 'failed', reason: 'Invalid state', returnTo };
           }
           const expiresAt_ms = clock() + parsed.expiresIn_s * 1000;
-          const account = stored.account ?? '';
+          const account = stored.silent ? stored.account ?? '' : '';
           store.write({
             kind: 'token',
             accessToken: parsed.accessToken,

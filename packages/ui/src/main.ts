@@ -469,7 +469,11 @@ function startApp(store: OpenStore, overlay: LoadingOverlay | null, recordedProj
     liveSync = startLiveProjectSync({
       appState,
       projectRepo,
-      active: () => wiring.session.grant().kind !== 'none',
+      active: () => {
+        const grant = wiring.session.grant();
+        const account = wiring.ledger.account();
+        return grant.kind !== 'none' && (account === null || account === grant.account);
+      },
       timer: createBrowserTimer(),
       push: () => void wiring.scheduler.syncNow(),
       keepBoth: project => void keepAsConflictCopy(followDeps(), project, ''),

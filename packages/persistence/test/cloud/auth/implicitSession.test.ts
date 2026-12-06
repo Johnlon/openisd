@@ -405,7 +405,7 @@ describe('implicitSession', () => {
 
     expect(bootRes).toEqual({
       kind: 'connected',
-      account: 'test@example.com',
+      account: '',
       returnTo: '/dashboard',
     });
     expect(location.replaceStateCalls).toEqual(['https://openisd.app/']);
@@ -413,7 +413,7 @@ describe('implicitSession', () => {
       kind: 'token',
       accessToken: 'ya29.ok',
       expiresAt_ms: 1000000 + 3600 * 1000,
-      account: 'test@example.com',
+      account: '',
     });
   });
 

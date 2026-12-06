@@ -16,6 +16,7 @@ export interface CloudSync {
   reconnect(): void;
   disconnect(): Promise<void>;
   syncNow(): Promise<void>;
+  startSyncing(account: string): Promise<void>;
   conflictSeen(id: ConflictCopy['id']): void;
   onOutcome(outcome: RunOutcome): void;
   /** A run has started. */
@@ -127,6 +128,11 @@ export function createCloudSync(deps: CloudSyncDeps): CloudSync {
       return { kind: 'off' };
     }
 
+    const previous = deps.ledger.account();
+    if (previous !== null && grant.account !== '' && grant.account !== previous) {
+      return { kind: 'accountPaused', account: grant.account };
+    }
+
     if (grant.kind === 'reconnect') {
       return {
         kind: 'reconnect',
@@ -234,15 +240,29 @@ export function createCloudSync(deps: CloudSyncDeps): CloudSync {
     };
   }
 
+  // Older ledgers have Drive metadata but no account field. Keep the current grant's
+  // account before a user action replaces that grant.
+  function rememberLegacyAccount(): void {
+    if (deps.ledger.account() !== null) return;
+    const grant = deps.session.grant();
+    if (grant.kind !== 'none' && grant.account !== '' &&
+        (deps.ledger.cursor() !== null || deps.ledger.rows().length > 0)) {
+      deps.ledger.useAccount(grant.account);
+    }
+  }
+
   function connect(): void {
+    rememberLegacyAccount();
     deps.session.beginConnect('connect');
   }
 
   function reconnect(): void {
+    rememberLegacyAccount();
     deps.session.beginConnect('reconnect');
   }
 
   async function disconnect(): Promise<void> {
+    rememberLegacyAccount();
     await deps.session.disconnect();
     deps.ledger.forgetAll();
     lastRunOutcome = null;
@@ -270,6 +290,7 @@ export function createCloudSync(deps: CloudSyncDeps): CloudSync {
     reconnect,
     disconnect,
     syncNow,
+    startSyncing: account => deps.scheduler.startSyncing(account),
     conflictSeen,
     onOutcome,
     accountRefused: (fault) => {

@@ -89,7 +89,7 @@ function fixture(useVersions: boolean) {
     } },
   }) : createSyncEngine(deps);
   const scheduler = createSyncScheduler({
-    engine, session, now, visible: () => true,
+    engine, session, ledger, now, visible: () => true,
     namer: createAccountNamer({
       grant: () => session.grant(), identity: cloud,
       nameAccount: email => session.nameAccount(email), onRefused() {},
@@ -196,6 +196,27 @@ it('syncs normally and uses a newly selected account on the next run', async () 
     { method: 'POST', account: f.first.email },
     { method: 'POST', account: f.second.email },
   ]);
+});
+
+it('leaves both Drives and the device unchanged when sync is requested on a different account', async () => {
+  const f = fixture(false);
+  await f.sync.syncNow();
+  expect(f.sync.status().kind).toBe('synced');
+  const projectName = docFileName(f.project.id);
+  expect(f.first.drive.bodyOf(projectName)).toBe(f.project.body);
+
+  f.signIn(f.second.token, f.second.email);
+  f.local.docs.push(f.otherProject);
+  f.writes.length = 0;
+  const before = f.ledgerText();
+  await f.sync.syncNow();
+  await f.sync.syncNow();
+
+  expect.soft(f.writes).toEqual([]);
+  expect.soft(f.first.drive.bodyOf(projectName)).toBe(f.project.body);
+  expect.soft(f.second.drive.listFiles()).toEqual([]);
+  expect.soft(f.ledgerText()).toBe(before);
+  expect(f.local.docs).toEqual([f.project, f.otherProject]);
 });
 
 it('requires reconnect when silent renewal returns a different account', async () => {
