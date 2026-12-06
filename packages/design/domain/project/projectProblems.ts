@@ -1,4 +1,4 @@
-import type {DqIssue, FilterEngine, IssueEngine, PrEngine} from '../../engine/index.js';
+import type {DqIssue, OutOfRangeIssue, FilterEngine, IssueEngine, PrEngine} from '../../engine/index.js';
 import type {OpenISDProject} from './openISDProject.js';
 import type {TuningField, VentPort} from '../box/box.js';
 import type {OpenISDDriver} from '../driver/openISDDriver.js';
@@ -174,6 +174,12 @@ export function numericProjectProblems(project: OpenISDProject): ProjectProblem[
   return problems;
 }
 
+/** A value past its physical limit, worded like the other bad-value rows: label, value and unit, then the limit with its unit. */
+function physicalLimitSentence(issue: OutOfRangeIssue, field: NumberField): string {
+  const show = (si: number): string => `${field.toDisplay(si)} ${field.unitLabel()}`.trim();
+  return `${field.fullLabel} is ${show(issue.value)}. It is ${issue.side} the physical limit ${show(issue.limit)}.`;
+}
+
 /** Collects the problems that cells' data-quality issues raise: one problem per issue, the issue shared by several boxes listing each as a destination. */
 function problemCollector(): {problems: ProjectProblem[]; add: (issue: DqIssue, area: ProjectProblemArea, field: string) => void;
   cell: (value: unknown, area: ProjectProblemArea, field: string) => void} {
@@ -181,6 +187,14 @@ function problemCollector(): {problems: ProjectProblem[]; add: (issue: DqIssue, 
   const shared = new Map<DqIssue, ProjectProblem>();
   const add = (issue: DqIssue, area: ProjectProblemArea, field: string): void => {
     const destination = {area, field};
+    // A box with a bad-value sentence of its own (label, value, unit, what to do) lists its out-of-range value once.
+    const sameBox = (p: ProjectProblem): boolean => p.destinations.length === 1 && p.destinations[0]!.area === area && p.destinations[0]!.field === field;
+    const badValue = (kind: ProjectProblemKind): boolean => kind === 'invalid-value' || kind === 'negative-value';
+    if (issue.kind === 'out-of-range' && 'field' in issue && problems.some(p => badValue(p.kind) && sameBox(p))) return;
+    if (badValue(issue.kind)) {
+      const duplicate = problems.findIndex(p => p.kind === 'out-of-range' && p.severity === 'error' && sameBox(p));
+      if (duplicate >= 0) problems.splice(duplicate, 1);
+    }
     const existing = shared.get(issue);
     if (existing) {
       if (!existing.destinations.some(d => d.area === area && d.field === field)) {
@@ -194,7 +208,9 @@ function problemCollector(): {problems: ProjectProblem[]; add: (issue: DqIssue, 
       // A bad-value sentence already names its field: no prefix in front of it.
       const namesItself = issue.kind === 'invalid-value' || issue.kind === 'negative-value'
         || (issue.kind === 'out-of-range' && label !== undefined && issue.text.startsWith(`${label} is `));
-      const text = namesItself ? issue.text : [subject, label, issue.text].filter(Boolean).join(': ');
+      const text = namesItself ? issue.text : issue.kind === 'out-of-range' && 'field' in issue && NumberField.named(issue.field) !== undefined
+        ? physicalLimitSentence(issue, NumberField.named(issue.field)!)
+        : [subject, label, issue.text].filter(Boolean).join(': ');
       const title = issue.kind === 'inconsistent-inputs'
         ? `${NumberField.named(issue.target)?.label ?? issue.target} differs by ${issue.gap}`
         : undefined;
@@ -222,6 +238,10 @@ function mergeNumericProblem(problems: ProjectProblem[], problem: ProjectProblem
     return p.kind === 'negative-port-length' || (p.destinations.length === 1
       && (p.kind === 'invalid-value' || (destination.area === 'advanced' && p.kind === 'out-of-range')));
   })) return;
+  // The same out-of-range value reported by the box's own check: this sentence replaces that row, so the value is listed once.
+  const reported = problems.findIndex(p => p.destinations.length === 1 && sameField(p.destinations[0]!)
+    && ((p.kind === 'out-of-range' && p.severity === 'error') || p.kind === 'radiator-count'));
+  if (problem.severity === 'error' && reported >= 0) { problems[reported] = problem; return; }
   const covering = problems.findIndex(p => p.destinations.some(sameField)
     && !(p.kind === 'inconsistent-inputs' && p.destinations.length > 1 && / differs by /.test(p.text)));
   if (covering < 0) problems.push(problem);

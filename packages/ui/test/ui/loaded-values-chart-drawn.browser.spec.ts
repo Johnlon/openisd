@@ -71,6 +71,9 @@ test.describe('loaded values no design can use', () => {
   test('passive-radiator count 0 refuses the chart and reports the project error', async ({page}) => {
     await openAProject(page, fixture('p2_pr_count0.wpr'));
     await expectChartRefused(page, /^Num\. of PRs is 0\. It must be at least 1\. Pick 1 or more\.$/);
+    // The count is listed once: no second row for the same box.
+    await expect(chartBlocked(page).getByRole('button', {name: /Num\. of PRs/})).toHaveCount(1);
+    await expect(chartBlocked(page)).not.toContainText('physical limit');
     await expect(problemBarText(page)).toHaveText(/^Can.t draw: Num\. of PRs is 0\. It must be at least 1\. Pick 1 or more\.$/);
     await goToBarProblem(page, /Num\. of PRs is 0/);
     const count = page.locator('#og-pr-count');
