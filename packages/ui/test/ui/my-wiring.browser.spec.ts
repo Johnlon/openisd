@@ -12,6 +12,7 @@ import {forceMobileSkin} from '../fixtures/mobileSkin.js';
  * states no wiring, so the choice is disabled with the reason.
  */
 const MX6_22 = readFileSync('packages/ui/public/drivers/dayton-audio/mx6-22.json');
+const E150HE_44 = readFileSync('packages/ui/public/drivers/dayton-audio/e150he-44.json');
 const UNSTATED = readFileSync('packages/ui/public/drivers/dayton-audio/sd215a-88.json');
 const RSS265HO = readFileSync('packages/ui/public/drivers/dayton-audio/rss265ho-44.json');
 const RSS315HO = readFileSync('packages/ui/public/drivers/dayton-audio/rss315ho-44.json');
@@ -35,6 +36,19 @@ const DESKTOP = {open: async (page: Page) => { await page.goto('/'); await openA
 const PHONE = {open: async (page: Page) => { await forceMobileSkin(page); await page.goto('/'); await openAMobileProject(page); await page.locator('.mob-tab', {hasText: 'Driver'}).click(); await page.getByText('Select driver').click(); }, select: '#mob-coil-wiring', volts: 'Volts'};
 
 for (const [skin, skinName] of [[DESKTOP, 'desktop'], [PHONE, 'phone']] as const) {
+  const editorActions = skinName === 'phone'
+    ? {
+      open: async (page: Page) => {
+        await page.setViewportSize({width: 390, height: 844});
+        await skin.open(page);
+      },
+      edit: (page: Page) => page.getByRole('button', {name: 'Edit', exact: true}),
+    }
+    : {
+      open: skin.open,
+      edit: (page: Page) => page.getByTitle('Full editor for this driver in the current project.'),
+    };
+
   test(`${skinName}: the measured wiring shows, Coil wiring defaults to it, and parallel converts the figures the amplifier side uses`, async ({page}) => {
     await skin.open(page);
     await selectDriver(page, MX6_22);
@@ -52,6 +66,22 @@ for (const [skin, skinName] of [[DESKTOP, 'desktop'], [PHONE, 'phone']] as const
     await expect(page.getByText(/As published|My wiring:|Re 1\.175/)).toHaveCount(0);
     await openTab(page, 'Signal');
     await expect(volts).toHaveValue(/^1\.1[23]/);
+  });
+
+  test(`${skinName}: confirming the driver editor keeps the project's coil wiring`, async ({page}) => {
+    await editorActions.open(page);
+    await selectDriver(page, MX6_22);
+    const wiring = page.locator(skin.select);
+    await expect(wiring).toHaveValue('series');
+    await wiring.selectOption('parallel');
+
+    const editor = page.locator('.de-modal');
+    for (const action of ['Cancel', 'OK']) {
+      await editorActions.edit(page).click();
+      await editor.getByRole('button', {name: action, exact: true}).click();
+      await expect(editor).toBeHidden();
+      await expect(wiring).toHaveValue('parallel');
+    }
   });
 
   test(`${skinName}: a parallel-measured driver (RSS265HO-44, 1.6 Ω, 9.39 Tm, wiring stated on the maker's product page) rewired in series: Re x 4 = 6.4 Ω, BL x 2 = 18.78 Tm`, async ({page}) => {
@@ -81,6 +111,19 @@ for (const [skin, skinName] of [[DESKTOP, 'desktop'], [PHONE, 'phone']] as const
 
 
 }
+
+test('choosing a different driver in the picker follows its measured wiring', async ({page}) => {
+  await DESKTOP.open(page);
+  await selectDriver(page, MX6_22);
+  const wiring = page.locator(DESKTOP.select);
+  await wiring.selectOption('parallel');
+  await expect(wiring).toHaveValue('parallel');
+
+  await page.getByRole('button', {name: 'Select Driver'}).click();
+  await selectDriver(page, E150HE_44);
+  await expect(page.locator('.driver-model-field input')).toHaveValue(/E150HE-44/i);
+  await expect(wiring).toHaveValue('series');
+});
 
 // QO942.c91: the phone may omit the field when it cannot be used; only the desktop matches WinISD's screen.
 test('phone: a driver that does not state its wiring: no wiring block', async ({page}) => {

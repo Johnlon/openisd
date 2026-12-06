@@ -177,12 +177,14 @@ export class OpenISDProject {
         });
     }
 
-    /** Replace the embedded driver's whole record with `source`'s — the project adopting a
-     *  different driver (choosing one from the library, loading a `.wdr`/`.owdr` file).
-     *  Array-level facts (`nDrivers`, `wiring`, ...) are untouched; only `driverEmbedding.device`
-     *  changes. */
-    setDriver(source: OpenISDDriver): void {
+    /** Apply an edit to the project's driver while keeping the project's coil wiring choice. */
+    applyDriverEdit(source: OpenISDDriver): void {
         this.driver.update(source.copyAsNew(() => this.#appContext.newId()));
+    }
+
+    /** Install a replacement driver and follow its measured coil wiring. */
+    setDriver(source: OpenISDDriver): void {
+        this.applyDriverEdit(source);
         this.coilWiring.clear();
     }
 
@@ -194,8 +196,7 @@ export class OpenISDProject {
         if (source instanceof OpenISDDriverEmbedded) {
             throw new Error('loadDriver(): source must be a standalone OpenISDDriver, not an embedded project driver');
         }
-        this.driver.update(source.copyAsNew(() => this.#appContext.newId()));
-        this.coilWiring.clear();
+        this.setDriver(source);
     }
 
     /** How many units of the embedded driver this project's array uses, and how they're wired

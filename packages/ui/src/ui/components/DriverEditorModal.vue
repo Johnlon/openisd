@@ -541,7 +541,7 @@ function close() {
   if (subject.kind === 'myDriver') {
     openSaveMyDialog(false);
   } else {
-    project.value.setDriver(draftDriver.value);
+    draft.commitToProject(project.value);
     selection.closeEditor();
     emit('close');
   }
