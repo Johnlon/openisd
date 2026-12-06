@@ -106,14 +106,16 @@ const chartQuality = computed(() => {
   return chartQualityOf(draftDriver.value, editingProject ? project.value.air : null);
 });
 
+const saveFailure = ref('');
+
 /** OK on a myDriver subject: save the draft under its uuid — in place, same identity. A save
  *  that would CHANGE the driver's brand/model first asks the ONE ruled question (rename in
  *  place vs save as copy) via `renameQuestionOpen`; by the time this runs, that is decided. */
-function commitToMyDrivers(driver: typeof draft.driver, replacesOpened: boolean): void {
+function commitToMyDrivers(driver: typeof draft.driver, replacesOpened: boolean): boolean {
   if (subject.kind !== 'myDriver') throw new Error('commitToMyDrivers called on a project subject');
-  if (!commitMyDriver(myDrivers, featureUse, driver, replacesOpened ? subject.openedAs : '')) {
-    alert('Saved drivers are read-only until the storage problem is resolved');
-  }
+  const saved = commitMyDriver(myDrivers, featureUse, driver, replacesOpened ? subject.openedAs : '');
+  saveFailure.value = saved ? '' : 'Saved drivers are read-only until the storage problem is resolved';
+  return saved;
 }
 
 /** The saved entry this editor session opened, as it stands in storage — the comparison base
@@ -141,7 +143,7 @@ const renameQuestionOpen = ref(false);
 
 function saveRenameInPlace(): void {
   renameQuestionOpen.value = false;
-  commitToMyDrivers(draftDriver.value, true);
+  if (!commitToMyDrivers(draftDriver.value, true)) return;
   logging.flash('Saved to My Drivers');
   selection.closeEditor();
   emit('close');
@@ -151,7 +153,7 @@ function saveAsCopy(): void {
   renameQuestionOpen.value = false;
   // A copy is a DIFFERENT driver (QO81): its own record identity, never the source's — sharing
   // the source's uuid would make the two rows answer to one favourites entry.
-  commitToMyDrivers(driverDrafts.copyAsNew(draftDriver.value), false);
+  if (!commitToMyDrivers(driverDrafts.copyAsNew(draftDriver.value), false)) return;
   logging.flash('Saved as a copy to My Drivers');
   selection.closeEditor();
   emit('close');
@@ -558,6 +560,7 @@ function openSaveMyDialog(forCopy: boolean = false) {
 
 function confirmSaveToMyDrivers() {
   if (!saveBrand.value.trim() || !saveModel.value.trim()) return;
+  saveFailure.value = '';
   draftDriver.value.brand.set(saveBrand.value.trim());
   draftDriver.value.model.set(saveModel.value.trim());
   forceUpdate();
@@ -568,7 +571,11 @@ function confirmSaveToMyDrivers() {
     // favourites key off — travels with the record unless reassigned here.
     const saved = myDrivers.upsert(driverDrafts.copyAsNew(draftDriver.value));
     saveMyDialogOpen.value = false;
-    copiedMsg.value = saved ? 'Copied to My Drivers' : 'Saved drivers are read-only — copy not stored';
+    if (!saved) {
+      saveFailure.value = 'Saved drivers are read-only — copy not stored';
+      return;
+    }
+    copiedMsg.value = 'Copied to My Drivers';
     logging.flash(copiedMsg.value);
     setTimeout(() => { copiedMsg.value = ''; }, 2000);
   } else if (saveWouldRename()) {
@@ -581,7 +588,7 @@ function confirmSaveToMyDrivers() {
     // identity rather than the source's (the bug: editing a library driver and saving it kept
     // that driver's own uuid, so its favourite star stayed linked to the library original's).
     const opened = savedEntryForSubject() != null;
-    commitToMyDrivers(opened ? draftDriver.value : driverDrafts.copyAsNew(draftDriver.value), opened);
+    if (!commitToMyDrivers(opened ? draftDriver.value : driverDrafts.copyAsNew(draftDriver.value), opened)) return;
     logging.flash('Saved to My Drivers');
     selection.closeEditor();
     emit('close');
@@ -1002,6 +1009,7 @@ const {helpSection, showHelp, closeHelp} = useDriverEditorHelp();
       </div>
 
       <div class="de-problem-bar"><ProblemBar :bar="problemBar" /></div>
+      <p v-if="saveFailure" class="de-save-failure" role="alert">{{ saveFailure }}</p>
 
       <div class="de-footer">
         <div v-if="!skin" class="de-legend2">
@@ -1476,6 +1484,7 @@ input.value-n, .de-fld.value-n input, .de-modal select.value-n { color: var(--mu
 .fmt-name { font-size: 13px; font-weight: 600; }
 .fmt-name code { font-weight: 400; opacity: .85; }
 .fmt-name em { font-style: normal; font-size: 11px; font-weight: 400; color: var(--acc2, var(--acc)); margin-left: 4px; }
+.de-save-failure { color: var(--bad); margin: 0; padding: 4px 12px; }
 .fmt-note { font-size: 11px; line-height: 1.45; color: var(--mut); }
 .fmt-foot { display: flex; justify-content: flex-end; gap: 10px; margin-top: 2px; }
 .fmt-foot .pri { background: var(--acc); color: #fff; border-color: var(--acc); }

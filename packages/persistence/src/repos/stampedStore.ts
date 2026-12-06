@@ -31,7 +31,7 @@ export function stampStore(storage: ListableStorage, stamp: StoreStamp): void {
 export function createStampedStore(inner: ListableStorage, stamp: StoreStamp, restoring: boolean): ListableStorage {
   return {
     keys: () => inner.keys(),
-    get: key => inner.get(key),
+    get: (key, onError) => inner.get(key, onError),
     set(key, value) {
       const held = storedLayout(inner);
       if (!restoring && isStoreDataKey(key) && held !== null && held > stamp.layout) {

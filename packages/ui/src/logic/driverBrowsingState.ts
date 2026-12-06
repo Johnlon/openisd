@@ -10,6 +10,7 @@ import {DriverFileFormat, sniff} from '../fileFormat.js';
 import {DriverScope} from '../driverScope.js';
 import type {Logging} from '../logging/flash.js';
 import {flashIfNoRoom} from './backupRefusal.js';
+import {NO_ROOM_TO_BACK_UP} from '@openisd/persistence';
 import type {ExportNotice} from './exportNotice.js';
 import type {ConfirmPort} from './confirmPort.js';
 import type {
@@ -190,7 +191,7 @@ export interface DriverBrowsingState {
   exportedThisSession: Ref<boolean>;
   exportMyDriversRaw(): void;
   exportBrokenEntry(entry: BrokenEntry): void;
-  deleteAllMyDrivers(): void;
+  deleteAllMyDrivers(): string | null;
   removeBrokenEntry(key: number): void;
   filteredMyDrivers: ComputedRef<MyDriverRow[]>;
   displayNameOf(d: OpenISDDriverStandalone): string;
@@ -505,12 +506,13 @@ export function createDriverBrowsingState(deps: DriverBrowsingStateDeps): Driver
     deps.exportNotice.exported({kind: 'brokenDriver'}, fileName);
   }
 
-  function deleteAllMyDrivers(): void {
+  function deleteAllMyDrivers(): string | null {
     const wiped = myDriverRepo.deleteAll();
-    flashIfNoRoom(logging, wiped);
-    if (wiped === 'noRoom') return;
+    if (wiped === 'noRoom') return NO_ROOM_TO_BACK_UP;
+    if (wiped === 'refused') return 'Saved drivers are read-only until the storage problem is resolved';
     exportedThisSession.value = false;
     reloadMyDrivers();
+    return null;
   }
 
   function removeBrokenEntry(key: number): void {
@@ -527,8 +529,10 @@ export function createDriverBrowsingState(deps: DriverBrowsingStateDeps): Driver
       cancelLabel: 'Cancel',
     });
     if (!confirmed) return;
-    flashIfNoRoom(logging, myDriverRepo.replaceAll([]));
-    reloadMyDrivers();
+    const reset = myDriverRepo.replaceAll([]);
+    flashIfNoRoom(logging, reset);
+    if (reset === 'refused') logging.flash('Saved drivers are read-only until the storage problem is resolved');
+    if (reset === 'done') reloadMyDrivers();
   }
 
   /** Delete one saved driver by its storage uuid — the key the repo minted, never the display

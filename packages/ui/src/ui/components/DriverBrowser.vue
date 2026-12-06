@@ -25,10 +25,12 @@ const {
 // The unreadable-bucket Delete CHALLENGES an un-exported session before acting (QO81: the user
 // is always offered their bytes first). Two-step, no cancel: every button is a real action.
 const deleteChallengeArmed = ref(false);
+const deleteFailure = ref<string | null>(null);
 function requestDeleteAll(): void {
+  deleteFailure.value = null;
   if (!exportedThisSession.value && !deleteChallengeArmed.value) { deleteChallengeArmed.value = true; return; }
   deleteChallengeArmed.value = false;
-  deleteAllMyDrivers();
+  deleteFailure.value = deleteAllMyDrivers();
 }
 
 function close() { closeLibrary(); }
@@ -61,6 +63,7 @@ useEscToClose(() => presentationState.browseOpen, close);
           {{ deleteChallengeArmed ? 'Delete WITHOUT exporting — erase the only copy' : 'Delete and start fresh' }}
         </button>
       </div>
+      <p v-if="deleteFailure" class="fmt-note" role="alert">{{ deleteFailure }}</p>
       <p v-if="deleteChallengeArmed" class="my-storage-warn" style="color:#d93025; font-weight:600;">
         You have not exported this session. Deleting now destroys the only copy of your saved
         drivers, unrecoverably. Export first, or press the delete button again to erase anyway.

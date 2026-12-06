@@ -11,7 +11,8 @@
 import type {StoragePrefix} from './storagePrefix.js';
 
 export interface KeyValueStorage {
-  get(key: string): string | null;
+  /** Use throwOnError when an inaccessible key must be distinguished from an absent key. */
+  get(key: string, onError?: 'throwOnError'): string | null;
   set(key: string, value: string): void;
   remove(key: string): void;
   /** Call `onChange` whenever ANOTHER tab changes `key` — never for this tab's own writes, and
@@ -47,7 +48,13 @@ function createWebStorage(area: () => Storage, prefix: StoragePrefix): ListableS
     keys() {
       try { return Object.keys(area()).flatMap(stored => prefix.own(stored) ?? []); } catch { return []; }
     },
-    get(key) { try { return area().getItem(prefix.stored(key)); } catch { return null; } },
+    get(key, onError) {
+      try { return area().getItem(prefix.stored(key)); }
+      catch (error) {
+        if (onError === 'throwOnError') throw error;
+        return null;
+      }
+    },
     set(key, value) { try { area().setItem(prefix.stored(key), value); } catch { /* disabled or full */ } },
     remove(key) { try { area().removeItem(prefix.stored(key)); } catch { /* disabled */ } },
     watch(key, onChange) {

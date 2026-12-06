@@ -415,6 +415,7 @@ onMounted(openedLibrary);
             <button v-if="props.host === DriverListMode.Manage" class="edit-btn" @click="editOverviewDriver(previewDriver)"
                     title="Edit this driver's parameters — saving will add or update in My Drivers">Edit</button>
           </div>
+          <p v-if="statusErr" class="status err" role="alert">{{ statusMsg }}</p>
           <div class="prev-body">
             <div class="prev-specs">
               <div v-for="s in previewData.specs" :key="s.label" class="spec-row"

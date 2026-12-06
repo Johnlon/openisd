@@ -114,7 +114,7 @@ export function createStorageLog(storage: ListableStorage, now: () => number): S
       const present = new Set(Object.entries(currentKeys()).filter(([, length]) => length !== null).map(([key]) => key));
       return {
         keys: () => inner.keys(),
-        get: key => inner.get(key),
+        get: (key, onError) => inner.get(key, onError),
         set(key, value) {
           inner.set(key, value);
           if (isStoreDataKey(key) && !present.has(key) && inner.get(key) === value) {

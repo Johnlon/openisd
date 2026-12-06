@@ -94,6 +94,7 @@ export const SHARED_BRANCH_MAP:BranchMap={
   'conditional-branch-39b37e70ae3313cb':{kind:'partOf',view:'diagnostic-repairs'}, // components/DiagnosticsModal.vue:136
   'surface-root-237f7cb5a6b6e0ea':{kind:'view',view:'driver-storage-error'}, // components/DriverBrowser.vue:44
   'surface-root-d0678b75fd7ab49f':{kind:'partOf',view:'driver-storage-error'}, // components/DriverBrowser.vue:45
+  'conditional-branch-57bf72288e9e9d63':{kind:'partOf',view:'driver-storage-error'}, // components/DriverBrowser.vue:66
   'conditional-branch-c4fd3a41ed16bf4a':{kind:'view',view:'shared/driver-delete-challenge-warning'}, // components/DriverBrowser.vue:65
   'surface-root-7ef5d415fc2fd6a3':{kind:'view',view:'driver-picker'}, // components/DriverBrowser.vue:71
   'surface-root-59f7d487da7c3b15':{kind:'partOf',view:'driver-picker'}, // components/DriverBrowser.vue:72
@@ -109,6 +110,7 @@ export const SHARED_BRANCH_MAP:BranchMap={
   'conditional-branch-eb847ee4b5bc2de2':{kind:'partOf',view:'tab-driver'}, // components/DriverWiring.vue:23 (the desktop row)
   'conditional-branch-b989dd12d68f1ae3':{kind:'notAView',reason:'summary button that opens the driver disagreements list'}, // components/DriverConsistencyList.vue:12
   'conditional-branch-45ec78482f259d61':{kind:'view',view:'editor-general'}, // components/DriverEditorModal.vue:747
+  'conditional-branch-9cc7192315a23718':{kind:'partOf',view:'editor-parameters'}, // components/DriverEditorModal.vue:1011
   'conditional-branch-7ff911280dc8c027':{kind:'view',view:'editor-parameters'}, // components/DriverEditorModal.vue:769
   'conditional-branch-7ef096161253676b':{kind:'partOf',view:'editor-parameters'}, // voice-coil wiring warning
   'conditional-branch-35b9608a8736a708':{kind:'view',view:'editor-advanced'}, // components/DriverEditorModal.vue:835
@@ -176,6 +178,7 @@ export const SHARED_BRANCH_MAP:BranchMap={
   'conditional-branch-f4644cb22f8a0e30':{kind:'view',view:'driver-save'}, // components/DriverEditorModal.vue:1024
   'surface-root-6bbfe36226c98f96':{kind:'partOf',view:'equations'}, // components/DriverEditorModal.vue:1029
   'conditional-branch-fce69b0d6ce0abe3':{kind:'partOf',view:'driver-picker'}, // components/DriverLibrary.vue:90
+  'conditional-branch-684a74281a7106aa':{kind:'partOf',view:'driver-summary-manage'}, // components/DriverLibrary.vue:409
   'conditional-branch-10781a1833fde6f7':{kind:'partOf',view:'driver-picker'}, // components/DriverLibrary.vue:91
   'conditional-branch-f3fb2c45237ad8f6':{kind:'partOf',view:'driver-search-filters'}, // components/DriverLibrary.vue:99
   'conditional-branch-10ee5cf3c1eb998e':{kind:'partOf',view:'driver-search-filters'}, // components/DriverLibrary.vue:100

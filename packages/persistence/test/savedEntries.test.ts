@@ -29,6 +29,30 @@ function setupPr(initialData: Record<string, string> = {}) {
 }
 
 describe('savedEntries', () => {
+  it.each([
+    { operation: 'add', write: (entries: ReturnType<typeof setupDriver>['entries']) => entries.upsert('new'), failure: null },
+    { operation: 'update', write: (entries: ReturnType<typeof setupDriver>['entries']) => entries.upsert('new', 'old'), failure: null },
+    { operation: 'replace all', write: (entries: ReturnType<typeof setupDriver>['entries']) => entries.replaceAll(['new']), failure: 'refused' },
+    { operation: 'remove', write: (entries: ReturnType<typeof setupDriver>['entries']) => entries.remove('old'), failure: 'refused' },
+    { operation: 'remove broken', write: (entries: ReturnType<typeof setupDriver>['entries']) => entries.removeBroken(0), failure: 'refused' },
+    { operation: 'delete all', write: (entries: ReturnType<typeof setupDriver>['entries']) => entries.deleteAll(), failure: 'refused' },
+  ])('refuses to $operation when reading the saved list throws', ({ write, failure }) => {
+    const raw = JSON.stringify({ entries: [{ uuid: 'old', record: 'old' }, 'broken'] });
+    const { storage, entries } = setupDriver({ [OPENISD_MY_DRIVERS_KEY]: raw });
+    const get = storage.get;
+    storage.get = key => {
+      if (key === OPENISD_MY_DRIVERS_KEY) throw new Error('storage read failed');
+      return get(key);
+    };
+
+    expect(entries.read()).toEqual({ kind: 'unavailable' });
+    const result = write(entries);
+    storage.get = get;
+
+    expect.soft(entries.exportRaw()).toBe(raw);
+    expect(result).toBe(failure);
+  });
+
   it('determines kind from storage key', () => {
     const { entries: driverEntries } = setupDriver();
     expect(driverEntries.kind).toBe('driver');

@@ -291,6 +291,33 @@ test('Load File… puts the driver in My Drivers, not in the project', async ({ 
   await expect(page.locator('.wb-modal h2')).toContainText('From Disk');
 });
 
+test('Load File refuses to save when My Drivers cannot be read', async ({ appPage: page }) => {
+  await seed(page);
+  await openPicker(page);
+  const originalRead = await page.evaluateHandle(key => {
+    const getItem = Storage.prototype.getItem;
+    Storage.prototype.getItem = function (requestedKey: string) {
+      if (requestedKey === key) throw new DOMException('Storage read failed', 'SecurityError');
+      return getItem.call(this, requestedKey);
+    };
+    return getItem;
+  }, MY_DRIVERS_KEY);
+
+  try {
+    await page.locator('.wb-modal input[type=file]').setInputFiles({
+      name: 'bench.wdr', mimeType: 'application/x-winisd-driver', buffer: Buffer.from(DISK_WDR),
+    });
+    await expect.soft(page.locator('.flash')).toHaveText(
+      'Could not import bench.wdr: saved drivers are read-only until the storage problem is resolved',
+    );
+  } finally {
+    await originalRead.evaluate(getItem => { Storage.prototype.getItem = getItem; });
+    await originalRead.dispose();
+  }
+
+  expect(await savedIds(page)).toEqual([SEEDED_ID]);
+});
+
 test('Escape closes the legacy import confirmation above the driver editor only', async ({ appPage: page }) => {
   await seed(page);
   await openPicker(page);
