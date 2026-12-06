@@ -107,7 +107,7 @@ const localDragRange = computed(() => {
 
 function redraw() {
   if (!canvasEl.value) return;
-  if (blocked.value || !viewPlot.value) { geoRef.value = null; return; }
+  if (blocked.value || !viewPlot.value) { geoRef.value = drawOne(canvasEl.value, null, null, readEl.value, null); return; }
   geoRef.value = drawOne(canvasEl.value, viewPlot.value, localDragRange.value ? null : effectiveF.value, readEl.value, localDragRange.value,
     props.classic ? PHONE_DRAW_STYLE : DESKTOP_DRAW_STYLE);
 }

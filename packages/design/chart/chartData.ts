@@ -14,6 +14,18 @@ function levelCell(y: number): string {
   return y.toFixed(Math.max(ReadoutFormat.CURSOR_LEVEL.decimals, 2 - Math.floor(Math.log10(a))));
 }
 
+/** The frequencies as the cursor readout states them (two decimals); when two samples would then read the
+ *  same, every cell gets one more decimal, until the cells differ, so each row stays identifiable. */
+function distinctFrequencyCells(frequencies: readonly number[]): string[] {
+  const cells = frequencies.map(f => ReadoutFormat.CURSOR_FREQUENCY_HZ.text(f, ''));
+  if (new Set(cells).size === cells.length) return cells;
+  for (let decimals = ReadoutFormat.CURSOR_FREQUENCY_HZ.decimals + 1; decimals <= 12; decimals++) {
+    const finer = frequencies.map(f => f.toFixed(decimals));
+    if (new Set(finer).size === finer.length) return finer;
+  }
+  return frequencies.map(f => String(f));
+}
+
 /**
  * A chart's plotted curves as a text table: frequency, then one column per curve, units in the
  * headers. Reference levels (0 dB, F3, a limit) and legend-only entries are not curves and are
@@ -33,8 +45,9 @@ export class ChartData {
     const headers = ['Frequency (Hz)', ...disambiguateNames(curves.map(s => s.name)).map(name => name + unit)];
     const byCurve = curves.map(s => new Map(s.xs.map((x, i) => [x, s.ys[i]])));
     const frequencies = [...new Set(curves.flatMap(s => s.xs))].sort((a, b) => a - b);
-    const rows = frequencies.map(f => [
-      ReadoutFormat.CURSOR_FREQUENCY_HZ.text(f, ''),
+    const frequencyCells = distinctFrequencyCells(frequencies);
+    const rows = frequencies.map((f, i) => [
+      frequencyCells[i]!,
       ...byCurve.map(values => {
         const y = values.get(f);
         return y !== undefined && Number.isFinite(y) ? levelCell(y) : '';

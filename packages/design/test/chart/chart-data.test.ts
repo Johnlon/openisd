@@ -77,3 +77,20 @@ describe('ChartData — a chart\'s plotted curves as a text table', () => {
     expect(data.fileName('a/b:c')).toBe('a_b_c - Rear port - Air velocity.csv');
   });
 });
+
+describe('ChartData — frequencies stay distinguishable in the exported table', () => {
+  it('a narrow sweep keeps one distinct frequency cell per sample', () => {
+    const xs = Array.from({length: 401}, (_, i) => 40 * (41 / 40) ** (i / 400));
+    const narrow: Series = {xs, ys: xs.map((_, i) => 71 + i / 1000), color: '#000', name: 'SPL'};
+    const data = ChartData.of('SPL', plot([narrow]));
+    expect(new Set(data.rows.map(r => r[0])).size).toBe(401);
+    expect(data.rows.map(r => Number(r[0]))).toEqual([...data.rows.map(r => Number(r[0]))].sort((a, b) => a - b));
+    // The value in each row is the one sampled at that row's frequency.
+    expect(data.rows[1]![1]).toBe('71.001');
+  });
+
+  it('an ordinary sweep keeps its two decimal frequencies', () => {
+    const xs = [10, 20.5, 40];
+    expect(ChartData.of('SPL', plot([{xs, ys: [1, 2, 3], color: '#000', name: 'S'}])).rows.map(r => r[0])).toEqual(['10.00', '20.50', '40.00']);
+  });
+});

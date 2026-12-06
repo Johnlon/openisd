@@ -24,6 +24,8 @@ export function drawOne(
   dragRange: DragRange | null,
   style: DrawStyle = DESKTOP_DRAW_STYLE,
 ): Geo | null {
+  // No plot to read (the chart cannot be drawn): a measurement left from an earlier curve is cleared.
+  if (!plotData && readEl) readEl.style.display = 'none';
   if (!canvas || !plotData) return null;
   const ctx = canvas.getContext('2d')!;
   const dpr = window.devicePixelRatio || 1;
@@ -240,7 +242,11 @@ export function drawOne(
     const parts: ReadoutPart[] = [{bold: `${freqAxis.cursorLabel(fx)}${hz}`}];
     for (const s of plotData.series) {
       if (s.dash || s.phantom) continue;
-      const y = s.ys[bi];
+      // Each curve is read at the cursor frequency on its own samples: a compare overlay swept on
+      // another grid has a different sample at that frequency, and none at all outside its range.
+      const own = freqAxis.crosshairIndex(s.xs, fx);
+      if (own === null) continue;
+      const y = s.ys[own];
       ctx.fillStyle = s.color; ctx.beginPath(); ctx.arc(X(fx), Y(y), 2.6, 0, 7); ctx.fill();
       parts.push(' ', {text: levelAxis.readout(y, plotData.unit), color: s.color});
     }
