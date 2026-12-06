@@ -9,6 +9,8 @@
  * Members are singletons: compare with `===`. `value` is the serialised form that crosses into the
  * reactive store and the index row; a member itself is never stored.
  */
+import {formatFixed} from '../fields/format.js';
+
 
 /** Printed nominal diameter (frame size) over the effective piston diameter `Dd = 2*sqrt(Sd/pi)`.
  *  Measured on the 275 bundled drivers that state both: median 0.8333 (an 8 inch driver has Dd 16.5 cm,
@@ -43,7 +45,7 @@ export class SizeUnit {
   }
 
   /** A length given in inches, written in this unit without the symbol, to at most two decimals. */
-  figure(inches: number): string { return String(Number((inches * this.perInch).toFixed(2))); }
+  figure(inches: number): string { return String(Number(formatFixed(inches * this.perInch, 2))); }
 
   toString(): string { return this.value; }
   toJSON(): string { return this.value; }

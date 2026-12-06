@@ -1,4 +1,4 @@
-import {ReadoutFormat} from '../fields/index.js';
+import {formatFixed, ReadoutFormat} from '../fields/index.js';
 import type {PlotData} from './types.js';
 import {disambiguateNames} from './disambiguateNames.js';
 
@@ -11,7 +11,7 @@ function levelCell(y: number): string {
   const a = Math.abs(y);
   const text = ReadoutFormat.CURSOR_LEVEL.text(y, '');
   if (a >= 1 || a < 1e-12) return text;
-  return y.toFixed(Math.max(ReadoutFormat.CURSOR_LEVEL.decimals, 2 - Math.floor(Math.log10(a))));
+  return formatFixed(y, Math.max(ReadoutFormat.CURSOR_LEVEL.decimals, 2 - Math.floor(Math.log10(a))));
 }
 
 /** The frequencies as the cursor readout states them (two decimals); when two samples would then read the
@@ -20,7 +20,7 @@ function distinctFrequencyCells(frequencies: readonly number[]): string[] {
   const cells = frequencies.map(f => ReadoutFormat.CURSOR_FREQUENCY_HZ.text(f, ''));
   if (new Set(cells).size === cells.length) return cells;
   for (let decimals = ReadoutFormat.CURSOR_FREQUENCY_HZ.decimals + 1; decimals <= 12; decimals++) {
-    const finer = frequencies.map(f => f.toFixed(decimals));
+    const finer = frequencies.map(f => formatFixed(f, decimals));
     if (new Set(finer).size === finer.length) return finer;
   }
   return frequencies.map(f => String(f));

@@ -130,7 +130,7 @@ export class PrEngineImpl implements PrEngine {
     };
     const current = check(count);
     if (current === null) return null;
-    const limit_mm = xmax_m * 1000;
+    const limit_mm = NumberField.XMAX_M.toDisplay(xmax_m, 'mm');
     let peak = 0;
     for (let i = 1; i < current.excursion_mm.length; i++) {
       if (current.excursion_mm[i] > current.excursion_mm[peak]) peak = i;

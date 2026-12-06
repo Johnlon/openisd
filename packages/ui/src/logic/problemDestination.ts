@@ -1,5 +1,20 @@
 import type {ProjectProblemDestination} from '@openisd/design';
 
+/** The loss box of a chamber (`prefix` names the skin): undefined when the destination is not a box loss. */
+function lossesFieldId(destination: ProjectProblemDestination, prefix: string): string | null | undefined {
+  if (destination.area !== 'box' || !destination.field.startsWith('losses.')) return undefined;
+  const [, chamber, loss] = destination.field.split('.');
+  return chamber && loss ? `${prefix}-losses-${chamber}-${loss.toLowerCase()}` : null;
+}
+
+/** The port and its figure of an enclosure destination; null when it names no known port. */
+function enclosurePortField(destination: ProjectProblemDestination): {port: string; field: string} | null {
+  if (destination.area !== 'enclosure') return null;
+  const [port, field] = destination.field.split('.');
+  if (!port || !field || !['Vent', 'Rear', 'Front', 'Intra'].includes(port)) return null;
+  return {port, field};
+}
+
 /** The desktop field corresponding to a project problem. */
 export function desktopProblemField(destination: ProjectProblemDestination, portCount: number): string | null {
   const ids: Record<string, string> = {
@@ -16,13 +31,11 @@ export function desktopProblemField(destination: ProjectProblemDestination, port
   };
   const direct = ids[`${destination.area}.${destination.field}`];
   if (direct) return direct;
-  if (destination.area === 'box' && destination.field.startsWith('losses.')) {
-    const [, chamber, loss] = destination.field.split('.');
-    return chamber && loss ? `og-losses-${chamber}-${loss.toLowerCase()}` : null;
-  }
-  if (destination.area !== 'enclosure') return null;
-  const [port, field] = destination.field.split('.');
-  if (!port || !field || !['Vent', 'Rear', 'Front', 'Intra'].includes(port)) return null;
+  const losses = lossesFieldId(destination, 'og');
+  if (losses !== undefined) return losses;
+  const portField = enclosurePortField(destination);
+  if (portField === null) return null;
+  const {port, field} = portField;
   const suffix = port.toLowerCase();
   if (field === 'tuning') return portCount === 1 ? 'og-vent-fb-target' : `og-vent-tuning-${suffix}`;
   if (field === 'length_m') return portCount === 1 ? 'og-vent-length' : `og-vent-length-${suffix}`;
@@ -44,13 +57,11 @@ export function mobileProblemField(destination: ProjectProblemDestination): stri
   };
   const direct = ids[`${destination.area}.${destination.field}`];
   if (direct) return direct;
-  if (destination.area === 'box' && destination.field.startsWith('losses.')) {
-    const [, chamber, loss] = destination.field.split('.');
-    return chamber && loss ? `mob-losses-${chamber}-${loss.toLowerCase()}` : null;
-  }
-  if (destination.area !== 'enclosure') return null;
-  const [port, field] = destination.field.split('.');
-  if (!port || !field || !['Vent', 'Rear', 'Front', 'Intra'].includes(port)) return null;
+  const losses = lossesFieldId(destination, 'mob');
+  if (losses !== undefined) return losses;
+  const portField = enclosurePortField(destination);
+  if (portField === null) return null;
+  const {port, field} = portField;
   return `mob-vent-${port.toLowerCase()}-${field}`;
 }
 

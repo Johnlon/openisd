@@ -93,7 +93,7 @@ export class PhoneBoxText {
   /** The line under the radiator's Key figures: the "2×" rule of thumb as a count of this
    *  radiator. `required_m3` is twice the drivers' displacement; `count` the engine's smallest count reaching it. */
   static twoTimesRule(required_m3: number, count: number): string {
-    const need = `2× guideline at driver Xmax: radiators need ≥ ${Math.round(required_m3 * 1e6)} cm³`;
+    const need = `2× guideline at driver Xmax: radiators need ≥ ${Math.round(NumberField.VD_M3.toDisplay(required_m3, 'cm3'))} cm³`;
     return `${need} — ${count} ${count === 1 ? 'radiator' : 'radiators'}`;
   }
 }

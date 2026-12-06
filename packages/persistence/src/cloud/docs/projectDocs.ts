@@ -7,6 +7,7 @@ import {
   wrapDoc,
   unwrapDoc,
 } from '@openisd/design/cloud';
+import { keepPreparedCopy } from './docHelpers.js';
 import type { KeptCopy, LocalDoc, LocalDocs, LocalRead, PreparedConflict } from '../localDocs.js';
 import type { ProjectRepo } from '../../repos/projectRepo.js';
 import { createLayoutMigrator, type LayoutRules, type StoreData } from '../../repos/layoutMigration.js';
@@ -90,10 +91,7 @@ export function createProjectDocs(deps: ProjectDocsDeps): LocalDocs {
   }
 
   function putConflictCopy(doc: LocalDoc, from: DeviceName, at_ms: number): KeptCopy | 'refused' {
-    const prepared = prepareConflictCopy(doc, from, at_ms);
-    if (prepared === null || prepared.save() === 'refused') return 'refused';
-    prepared.kept();
-    return prepared.copy;
+    return keepPreparedCopy(prepareConflictCopy(doc, from, at_ms));
   }
 
   return {

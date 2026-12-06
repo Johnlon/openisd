@@ -13,6 +13,7 @@ import {STARTING_ABC_INTRA_VENT_LENGTH_M, startingChambersOf} from '../box/start
 import type { Bandpass6Box } from '../box/bandpass6Box.js';
 import type { FrequencyGrid } from '../box/frequencyGrid.js';
 import {NumberField} from '../../fields/field.js';
+import {formatFixed} from '../../fields/format.js';
 import {boxLossInput} from '../box/boxLossInput.js';
 import { engineCircuitModel } from '../driver/engineCircuitModel.js';
 import type { OpenISDDriverEmbedded } from '../driver/openISDDriverEmbedded.js';
@@ -401,7 +402,7 @@ function workingTuning(
     const end = vent.endCorrectionLength_m();
     const length_m = fromLength === tuning_hz && length !== null ? length : vent.lengthForTuning_m(Vb, tuning_hz);
     const Leff_m = end === null || length_m === null ? undefined : Math.max(0, length_m) + end;
-    const basis = fromLength === tuning_hz ? `${tuning_hz.toFixed(1)} Hz, the tuning the port length gives` : `${tuning_hz} Hz`;
+    const basis = fromLength === tuning_hz ? `${formatFixed(tuning_hz, 1)} Hz, the tuning the port length gives` : `${tuning_hz} Hz`;
     const stated = tuning.value ?? 0;
     const text = checks.positiveValueIssue(stated, {label: field.label, shown: shownIn(field, stated), standIn: `The dashed curve is for ${basis}.`})?.text ?? '';
     return {tuning_hz, Leff_m, issue: checks.approximateCharts(key, [key], text)};
@@ -486,7 +487,7 @@ function workingEnteredPortLength(
     const Leff_m = physicalLength === null || end === null ? undefined : Math.max(0, physicalLength) + end;
     const field = NumberField.VENT_L_CM;
     return {tuning_hz: fb, Leff_m, issue: checks.approximateCharts(key, [key], checks.nonNegativeValueIssue(length,
-        {label: field.label, shown: shownIn(field, length), standIn: `The dashed curve is for the port length that gives ${fb.toFixed(1)} Hz.`})?.text ?? '')};
+        {label: field.label, shown: shownIn(field, length), standIn: `The dashed curve is for the port length that gives ${formatFixed(fb, 1)} Hz.`})?.text ?? '')};
 }
 
 const SWEEP_LOSSES = Object.freeze({

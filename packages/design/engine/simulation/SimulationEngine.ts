@@ -115,6 +115,13 @@ const MAX_OUTPUT_LABELS: Readonly<Record<keyof MaxCurvesResult, string>> = Objec
 const SILENCE_DB = -200;
 
 /** Whether `v` is the silence sentinel, not a real level. */
+/** The drive voltage at which a cone moving `excAt283` metres at 2.83 V reaches its travel limit `xmax_m`; Infinity when the
+ *  limit is not usable or the cone does not move. */
+function voltageAtTravelLimit(excAt283: number, xmaxUsable: boolean, drvXmax_m: number | null | undefined): number {
+  const vXmax = (excAt283 > 0 && xmaxUsable) ? 2.83 * (drvXmax_m! / excAt283) : Infinity;
+  return vXmax;
+}
+
 function isSilence(v: number): boolean {
   return v === SILENCE_DB;
 }
@@ -699,18 +706,18 @@ export class SimulationEngineImpl implements SimulationEngine {
         if (!Number.isFinite(spl[i]) || isSilence(spl[i])) continue;  // no gain resurrects silence
         const want = ref - spl[i];
         if (want <= 0 && !winisd) continue;
-        const gainDb = Math.min(want, maxBoost);
+        const gDb = Math.min(want, maxBoost);
         if (want > maxBoost && flatClamped === null) flatClamped = fs[i];
-        const a = Math.pow(10, gainDb / 20);
-        spl[i]  += gainDb;
+        const a = Math.pow(10, gDb / 20);
+        spl[i]  += gDb;
         exc[i]   *= a;
         excPR[i] *= a;
         pv[i]    *= a;
         pvRear[i] *= a; // 0 where there is no rear port, so the gain is a no-op there
         pvIntra[i] *= a; // same, for ABC's intra port
-        prSpl[i] += gainDb; // the same real upstream gain reaches the radiator branch too
-        portGainSpl[i] += gainDb; // ...and the vented/bandpass4 port branch, same reasoning
-        rearGainSpl[i] += gainDb; // ...and the bandpass6/abc rear port
+        prSpl[i] += gDb; // the same real upstream gain reaches the radiator branch too
+        portGainSpl[i] += gDb; // ...and the vented/bandpass4 port branch, same reasoning
+        rearGainSpl[i] += gDb; // ...and the bandpass6/abc rear port
         H[i] = cScale(H[i], a);
         // Conventional amplifier power follows the applied voltage gain squared; WinISD's own model leaves it out.
         if (!winisdVa) va[i] *= a * a;
@@ -812,9 +819,9 @@ export class SimulationEngineImpl implements SimulationEngine {
     const maxspl: number[] = [], maxpwr: number[] = [], xlim: boolean[] = [];
     for (let i = 0; i < base.fs.length; i++) {
       const excAt283 = base.exc[i] / 1000;
-      const vXmax = (excAt283 > 0 && xmaxUsable) ? 2.83 * (drvXmax_m! / excAt283) : Infinity;
-      const prExcAt283 = base.excPR[i] / 1000;
-      const vPrXmax = prExcAt283 > 0 && prXmaxUsable ? 2.83 * (prXmax / prExcAt283) : Infinity;
+      const vXmax = voltageAtTravelLimit(excAt283, xmaxUsable, drvXmax_m);
+      const prExcAt283 = NumberField.XMAX_M.toSI(base.excPR[i], 'mm');
+      const vPrXmax = voltageAtTravelLimit(prExcAt283, prXmaxUsable, prXmax);
       const vTravel = Math.min(vXmax, vPrXmax);
       const vPe   = Pe != null ? Math.sqrt(Pe * Re) : Infinity;
       const vUse  = Math.min(vTravel, vPe);
