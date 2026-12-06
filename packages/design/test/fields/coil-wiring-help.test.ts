@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest';
 import {DesktopHelp, EnumField, PhoneHelp, PhoneHelpRows} from '../../fields/index.js';
 
-const COIL_WIRING_TEXT = "some drivers have more than one voice coil. This setting says how those coils are connected to each other: in series (one after the other) or in parallel (side by side). If that differs from how the maker measured the driver, the calculations use the figures for your wiring (for 2 coils, Series gives Re, Le and nominal impedance ×4 and BL ×2 compared with Parallel; Fs, Q, Vas and Mms do not change). The driver's own figures are never changed. It can be changed only for a driver with 2 or more coils whose measured wiring is stated.";
+const COIL_WIRING_TEXT = "some drivers have more than one voice coil. This setting says how those coils are connected to each other: in series (one after the other) or in parallel (side by side). Warning: wiring the coils in parallel also lowers the load the amplifier sees. If that differs from how the maker measured the driver, the calculations use the figures for your wiring (for 2 coils, Series gives Re, Le and nominal impedance ×4 and BL ×2 compared with Parallel; Fs, Q, Vas and Mms do not change). The driver's own figures are never changed. It can be changed only for a driver with 2 or more coils whose measured wiring is stated.";
 
 describe('the two Coil wiring helps', () => {
   const driver = EnumField.VCCON.description;
@@ -30,6 +30,11 @@ describe('the two Coil wiring helps', () => {
     // The desktop shows it greyed for other drivers (rulings, QO942.c88-c90): the help never says it is shown only then.
     expect(project).not.toMatch(/Shown only/);
     expect(project).not.toMatch(/when the maker measured/);
+  });
+
+  it('the project setting\'s description is headed just "Coil wiring", like Driver wiring\'s', () => {
+    expect(project.split('\n')[0]).toBe('Coil wiring');
+    expect(project).not.toMatch(/how you wire it/);
   });
 
   it('shows the exact Coil wiring text in Placement help', () => {

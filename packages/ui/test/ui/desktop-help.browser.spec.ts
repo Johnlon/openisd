@@ -10,7 +10,7 @@ import type {Locator, Page} from '@playwright/test';
  * Layout: at the smallest laptop sizes nothing is clipped, nothing scrolls, and the bottom panel keeps its height.
  */
 
-const COIL_WIRING_ROW = "Coil wiring: some drivers have more than one voice coil. This setting says how those coils are connected to each other: in series (one after the other) or in parallel (side by side). If that differs from how the maker measured the driver, the calculations use the figures for your wiring (for 2 coils, Series gives Re, Le and nominal impedance ×4 and BL ×2 compared with Parallel; Fs, Q, Vas and Mms do not change). The driver's own figures are never changed. It can be changed only for a driver with 2 or more coils whose measured wiring is stated.";
+const COIL_WIRING_ROW = "Coil wiring: some drivers have more than one voice coil. This setting says how those coils are connected to each other: in series (one after the other) or in parallel (side by side). Warning: wiring the coils in parallel also lowers the load the amplifier sees. If that differs from how the maker measured the driver, the calculations use the figures for your wiring (for 2 coils, Series gives Re, Le and nominal impedance ×4 and BL ×2 compared with Parallel; Fs, Q, Vas and Mms do not change). The driver's own figures are never changed. It can be changed only for a driver with 2 or more coils whose measured wiring is stated.";
 
 const SIZES = [{width: 1024, height: 768}, {width: 1280, height: 720}];
 const BOX_TYPES = ['sealed', 'vented', 'box-passive-radiator', 'bandpass4', 'bandpass6', 'abc'];

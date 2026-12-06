@@ -1507,7 +1507,7 @@ export class EnumField extends Field {
     value: "project_VCCon",
     label: "Coil wiring",
     options: VC_CONNECTION_OPTIONS,
-    description: "Coil wiring: how you wire it in this project\nSome drivers have more than one voice coil. This setting says how those coils are connected to each other: in series (one after the other) or in parallel (side by side). If that differs from how the maker measured the driver, the calculations use the figures for your wiring (for 2 coils, Series gives Re, Le and nominal impedance ×4 and BL ×2 compared with Parallel; Fs, Q, Vas and Mms do not change). The driver's own figures are never changed. It can be changed only for a driver with 2 or more coils whose measured wiring is stated.",
+    description: "Coil wiring\nSome drivers have more than one voice coil. This setting says how those coils are connected to each other: in series (one after the other) or in parallel (side by side). Warning: wiring the coils in parallel also lowers the load the amplifier sees. If that differs from how the maker measured the driver, the calculations use the figures for your wiring (for 2 coils, Series gives Re, Le and nominal impedance ×4 and BL ×2 compared with Parallel; Fs, Q, Vas and Mms do not change). The driver's own figures are never changed. It can be changed only for a driver with 2 or more coils whose measured wiring is stated.",
   });
   static readonly PROJECT_LOADING = new EnumField({
     value: "project_loading",
@@ -1524,7 +1524,7 @@ export class EnumField extends Field {
     value: "project_driverWiring",
     label: "Driver wiring",
     options: DRIVER_WIRING_OPTIONS,
-    description: "Driver wiring\nThe overall load seen by the amplifier depends on how you wire the drivers. With parallel wiring, each driver is across the amplifier output and the load is the impedance of one driver divided by the driver count (4 × 6.8 Ω → 1.7 Ω). In series, the output voltage is shared among the drivers and the impedances add (4 × 6.8 Ω → 27 Ω). Driver wiring changes the impedance, SPL and excursion plots and the effect of Rg. Coil wiring applies to the voice coils within an individual driver.",
+    description: "Driver wiring\nApplies when the box has more than one driver. It says whether the drivers are connected to each other in parallel or in series. In parallel, each driver is across the amplifier output and the load is the impedance of one driver divided by the number of drivers (4 × 6.8 Ω → 1.7 Ω). In series, the amplifier's voltage is shared among the drivers and their impedances add up (4 × 6.8 Ω → 27 Ω). Driver wiring changes the impedance, SPL and excursion charts and the effect of Rg. Coil wiring, below, is about the coils inside one driver. Warning: parallel wiring lowers the load; make sure it stays above the lowest impedance your amplifier can drive.",
   });
 
   // ── Filters ───────────────────────────────────────────────────────────────────────────────
