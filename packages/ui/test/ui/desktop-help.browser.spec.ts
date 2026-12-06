@@ -10,6 +10,8 @@ import type {Locator, Page} from '@playwright/test';
  * Layout: at the smallest laptop sizes nothing is clipped, nothing scrolls, and the bottom panel keeps its height.
  */
 
+const COIL_WIRING_ROW = "Coil wiring: some drivers have more than one voice coil. This setting says how those coils are connected to each other: in series (one after the other) or in parallel (side by side). If that differs from how the maker measured the driver, the calculations use the figures for your wiring (for 2 coils, Series gives Re, Le and nominal impedance ×4 and BL ×2 compared with Parallel; Fs, Q, Vas and Mms do not change). The driver's own figures are never changed. It can be changed only for a driver with 2 or more coils whose measured wiring is stated.";
+
 const SIZES = [{width: 1024, height: 768}, {width: 1280, height: 720}];
 const BOX_TYPES = ['sealed', 'vented', 'box-passive-radiator', 'bandpass4', 'bandpass6', 'abc'];
 /** Help lines whose label is deliberately not a caption on the tab: the port shape button shows the word Round or Slotted, so its help line is captioned Shape (QO429.c4). */
@@ -89,6 +91,13 @@ for (const size of SIZES) {
         await expectHelpAddsNoScroll(page, tab);
       });
     }
+
+    test('Placement help shows the exact Coil wiring text', async ({page}) => {
+      await tabLink(page, 'Driver').click();
+      await page.getByRole('button', {name: 'Help: Placement'}).click();
+      const panel = page.getByRole('dialog', {name: 'Help: Placement'});
+      await expect(panel.locator('.desk-help-row').filter({hasText: /^Coil wiring:/})).toHaveText(COIL_WIRING_ROW);
+    });
 
     // Every box type, every tab: the ?s add no scroll, the panel keeps its height, and every help line is
     // labelled with the caption its row has on the screen.

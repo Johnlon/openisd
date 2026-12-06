@@ -1,5 +1,5 @@
 import type {BoxType, FilterType} from '../engine/index.js';
-import {NumberField, ToggleField} from './field.js';
+import {EnumField, NumberField, ToggleField} from './field.js';
 import {WinisdDeviation, WinisdFilterDeviation} from './winisdDeviation.js';
 import {WinisdDifference} from './winisdDifference.js';
 import {WinisdOption} from './winisdOption.js';
@@ -164,8 +164,10 @@ export class PhoneHelpRows {
   static readonly DRIVERS: PhoneHelpRow = {label: 'Drivers', text: 'the number of drivers in the box.'};
   /** The project's Driver wiring: the approved help (`EnumField.PROJECT_DRIVERWIRING`), the body of the text after its title line; a test keeps them one text. */
   static readonly DRIVER_WIRING: PhoneHelpRow = {label: 'Driver wiring', text: 'the overall load seen by the amplifier depends on how you wire the drivers. With parallel wiring, each driver is across the amplifier output and the load is the impedance of one driver divided by the driver count (4 × 6.8 Ω → 1.7 Ω). In series, the output voltage is shared among the drivers and the impedances add (4 × 6.8 Ω → 27 Ω). Driver wiring changes the impedance, SPL and excursion plots and the effect of Rg. Coil wiring applies to the voice coils within an individual driver.'};
-  /** The project's Coil wiring: the same words as `EnumField.PROJECT_VCCON`'s help (the test coil-wiring-help.test.ts keeps them one text). */
-  static readonly COIL_WIRING: PhoneHelpRow = {label: 'Coil wiring', text: 'how you wire this driver\'s voice coils in this project. If it differs from how the driver was measured, the calculations use the figures for your wiring (for 2 coils, Series gives Re, Le and nominal impedance ×4 and BL ×2 compared with Parallel; Fs, Q, Vas and Mms do not change). The driver\'s own figures are never changed. It can be changed only for a driver with 2 or more coils whose measured wiring is stated.'};
+  static readonly COIL_WIRING: PhoneHelpRow = {
+    label: EnumField.PROJECT_VCCON.label,
+    text: EnumField.PROJECT_VCCON.description.replace(/^.*\n([A-Z])/, (_, first: string) => first.toLowerCase()),
+  };
   static readonly POWER: PhoneHelpRow = {label: 'Power', text: 'the amplifier power, measured into the driver\'s rated load in ohms.'};
   static readonly VOLTS: PhoneHelpRow = {label: 'Volts', text: 'the voltage at your amplifier\'s output. Power and Volts set each other.'};
   static readonly RS: PhoneHelpRow = {label: 'Rs', text: 'the resistance of the cable and amplifier between the amplifier and the driver.'};
