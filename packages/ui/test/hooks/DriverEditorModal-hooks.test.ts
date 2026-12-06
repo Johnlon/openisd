@@ -5,7 +5,7 @@ import {NumberField, PhoneHelpSection} from '@openisd/design/fields';
 import {MY_DRIVERS_KEY, createMemoryStorage} from '@openisd/persistence';
 import {OpenISDDriver, OpenISDDriverStandalone} from '@openisd/design';
 import {createEngine} from '@openisd/design/engine';
-import {chartQualityOf, commitMyDriver, ebpVal, useDriverDimensionLabels, useDriverEditorHelp} from '../../src/hooks/DriverEditorModal-hooks.js';
+import {chartQualityOf, commitMyDriver, ebpVal, useMyDriverSave, useDriverDimensionLabels, useDriverEditorHelp} from '../../src/hooks/DriverEditorModal-hooks.js';
 import {recordingTelemetryUi} from '../fixtures/recordingTelemetryUi.js';
 import {myDriverRepoOn} from '../fixtures/repoOn.js';
 
@@ -62,6 +62,28 @@ describe('DriverEditorModal-hooks', () => {
     it('is null before the driver can derive it', () => {
       const driver = OpenISDDriver.empty(createEngine());
       expect(ebpVal(driver)).toBeNull();
+    });
+  });
+
+  describe('Copy to My Drivers', () => {
+    it('names only the copy and leaves the driver being edited as it was', () => {
+      const myDrivers = myDriverRepoOn(createMemoryStorage(), createEngine());
+      const draft = completeDriver();
+      draft.brand.set('Dayton');
+      draft.model.set('W5-1138SMF');
+      const saved = recordingTelemetryUi();
+      const save = useMyDriverSave({
+        myDrivers, featureUse: saved.telemetryUi.featureUse, logging: {flash: () => {}},
+        subject: {kind: 'project'}, driver: () => draft,
+        copyAsNew: driver => driver.copyAsNew(() => 'minted-copy'),
+        draftChanged: () => {}, close: () => {},
+      });
+      save.openSaveMyDialog(true);
+      save.saveMyFields[1].text.value = 'Library-only alias';
+      save.confirmSaveToMyDrivers();
+      expect(myDrivers.list().map(e => e.driver.model.value)).toEqual(['Library-only alias']);
+      expect(draft.model.value).toBe('W5-1138SMF');
+      expect(draft.brand.value).toBe('Dayton');
     });
   });
 

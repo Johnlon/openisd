@@ -104,13 +104,12 @@ export function useMyDriverSave(options: MyDriverSaveOptions) {
     if (!canSave.value) return;
     saveMyDialogOpen.value = false;
     saveFailure.value = '';
-    const draft = driver();
-    draft.brand.set(saveBrand.value.trim());
-    draft.model.set(saveModel.value.trim());
-    draftChanged();
-
     if (isCopyAction.value) {
-      const result = myDrivers.upsert(copyAsNew(draft), undefined);
+      // The name typed here belongs to the library copy only; the driver being edited keeps its own.
+      const copy = copyAsNew(driver());
+      copy.brand.set(saveBrand.value.trim());
+      copy.model.set(saveModel.value.trim());
+      const result = myDrivers.upsert(copy, undefined);
       if (typeof result === 'string') {
         saveFailure.value = `Copy not saved. ${libraryWriteReason(result)}`;
         return;
@@ -121,6 +120,10 @@ export function useMyDriverSave(options: MyDriverSaveOptions) {
       return;
     }
 
+    const draft = driver();
+    draft.brand.set(saveBrand.value.trim());
+    draft.model.set(saveModel.value.trim());
+    draftChanged();
     if (openedUuid === undefined) {
       finishSave(copyAsNew(draft), undefined, 'save');
       return;
