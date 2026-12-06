@@ -11,6 +11,7 @@
  * DOM.
  */
 import {OpenISDDriver, type OpenISDDriverStandalone, OpenISDPassiveRadiatorStandalone, OpenISDProject, DriverRecordConverter, WinIsdProjectConverter} from '@openisd/design';
+import {winisdTextToBytes} from '@openisd/design/winisd';
 import {DriverFileFormat, ProjectFileFormat} from '../fileFormat.js';
 import type {DriverError, Engine} from '@openisd/design/engine';
 import type {ExportedFiles, ProjectRepo} from '@openisd/persistence';
@@ -31,7 +32,7 @@ const utf8 = (text: string): Uint8Array<ArrayBuffer> => new TextEncoder().encode
  *  incomplete for WinISD's format — the first `errors` entry says which field. */
 export function driverToWdrBytes(driver: OpenISDDriver): Bytes {
   const { value, errors } = driver.toWdrIniText();
-  return { value: value === null ? null : utf8(value), errors };
+  return { value: value === null ? null : winisdTextToBytes(value), errors };
 }
 
 /** Reads every driver/project file format into a domain object, with the one engine the
@@ -76,7 +77,7 @@ export class DesignFiles {
    *  expressed in WinISD's format. */
   projectToWprBytes(project: OpenISDProject): Bytes {
     const { value: wpr, errors } = this.#projects.openIsdProjectToWinIsdProject(project);
-    return { value: wpr === null ? null : utf8(wpr.toWpr()), errors };
+    return { value: wpr === null ? null : winisdTextToBytes(wpr.toWpr()), errors };
   }
 
   /** Driver file text → a standalone driver, or the reasons it could not be read. A `.wdr`

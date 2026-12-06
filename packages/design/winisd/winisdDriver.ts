@@ -19,7 +19,7 @@
  */
 import {parseIni, stringifyIni} from '../ini/index.js';
 import {markOf, parseParState} from './parstate.js';
-import {WINISD_NEWLINE_SENTINEL} from './winisdBytes.js';
+import {decodeWinisdValueNewlines, encodeWinisdValueNewlines} from './winisdValueNewlines.js';
 import type {CellState} from "./cellState.js";
 
 /** One `.wdr` field: the text that will be written, and its provenance mark. */
@@ -163,12 +163,6 @@ function driverTypesFromComment(comment: string | undefined): readonly string[] 
     return roles.length > 0 ? roles : undefined;
 }
 
-/** A string field's value as one PHYSICAL line: every newline becomes the sentinel the format
- *  reserves for exactly this, so `Comment=` cannot break the line structure around it. */
-function oneLine(value: string): string {
-    return value.replace(/\r\n|\r|\n/g, WINISD_NEWLINE_SENTINEL);
-}
-
 export class WinISDDriver {
     readonly #header: WdrHeader;
 
@@ -234,7 +228,7 @@ export class WinISDDriver {
             // single 0xA4 byte, re-expanded by `winisdBytesToText`). Decoding it per value, after
             // the section is parsed, keeps a comment's newlines from being mistaken for line
             // structure while the file is being read.
-            const val = rawVal.replaceAll(WINISD_NEWLINE_SENTINEL, '\n');
+            const val = decodeWinisdValueNewlines(rawVal);
             if (key === 'ParState') {
                 parState = val;
                 continue;
@@ -341,16 +335,16 @@ export class WinISDDriver {
         // a single trailing CRLF, which is the exact shape every `.wdr` WinISD writes has (LF
         // would differ on every line and defeat the byte comparison against a WinISD oracle).
         const driver: Record<string, string> = {
-            Brand: oneLine(h.brand ?? ''),
-            Model: oneLine(h.model ?? ''),
-            Manufacturer: oneLine(h.manufacturer ?? ''),
-            ProvidedBy: oneLine(h.providedBy ?? ''),
-            Comment: oneLine(commentWithDriverType(
+            Brand: encodeWinisdValueNewlines(h.brand ?? ''),
+            Model: encodeWinisdValueNewlines(h.model ?? ''),
+            Manufacturer: encodeWinisdValueNewlines(h.manufacturer ?? ''),
+            ProvidedBy: encodeWinisdValueNewlines(h.providedBy ?? ''),
+            Comment: encodeWinisdValueNewlines(commentWithDriverType(
                 commentWithEnv(commentWithDq(h.comment ?? '', this.#dqLines), this.#env),
                 this.#driverTypes,
             )),
-            DateAdded: oneLine(h.dateAdded ?? ''),
-            DateModified: oneLine(h.dateModified ?? ''),
+            DateAdded: encodeWinisdValueNewlines(h.dateAdded ?? ''),
+            DateModified: encodeWinisdValueNewlines(h.dateModified ?? ''),
         };
         for (const [key, cell] of this.#cells) {
             // No `Xlim=` line: WinISD writes none (XLIM_PARSTATE_SLOT) — its mark rides slot 10.

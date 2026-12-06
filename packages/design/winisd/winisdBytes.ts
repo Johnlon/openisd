@@ -74,7 +74,7 @@ function expandSentinelForUtf8(bytes: Uint8Array<ArrayBufferLike>): Uint8Array {
 
 /**
  * `.wdr` file bytes → text, with every newline sentinel turned into `WINISD_NEWLINE_SENTINEL`.
- * Pair with `winisdTextToBytes`. The result still needs `fromWdrIni` to turn the sentinel into a
+ * Pair with `winisdTextToBytes`. The format reader still needs to turn the sentinel into a
  * real newline inside each value — that step is per-FIELD, and this one cannot tell fields
  * apart.
  *
@@ -103,7 +103,7 @@ export function winisdBytesToText(bytes: Uint8Array<ArrayBufferLike>): WinisdDec
  * Text → `.wdr` file bytes: UTF-8, with `WINISD_NEWLINE_SENTINEL` collapsed back to the single
  * `0xA4` the format specifies. Pair with `winisdBytesToText`.
  *
- * The text handed in is `WinISDDriver.toWdr()`'s output, which has already put the sentinel
+ * The format writer has already put the sentinel
  * where a value's newlines were — so no line structure is at risk here.
  */
 export function winisdTextToBytes(text: string): Uint8Array<ArrayBuffer> {

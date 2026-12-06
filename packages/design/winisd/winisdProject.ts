@@ -26,6 +26,7 @@
  * defaults below match WinISD's own, so a produced file round-trips through WinISD unchanged.
  */
 import {type Ini, parseIni, stringifyIni} from '../ini/index.js';
+import {decodeWinisdValueNewlines, encodeWinisdValueNewlines} from './winisdValueNewlines.js';
 
 /** Every key of every section, in WinISD's own order, with WinISD's own default. A `null`
  *  default means the key is written only when the builder supplies it. */
@@ -133,13 +134,15 @@ export class WinISDProject {
     }
 
     // `parseIni` keeps section and key order and every key the file states, known or not.
-    // Values come back verbatim; trim to match what `number()`/`value()` have always returned
-    // (WinISD writes no padding, so this is a no-op on a real file — it guards a hand-edited one).
+    // Keep the description verbatim, including whitespace in its free text. Trim the other
+    // fields to match what `number()` and `value()` have always returned.
     const sections = new Map<string, Map<string, string>>();
     for (const [name, entries] of Object.entries(parseIni(rest.join('\n')))) {
       if (name === '') continue; // a `.wpr` has no section-less keys
       const m = new Map<string, string>();
-      for (const [k, v] of Object.entries(entries)) m.set(k, v.trim());
+      for (const [key, value] of Object.entries(entries)) {
+        m.set(key, name === 'ProjectInfo' && key === 'Description' ? decodeWinisdValueNewlines(value) : value.trim());
+      }
       sections.set(name, m);
     }
     return new WinISDProject(driverLines.join('\r\n'), sections, text);
@@ -177,7 +180,7 @@ export class WinISDProject {
       for (const [key, def] of keys) {
         const v = supplied?.get(key) ?? def;
         if (v == null) continue; // omit-unless-supplied key, not supplied
-        entries[key] = v;
+        entries[key] = name === 'ProjectInfo' && key === 'Description' ? encodeWinisdValueNewlines(v) : v;
       }
       if (supplied) {
         for (const [key, v] of supplied) {
