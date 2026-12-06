@@ -37,7 +37,7 @@ export interface SealedEngine {
    *  falls as the box grows). Null when `Fsc` is not above the driver's own `Fs`: no box reaches it. */
   volumeForResonance(p: Omit<SealedParams, 'Vb'>, Fsc: number): number | null;
   /** The box volume whose lossy `resonance` gives system Q `Qtc`, found by bisection. Null when the
-   *  lossless form reaches no volume (`Qtc ≤ Qts`) or the losses let no volume reach `Qtc`. */
+   *  losses let no volume reach `Qtc`. A `Qtc` below `Qts` can be reached when Ql or Qa load the driver. */
   volumeForLossyQtc(p: Omit<SealedParams, 'Vb'>, Qtc: number): number | null;
   /** The volume WinISD's sealed alignment picker (winisd.exe 0x45c140) gives for system Q `Qtc`: a fixed
    *  Rg of 0.1 Ω folded into Qes, a fixed Qa of 100 folded into Qt, box losses Ql left out.
@@ -109,6 +109,29 @@ function bisectVolume(guess: number, quantityAt: (Vb_m3: number) => number, targ
   return Math.sqrt(lo * hi);
 }
 
+/** The smallest volume at which the lossy `quantityAt` has fallen to `target`, or null when it never does.
+ *  The lossy Qtc falls as the box grows, reaches a minimum (which can lie below the driver Qts), then
+ *  creeps back up towards Qts, so a target just under Qts has two volumes; the smaller is the box a person
+ *  means. Steps up from a tenth of `Vas` by 5 % until the quantity is at or below `target`, then bisects the
+ *  last step. Stops at 50·Vas: past it the box adds under 1 % to the lossless Q and the lossy dip is a rounding of Qts, not a design. */
+function firstVolumeAtOrBelow(Vas_m3: number, quantityAt: (Vb_m3: number) => number, target: number): number | null {
+  let lo = Vas_m3 / 10;
+  if (!(quantityAt(lo) > target)) return null;
+  const limit = Vas_m3 * 50;
+  for (let hi = lo * 1.05; lo < limit; lo = hi, hi *= 1.05) {
+    if (!(quantityAt(hi) > target)) {
+      let a = lo;
+      let b = hi;
+      for (let i = 0; i < 100; i++) {
+        const mid = Math.sqrt(a * b);
+        if (quantityAt(mid) > target) a = mid; else b = mid;
+      }
+      return Math.sqrt(a * b);
+    }
+  }
+  return null;
+}
+
 export class SealedEngineImpl implements SealedEngine {
   readonly resonance = sealedResonanceWinisd;
 
@@ -128,8 +151,8 @@ export class SealedEngineImpl implements SealedEngine {
   }
 
   volumeForLossyQtc(p: Omit<SealedParams, 'Vb'>, Qtc: number): number | null {
-    const lossless = this.volumeForQtc(p.Qts, p.Vas, Qtc);
-    return lossless === null ? null : bisectVolume(lossless, Vb => this.resonance({...p, Vb}).Qtc, Qtc);
+    if (!(p.Vas > 0)) return null;
+    return firstVolumeAtOrBelow(p.Vas, Vb => this.resonance({...p, Vb}).Qtc, Qtc);
   }
 
   winisdPickerVolume(p: {Vas: number; Qes: number; Qms: number; Re: number}, Qtc: number): number | null {
