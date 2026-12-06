@@ -46,6 +46,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "complex.js": "^2.4.3",
     "yaml": "^2.8.1",
     "zod": "^4.5.4"
   }
