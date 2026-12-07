@@ -31,6 +31,8 @@ export interface BarEntry {
   readonly boxId: string | null;
   readonly note?: true;
   readonly missing?: true;
+  /** True when this problem stops the charts being drawn; false when the charts draw anyway. */
+  readonly blocksCharts?: boolean;
   readonly subject?: string;
   readonly guidance?: DriverProblemGuidance;
 }
@@ -150,7 +152,8 @@ function projectEntry(problem: ProjectProblemAction, ventLengthToken: string | u
   const key = problem.destinations?.[0]?.field.split('.').at(-1) ?? problem.boxId?.replace(/^de-in-/, '') ?? '';
   const fieldLabel = chartFieldLabel(key);
   const entry = {text: problem.text, go: problem.go, boxId: problem.boxId ?? null,
-    ...(fieldLabel === undefined ? {} : {fieldLabel})};
+    ...(fieldLabel === undefined ? {} : {fieldLabel}),
+    ...(problem.blocksCharts === undefined ? {} : {blocksCharts: problem.blocksCharts})};
   if (problem.missing) return {...entry, missing: problem.missing, subject: problem.subject, guidance: problem.guidance};
   if (problem.negativeVentLength_m === undefined) return entry;
   return {...entry, text: negativeVentLengthText(problem.negativeVentLength_m, ventLengthToken)};

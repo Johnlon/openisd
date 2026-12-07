@@ -8,6 +8,8 @@ import type {DriverProblemGuidance} from './driverEditorProblems.js';
 export interface ProjectProblemAction extends Pick<ProjectProblem, 'negativeVentLength_m'> {
   /** A needed figure with no stated value. */
   readonly missing?: true;
+  /** True when this problem stops the charts being drawn; false when the charts draw anyway. */
+  readonly blocksCharts?: boolean;
   readonly subject?: string;
   readonly guidance?: DriverProblemGuidance;
   readonly severity: ProblemSeverity;

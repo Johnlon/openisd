@@ -70,11 +70,34 @@ for (const viewport of ['desktop', 'phone'] as const) {
       await expectWholeAndClear(page);
     });
 
-    test('with nothing missing, the other heading shows the current item after it', async ({page}) => {
+    test('with nothing missing, an entered zero in a figure the charts use keeps the blank-charts heading', async ({page}) => {
       await openEditor(page, viewport, driverWithoutVasProject('strip-reason-check'));
       await fillAndCommit(page.locator('#de-in-Vas_m3'), '30');
       await fillAndCommit(page.locator('#de-in-Fs_hz'), '0');
-      await expect(heading(page)).toHaveText(`Check these driver values: ${fsZero}`, {useInnerText: true});
+      await expect(heading(page)).toHaveText(lead + fsZero, {useInnerText: true});
+      await expectWholeAndClear(page);
+    });
+
+    test('a figure the charts do not use, out of range, gets its own heading', async ({page}) => {
+      await openEditor(page, viewport, driverWithoutVasProject('strip-reason-bl'));
+      await fillAndCommit(page.locator('#de-in-Vas_m3'), '30');
+      await fillAndCommit(page.locator('#de-in-BL_Tm'), '0.05');
+      const text = oneLine(await heading(page).innerText());
+      expect(text).toMatch(/^Check this value: .*BL/);
+      expect(text).not.toContain('charts stay blank');
+      await expectWholeAndClear(page);
+    });
+
+    test('items that stop the charts come before one that does not, and each has a true heading', async ({page}) => {
+      await openEditor(page, viewport, blankDriverProject('strip-reason-bl-first'));
+      await fillAndCommit(page.locator('#de-in-BL_Tm'), '0.05');
+      await expect(strip(page).getByRole('button', {name: '1 of 7', exact: true})).toBeVisible();
+      await expect(heading(page)).toHaveText(lead + fsBlank, {useInnerText: true});
+      await strip(page).getByRole('button', {name: '‹ Previous', exact: true}).click();
+      await expect(strip(page).getByRole('button', {name: '7 of 7', exact: true})).toBeVisible();
+      const text = oneLine(await heading(page).innerText());
+      expect(text).toMatch(/^Check this value: .*BL/);
+      expect(text).not.toContain('charts stay blank');
       await expectWholeAndClear(page);
     });
   });

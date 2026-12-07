@@ -11,6 +11,8 @@ export interface DriverFigureProblem {
   readonly missing?: true;
   readonly subject?: string;
   readonly guidance?: DriverProblemGuidance;
+  /** Whether the charts stop because of this figure. */
+  readonly blocksCharts?: boolean;
 }
 
 interface DriverProblemPart {
@@ -43,6 +45,9 @@ export function shortProblemParts(guidance: DriverProblemGuidance): readonly Dri
 
 /** `shortProblemParts` as one string. */
 export const shortProblemText = (guidance: DriverProblemGuidance): string => shortProblemParts(guidance).map(part => part.text).join('');
+
+/** The figures every chart is calculated from: a value that is not legal in one of them stops the charts; in any other (BL, Mms, Cms, ...) the charts still draw. */
+const CHART_INPUT_FIELDS: ReadonlySet<string> = new Set(['Sd_m2', 'Fs_hz', 'Vas_m3', 'Qes', 'Qms', 'Re_ohm', 'Le_H']);
 
 const routeColors = ['#1a73e8', '#188038', '#a142f4'];
 
@@ -94,9 +99,10 @@ export const driverEditorBoxId = (field: string): string => `de-in-${field}`;
 export function driverEditorProblems(invalid: readonly DriverFigureProblem[], blanks: readonly DriverFigureProblem[],
   go: (field: string) => void): ProjectProblemAction[] {
   const stated = new Set(invalid.map(problem => problem.field));
-  const all = [...invalid, ...blanks.filter(problem => !stated.has(problem.field))];
+  const blocking = (problem: DriverFigureProblem): boolean => problem.blocksCharts !== false;
+  const all = [...invalid.filter(blocking), ...blanks.filter(problem => !stated.has(problem.field)), ...invalid.filter(problem => !blocking(problem))];
   return all.map(problem => ({
-    severity: 'error' as const, text: problem.text, missing: problem.missing, subject: problem.subject, guidance: problem.guidance, boxId: driverEditorBoxId(problem.field), go: () => go(problem.field),
+    severity: 'error' as const, blocksCharts: blocking(problem), text: problem.text, missing: problem.missing, subject: problem.subject, guidance: problem.guidance, boxId: driverEditorBoxId(problem.field), go: () => go(problem.field),
   }));
 }
 
@@ -105,11 +111,11 @@ export function driverEditorFigures(driver: OpenISDDriver, provenance: Provenanc
   const blank = driver.chartFiguresToEnter().filter(({field}) => driver.specs[field].value === null);
   const invalid = driverFigureErrors(driver, 'editor');
   return {
-    invalid,
+    invalid: invalid.map(problem => ({...problem, blocksCharts: CHART_INPUT_FIELDS.has(problem.field)})),
     blanks: blank.map(({field}) => {
       const subject = missingFigureSubject(field);
       const opening = `${subject} is not set`;
-      return {...blankFigureProblem(field, opening, opening, provenance), subject};
+      return {...blankFigureProblem(field, opening, opening, provenance), subject, blocksCharts: true};
     }),
   };
 }
@@ -130,5 +136,5 @@ export function driverChartProblems(driver: OpenISDDriver, provenance: Provenanc
   // A pending invalid entry replaces the blank prompt on the screen behind the editor.
   const invalid = draftErrors.filter(problem => blanks.some(blank => blank.field === problem.field));
   return driverEditorProblems(invalid, blanks.map(({field, text}) =>
-    ({...blankFigureProblem(field, `${fieldName(field)} is blank`, text, provenance), subject: fieldName(field)})), go);
+    ({...blankFigureProblem(field, `${fieldName(field)} is blank`, text, provenance), subject: fieldName(field), blocksCharts: true})), go);
 }

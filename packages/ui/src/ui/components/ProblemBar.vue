@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import {computed, nextTick, ref, useId, useTemplateRef} from 'vue';
+import {nextTick, ref, useId, useTemplateRef} from 'vue';
 import type {ProblemBarApi} from '../../hooks/problemBar.js';
 import ProblemSentence from './ProblemSentence.vue';
 import type {BarEntry} from '../../logic/problemBar.js';
@@ -33,7 +33,6 @@ function openProblem(entry: BarEntry): void {
   props.bar.open(entry);
 }
 
-const missingFigures = computed(() => props.bar.entries.value.some(entry => entry.missing && entry.boxId?.startsWith('de-in-')));
 </script>
 
 <template>
@@ -41,7 +40,7 @@ const missingFigures = computed(() => props.bar.entries.value.some(entry => entr
            :data-count="bar.entries.value.length" aria-label="Problems">
     <div class="problem-bar-header">
       <p v-if="driverList" class="problem-bar-heading">
-        {{ missingFigures ? 'Saves fine, but the charts stay blank:' : 'Check these driver values:' }} <ProblemSentence :entry="bar.shown.value" mode="short" />
+        {{ bar.shown.value.blocksCharts === false ? 'Check this value:' : 'Saves fine, but the charts stay blank:' }} <ProblemSentence :entry="bar.shown.value" mode="short" />
       </p>
       <button v-else type="button" class="problem-bar-primary" :aria-label="bar.shown.value.text" @click="bar.activate()">
         <span class="problem-bar-text" aria-live="polite"><ProblemSentence :entry="bar.shown.value" mode="short" /></span>

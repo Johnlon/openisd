@@ -92,24 +92,24 @@ for (const viewport of ['desktop', 'phone'] as const) {
       }
     });
 
-    test('an entered zero comes first and Previous and Next go to each box', async ({page}) => {
+    test('a blank figure the charts need comes before an entered zero in a figure they do not use, and Previous and Next go to each box', async ({page}) => {
       await openEditor(page, viewport, driverWithoutVasProject('driver-without-vas-mms-zero', {mmsZero: true}));
       await showList(page, viewport);
       await expect(rows(page)).toHaveCount(2);
-      await expect(rows(page).first()).toHaveText(/^Mms is 0 .*It must be greater than 0\.$/);
+      await expect(rows(page).first()).toHaveText(vasList, {useInnerText: true});
+      await expect(rows(page).last()).toHaveText(/^Mms is 0 .*It must be greater than 0\.$/);
       await expect(dialogBar(page).getByRole('button', {name: '1 of 2'})).toBeVisible();
       await expectRedBox(page, 'Mms_kg');
       await expectPlainBox(page, 'Vas_m3');
       await expectPlainBox(page, 'Cms_m_per_N');
 
       await dialogBar(page).getByRole('button', {name: '1 of 2'}).click();
-      await expect(box(page, 'Mms_kg')).toBeFocused();
+      await expect(box(page, 'Vas_m3')).toBeFocused();
       await dialogBar(page).getByRole('button', {name: 'Next ›'}).click();
       await expect(dialogBar(page).getByRole('button', {name: '2 of 2'})).toBeVisible();
-      await expect(rows(page).last()).toHaveText(vasList, {useInnerText: true});
-      await expect(box(page, 'Vas_m3')).toBeFocused();
-      await dialogBar(page).getByRole('button', {name: '‹ Previous'}).click();
       await expect(box(page, 'Mms_kg')).toBeFocused();
+      await dialogBar(page).getByRole('button', {name: '‹ Previous'}).click();
+      await expect(box(page, 'Vas_m3')).toBeFocused();
     });
   });
 }
