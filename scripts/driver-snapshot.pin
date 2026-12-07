@@ -1,5 +1,5 @@
 {
-  "winisd_drivers_commit": "4e36d24e7d2ad57635e35c4b0a9341d187a94cc4",
+  "winisd_drivers_commit": "9ec714677351b749e8b7ac886303f8055350bf93",
   "fixtures": {
     "accuton/bd90-6-727/driver.json": "55e08ce7786cad95e21a6a93544247e25a3b2f3fe17cb8a6806f05f64f8f8a88",
     "accuton/bd90-6-727/openisd.json": "5029bd43fef49dcf55c75a2b64451e0fa50014389a8f9db03038b2748a49e8ee",
