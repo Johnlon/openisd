@@ -488,6 +488,9 @@ export const SHARED_BRANCH_MAP:BranchMap={
   'conditional-branch-abfe2bbf84884c12':{kind:'partOf',view:'shared/problem-bar'}, // components/ProblemBar.vue: all problems button
   'conditional-branch-fe4b13912e838cc7':{kind:'partOf',view:'shared/problem-bar'}, // components/ProblemBar.vue: phone Show and Hide
   'conditional-branch-3214392fdaa9720f':{kind:'partOf',view:'shared/problem-bar'}, // components/ProblemBar.vue: editor list
+  'conditional-branch-b6365243ac6880ec':{kind:'partOf',view:'shared/problem-bar'}, // components/ProblemBar.vue: editor list heading is the count
+  'conditional-branch-b27daad4e2253be3':{kind:'partOf',view:'shared/problem-bar'}, // components/ProblemSentence.vue: ways listed side by side with separators
+  'conditional-branch-1944367d64de3b43':{kind:'partOf',view:'shared/problem-bar'}, // components/ProblemSentence.vue: space before the side-by-side ways
   'conditional-branch-7b15050b5719f81b':{kind:'partOf',view:'shared/problem-bar'}, // components/ProblemBar.vue: editor strip short sentence
   'conditional-branch-3a2d7b51c26515af':{kind:'partOf',view:'shared/problem-bar'}, // components/ProblemBar.vue: editor strip sentence from the entry
   'conditional-branch-9e8140f95d5c1288':{kind:'partOf',view:'shared/problem-bar'}, // components/ProblemBar.vue: phone position as n/total
