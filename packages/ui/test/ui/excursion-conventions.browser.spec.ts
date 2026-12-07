@@ -327,6 +327,44 @@ for (const phone of [false, true]) {
 
 interface ControlBox {name: string; left: number; right: number; top: number; bottom: number}
 
+// TASK-2084: at 1280x720 the Parameters tab's fourth column (then Fs, Re, Sd, Vd, Xlim type, SPL; now Fs, Rms, Le, Vd, Xlim, SPL) was cut off at the dialog's
+// right edge. Every visible control of every group must lie wholly inside the dialog and inside the panel that scrolls it
+// (a control can be inside the dialog yet hidden past the scroll panel's edge).
+test('driver editor at 1280x720: every Parameters control, fourth column included, is inside the dialog and its scroll panel', async ({page}) => {
+  await openProjectPanel(page, false, false);
+  const editor = await openEditor(page, false, false);
+  const boxes = await editor.locator('.de-group').locator('input, select, .num-stepper-btn, .excursion-select-arrow').evaluateAll(elements => {
+    const clipOf = (element: Element, dialog: Element | null): DOMRect => {
+      for (let at = element.parentElement; at !== null; at = at.parentElement) {
+        const style = getComputedStyle(at);
+        if (style.overflowX !== 'visible' || at === dialog) {
+          const outer = at.getBoundingClientRect();
+          return new DOMRect(outer.left + at.clientLeft, outer.top, at.clientWidth, outer.height);
+        }
+      }
+      return new DOMRect(0, 0, innerWidth, innerHeight);
+    };
+    return elements.filter(element => element.checkVisibility()).map(element => {
+      const box = element.getBoundingClientRect();
+      const dialog = element.closest('.de-modal');
+      const clip = clipOf(element, dialog);
+      const frame = dialog === null ? new DOMRect(0, 0, 0, 0) : dialog.getBoundingClientRect();
+      const name: string = element.id === '' ? element.getAttribute('class') ?? '' : element.id;
+      return {name, left: box.left, right: box.right,
+        clipLeft: Math.max(clip.left, frame.left), clipRight: Math.min(clip.right, frame.right), frameRight: frame.right, frameLeft: frame.left};
+    });
+  });
+  expect(boxes.length).toBeGreaterThanOrEqual(30);
+  for (const box of boxes) {
+    expect(box.left, `${box.name} left edge`).toBeGreaterThanOrEqual(box.clipLeft - 0.5);
+    expect(box.right, `${box.name} right edge`).toBeLessThanOrEqual(box.clipRight + 0.5);
+  }
+  const fourth: string[] = boxes.filter(box => box.left > box.frameLeft + (box.frameRight - box.frameLeft) * 0.6).map(box => box.name);
+  for (const field of ['Fs_hz', 'Rms_kg_per_s', 'Le_H', 'Vd_m3', 'Xlim', 'SPL_dB']) {
+    expect(fourth.some(name => name.includes(field)), `${field} is checked in the fourth column: ${fourth.join(', ')}`).toBe(true);
+  }
+});
+
 test('driver editor at 1280x720: every control of the large-signal rows, fourth column included, lies inside the dialog', async ({page}) => {
   await openProjectPanel(page, false, false);
   const editor = await openEditor(page, false, false);
