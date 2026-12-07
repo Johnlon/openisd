@@ -106,7 +106,7 @@ export function chartRefusals(openCharts: readonly ChartId[], issues: readonly D
 /** `reason` as the bar says it; a refusal that already opens with the words is not given them twice. */
 function cantDraw(charts: readonly ChartId[], stated: string, fix: string, keepFix = false): string {
   const reason = stated.replace(/^Can[’']t draw:\s*/, '');
-  const names = charts.map(id => TAB_META[id].name).join(', ');
+  const names = [...new Set(charts.map(id => TAB_META[id].name))].join(', ');
   // Avoid repeating the field name unless this refusal keeps its explicit repair hint.
   const field = fix.replace(/^Fix: /, '').replace(/ \(.*\)$/, '');
   const named = fix !== '' && (keepFix || !reason.toLowerCase().includes(field.toLowerCase())) ? ` ${fix}.` : '';
