@@ -79,7 +79,7 @@ export function checkMmdRange(mass: number | undefined, area: number | undefined
   const field = NumberField.MMD_KG;
   const display = (value: number): string => `${field.toDisplay(value)} ${field.unitLabel()}`.trim();
   return [{...outOfRange('Mmd_kg', mass, 0, max, 'above'),
-    text: `${field.fullLabel} is ${display(mass)}. It must be no more than ${display(max)}. Change it to a smaller number.`}];
+    text: `${field.fullLabel} is ${display(mass)}. It must be no more than ${display(max)}.`}];
 }
 
 /**

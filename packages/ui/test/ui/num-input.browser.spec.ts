@@ -181,7 +181,7 @@ test.describe('NumInput', () => {
       await expect(rh).toHaveValue(value);
       await expect(rh).toHaveClass(/inp-bad/);
       await expectProblemBox(rh);
-      await expect(problemBarText(page)).toHaveText(/^Relative humidity is -?\d+(\.0+)? %\. It can.t be (below 0 %\. Change it to 0 % or more|above 100 %\. Change it to 100 % or less)\.$/);
+      await expect(problemBarText(page)).toHaveText(/^Relative humidity is -?\d+(\.0+)? %\. It can.t be (below 0 %|above 100 %)\.$/);
     }
     await fillAndBlur(rh, rhBefore);
 

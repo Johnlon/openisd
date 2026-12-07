@@ -196,7 +196,7 @@ describe('environmentIssues — out-of-range entered air inputs', () => {
     const engine = createEngine();
     const issues = engine.environment.solve({ ...REFERENCE_CONDITIONS, tempK: MIN_SUPPORTED_TEMP_K }).issues;
     assert.equal(issues.length, 1);
-    const sentence = 'Temperature is 0 K. It must be greater than 0. Change it to a number above 0.';
+    const sentence = 'Temperature is 0 K. It must be greater than 0.';
     assert.deepEqual(issues[0], {...engine.issues.missingDependencies('tempK', [{formula: sentence, required: ['tempK'], missing: ['tempK']}]), text: sentence});
   });
 
@@ -205,7 +205,7 @@ describe('environmentIssues — out-of-range entered air inputs', () => {
     const issues = engine.environment.solve({ ...REFERENCE_CONDITIONS, tempK: 1500 }).issues;
     assert.equal(issues.length, 1);
     assert.equal(issues[0].target, 'tempK');
-    assert.equal(issues[0].text, `Temperature is 1500 K. It can't be above ${MAX_SUPPORTED_TEMP_K} K. Change it to ${MAX_SUPPORTED_TEMP_K} K or less.`);
+    assert.equal(issues[0].text, `Temperature is 1500 K. It can't be above ${MAX_SUPPORTED_TEMP_K} K.`);
   });
 
   it('has no typing band: a cold 150 K and a hot 400 K raise nothing', () => {

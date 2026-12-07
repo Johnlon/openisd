@@ -99,7 +99,7 @@ test('a project with a zero basket shows the zero and its warning, and draws a c
   await expect(input).toHaveClass(/\bdq-root\b/);
   await expect(input).toHaveCSS('outline-color', PROBLEM_RED);
   await expect(basket.getByRole('button', {name: 'Why this value is flagged'})).toHaveCount(0);
-  await expect(dialogProblemBar(page).locator('.driver-problem-list li').first()).toHaveText(/Basket Diameter is 0.* It must be greater than 0\. Change it to a number above 0\./);
+  await expect(dialogProblemBar(page).locator('.driver-problem-list li').first()).toHaveText(/Basket Diameter is 0.* It must be greater than 0\./);
 });
 
 test('opening a WinISD driver displays the file’s dimensions and range marks', async ({page}) => {

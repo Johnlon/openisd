@@ -290,7 +290,7 @@ describe('OpenISDBox alignments', () => {
         expect(back.box.vented.vent.count.entered).toBe(true);
         expect(back.box.vented.vent.totalArea_m2()).toBe(back.box.vented.vent.area_m2.value);
         // The count stays as stated and the charts are refused: no vent count stands in for it.
-        expect(back.problems().some(problem => problem.text.includes('It must be at least 1. Pick 1 or more.'))).toBe(true);
+        expect(back.problems().some(problem => problem.text.includes('It must be at least 1.'))).toBe(true);
         expect(back.sweep({fmin: 10, fmax: 1000, N: 20}).values).toBeNull();
         expect(at(JSON.parse(back.toOwprText()), 'saved', 'box', 'vented', 'vent', 'count'))
           .toMatchObject({state: 'E', value: bad});

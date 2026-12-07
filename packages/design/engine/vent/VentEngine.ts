@@ -150,7 +150,7 @@ export class VentEngineImpl implements VentEngine {
         // A negative length: the effective length can go below zero and the tuning's square root is NaN.
         params.tuning_goal_hz.setNotAvailable();
         issues.push({kind: 'result-refused', target: 'length_m', fields: ['length_m', 'tuning_goal_hz'],
-          text: `Port length ${length} m is below zero: a port has length, so the tuning cannot be worked out. Enter a length of 0 m or more.`});
+          text: `Port length ${length} m is below zero: a port has length, so the tuning cannot be worked out.`});
       } else if (tuningFromLength !== null) {
         params.tuning_goal_hz.setCalculated(tuningFromLength);
       } else {

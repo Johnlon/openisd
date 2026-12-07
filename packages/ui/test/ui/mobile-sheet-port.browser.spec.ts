@@ -117,12 +117,12 @@ async function enterNegativePortLength(page: Page, mode: 'tune' | 'whatIf', test
   await expect(length).toHaveValue(/^-1(?:\.0+)?$/);
   await expect(length).toHaveClass(/dq-root/);
   await expect(problemBar(page)).toBeVisible();
-  await expect(problemBarText(page)).toContainText(/Vent length -1\.00 cm is below zero\. Enter a vent length greater than zero\./);
+  await expect(problemBarText(page)).toContainText(/Vent length -1\.00 cm is below zero\./);
   const screenshot = testInfo.outputPath('negtyped.png');
   await page.screenshot({path: screenshot, fullPage: true});
   await testInfo.attach('negtyped.png', {path: screenshot, contentType: 'image/png'});
   await port.getByRole('button', {name: 'Close'}).tap();
-  await goToBarProblem(page, /Vent length -1\.00 cm is below zero\. Enter a vent length greater than zero\./);
+  await goToBarProblem(page, /Vent length -1\.00 cm is below zero\./);
   return {length, port};
 }
 

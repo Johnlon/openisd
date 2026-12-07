@@ -91,7 +91,7 @@ describe('project problems', () => {
     field(project).set(-0.01);
     const problem = project.problems().find(item => item.destinations.some(d => d.area === 'enclosure' && d.field === `${portName}.length_m`));
     expect(problem?.severity).toBe('error');
-    expect(problem?.text).toMatch(/Vent length -1\.00 cm is below zero\. Enter a vent length greater than zero\./);
+    expect(problem?.text).toMatch(/Vent length -1\.00 cm is below zero\./);
     expect(field(project).value).toBe(-0.01);
   });
 

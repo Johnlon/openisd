@@ -52,7 +52,7 @@ describe('a passive-radiator count below 1 in a file opens as saved (QO972)', ()
       expect(plan.kind).toBe('blocked');
       const swept = project.sweep(DEFAULT_GRID);
       expect(swept.values).toBeNull();
-      expect(swept.issues.map(issue => issue.text)).toEqual([`Can't draw: Num. of PRs is ${count}. It must be at least 1. Pick 1 or more.`]);
+      expect(swept.issues.map(issue => issue.text)).toEqual([`Can't draw: Num. of PRs is ${count}. It must be at least 1.`]);
     });
   }
 

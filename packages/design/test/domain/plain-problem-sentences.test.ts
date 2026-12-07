@@ -27,7 +27,7 @@ describe('an air temperature of 0 K', () => {
     const project = opened('sealed', r => ({...r, environment: {...r.environment, temperature_K: {state: 'E', value: 0}}}));
     const sweep = project.sweep(DEFAULT_GRID);
     expect(sweep.values).toBeNull();
-    expect(sweep.issues.map(i => i.text)).toEqual(['Temperature is 0 K. It must be greater than 0. Change it to a number above 0.']);
+    expect(sweep.issues.map(i => i.text)).toEqual(['Temperature is 0 K. It must be greater than 0.']);
   });
 });
 
@@ -35,7 +35,7 @@ describe('a tuning frequency of 0 Hz', () => {
   it('a 6th-order bandpass names Tuning freq (Frc), its value and what to do', () => {
     const project = opened('bandpass6', r => ({...r, box: {...r.box, bandpass6: {...r.box.bandpass6,
       rear: {...r.box.bandpass6.rear, tuning_goal_hz: {state: 'E', value: 0}}}}}));
-    const sentence = 'Tuning freq (Frc) is 0 Hz. It must be greater than 0. Change it to a number above 0.';
+    const sentence = 'Tuning freq (Frc) is 0 Hz. It must be greater than 0.';
     expect(texts(project)).toContain(sentence);
     expect(project.box.bandpass6.chambers.rear.tuning_goal_hz.dq.map(i => i.text)).toContain(sentence);
     expect(texts(project).join(' ')).not.toMatch(/Tuning frequency must be greater than zero/);
@@ -46,7 +46,7 @@ describe('a tuning frequency of 0 Hz', () => {
       chamber: {...r.box.vented.chamber, tuning_goal_hz: {state: 'E', value: 0}},
       vent: {...r.box.vented.vent, length_m: undefined}}}}));
     const all = texts(project);
-    expect(all).toContain('Tuning freq (Fb) is 0 Hz. It must be greater than 0. Change it to a number above 0.');
+    expect(all).toContain('Tuning freq (Fb) is 0 Hz. It must be greater than 0.');
     expect(all.some(t => /^Tuning freq \(Fb\) is 0 Hz\. The dashed curve is for [\d.]+ Hz\. Change it to a number above 0\.$/.test(t))).toBe(true);
   });
 });
@@ -93,7 +93,7 @@ describe('a passive-radiator box with a negative volume', () => {
       volume_m3: -0.001}}}));
     const sweep = project.sweep(DEFAULT_GRID);
     expect(sweep.values).toBeNull();
-    expect(sweep.issues[0]?.text).toBe('Box volume is -1 L. It must be greater than 0. Change it to a number above 0.');
+    expect(sweep.issues[0]?.text).toBe('Box volume is -1 L. It must be greater than 0.');
     for (const text of sweep.issues.map(i => i.text)) expect(text).not.toMatch(NO_JARGON);
   });
 

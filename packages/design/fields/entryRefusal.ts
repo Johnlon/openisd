@@ -4,7 +4,7 @@ import {NumberField, type ValueFloor} from './field.js';
 export function negativeVentLengthText(length_m: number, unitToken?: string): string {
   const field = NumberField.VENT_L_CM;
   const shown = field.formatStored(length_m, null, unitToken, undefined, true);
-  return `${field.label} ${shown} ${field.unitLabel(unitToken)} is below zero. Enter a ${field.label.toLowerCase()} greater than zero.`;
+  return `${field.label} ${shown} ${field.unitLabel(unitToken)} is below zero.`;
 }
 
 /** What a box knows about the values it accepts. `min`/`max` are SI; `show` renders an SI value

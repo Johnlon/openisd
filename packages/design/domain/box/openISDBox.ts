@@ -465,7 +465,7 @@ export class OpenISDBox implements Box {
             count: defaultedField(focus(pr, 'count'), 1),
             get countDq(): readonly string[] {
                 const count = focus(pr, 'count').value;
-                return count >= 1 ? [] : [`${NumberField.PR_NUM.label} is ${count}. It must be at least 1. Pick 1 or more.`];
+                return count >= 1 ? [] : [`${NumberField.PR_NUM.label} is ${count}. It must be at least 1.`];
             },
             // The count the charts use: a saved count below 1 is shown as saved and charted as one radiator.
             workingCount: (): number => {
@@ -501,9 +501,9 @@ export class OpenISDBox implements Box {
                 const figures = spec.solveUsable(this.#engine.pr, ready);
                 const named = invalid.join(' and ');
                 if (figures.Mms_kg === null || figures.Cms_m_per_N === null || figures.Sd_m2 === null) {
-                    const [is, it] = invalid.length === 1 ? ['is', 'it'] : ['are', 'them'];
+                    const is = invalid.length === 1 ? 'is' : 'are';
                     return {Mms_kg: figures.Mms_kg, Cms_m_per_N: figures.Cms_m_per_N, Rms_kg_per_s: null, Sd_m2: figures.Sd_m2, warning: null,
-                        refusal: `Can't draw: Passive radiator ${named} ${is} 0 or less. It must be greater than 0. Change ${it} to a number above 0.`};
+                        refusal: `Can't draw: Passive radiator ${named} ${is} 0 or less. It must be greater than 0.`};
                 }
                 const {Mms_kg, Cms_m_per_N, Rms_kg_per_s} = this.#engine.driver.winisdRadiatorMechanics(figures, ready);
                 return {Mms_kg, Cms_m_per_N, Rms_kg_per_s, Sd_m2: figures.Sd_m2, refusal: null,

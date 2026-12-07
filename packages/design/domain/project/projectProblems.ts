@@ -93,7 +93,7 @@ function numericEntryProblem(area: ProjectProblemArea, key: string, field: Numbe
     ? `The usual range is ${field.format(expected.min)} to ${field.format(expected.max)} ${field.unitLabel()}.` : '';
   // A count is picked from a list: out of range it says the least it can be and to pick again, like the driver count.
   const countText = field.editor === NumberEditor.CountSelect && (text !== '' || order !== '')
-    ? `It must be at least ${field.limits.min}. Pick ${field.limits.min} or more.` : '';
+    ? `It must be at least ${field.limits.min}.` : '';
   const reason = countText || text || order || outsideNormalBand;
   if (reason === '') return null;
   return {

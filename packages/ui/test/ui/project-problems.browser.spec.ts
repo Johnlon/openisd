@@ -30,7 +30,7 @@ const skins = [
   }},
 ] as const;
 
-const negativeVentLengthText = 'Vent length -1.00 cm is below zero. Enter a vent length greater than zero.';
+const negativeVentLengthText = 'Vent length -1.00 cm is below zero.';
 const ventLengthFix = (skin: 'desktop' | 'phone'): string => skin === 'phone' ? 'Fix: Vent length (Box tab).' : 'Fix: Vent length.';
 
 for (const skin of skins) {
@@ -103,7 +103,7 @@ for (const skin of skins) {
       await unit.click();
       await expect(field).toHaveValue('-10.0');
       await skin.showChart?.(page);
-      const inMillimetres = 'Vent length -10.0 mm is below zero. Enter a vent length greater than zero.';
+      const inMillimetres = 'Vent length -10.0 mm is below zero.';
       await expect(problemBarText(page)).toHaveText(`Can’t draw: ${inMillimetres} ${fix}`);
       await expect(chartProblem).toHaveText(`${inMillimetres} ${fix}`);
     });
@@ -126,7 +126,7 @@ for (const skin of skins) {
     await expect(bar).toHaveCount(1);
     await expect(bar).toBeInViewport({ratio: 1});
     await expect(problemBarText(page)).toContainText('Vent length -1.00 cm is below zero.');
-    await expect(problemBarText(page)).toContainText('Enter a vent length greater than zero.');
+    await expect(problemBarText(page)).not.toContainText('Enter a vent length greater than zero.');
     await expect(bar).toHaveCSS('background-color', PROBLEM_BAR_PAINT[skin.name].background);
     await expect(bar).toHaveCSS('color', PROBLEM_BAR_PAINT[skin.name].text);
     await expect(bar.getByRole('button', {name: 'All 1 problem', exact: true})).toBeVisible();
@@ -185,11 +185,11 @@ for (const skin of skins) {
     // The chart that cannot be drawn lists the reason in its own area as well as in the bar.
     await expect(page.locator('.gblocked').first()).toBeVisible();
     await expect(page.locator('.gblocked').first().getByRole('button', {name: refusal, exact: true})).toBeVisible();
-    await expect(problemBarText(page)).toContainText(/Vent length -1\.00 cm is below zero\. Enter a vent length greater than zero\./);
+    await expect(problemBarText(page)).toContainText(/Vent length -1\.00 cm is below zero\./);
     const screenshot = testInfo.outputPath('negtyped.png');
     await page.screenshot({path: screenshot, fullPage: true});
     await testInfo.attach('negtyped.png', {path: screenshot, contentType: 'image/png'});
-    await goToBarProblem(page, /Vent length -1\.00 cm is below zero\. Enter a vent length greater than zero\./);
+    await goToBarProblem(page, /Vent length -1\.00 cm is below zero\./);
     await expect(field).toBeFocused();
     await expect(field).toHaveClass(/dq-root/);
     await expect(field).toHaveValue(/^-1(?:\.0+)?$/);
@@ -204,14 +204,14 @@ for (const skin of skins) {
     writeFileSync(path, JSON.stringify(session));
     await skin.open(page, path);
     await skin.showChart?.(page);
-    await expect(problemBarText(page)).toContainText(/Vent length -1\.00 cm is below zero\. Enter a vent length greater than zero\./);
+    await expect(problemBarText(page)).toContainText(/Vent length -1\.00 cm is below zero\./);
     await expect(page.locator('.gwarn')).toHaveCount(0);
     const chartScreenshot = testInfo.outputPath('negative-port-length-chart.png');
     await page.screenshot({path: chartScreenshot, fullPage: true});
     await testInfo.attach('negative-port-length-chart', {path: chartScreenshot, contentType: 'image/png'});
     await expect(problemBar(page)).toBeVisible();
     await expect(problemBar(page)).toHaveAttribute('data-count', /^[1-9]\d*$/);
-    await goToBarProblem(page, /Vent length -1\.00 cm is below zero\. Enter a vent length greater than zero\./);
+    await goToBarProblem(page, /Vent length -1\.00 cm is below zero\./);
     const field = page.locator(skin.ventField);
     await expect(field).toBeFocused();
     await expect(field).toHaveClass(/error|invalid|dq/i);
@@ -332,7 +332,7 @@ test('phone: the bar remains available in Advanced and leaves it for the problem
   const bar = problemBar(page);
   await expect(bar).toHaveCount(1);
   await expect(bar).toBeInViewport({ratio: 1});
-  await expect(problemBarText(page)).toContainText(/Vent length -1\.00 cm is below zero\. Enter a vent length greater than zero\./);
+  await expect(problemBarText(page)).toContainText(/Vent length -1\.00 cm is below zero\./);
   await bar.locator('.problem-bar-primary').click();
   await expect(page.getByRole('dialog', {name: 'Advanced'})).toHaveCount(0);
   await expect(page.locator('#mob-vent-vent-length_m')).toBeFocused();

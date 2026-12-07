@@ -89,7 +89,7 @@ for (const shell of ['desktop', 'phone'] as const) {
     expect(count).toBeGreaterThanOrEqual(3);
     await expect(rows).toHaveCount(count);
     await expect(problemBarText(page)).toHaveText(/^Can.t draw: Air pressure is 0 Pa\./);
-    await expect(rows.first()).toHaveText(/^Air pressure is 0 Pa\. It must be greater than 0\. Change it to a number above 0\.$/);
+    await expect(rows.first()).toHaveText(/^Air pressure is 0 Pa\. It must be greater than 0\.$/);
     await expect(problemBar(page).getByRole('button', {name: `All ${count} problems`, exact: true})).toBeVisible();
     await expect(area).toContainText('Can’t draw this chart');
     const size = Number.parseFloat(await rows.first().evaluate(el => getComputedStyle(el).fontSize));

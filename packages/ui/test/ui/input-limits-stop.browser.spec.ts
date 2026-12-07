@@ -71,9 +71,9 @@ async function expectAccepted(field: Locator, text: string): Promise<void> {
 }
 
 const AIR: readonly {readonly label: string; readonly note: RegExp; readonly odd: string}[] = [
-  {label: 'Air pressure', note: /^Can.t draw: Air pressure is -?\d+(\.\d+)? k?Pa\. It must be greater than 0\. Change it to a number above 0\./, odd: '1000'},
-  {label: 'Sound velocity', note: /^Can.t draw: Sound velocity is -?\d+(\.\d+)? m\/s\. It must be greater than 0\. Change it to a number above 0\./, odd: '5'},
-  {label: 'Air density', note: /^Can.t draw: Air density is -?\d+(\.\d+)? kg\/m³\. It must be greater than 0\. Change it to a number above 0\./, odd: '0.5'},
+  {label: 'Air pressure', note: /^Can.t draw: Air pressure is -?\d+(\.\d+)? k?Pa\. It must be greater than 0\./, odd: '1000'},
+  {label: 'Sound velocity', note: /^Can.t draw: Sound velocity is -?\d+(\.\d+)? m\/s\. It must be greater than 0\./, odd: '5'},
+  {label: 'Air density', note: /^Can.t draw: Air density is -?\d+(\.\d+)? kg\/m³\. It must be greater than 0\./, odd: '0.5'},
 ];
 
 /** The Box tab's Tuning freq (Frc) box: the desktop Box tab's first one (the Vents pane has another), the phone's row. */
@@ -83,7 +83,7 @@ function frcField(page: Page, shell: Shell): Locator {
     : page.locator('.field', {has: page.getByRole('textbox', {name: 'Tuning freq (Frc)'}).first()}).first();
 }
 
-const FRC_NOTE = /^Tuning freq \(Frc\) is 0 Hz\. It must be greater than 0\. Change it to a number above 0\.$/;
+const FRC_NOTE = /^Tuning freq \(Frc\) is 0 Hz\. It must be greater than 0\.$/;
 
 for (const shell of ['desktop', 'phone'] as const) {
   test(`${shell}: air pressure, sound velocity and air density store and flag 0 and -1 with a note, and take a value above 0`, async ({page}) => {

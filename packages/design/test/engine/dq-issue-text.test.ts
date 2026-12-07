@@ -29,11 +29,11 @@ describe('DqIssue text', () => {
       const invalid = engine.issues.positiveValueIssue(-1, named);
       const negative = engine.issues.nonNegativeValueIssue(-1, named);
       assert.ok(invalid !== null && negative !== null, '-1 must break both floors');
-      expect(invalid.text).toBe('Re is -1 Ω. It must be greater than 0. Change it to a number above 0.');
-      expect(negative.text).toBe("Re is -1 Ω. It can't be below 0. Change it to 0 or more.");
+      expect(invalid.text).toBe('Re is -1 Ω. It must be greater than 0.');
+      expect(negative.text).toBe("Re is -1 Ω. It can't be below 0.");
       expect(engine.issues.positiveValueIssue(NaN, named)?.text).toBe('Re is not a number. Type a number.');
       expect(engine.issues.positiveValueIssue(0, {label: 'Num. of drivers', shown: '0', least: '1'})?.text)
-        .toBe('Num. of drivers is 0. It must be at least 1. Pick 1 or more.');
+        .toBe('Num. of drivers is 0. It must be at least 1.');
     });
 
     it('a bad value the charts stand in for names the stand-in in place of the limit', () => {

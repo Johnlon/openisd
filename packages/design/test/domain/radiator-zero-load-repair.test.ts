@@ -48,7 +48,7 @@ function expectRefused(project: OpenISDProject): void {
   expect(sweep.values).toBeNull();
   expect(sweep.issues).toHaveLength(1);
   expect(sweep.issues[0]?.kind).toBe('result-refused');
-  expect(sweep.issues[0]?.text).toMatch(/^Can't draw: Passive radiator .+ (is|are) 0 or less\. It must be greater than 0\. Change (it|them) to a number above 0\.$/);
+  expect(sweep.issues[0]?.text).toMatch(/^Can't draw: Passive radiator .+ (is|are) 0 or less\. It must be greater than 0\.$/);
 }
 
 describe('passive-radiator figures in project files', () => {
@@ -77,9 +77,9 @@ describe('passive-radiator figures in project files', () => {
   it('names the radiator figure in the sentence about a figure of zero, in the field note and in the problems list', () => {
     const {project} = opened(owprWithZero('Mms_kg'));
     const note = project.box.passiveRadiator.radiator.spec.Mms_kg.dq.find(issue => issue.kind === 'invalid-value');
-    expect(note?.text).toBe('Passive radiator Mms is 0 g. It must be greater than 0. Change it to a number above 0.');
+    expect(note?.text).toBe('Passive radiator Mms is 0 g. It must be greater than 0.');
     const sentences = project.problems().map(problem => problem.text);
-    expect(sentences).toContain('Passive radiator Mms is 0 g. It must be greater than 0. Change it to a number above 0.');
+    expect(sentences).toContain('Passive radiator Mms is 0 g. It must be greater than 0.');
     expect(sentences.filter(text => text.startsWith('This value'))).toEqual([]);
   });
 

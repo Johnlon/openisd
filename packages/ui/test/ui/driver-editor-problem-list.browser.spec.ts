@@ -71,7 +71,7 @@ for (const {name, openProject, checkDisagreements, showList, borderColor} of cas
     const editor = page.locator('.de-modal');
     await fillAndCommit(editor.locator('#de-in-Fs_hz'), '0');
     await showList(editor);
-    const message = 'Fs is 0 Hz. It must be greater than 0. Change it to a number above 0.';
+    const message = 'Fs is 0 Hz. It must be greater than 0.';
     const mainLine = page.locator('.problem-bar-text');
     await expect(mainLine).toHaveText(message);
     const rows = editor.locator('.driver-problem-list li');
@@ -134,7 +134,7 @@ for (const {name, openProject, checkDisagreements, showList, borderColor} of cas
     await expect(fs).toHaveCSS('outline-color', PROBLEM_RED);
     const marker = editor.locator('[data-field-key="Fs_hz"]').getByRole('button', {name: 'Why this value is flagged'});
     await expect(marker).toHaveCount(0);
-    await expect(editor.locator('.driver-problem-list li').first()).toContainText(/Fs is 0.*above 0/);
+    await expect(editor.locator('.driver-problem-list li').first()).toContainText(/^Fs is 0 Hz\. It must be greater than 0\.$/);
     await expect(editor.getByText('1 of 2')).toBeVisible();
     await editor.getByRole('button', {name: 'Next ›', exact: true}).click();
     await expect(vas).toBeFocused();

@@ -168,7 +168,7 @@ export function temperatureIssues(tempK: number): readonly EnvironmentIssue[] {
   const field = NumberField.ADV_TEMP_K;
   const shown = `${field.toDisplay(tempK)} ${field.unitLabel()}`.trim();
   const sentence = Number.isFinite(tempK) && tempK > MAX_SUPPORTED_TEMP_K
-    ? `${field.label} is ${shown}. It can't be above ${field.toDisplay(MAX_SUPPORTED_TEMP_K)} ${field.unitLabel()}. Change it to ${field.toDisplay(MAX_SUPPORTED_TEMP_K)} ${field.unitLabel()} or less.`
+    ? `${field.label} is ${shown}. It can't be above ${field.toDisplay(MAX_SUPPORTED_TEMP_K)} ${field.unitLabel()}.`
     : invalidValue(tempK, {label: field.label, shown}).text;
   const issue = missingDependencies('tempK', [{formula: sentence, required: ['tempK'], missing: ['tempK']}]);
   return [{...issue, text: sentence}];

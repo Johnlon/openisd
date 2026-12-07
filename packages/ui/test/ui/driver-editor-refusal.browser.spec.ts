@@ -49,7 +49,7 @@ for (const viewport of ['desktop', 'phone'] as const) {
       await typeInto(page, 'Qts', '0');
       await expect(box(page, 'Qts')).toHaveClass(/inp-bad/);
       await showProblemList(page, viewport);
-      await expect(dialogProblemBar(page).locator('.driver-problem-list li').first()).toHaveText('Qts is 0. It must be greater than 0. Change it to a number above 0.');
+      await expect(dialogProblemBar(page).locator('.driver-problem-list li').first()).toHaveText('Qts is 0. It must be greater than 0.');
 
       await tabButton(page, 'Advanced').click();
       await expect(box(page, 'Qts'), 'the other tab is really hidden, not drawn over this one').toBeHidden();
@@ -73,7 +73,7 @@ for (const viewport of ['desktop', 'phone'] as const) {
       await goToBarProblem(page, /Qts is 0\. It must be greater than 0\./);
       await expect(box(page, 'Qts')).toHaveValue(/^0(?:\.0+)?$/);
       await expect(box(page, 'Qts')).toHaveClass(/inp-bad/);
-      await expect(problemBarText(page)).toContainText(/Qts is 0\. It must be greater than 0\. Change it to a number above 0\./);
+      await expect(problemBarText(page)).toContainText(/Qts is 0\. It must be greater than 0\./);
     });
   });
 }
