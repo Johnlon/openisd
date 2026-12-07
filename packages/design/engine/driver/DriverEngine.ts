@@ -29,7 +29,7 @@ import type {
 import {approximateCharts, missingDependencies, resultRefused} from '../consistency.js';
 import type {CalculationIssue, CalculationPrerequisite, NormalBandIssue, OutOfRangeIssue, WiringIssue} from '../consistency.js';
 import {geometryRefusal} from '../dvolRelation.js';
-import {basketRangeWarning, checkMmdRange, checkRange, isPhysicallyPlausible, rangeIssue, whatIfRangeWarning} from '../physicalRange.js';
+import {basketRangeWarning, checkMmdRange, checkMmsAirLoad, checkRange, isPhysicallyPlausible, rangeIssue, whatIfRangeWarning} from '../physicalRange.js';
 import type {DriverWorkingSet} from '../solvers/driverQuantities.js';
 import {coilAlfaVC_per_K, convertWiring, hotRe, perCoilResistanceFactor} from '../solvers/driverQuantities.js';
 import type {WiringConversion, WiredMotor} from '../solvers/driverQuantities.js';
@@ -370,6 +370,8 @@ export class DriverEngineImpl implements DriverEngine {
     const issues: DriverIssue[] = [
       ...this.checkConsistency(working, params, air), ...checkRange(params),
       ...checkMmdRange(working.Mmd_kg, solved.Sd_m2),
+      // Mmd is worked out from Mms only when it is not stated; a stated Mmd needs no note.
+      ...(working.Mmd_kg === undefined ? checkMmsAirLoad(solved.Mms_kg, solved.Sd_m2, air.rho()) : []),
     ];
     issues.push(...geometryRefusals(working, solved));
     const widths = this.calculatedWidths(working, solved, air, field => params[field].precision ?? 0);

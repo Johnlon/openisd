@@ -126,10 +126,13 @@ export function driverEditorFigures(driver: OpenISDDriver, provenance: Provenanc
   };
 }
 
-/** "BL is 0.05 Tm, below the usual range for loudspeaker drivers (0.1–50 Tm)." as "BL 0.05 Tm is below the usual range (0.1–50 Tm)". */
+/** The strip's short form of a kept, unusual value: "BL is 0.05 Tm, below the usual range for loudspeaker drivers (0.1–50 Tm)." as "BL 0.05 Tm is below the usual range (0.1–50 Tm)". */
 function usualRangeStrip(text: string): string {
   const parts = /^(.+?) is ([^,]+), (below|above) the usual range for loudspeaker drivers (\(.+\))\.$/.exec(text);
-  return parts === null ? text : `${parts[1]} ${parts[2]} is ${parts[3]} the usual range ${parts[4]}`;
+  if (parts !== null) return `${parts[1]} ${parts[2]} is ${parts[3]} the usual range ${parts[4]}`;
+  // "Mms is 10.0 g, not more than the air load on a cone of Sd 500 cm² (12.8 g), so ..." as "Mms 10.0 g is not more than its air load (12.8 g)".
+  const air = /^(Mms) is ([^,]+), not more than the air load on a cone of .+? \((.+?)\), so /.exec(text);
+  return air === null ? text : `${air[1]} ${air[2]} is not more than its air load (${air[3]})`;
 }
 
 function missingFigureSubject(field: string): string {

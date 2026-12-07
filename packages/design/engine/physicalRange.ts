@@ -14,6 +14,7 @@
  */
 import {NumberField} from '../fields/field.js';
 import {numberEntryProblem} from '../fields/entryRefusal.js';
+import {formatSignificant} from '../fields/format.js';
 import type {DriverSolverParams} from './solverTypes.js';
 import {outsideNormalBand, outOfRange} from './consistency.js';
 import type {NormalBandIssue, OutOfRangeIssue} from './consistency.js';
@@ -80,6 +81,26 @@ export function checkMmdRange(mass: number | undefined, area: number | undefined
   const display = (value: number): string => `${field.toDisplay(value)} ${field.unitLabel()}`.trim();
   return [{...outOfRange('Mmd_kg', mass, 0, max, 'above'),
     text: `${field.fullLabel} must be at most ${display(max)}`}];
+}
+
+/** A display-unit figure with its unit: 0.0129 kg of Mms_kg as "12.9 g". */
+function shown(name: string, valueSI: number): string {
+  const spec = NumberField.named(name);
+  if (!spec) return String(valueSI);
+  const unit = spec.unitLabel();
+  return `${formatSignificant(spec.toDisplay(valueSI))}${unit === '' ? '' : ` ${unit}`}`;
+}
+
+/** Mms that is positive but not above the air load on the cone leaves no cone mass, so Mmd cannot be
+ *  worked out; at least one of Mms and Sd is wrong. Marks Mms; the figures themselves are left as stated. */
+export function checkMmsAirLoad(mms: number | undefined, area: number | undefined, density: number | undefined): readonly OutOfRangeIssue[] {
+  if (mms === undefined || area === undefined || density === undefined || !(mms > 0) || !(area > 0) || !(density > 0)) return [];
+  const load = (16 / 3) * density * Math.sqrt(area / Math.PI) ** 3;
+  if (mms > load) return [];
+  return [{
+    kind: 'out-of-range', field: 'Mms_kg', value: mms, lo: load, hi: Number.POSITIVE_INFINITY, side: 'below',
+    text: `Mms is ${shown('Mms_kg', mms)}, not more than the air load on a cone of Sd ${shown('Sd_m2', area)} (${shown('Mms_kg', load)}), so there is no cone mass left: check Mms and Sd.`,
+  }];
 }
 
 /**
