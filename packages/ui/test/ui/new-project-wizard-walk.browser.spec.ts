@@ -349,7 +349,16 @@ async function walk(page: Page, skin: Skin): Promise<void> {
   const drawn = PREVIEW_FIGURES.filter(f => (driver.figure(f.key) ?? 0) !== 0);
   const typeRow = driver.canonicalType === '' ? [] : ['Type'];
   // Every field the record holds gets a row: the Thiele/Small set first in its order, Type last.
-  const heldLabels = driver.figureKeys().map(key => NumberField.named(key)?.label ?? RANGE_LABELS[key] ?? key);
+  // A record that states Mms but no Mmd also gets an Mmd row, worked out from Mms, Sd and the record's air and marked calculated.
+  const calculatedMmd = driver.figure('Mmd_kg') === null;
+  const heldLabels = [...driver.figureKeys().map(key => NumberField.named(key)?.label ?? RANGE_LABELS[key] ?? key),
+    ...(calculatedMmd ? [NumberField.MMD_KG.label] : [])];
+  if (calculatedMmd) {
+    const mmd = required(driver, 'Mms_kg') - (16 / 3) * required(driver, 'roo_kg_per_m3') * Math.sqrt(required(driver, 'Sd_m2') / Math.PI) ** 3;
+    const mmdRow = preview.locator('.spec-row', {has: root.page().locator('.spec-lbl', {hasText: /^Mmd$/})});
+    await expect.soft(mmdRow.locator('.spec-val b'), 'preview Mmd').toHaveText(driverPreviewText(NumberField.MMD_KG, mmd));
+    await expect.soft(mmdRow, 'preview Mmd is calculated').toHaveClass(/\bvalue-c\b/);
+  }
   const labels = preview.locator('.spec-row .spec-lbl');
   await expect.soft(labels, 'preview rows').toHaveCount(heldLabels.length + typeRow.length);
   const rowLabels = await labels.allTextContents();
