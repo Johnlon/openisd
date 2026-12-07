@@ -156,10 +156,16 @@ const driverDeleteChallenge = (skin: WalkSkin): OpenStep => ({root: '.my-storage
 /** A refused value typed into a vented tuning box: tapping its warning mark opens the explanation. */
 const fieldWarning: OpenStep = {root: '.mob-content', open: async page => {
   await setFocusedBoxType(page, 'vented');
-  const field = page.locator('.mob-content .ui-field', {hasText: /Fb/}).first();
-  await fillAndBlur(field.locator('input').first(), '2000');
+  const tuning = page.getByRole('textbox', {name: 'Fb', exact: true});
+  const field = page.locator('.mob-content .ui-field', {has: tuning});
+  // An unreachable frequency is accepted and reported below the vents. A lone decimal point is refused by the field.
+  await tuning.fill('.');
   const note = field.locator('.ui-field-note');
-  if (!await note.isVisible()) await field.locator('.ui-field-dq-btn').click();
+  const warning = field.getByRole('button', {name: 'Why this value is flagged'});
+  await note.waitFor({state: 'visible'});
+  await warning.click();
+  await note.waitFor({state: 'hidden'});
+  await warning.click();
   await note.waitFor({state: 'visible'});
 }};
 

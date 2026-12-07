@@ -101,7 +101,7 @@
 }
 
 /* Intrinsically narrow controls keep their model cue beside their own edge. */
-.joined-fields.app-root-mobile .ui-field.ui-field.joined-field:has(input[type=checkbox],[role=checkbox],input[type=color],.catalogue-colour-readout) {
+.joined-fields.app-root-mobile .ui-field.ui-field.joined-field:has(input[type=checkbox],[role=checkbox]) {
   --joined-box:max-content;--joined-buttons:minmax(0,1fr);
 }
 

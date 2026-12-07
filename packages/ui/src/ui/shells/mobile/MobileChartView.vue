@@ -38,6 +38,12 @@ defineExpose({
         </select>
       </label>
       <MobileSaveButton />
+      <ul v-if="pickerOpen" ref="pickerList" class="mob-chart-list">
+        <li v-for="item in chartItems" :key="item.tab" class="mob-chart-row" :class="{ sep: item.sep }">
+          <input type="checkbox" :checked="item.open" :aria-label="'Stack ' + item.label" @change="toggle(item.tab)">
+          <button class="mob-chart-name" type="button" @click="showOnly(item.tab)">{{ item.label }}</button>
+        </li>
+      </ul>
     </div>
     <div v-if="legendItems.length > 0" class="mob-chart-legend" aria-label="Curves">
       <span v-for="item in legendItems" :key="item.name" class="mob-chart-legend-item" :style="{ color: item.color }">
@@ -45,12 +51,6 @@ defineExpose({
       </span>
     </div>
     <div v-if="pickerOpen" class="mob-chart-backdrop" @click="closePicker"></div>
-    <ul v-if="pickerOpen" ref="pickerList" class="mob-chart-list">
-      <li v-for="item in chartItems" :key="item.tab" class="mob-chart-row" :class="{ sep: item.sep }">
-        <input type="checkbox" :checked="item.open" :aria-label="'Stack ' + item.label" @change="toggle(item.tab)">
-        <button class="mob-chart-name" type="button" @click="showOnly(item.tab)">{{ item.label }}</button>
-      </li>
-    </ul>
     <div ref="stackEl" class="mob-chart-stack" :class="{ stacked: openCharts.length > 1 }" :style="stackStyle">
       <div v-for="id in openCharts" :key="id" class="mob-chart-cell">
         <!-- Auto Y is in the sheet footer (QO267 mock), not over the chart. -->
@@ -83,6 +83,7 @@ defineExpose({
   flex: 1;
   min-height: 0;
   position: relative;
+  container-type: size;
   /* The Saved popup hangs below the chart band (and the legend, when shown), over the chart's empty
      top-right corner, not over the band's ? (MobileSaveButton.vue). The 7 px is the legend's padding and rule. */
   --mob-save-note-drop: calc(var(--gp-head-pad-y) + var(--gp-band));
@@ -101,11 +102,12 @@ defineExpose({
   display: flex;
   align-items: center;
   box-sizing: border-box;
-  height: var(--gp-head-h);
+  flex: none;
+  min-height: var(--gp-head-h);
   position: relative;
   z-index: 6; /* above .mob-chart-backdrop, so the picker button and per-screen select stay tappable while the list is open */
   gap: 6px;
-  padding: 0 10px;
+  padding: calc(var(--gp-head-pad-y) - (var(--gp-head-save) - var(--gp-head-control)) / 2) 10px;
   border-bottom: 1px solid var(--line);
   background: var(--panel);
 }
@@ -185,8 +187,8 @@ defineExpose({
   gap: 8px;
   flex: 1;
   min-width: 0;
-  height: var(--gp-head-control);
-  padding: 0 12px;
+  min-height: var(--gp-head-control);
+  padding: 2px 12px;
   border: 1px solid #c4c4c4;
   border-radius: 6px;
   background: #fff;
@@ -209,16 +211,16 @@ defineExpose({
   font: inherit;
   font-size: 14px;
 }
-.mob-chart-pick-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mob-chart-pick-label { flex: 1; min-width: 0; overflow-wrap: anywhere; line-height: 1.15; }
 /* The checklist drops over the charts rather than pushing them down. */
 .mob-chart-backdrop { position: absolute; inset: 0; z-index: 4; }
 .mob-chart-list {
   position: absolute;
   left: 8px;
   right: 8px;
-  top: calc(var(--gp-head-h) + 1px);
+  top: calc(100% + 2px);
   z-index: 5;
-  max-height: calc(100% - 140px);
+  max-height: calc(100cqh - 140px);
   overflow-y: auto;
   margin: 0;
   padding: 4px 0;

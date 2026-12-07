@@ -113,7 +113,7 @@ useEscToClose(() => true, close);
 .pr-phone .pr-lib-hdr { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; padding: 8px 0 4px; margin-top: 4px; border-bottom: 1px solid #eee; }
 .pr-phone .pr-lib-item { gap: 8px; min-height: 44px; padding: 4px 8px; font-size: 14px; }
 .pr-phone .pr-lib-info { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.pr-phone .pr-lib-name { flex: none; font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pr-phone .pr-lib-name { flex: none; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
 .pr-phone .pr-lib-specs { font-size: 12px; color: var(--mut); }
 .pr-phone .fav-btn { font-size: 18px; padding: 0 2px; }
 .pr-phone .pr-footer { gap: 8px; padding: 10px 14px; }
