@@ -1,4 +1,4 @@
-import {expect, openAProject, test} from '../fixtures.js';
+import {COMPLETE_DRIVER_PROJECT_OWPR, expect, openAProject, test} from '../fixtures.js';
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/');
@@ -315,6 +315,23 @@ test.describe('General: the Comment box fills the bottom of the panel', () => {
       `the comment box is ${g!.areaHeight}px tall in the ${g!.spaceAvailable}px left under the ` +
       'last row — it is not taking the space it was given')
       .toBeLessThanOrEqual(40);
+  });
+
+  test('with no warning strip under it, the General panel reaches the option row', async ({ page }) => {
+    // The complete-driver project has no disagreeing values, so no warning strip sits between the
+    // panel and the option row: the panel itself must take that space.
+    await openAProject(page, COMPLETE_DRIVER_PROJECT_OWPR);
+    await openEditor(page, 'General');
+    const gap = await page.evaluate(() => {
+      const scroll = document.querySelector<HTMLElement>('.de-desktop .de-scroll');
+      const body = document.querySelector<HTMLElement>('.de-desktop .de-scroll > .de-body');
+      const strips = document.querySelector<HTMLElement>('.de-desktop .de-strips');
+      if (!scroll || !body || !strips) return null;
+      const used = Math.max(body.getBoundingClientRect().bottom, strips.getBoundingClientRect().bottom);
+      return Math.round(scroll.getBoundingClientRect().bottom - used);
+    });
+    expect(gap, 'the desktop editor must have its scroll area, body and strip area').not.toBeNull();
+    expect(gap!, `${gap}px of empty editor below the General panel`).toBeLessThanOrEqual(1);
   });
 
   test('it is wider than it is tall', async ({ page }) => {
