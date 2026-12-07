@@ -104,11 +104,17 @@ describe('the tracked catalogue keeps every discontinued record, flagged', () =>
     }
   });
 
-  it('the 101 drivers T717 removed (70 Visaton, 31 Faital Pro) are listed, each flagged discontinued', () => {
+  it('the 101 drivers T717 removed (70 Visaton, 31 Faital Pro) stay listed and flagged discontinued, with the makers whose own listing marks drivers discontinued', () => {
     const flagged = readRows('drivers-index.json').filter(r => r.discontinued === true);
-    assert.equal(flagged.length, 101);
-    assert.equal(flagged.filter(r => r.path.startsWith('visaton/')).length, 70);
-    assert.equal(flagged.filter(r => r.path.startsWith('faitalpro/')).length, 31);
+    const count = (maker: string): number => flagged.filter(r => r.path.startsWith(`${maker}/`)).length;
+    assert.equal(count('visaton'), 70);
+    assert.equal(count('faitalpro'), 31);
+    // Added with the 7 Dec 2026 re-reads: each flag is the maker's own marking, checked against the saved listing:
+    // Rockford Fosgate 111 (all 111 are on its Discontinued Products page), SEAS 9 (its Vintage Drivers category), Accuton 4 (its hall-of-fame gallery).
+    assert.equal(count('rockford-fosgate'), 111);
+    assert.equal(count('seas'), 9);
+    assert.equal(count('accuton'), 4);
+    assert.equal(flagged.length, 225);
     for (const r of flagged) assert.equal(existsSync(join(PUBLIC, 'drivers', `${r.path}.json`)), true, r.path);
   });
 

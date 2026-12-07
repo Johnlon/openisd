@@ -30,17 +30,21 @@ function sb23(): OpenISDDriver {
 describe('driverInfoRows', () => {
   it('lists every spec field the SB23NRXS45-4 record holds, one row each', () => {
     const keys = driverInfoRows(sb23()).map(r => r.key);
-    expect([...keys].sort()).toEqual(wooferKeys().sort());
+    // The record also holds Xmax_convention, a peak-to-peak / one-way label of Xmax (not a number), so it has no row of its own.
+    expect([...keys].sort()).toEqual(wooferKeys().filter(k => k !== 'Xmax_convention').sort());
   });
 
-  it('shows the stated sensitivity as SPL 92 dB, marked stated', () => {
-    const spl = driverInfoRows(sb23()).find(r => r.key === 'SPL_dB');
-    expect(spl).toMatchObject({label: 'SPL', unit: 'dB', provenance: 'E'});
-    expect(spl?.value).toMatch(/^92(\.0+)?$/);
+  it('shows the printed 92 dB (2.83 V / 1 m) as the stated USPL, and the 1 W SPL worked out from it as calculated', () => {
+    // The datasheet prints 92 dB at 2.83 V / 1 m; the converter keeps it as the USPL as printed (see driverRecordConverter).
+    const rows = driverInfoRows(sb23());
+    const uspl = rows.find(r => r.key === 'USPL_dB');
+    expect(uspl).toMatchObject({unit: 'dB', provenance: 'E'});
+    expect(uspl?.value).toMatch(/^92(\.0+)?$/);
+    expect(rows.find(r => r.key === 'SPL_dB')).toMatchObject({label: 'SPL', unit: 'dB', provenance: 'C'});
   });
 
   it('marks a calculated field as calculated', () => {
-    expect(driverInfoRows(sb23()).find(r => r.key === 'USPL_dB')?.provenance).toBe('C');
+    expect(driverInfoRows(sb23()).find(r => r.key === 'SPL_dB')?.provenance).toBe('C');
   });
 
   it('keeps the Thiele/Small set first, in its existing order', () => {
@@ -48,9 +52,9 @@ describe('driverInfoRows', () => {
       .toEqual(['Fs', 'Qts', 'Qes', 'Qms', 'Re', 'BL', 'Le', 'Vas', 'Sd', 'Xmax', 'Pe', 'Znom']);
   });
 
-  it('formats in the display unit: Xmax 6.50 mm, weight 2.74 kg', () => {
+  it('formats in the display unit: Xmax 13.00 mm (the printed peak-to-peak figure, kept as printed), weight 2.74 kg', () => {
     const rows = driverInfoRows(sb23());
-    expect(rows.find(r => r.key === 'Xmax_m')).toMatchObject({value: '6.50', unit: 'mm'});
+    expect(rows.find(r => r.key === 'Xmax_m')).toMatchObject({value: '13.00', unit: 'mm'});
     expect(rows.find(r => r.key === 'weight_kg')).toMatchObject({unit: 'kg'});
     expect(rows.find(r => r.key === 'weight_kg')?.value).toMatch(/^2\.74/);
   });
