@@ -712,5 +712,37 @@ out="$(node "$REPO/scripts/dupscan.mjs" "$SCRATCH" --jscpd "$JSCPD" --allow "$SC
 out="$(node "$REPO/scripts/dupscan.mjs" "$REPO" --jscpd "$JSCPD" --allow "$REPO/scripts/dupscan-allow.json" --homes "$REPO/scripts/dupscan-homes.json" --rekey "$REPO/scripts/dupscan-rekey-T934.json" --base origin/main 2>&1)"; rc=$?
 [ "$rc" = 0 ] && ok "this repo passes with the shipped allow-list and homes, against origin/main" || bad "repo should pass with its allow-list, got exit $rc: $out"
 
+# Re-keyed entries (owner decision TASK-3241), in a fresh scratch tree of their own: an entry whose code changed in its file
+# (its new key matches nothing on the base) is allowed up to what its old key matched there, through a reviewed hand pair, never more;
+# and with no readable base the run refuses for that reason instead of crashing.
+FIRST_SCRATCH="$SCRATCH"
+SCRATCH="$(mktemp -d "${TMPDIR:-/tmp}/dupscan-test.XXXXXX")" || setup_failed "second scratch directory"
+trap 'rm -rf "$FIRST_SCRATCH" "$SCRATCH"' EXIT
+mkdir -p "$SCRATCH/packages/design/engine/array" || setup_failed "mkdir (moved)"
+printf 'export function eachOfN(whole: number, n: number): number {\n  return whole / n;\n}\n' > "$SCRATCH/packages/design/engine/array/home.ts"
+echo '{"driver-count-scaling": ["packages/design/engine/array/home.ts:eachOfN"]}' > "$SCRATCH/homes.json"
+BEFORE_LINE='export const perPort = (Vb: number, n: number): number => Vb / n;'
+MOVED_LINE='export const perPort = (volume: number, n: number): number => volume / n;'
+OLD_PLACE="sig|driver-count-scaling|packages/design/engine/ports.ts|$BEFORE_LINE"
+NEW_PLACE="sig|driver-count-scaling|packages/design/engine/ports.ts|$MOVED_LINE"
+printf '%s\n' "$BEFORE_LINE" > "$SCRATCH/packages/design/engine/ports.ts"
+node -e 'const [o] = process.argv.slice(1); console.log(JSON.stringify({[o]: {reason: "baseline", where: "x:1", count: 1}}));' "$OLD_PLACE" > "$SCRATCH/allow.json"
+echo '{"pairs": {}}' > "$SCRATCH/rekey.json"
+g init -q -b main || setup_failed "git init (moved)"
+set_base || setup_failed "base (moved)"
+out="$(run)"; rc=$?
+[ "$rc" = 0 ] || setup_failed "the moved-code base does not pass on its own (exit $rc): $out"
+printf '%s\n' "$MOVED_LINE" > "$SCRATCH/packages/design/engine/ports.ts"
+node -e 'const [o, k] = process.argv.slice(1); console.log(JSON.stringify({pairs: {}, hand_pairs: {[o]: {to: k, why: "the parameter Vb was renamed volume"}}}));' "$OLD_PLACE" "$NEW_PLACE" > "$SCRATCH/rekey.json"
+node -e 'const [k, o] = process.argv.slice(1); console.log(JSON.stringify({[k]: {reason: "baseline", where: "x:1", count: 1, was: o}}));' "$NEW_PLACE" "$OLD_PLACE" > "$SCRATCH/allow.json"
+out="$(run)"; rc=$?
+[ "$rc" = 0 ] && ok "an entry whose code changed is allowed up to its old key's count on the base (exit 0)" || bad "changed-code re-key should pass, got exit $rc: $out"
+out="$(node "$REPO/scripts/dupscan.mjs" "$SCRATCH" --jscpd "$JSCPD" --allow "$SCRATCH/allow.json" --homes "$SCRATCH/homes.json" --rekey "$SCRATCH/rekey.json" --base no-such-base 2>&1)"; rc=$?
+{ [ "$rc" != 0 ] && ! grep -q 'TypeError' <<< "$out"; } && ok "a re-keyed entry with no readable base is refused without a crash" || bad "no base should refuse without a crash, got exit $rc: $out"
+printf '%s\n%s\n' "$MOVED_LINE" "$MOVED_LINE" > "$SCRATCH/packages/design/engine/ports.ts"
+node -e 'const [k, o] = process.argv.slice(1); console.log(JSON.stringify({[k]: {reason: "baseline", where: "x:1", count: 2, was: o}}));' "$NEW_PLACE" "$OLD_PLACE" > "$SCRATCH/allow.json"
+out="$(run)"; rc=$?
+[ "$rc" = 1 ] && ok "a changed entry cannot allow more than its old key matched on the base (exit 1)" || bad "changed-code re-key over the base count should fail, got exit $rc: $out"
+
 [ "$fails" = 0 ] || { echo "dupscan.test: $fails failed"; exit 1; }
 echo "dupscan.test: all passed"

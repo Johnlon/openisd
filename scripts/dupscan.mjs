@@ -603,10 +603,13 @@ if (baseAllow.list !== undefined && baseFindings === null) process.exit(1);
 const onBase = baseFindings?.counts ?? null;
 // Existing and migrated allowances are capped by the current key's count on the base tree.
 const allowedCount = k => {
-  const fromBase = onBase !== null && (k in baseAllow.list || typeof allow[k].was === 'string');
-  // A re-keyed entry is capped by what its old key matched on the base: its new key cannot match there, the code changed since.
-  const baseKey = typeof allow[k].was === 'string' && !(k in baseAllow.list) ? allow[k].was : k;
-  return Math.min(allow[k].count, fromBase ? (onBase[baseKey] ?? 0) : Infinity);
+  if (onBase === null) return allow[k].count;
+  const fromBase = k in baseAllow.list || typeof allow[k].was === 'string';
+  if (!fromBase) return allow[k].count;
+  // A re-keyed entry is capped by what its old key matched on the base when its new key matches nothing there: the code
+  // changed since (owner decision TASK-3241). When only the key's form changed, the base scan finds the new key itself.
+  const baseKey = typeof allow[k].was === 'string' && !(k in baseAllow.list) && !(k in onBase) ? allow[k].was : k;
+  return Math.min(allow[k].count, onBase[baseKey] ?? 0);
 };
 const counts = {};
 const knownLargeCopies = [];
