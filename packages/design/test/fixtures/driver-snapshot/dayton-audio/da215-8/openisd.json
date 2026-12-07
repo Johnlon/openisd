@@ -43,13 +43,16 @@
   "model": {
     "value": "DA215-8 8\" Aluminum Cone Woofer"
   },
+  "nominal_size_cm": {
+    "value": 20.32
+  },
   "product_image": {
     "value": "https://www.daytonaudio.com/images/product/large/12.jpg"
   },
   "provided_by": {
     "value": "OpenIsd"
   },
-  "schemaVersion": 4,
+  "schemaVersion": 7,
   "series": {
     "value": "Specialty Drivers Series"
   },
@@ -78,6 +81,11 @@
         "state": "C",
         "value": 0.16398420407102215
       },
+      "Depth_m": {
+        "precision": 0.00005,
+        "state": "E",
+        "value": 0.0945
+      },
       "EBP_hz": {
         "precision": 0.9728395062822415,
         "state": "C",
@@ -98,6 +106,11 @@
         "state": "E",
         "value": 0.00144
       },
+      "Mmd_kg": {
+        "precision": 0.000051253741072468384,
+        "state": "C",
+        "value": 0.02676946514426276
+      },
       "Mms_kg": {
         "precision": 0.00005,
         "state": "E",
@@ -107,6 +120,11 @@
         "precision": 0.016016033591137457,
         "state": "C",
         "value": 3.834824944236852
+      },
+      "Outer_m": {
+        "precision": 0.0005,
+        "state": "E",
+        "value": 0.216
       },
       "Pe_W": {
         "precision": 0.5,
@@ -149,9 +167,9 @@
         "value": 88.7
       },
       "SPLmaxLF_dB": {
-        "precision": 0.08399867365227463,
+        "precision": 0.0038776293109776816,
         "state": "C",
-        "value": 81.54380726909217
+        "value": 81.54877205324453
       },
       "SPLmax_dB": {
         "precision": 0.08619120682595849,
@@ -179,9 +197,12 @@
         "value": 0.036
       },
       "Vd_m3": {
-        "precision": 0.0000010824999999977996,
-        "state": "C",
-        "value": 0.000111936
+        "precision": 5e-8,
+        "state": "E",
+        "value": 0.000112
+      },
+      "Xmax_convention": {
+        "state": "N"
       },
       "Xmax_m": {
         "precision": 0.00005,

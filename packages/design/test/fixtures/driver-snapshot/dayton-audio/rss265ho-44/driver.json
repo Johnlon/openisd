@@ -115,18 +115,6 @@
       "origin": "manufacturer_product_page"
     },
     {
-      "actual_reading": "136.5 mm",
-      "label": "Overall Depth",
-      "locator": "https://daytonaudio.com/product/1108/rss265ho-44-10-reference-ho-dvc-subwoofer-4-ohms-per-coil: specifications table: Overall Depth",
-      "origin": "manufacturer_product_page"
-    },
-    {
-      "actual_reading": "266 mm",
-      "label": "Overall Outside Diameter",
-      "locator": "https://daytonaudio.com/product/1108/rss265ho-44-10-reference-ho-dvc-subwoofer-4-ohms-per-coil: specifications table: Overall Outside Diameter",
-      "origin": "manufacturer_product_page"
-    },
-    {
       "actual_reading": "Reference Series",
       "label": "Speaker Series",
       "locator": "https://daytonaudio.com/product/1108/rss265ho-44-10-reference-ho-dvc-subwoofer-4-ohms-per-coil: specifications table: Speaker Series",
@@ -223,6 +211,18 @@
   },
   "quality": {},
   "scraper_meta": {
+    "built_from": {
+      "definition": "the dated source copies, as <source>/<file> under routes/, this record was built from",
+      "value": [
+        "manufacturer_datasheet.dayton-audio/20261207T061815Z-002.json",
+        "manufacturer_product_page.dayton-audio/20261207T061815Z-002.json",
+        "openisd.openisd/20261207T061815Z-001.json"
+      ]
+    },
+    "emitted_at": {
+      "definition": "when this record was written",
+      "value": "2026-12-07T06:18:15Z"
+    },
     "scraper": {
       "definition": "the vendor scraper/extraction method that produced this record",
       "value": "da_multi_method_extractor"
@@ -291,6 +291,16 @@
           }
         }
       },
+      "Depth_m": {
+        "definition": "overall driver depth — stored in m, not mm",
+        "readings": {
+          "manufacturer_product_page": {
+            "actual_reading": "136.5 mm",
+            "read_precision": 5e-05,
+            "read_value": 0.1365
+          }
+        }
+      },
       "Fs_hz": {
         "definition": "free-air resonance frequency (Hz)",
         "readings": {
@@ -333,6 +343,16 @@
             "actual_reading": "161g",
             "read_precision": 0.0005,
             "read_value": 0.161
+          }
+        }
+      },
+      "Outer_m": {
+        "definition": "outer flange diameter — space needed on the baffle, stored in m",
+        "readings": {
+          "manufacturer_product_page": {
+            "actual_reading": "266 mm",
+            "read_precision": 0.0005,
+            "read_value": 0.266
           }
         }
       },
@@ -482,16 +502,35 @@
           }
         }
       },
+      "Vd_m3": {
+        "definition": "volume the diaphragm displaces at Xmax (Sd·Xmax) — stored in m³, not cm³",
+        "readings": {
+          "manufacturer_datasheet": {
+            "actual_reading": "467.0 cm³",
+            "read_precision": 5e-08,
+            "read_value": 0.000467
+          },
+          "manufacturer_product_page": {
+            "actual_reading": "467.0 cm³",
+            "read_precision": 5e-08,
+            "read_value": 0.000467
+          }
+        }
+      },
       "Xmax_m": {
-        "definition": "one-way linear excursion limit — stored in m, not mm",
+        "definition": "linear excursion limit as printed — stored in m, not mm; each reading states whether its source printed it one-way, peak-to-peak or without saying",
         "readings": {
           "manufacturer_datasheet": {
             "actual_reading": "13.25 mm",
+            "convention": "not-stated",
+            "convention_wording": "Xmax",
             "read_precision": 5e-06,
             "read_value": 0.01325
           },
           "manufacturer_product_page": {
             "actual_reading": "13.25 mm",
+            "convention": "not-stated",
+            "convention_wording": "Xmax",
             "read_precision": 5e-06,
             "read_value": 0.01325
           }
@@ -509,6 +548,21 @@
             "actual_reading": "2 ohms",
             "read_precision": 0.5,
             "read_value": 2.0
+          }
+        }
+      },
+      "fLe_hz": {
+        "definition": "frequency at which Le/KLe were measured (Hz)",
+        "readings": {
+          "manufacturer_datasheet": {
+            "actual_reading": "1 kHz",
+            "read_precision": 500.0,
+            "read_value": 1000.0
+          },
+          "manufacturer_product_page": {
+            "actual_reading": "1 kHz",
+            "read_precision": 500.0,
+            "read_value": 1000.0
           }
         }
       },
@@ -557,8 +611,8 @@
         "readings": {
           "manufacturer_product_page": {
             "actual_reading": "17.2 lbs.",
-            "read_precision": 0.0226796,
-            "read_value": 7.8017824
+            "read_precision": 0.0226796185,
+            "read_value": 7.801788764
           }
         }
       }
