@@ -495,21 +495,14 @@ export const SHARED_BRANCH_MAP:BranchMap={
   'conditional-branch-3a2d7b51c26515af':{kind:'partOf',view:'shared/problem-bar'}, // components/ProblemBar.vue: editor strip sentence from the entry
   'conditional-branch-9e8140f95d5c1288':{kind:'partOf',view:'shared/problem-bar'}, // components/ProblemBar.vue: phone position as n/total
   'conditional-branch-ba085523c3e7d18f':{kind:'partOf',view:'shared/problem-bar'}, // components/ProblemBar.vue: desktop position as n of total
-  'conditional-branch-10864396f7a9e41f':{kind:'partOf',view:'shared/problem-bar'}, // components/ProblemBar.vue: main window calculation guidance
-  'conditional-branch-9d51bef19ff46827':{kind:'partOf',view:'shared/problem-bar'}, // components/ProblemBar.vue: main window plain problem text
-  'conditional-branch-97d50eeeee8e858b':{kind:'partOf',view:'shared/problem-bar'}, // components/ProblemBar.vue: editor calculation guidance
-  'conditional-branch-261ccaafddf03124':{kind:'partOf',view:'shared/problem-bar'}, // components/ProblemBar.vue: editor plain problem text
   'conditional-branch-8a283f9e82f99d71':{kind:'partOf',view:'field-dq'}, // components/UIFieldBody.vue: field mark
   'conditional-branch-b6e2144d357e42f3':{kind:'partOf',view:'field-dq'}, // components/UIFieldBody.vue: field note
   'conditional-branch-f6f54d8cb70a1248':{kind:'partOf',view:'shared/problem-bar'}, // components/ProblemBar.vue: project problems dialog
-  'conditional-branch-04f1adc2e0f52da3':{kind:'partOf',view:'shared/problem-bar'}, // components/ProblemBar.vue: project list calculation guidance
-  'conditional-branch-06db1149b501918b':{kind:'partOf',view:'shared/problem-bar'}, // components/ProblemBar.vue: project list plain problem text
   'native-ui-2dc3f06895fa42c7':{kind:'partOf',view:'shared/problem-bar'}, // components/ProblemBar.vue: project problems close button
   'conditional-branch-1ec56384d3632818':{kind:'notAView',reason:'style rules that outline the problem boxes'}, // components/ProblemBar.vue
   'conditional-branch-4b602b2794eb5192':{kind:'partOf',view:'shared/problem-bar'}, // components/ProblemSentence.vue: choices list
   'conditional-branch-fb5c40251acd84f9':{kind:'partOf',view:'shared/problem-bar'}, // components/ProblemSentence.vue: choices list, plain sentence
   'conditional-branch-2ffcb6aee1844f4e':{kind:'partOf',view:'shared/problem-bar'}, // components/ProblemSentence.vue: sentence parts
-  'conditional-branch-227b99252594e1e9':{kind:'partOf',view:'driver-summary-manage'}, // components/DriverLibrary.vue:423
   'conditional-branch-ba5e1bcd67b3ae6d':{kind:'partOf',view:'driver-summary-manage'}, // components/DriverLibrary.vue:426
   'conditional-branch-e4c2a9b8311f38e7':{kind:'partOf',view:'editor-parameters'}, // components/ExcursionTypeSelect.vue:25
   'conditional-branch-ecab8c44a2a41dce':{kind:'partOf',view:'pr-edit'}, // components/PREditorDialog.vue:112
