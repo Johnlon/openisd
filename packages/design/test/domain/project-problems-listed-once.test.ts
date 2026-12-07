@@ -31,4 +31,16 @@ describe('project problems list each out-of-range value once', () => {
     const rows = project.problems().filter(p => p.kind === 'out-of-range' && p.destinations.some(d => d.area === 'driver' && d.field === 'BL_Tm')).map(p => p.text);
     expect(rows).toEqual(['BL is 0.05 Tm, below the usual range for loudspeaker drivers (0.1–50 Tm).']);
   });
+
+  // TASK-3180: Mmd 0, -1 g and 1000 g each gave the fault in two wordings; each is now one row.
+  it.each([
+    [0, 'Mmd must be greater than 0'],
+    [-0.001, 'Mmd must be greater than 0'],
+    [1, 'Driver: Sd: Mms differs by 97.1%. Using Mmd and Sd gives 1001.05 g. The box shows 28.81 g. Fix any incorrect value. To recalculate a value from the remaining inputs, empty its box.'],
+  ])('a driver Mmd of %s kg is one row', (mmd_kg, text) => {
+    const project = loadProject('passive radiator');
+    project.driver.specs.Mmd_kg.set(mmd_kg);
+    const rows = project.problems().filter(p => /\bMmd\b/.test(p.text) || p.destinations.some(d => d.field === 'Mmd_kg')).map(p => p.text);
+    expect(rows).toEqual([text]);
+  });
 });
