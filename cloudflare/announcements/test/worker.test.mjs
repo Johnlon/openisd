@@ -60,13 +60,21 @@ test('the review page exposes the short refresh link for its own app host', asyn
   assert.match(productionHtml, /href="https:\/\/production-worker\.example\/refresh">Update OpenISD on this device/);
 });
 
-test('the latest announcement describes compact, dismissible messages', () => {
-  assert.equal(ANNOUNCEMENTS[0].id, 'openisd-7.0.962');
-  assert.equal(ANNOUNCEMENTS[0].summary, 'Project messages take up less space and have a close button.');
+test('the latest announcement leads with the three new headlines', () => {
+  assert.equal(ANNOUNCEMENTS[0].id, 'openisd-7.0.963');
+  assert.equal(ANNOUNCEMENTS[0].version, '7.0.963');
+  assert.equal(ANNOUNCEMENTS[0].title, '831 new drivers, 8 new makers');
+  assert.equal(ANNOUNCEMENTS[0].summary, 'Excursion conventions: Xmax and Xlim keep the printed number and say which convention it follows.');
+  assert.deepEqual(ANNOUNCEMENTS[0].body, ['One clear problem list.']);
+});
+
+test('the 7.0.962 announcement describes compact, dismissible messages', () => {
+  assert.equal(ANNOUNCEMENTS[1].id, 'openisd-7.0.962');
+  assert.equal(ANNOUNCEMENTS[1].summary, 'Project messages take up less space and have a close button.');
 });
 
 test('the 7.0.961 announcement retains its four lines', () => {
-  const [, feedback, previous] = ANNOUNCEMENTS;
+  const [, , feedback, previous] = ANNOUNCEMENTS;
   assert.equal(feedback.id, 'openisd-7.0.961');
   assert.equal(feedback.version, '7.0.961');
   assert.equal(feedback.published, '2026-11-19');

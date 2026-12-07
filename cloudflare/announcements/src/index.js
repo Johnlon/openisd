@@ -1,5 +1,14 @@
 const ANNOUNCEMENTS = [
   {
+    id: 'openisd-7.0.963',
+    version: '7.0.963',
+    published: '2026-12-07',
+    title: '831 new drivers, 8 new makers',
+    summary: 'Excursion conventions: Xmax and Xlim keep the printed number and say which convention it follows.',
+    body: ['One clear problem list.'],
+    href: 'https://openisd.app/',
+  },
+  {
     id: 'openisd-7.0.962',
     version: '7.0.962',
     published: '2026-11-30',
