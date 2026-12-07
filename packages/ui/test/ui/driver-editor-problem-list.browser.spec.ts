@@ -5,6 +5,7 @@ import {forceMobileSkin} from '../fixtures/mobileSkin.js';
 import {fillAndCommit} from '../fixtures/numField.js';
 import {PIXEL_9} from '../fixtures/phoneSizes.js';
 import {PROBLEM_RED} from '../fixtures/problemBar.js';
+import {listItemText} from '../fixtures/problemListText.js';
 
 async function openDesktop(page: Page, project: string): Promise<void> {
   await page.goto('/');
@@ -60,7 +61,7 @@ for (const {name, openProject, checkDisagreements, showList, borderColor} of cas
     await checkDisagreements(editor);
     await showList(editor);
     await expect(editor.locator('.driver-problem-list li')).toHaveText([
-      'equivalent volume (Vas) is not set. Enter one of:\nVas\nCms and Sd\nη0, Qes and Fs',
+      listItemText(page, 'equivalent volume (Vas) is not set. Enter one of:\nVas\nCms and Sd\nη0, Qes and Fs'),
     ], {useInnerText: true});
   });
 
@@ -77,11 +78,11 @@ for (const {name, openProject, checkDisagreements, showList, borderColor} of cas
     const rows = editor.locator('.driver-problem-list li');
     await expect(rows).toHaveText([
       message,
-      'Qes is not set. Enter one of:\nQes\nQts and Qms\nη0, Fs and Vas\nFs, Mms, Re and BL',
-      'Qms is not set. Enter one of:\nQms\nQts and Qes\nFs, Mms and Rms',
-      'equivalent volume (Vas) is not set. Enter one of:\nVas\nCms and Sd\nη0, Qes and Fs',
-      'coil resistance (Re) is not set. Enter one of:\nRe\nUSPL and SPL\nUSPL and calculated reference SPL\nQes, BL, Fs and Mms',
-      'cone area (Sd) is not set. Enter one of:\nSd\nDd\nVas and Cms\nVd and Xmax',
+      listItemText(page, 'Qes is not set. Enter one of:\nQes\nQts and Qms\nη0, Fs and Vas\nFs, Mms, Re and BL'),
+      listItemText(page, 'Qms is not set. Enter one of:\nQms\nQts and Qes\nFs, Mms and Rms'),
+      listItemText(page, 'equivalent volume (Vas) is not set. Enter one of:\nVas\nCms and Sd\nη0, Qes and Fs'),
+      listItemText(page, 'coil resistance (Re) is not set. Enter one of:\nRe\nUSPL and SPL\nUSPL and calculated reference SPL\nQes, BL, Fs and Mms'),
+      listItemText(page, 'cone area (Sd) is not set. Enter one of:\nSd\nDd\nVas and Cms\nVd and Xmax'),
     ], {useInnerText: true});
     const previous = editor.getByRole('button', {name: '‹ Previous'});
     const next = editor.getByRole('button', {name: 'Next ›'});
@@ -125,7 +126,7 @@ for (const {name, openProject, checkDisagreements, showList, borderColor} of cas
     await expect(vas).toHaveCSS('animation-name', 'problem-box-lit');
     await expect(vas).toHaveValue('');
     await expect(vas).not.toHaveCSS('outline-color', PROBLEM_RED);
-    await expect(editor.locator('.problem-bar-heading')).toHaveText('Vas is not set');
+    await expect(editor.locator('.problem-bar-heading')).toHaveText('1 problem');
     await expect(editor.locator('.driver-problem-list')).toBeVisible();
     await editor.getByRole('button', {name: 'equivalent volume (Vas) is not set. Enter Vas, or Cms and Sd, or η0, Qes and Fs.', exact: true}).click();
     await expect(vas).toBeFocused();

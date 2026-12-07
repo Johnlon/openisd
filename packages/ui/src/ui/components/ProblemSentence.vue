@@ -22,7 +22,7 @@ const whole = computed(() => {
 
 <template>
   <strong v-if="subject !== ''">{{ subject }}</strong><template v-if="listed && guidance"
-    >{{ lead }}. Enter one of:<span class="problem-choices" :class="{'problem-choices-inline': inline}"><span v-for="(choice, index) in guidance.choices" :key="index" class="problem-choice" :style="{color: choice.color}">{{ choice.text }}</span></span></template
+    >{{ lead }}. Enter one of:<span class="problem-choices" :class="{'problem-choices-inline': inline}"><template v-if="inline">{{ ' ' }}</template><template v-for="(choice, index) in guidance.choices" :key="index"><span v-if="inline && index > 0" class="problem-sep"> · </span><span class="problem-choice" :style="{color: choice.color}">{{ choice.text }}</span></template></span></template
   ><template v-else><span v-for="(part, index) in whole" :key="index" :style="{color: part.color}">{{ part.text }}</span></template>
 </template>
 
@@ -31,8 +31,8 @@ const whole = computed(() => {
 .problem-choice { display: block; padding-left: 1.1em; text-indent: -0.8em; }
 .problem-choice::before { content: '• '; color: var(--mut); }
 /* With room (the desktop list) the ways sit side by side on the problem's own line, and wrap only when the window is too narrow. */
-.problem-choices-inline { display: inline; margin: 0 0 0 0.35em; }
+.problem-choices-inline { display: inline; margin: 0; }
 .problem-choices-inline .problem-choice { display: inline; padding-left: 0; text-indent: 0; }
 .problem-choices-inline .problem-choice::before { content: ''; }
-.problem-choices-inline .problem-choice + .problem-choice::before { content: ' · '; color: var(--mut); }
+.problem-sep { color: var(--mut); }
 </style>

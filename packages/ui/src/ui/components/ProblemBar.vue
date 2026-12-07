@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import {nextTick, ref, useId, useTemplateRef} from 'vue';
+import {computed, nextTick, ref, useId, useTemplateRef} from 'vue';
 import type {ProblemBarApi} from '../../hooks/problemBar.js';
 import ProblemSentence from './ProblemSentence.vue';
 import type {BarEntry} from '../../logic/problemBar.js';
@@ -28,6 +28,9 @@ function dismissProblemList(): void {
   more.value?.focus();
 }
 
+/** The list is open (always on a desktop, after Show on a phone): its heading is the count, since the list says each problem. */
+const listShown = computed(() => props.phone !== true || expanded.value);
+
 function openProblem(entry: BarEntry): void {
   closeProblemList();
   props.bar.open(entry);
@@ -40,7 +43,8 @@ function openProblem(entry: BarEntry): void {
            :data-count="bar.entries.value.length" aria-label="Problems">
     <div class="problem-bar-header">
       <p v-if="driverList" class="problem-bar-heading">
-        <template v-if="bar.shown.value.strip !== undefined">{{ bar.shown.value.strip }}</template><ProblemSentence v-else :entry="bar.shown.value" mode="short" />
+        <template v-if="listShown">{{ bar.entries.value.length }} {{ bar.entries.value.length === 1 ? 'problem' : 'problems' }}</template
+        ><template v-else-if="bar.shown.value.strip !== undefined">{{ bar.shown.value.strip }}</template><ProblemSentence v-else :entry="bar.shown.value" mode="short" />
       </p>
       <button v-else type="button" class="problem-bar-primary" :aria-label="bar.shown.value.text" @click="bar.activate()">
         <span class="problem-bar-text" aria-live="polite"><ProblemSentence :entry="bar.shown.value" mode="short" /></span>

@@ -48,7 +48,8 @@ const blOutOfRange = 'BL 0.05 Tm is below the usual range (0.1–50 Tm)';
 const sdOutOfRange = 'Sd 30000 cm² is above the usual range (0.1–3000 cm²)';
 const fsZero = 'Fs must be greater than 0';
 
-for (const viewport of ['desktop', 'phone'] as const) {
+// The strip's one-line message is the phone's; with the list always open, the desktop heading is the count (tested below).
+for (const viewport of ['phone'] as const) {
   test.describe(`${viewport} Driver Editor strip names its reason`, () => {
     test('a brand-new driver: the strip states the current reason and Next changes it', async ({page}) => {
       await openEditor(page, viewport, blankDriverProject('strip-reason-new'));
@@ -232,4 +233,29 @@ test.describe('390 × 844 phone: the strip says its whole message, short, beside
     await expect(strip(page)).toBeVisible();
     await expectWholeAndShort(page, 'BL 0.05 Tm is below the usual range (0.1–50 Tm)');
   });
+});
+
+test('desktop: the list is open, its heading is the count and repeats no bullet', async ({page}) => {
+  await page.setViewportSize({width: 1280, height: 914});
+  await openEditor(page, 'desktop', blankDriverProject('strip-heading-count'));
+  await fillAndCommit(page.locator('#de-in-Fs_hz'), '0');
+  await expect(heading(page)).toHaveText('6 problems');
+  const bullets = await strip(page).locator('.driver-problem-list li').allInnerTexts();
+  expect(bullets.map(oneLine)).not.toContain(oneLine(await heading(page).innerText()));
+  expect(bullets.map(oneLine).some(text => text.startsWith('Fs must be greater than 0'))).toBe(true);
+});
+
+test('phone: opened with Show, the heading is the count; closed, the strip shows the current item', async ({page}) => {
+  await page.setViewportSize({width: 390, height: 844});
+  await forceMobileSkin(page);
+  await page.goto('/');
+  await openAMobileProject(page, blankDriverProject('strip-heading-count-phone'));
+  await page.locator('.mob-tab', {hasText: 'Driver'}).click();
+  await page.getByText('Edit', {exact: true}).click();
+  await fillAndCommit(page.locator('#de-in-Fs_hz'), '0');
+  await expect(heading(page)).toHaveText('Fs must be greater than 0');
+  await strip(page).getByRole('button', {name: 'Show', exact: true}).click();
+  await expect(heading(page)).toHaveText('6 problems');
+  await strip(page).getByRole('button', {name: 'Hide', exact: true}).click();
+  await expect(heading(page)).toHaveText('Fs must be greater than 0');
 });

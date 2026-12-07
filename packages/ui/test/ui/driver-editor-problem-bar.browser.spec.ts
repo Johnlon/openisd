@@ -5,6 +5,7 @@ import {forceMobileSkin} from '../fixtures/mobileSkin.js';
 import {PIXEL_9} from '../fixtures/phoneSizes.js';
 import {PROBLEM_RED} from '../fixtures/problemBar.js';
 import {fillAndCommit} from '../fixtures/numField.js';
+import {listItemText} from '../fixtures/problemListText.js';
 
 type Viewport = 'desktop' | 'phone';
 
@@ -58,11 +59,11 @@ for (const viewport of ['desktop', 'phone'] as const) {
       await expect(dialogBar(page)).toHaveCount(1);
       await expect(dialogBar(page)).not.toHaveCSS('background-color', PROBLEM_RED);
       await expect(dialogBar(page)).not.toContainText(/and \d+ more/);
-      await expect(dialogBar(page)).toContainText('Vas is not set');
+      await expect(dialogBar(page)).toContainText('equivalent volume (Vas) is not set');
       await expect(page.locator('.de-modal .de-incomplete')).toHaveCount(0);
       await showList(page, viewport);
       await expect(rows(page)).toHaveCount(1);
-      await expect(rows(page).first()).toHaveText(vasList, {useInnerText: true});
+      await expect(rows(page).first()).toHaveText(listItemText(page, vasList), {useInnerText: true});
       await expect(dialogBar(page).getByRole('button', {name: '1 of 1'})).toBeVisible();
 
       for (const key of ['Vas_m3', 'Mms_kg', 'Cms_m_per_N', 'Rms_kg_per_s', 'BL_Tm', 'Fs_hz', 'Qes', 'Qms', 'Re_ohm', 'Sd_m2']) {
@@ -95,7 +96,7 @@ for (const viewport of ['desktop', 'phone'] as const) {
       await openEditor(page, viewport, driverWithoutVasProject('driver-without-vas-mms-zero', {mmsZero: true}));
       await showList(page, viewport);
       await expect(rows(page)).toHaveCount(2);
-      await expect(rows(page).first()).toHaveText(vasList, {useInnerText: true});
+      await expect(rows(page).first()).toHaveText(listItemText(page, vasList), {useInnerText: true});
       await expect(rows(page).last()).toHaveText(/^Mms must be greater than 0$/);
       await expect(dialogBar(page).getByRole('button', {name: '1 of 2'})).toBeVisible();
       await expectRedBox(page, 'Mms_kg');
@@ -165,7 +166,7 @@ for (const viewport of ['desktop', 'phone'] as const) {
     const pink = dialogBar(page).locator('.driver-problem-list');
     await expect.soft(pink).toBeVisible();
     const vasItem = pink.getByRole('button', {name: /^equivalent volume/, includeHidden: true});
-    await expect.soft(vasItem).toHaveText(vasList, {useInnerText: true});
+    await expect.soft(vasItem).toHaveText(listItemText(page, vasList), {useInnerText: true});
     for (const [key, color] of [['Cms_m_per_N', blue], ['Sd_m2', blue], ['no', green], ['Qes', green], ['Fs_hz', green]]) {
       await expect.soft(box(page, key), key).toHaveCSS('outline', `${color} solid 2px`);
       await expect(box(page, key)).toHaveCSS('background-color', 'rgb(255, 255, 255)');

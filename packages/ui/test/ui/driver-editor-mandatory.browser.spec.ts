@@ -6,6 +6,7 @@ import {editorTab, expect, openAProject, test} from '../fixtures.js';
 // always carries a "some values disagree … imply …" strip. That noise is exactly what
 // these assertions must not depend on — a test that wants the W5 sample opens it itself.
 import {COMPLETE_DRIVER_PROJECT_OWPR, SAMPLE_PROJECT_OWPR, ensureSampleProject} from '../fixtures/sampleProject.js';
+import {listItemText} from '../fixtures/problemListText.js';
 
 ensureSampleProject();
 const COMPLETE = COMPLETE_DRIVER_PROJECT_OWPR;
@@ -232,7 +233,7 @@ test('a missing Fs appears in the pink list, and the driver can still be filed',
   await field(page, 'Fs').blur();
 
   await expect(dialogBar(page)).toBeVisible();
-  await expect(dialogBar(page)).toContainText('resonance (Fs) is not set. Enter one of:\nFs\nMms and Cms\nEBP and Qes\nη0, Qes and Vas\nRme, Qes and Mms\nQes, BL, Mms and Re', {useInnerText: true});
+  await expect(dialogBar(page)).toContainText(listItemText(page, 'resonance (Fs) is not set. Enter one of:\nFs\nMms and Cms\nEBP and Qes\nη0, Qes and Vas\nRme, Qes and Mms\nQes, BL, Mms and Re'), {useInnerText: true});
   await expect(page.locator('.de-incomplete', { hasText: 'charts stay blank' })).toHaveCount(0);
 
   // Brand and Model are untouched, so the driver still has a name to be filed under.
@@ -294,7 +295,7 @@ test('two of Qts/Qes/Qms are needed to simulate — the bar asks for the one the
   await clearWithKeyboard(field(page, 'Qes'));
   await field(page, 'Qms').blur();
   // No single Q is mandatory: the bar asks for the one the circuit needs (Qes), with Qts listed as one way to calculate Qes.
-  await expect(dialogBar(page)).toContainText('Qes is not set. Enter one of:\nQes\nQts and Qms\nη0, Fs and Vas\nFs, Mms, Re and BL', {useInnerText: true});
+  await expect(dialogBar(page)).toContainText(listItemText(page, 'Qes is not set. Enter one of:\nQes\nQts and Qms\nη0, Fs and Vas\nFs, Mms, Re and BL'), {useInnerText: true});
   await expect(dialogBar(page).locator('.driver-problem-list li')).not.toHaveText(/^Qts is not set/);
   await expect(okBtn(page)).toBeEnabled();
 });
