@@ -95,7 +95,7 @@ describe('DriverRecordConverter — voice-coil derivation and edge cases', () =>
       manufacturer_datasheet: 'https://daytonaudio.com/images/resources/295-384--dayton-audio-cx120-8-coaxial-driver-with-1-inch-tweeter-specifications.pdf',
       manufacturer_product_page: 'https://daytonaudio.com/product/1524/cx120-8-4-coaxial-driver-with-3-4-silk-dome-tweeter-8-ohm',
     }});
-    expect(wdr).not.toContain('Qes: manufacturer_datasheet 7.91 — impossible for Qes');
+    expect(wdr).not.toContain('Qes: manufacturer_datasheet 7.91 - impossible for Qes');
   });
 
   it.each([5.001, 7.91, 1000])('accepts a finite Qes value above the former 5.0 cap (%s)', value => {
@@ -263,17 +263,17 @@ describe('DriverRecordConverter — what a .wdr says about readings no value cam
     }));
     expect(wdr).not.toBeNull();
     const lines = (wdr ?? '').split('\n').filter(l => l.includes('Qts:'));
-    expect(lines.join('\n')).toContain('Qts: manufacturer_datasheet 88888 — impossible for Qts');
+    expect(lines.join('\n')).toContain('Qts: manufacturer_datasheet 88888 - impossible for Qts');
     const order = ['manufacturer_datasheet', 'manual', 'alpha', 'zeta'].map(role => (wdr ?? '').indexOf(`Qts: ${role}`));
     expect([...order].sort((a, b) => a - b)).toEqual(order);
-    expect(wdr).toContain('Qts: manual — no-numeric-value');
+    expect(wdr).toContain('Qts: manual - no-numeric-value');
   });
 
   it('is the whole comment when the driver has no comment and no source to name', () => {
     const rec = withWoofer({Fs_hz: entry(30), Qts: {readings: {manual: {actual_reading: 'N/A', rejected: 'no-numeric-value'}}}});
     rec.data_sources = {value: {}};
     const {wdr} = convert(rec);
-    expect(WinISDDriver.fromWdrIni(wdr ?? '').headerField('comment')).toBe('Qts: manual N/A — no-numeric-value');
+    expect(WinISDDriver.fromWdrIni(wdr ?? '').headerField('comment')).toBe('Qts: manual N/A - no-numeric-value');
   });
 
   it('appends the lines to a comment the driver already has', () => {
@@ -281,7 +281,7 @@ describe('DriverRecordConverter — what a .wdr says about readings no value cam
     rec.comment = {value: 'my note'};
     const {wdr} = convert(rec);
     expect(wdr).toContain('my note');
-    expect(wdr).toContain('Qts: manual N/A — no-numeric-value');
+    expect(wdr).toContain('Qts: manual N/A - no-numeric-value');
   });
 });
 

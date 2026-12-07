@@ -368,8 +368,7 @@ function readingLiteral(r: Reading): string {
  * driver's name. It is also why it is not a replace over the serialized JSON — a rewrite that
  * produces `"` would break the string escaping.
  *
- * Each rewrite becomes a `warn` naming the path it happened at, so a record whose model name was
- * altered says so in `dq.alert` instead of changing quietly.
+ * A rewrite is not a data fault, so it raises no warning.
  */
 function makeRecordTextWinisdSafe(
   value: unknown,
@@ -377,17 +376,7 @@ function makeRecordTextWinisdSafe(
   warnings: DriverError[]
 ): unknown {
   if (typeof value === "string") {
-    const safe = winisdSafeText(value);
-    for (const change of safe.changes) {
-      warnings.push({
-        level: "warn",
-        field: `winisd-safe-text:${path}`,
-        message:
-          `WinISD cannot carry ${describeCharacter(change.from)}; wrote ` +
-          `"${change.to}" in its place`,
-      });
-    }
-    return safe.text;
+    return winisdSafeText(value).text;
   }
   if (Array.isArray(value))
     return value.map((item, index) =>
@@ -413,17 +402,6 @@ function makeObjectTextWinisdSafe(
   }
   return out;
 }
-
-/** `«™» (U+2122)` — the character itself and its code point, so a reader of `dq.alert` can find
- *  it in the source even when the terminal cannot draw it either. */
-function describeCharacter(character: string): string {
-  // `character` is one code point of a string, so `codePointAt(0)` is always a number.
-  const hex = Number(character.codePointAt(0)).toString(16).toUpperCase().padStart(4, "0");
-  return `"${character}" (U+${hex})`;
-}
-
-
-
 
 /** The `.wdr` mark an OpenISD field carries: E for entered, C for calculated, N for a null
  *  value. The one place the three-way `CellState` is derived from the field's two flags. */
@@ -576,9 +554,9 @@ function wdrCommentOf(driver: OpenISDDriver): string {
         "");
   const rejectedLines = rejectedReadingCommentLines(driver);
   const missingLines = rejectedLines.filter((l) => !baseComment.includes(l));
-  if (missingLines.length === 0) return baseComment;
-  if (!baseComment) return missingLines.join("\n");
-  return `${baseComment}\n${missingLines.join("\n")}`;
+  if (missingLines.length === 0) return winisdSafeText(baseComment).text;
+  if (!baseComment) return winisdSafeText(missingLines.join("\n")).text;
+  return winisdSafeText(`${baseComment}\n${missingLines.join("\n")}`).text;
 }
 
 export function openIsdDriverToWinIsdDriver(

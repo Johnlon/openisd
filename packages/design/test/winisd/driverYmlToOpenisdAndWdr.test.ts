@@ -211,7 +211,7 @@ describe('driverYmlToOpenisdAndWdr', () => {
       const parsedWdr = WinISDDriver.fromWdrIni(wdr);
       assert.equal(parsedWdr.cell('Xlim').state, 'not-available');
       const commentLine = wdr.split(/\r?\n/).find(l => l.startsWith('Comment='));
-      assert.ok(commentLine !== undefined && commentLine.includes('Xlim_m: manufacturer_datasheet banana — no-numeric-value'), `comment contains Xlim_m: manufacturer_datasheet banana — no-numeric-value, got: ${commentLine}`);
+      assert.ok(commentLine !== undefined && commentLine.includes('Xlim_m: manufacturer_datasheet banana - no-numeric-value'), `comment contains Xlim_m: manufacturer_datasheet banana — no-numeric-value, got: ${commentLine}`);
     });
 
     it('a reading rejected as unit-not-recognised keeps its printed text in the comment, with no unknown-reason warning', () => {
@@ -223,7 +223,7 @@ describe('driverYmlToOpenisdAndWdr', () => {
       assert.ok(wdr !== null, `wdr produced; errors: ${JSON.stringify(errors)}`);
       assert.deepEqual(errors.filter(e => e.message.includes('unrecognised rejection reason')), []);
       const commentLine = wdr.split(/\r?\n/).find(l => l.startsWith('Comment='));
-      assert.ok(commentLine?.includes('Xlim_m: manufacturer_datasheet 0.06 ft.³ — unit-not-recognised'), `got: ${commentLine}`);
+      assert.ok(commentLine?.includes('Xlim_m: manufacturer_datasheet 0.06 ft.³ - unit-not-recognised'), `got: ${commentLine}`);
     });
 
     it('a multiple-values refusal is known, preserved, and not warned as an unknown reason', () => {
@@ -255,7 +255,7 @@ describe('driverYmlToOpenisdAndWdr', () => {
       assert.equal(parsedWdr.cell('Hg').value, '0');
       assert.equal(parsedWdr.cell('Hg').state, 'not-available');
       const commentLine = wdr.split(/\r?\n/).find(l => l.startsWith('Comment='));
-      assert.ok(commentLine !== undefined && commentLine.includes('Hg_m: manufacturer_datasheet 143c cm² — no-numeric-value'), `comment contains Hg_m: manufacturer_datasheet 143c cm² — no-numeric-value, got: ${commentLine}`);
+      assert.ok(commentLine !== undefined && commentLine.includes('Hg_m: manufacturer_datasheet 143c cm² - no-numeric-value'), `comment contains Hg_m: manufacturer_datasheet 143c cm² — no-numeric-value, got: ${commentLine}`);
     });
 
     it('a scraper entry with every reading rejected is not available and keeps the text', () => {
@@ -304,7 +304,7 @@ describe('driverYmlToOpenisdAndWdr', () => {
       assert.equal(at(re, 'state'), 'N');
       assert.equal(at(re, 'readings', 'manufacturer_datasheet', 'rejected'), 'out-of-physical-range');
       const commentLine = wdr.split(/\r?\n/).find(l => l.startsWith('Comment='));
-      assert.ok(commentLine?.includes('Xlim_m: manufacturer_datasheet 750 kHz — out-of-physical-range'), `got: ${commentLine}`);
+      assert.ok(commentLine?.includes('Xlim_m: manufacturer_datasheet 750 kHz - out-of-physical-range'), `got: ${commentLine}`);
     });
 
     it('an unknown rejection reason loads and raises one named warning', () => {
