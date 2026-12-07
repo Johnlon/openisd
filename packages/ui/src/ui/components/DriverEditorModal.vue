@@ -1225,6 +1225,8 @@ input.value-n, .de-fld.value-n input, .de-modal select.value-n { color: var(--mu
 }
 .de-note { font-size: 11px; color: var(--mut); font-style: italic; margin-top: 4px; }
 .de-chart-quality { grid-column: 1 / -1; margin: 4px 0; }
+/* On the phone the note starts where the row labels start. */
+.de-phone .de-chart-quality { padding: 0 var(--mob-edge); }
 .de-diagram { flex: 1 1 auto; display: flex; justify-content: center; align-items: center; min-width: 260px; height: 100%; }
 .de-diagram :deep(.dd-dim-svg) { width: 100%; max-width: 440px; max-height: 350px; height: auto; color: var(--fg); }
 .de-diagram :deep(text) { fill: var(--fg); }

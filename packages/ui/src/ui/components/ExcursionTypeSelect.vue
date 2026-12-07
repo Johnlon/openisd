@@ -34,6 +34,8 @@ function change(event: Event) {
 /* On the phone the box ends where the number boxes end: it leaves the up/down buttons' column blank (field-layout rule 4). */
 .mob-classic .excursion-type.mob-ui-field .excursion-select { margin-right: var(--mob-col-stepper); }
 .mob-classic:has(.mob-ui-field .ui-field-dev) .excursion-type.mob-ui-field .excursion-select { margin-right: calc(var(--mob-col-stepper) + 10px); }
+/* The phone label column is too narrow for "Xlim type" and a sign side by side: the sign goes in the blank buttons' column instead. */
+.mob-classic .excursion-type.mob-ui-field :deep(.ui-field-dq) { grid-column: 2; justify-self: end; width: var(--mob-col-stepper); margin-right: 0; text-align: center; }
 .excursion-type .excursion-select select {
   display: block; width: 100%; min-width: 0; box-sizing: border-box;
   appearance: none; margin: 0 !important; color: var(--fg); cursor: pointer;
