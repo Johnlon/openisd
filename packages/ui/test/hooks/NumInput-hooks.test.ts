@@ -232,6 +232,31 @@ describe('useNumInput', () => {
     signed.app.unmount();
   });
 
+  it('refuses a negative that arrives by paste, drop or insertion where the minus key is blocked', () => {
+    for (const negative of ['-5', '−5 mm', '-2.857e-5', '-']) {
+      const {api, app, input} = setup({modelValue: 0.1, field: NumberField.VENT_L_CM});
+      input.value = '10.00';
+      input.setSelectionRange(0, 5);
+      const paste = pasteEvent(negative);
+      api.onPaste(paste);
+      expect(input.value).toBe('10.00');
+      expect(api.problem.value).toMatch(/greater than zero/i);
+      const drop = inputEvent('insertFromDrop', null, negative);
+      api.onBeforeInput(drop);
+      expect(input.value).toBe('10.00');
+      const replacement = beforeInputEvt('beforeinput', {inputType: 'insertReplacementText', data: negative});
+      api.onBeforeInput(replacement);
+      expect(replacement.defaultPrevented).toBe(true);
+      app.unmount();
+    }
+    const signed = setup({modelValue: 0, field: NumberField.FILTER_GAIN_DB});
+    signed.input.value = '0';
+    signed.input.setSelectionRange(0, 1);
+    signed.api.onPaste(pasteEvent('-5'));
+    expect(signed.input.value).toBe('-5');
+    signed.app.unmount();
+  });
+
   it('formats and classifies values, empty values and keyboard mode', () => {
     const {api, app, props} = setup({mandatory: true});
     expect(api.display.value).toBe('12.30');

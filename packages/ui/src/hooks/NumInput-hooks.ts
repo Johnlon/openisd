@@ -1,6 +1,6 @@
 
 import {computed, onBeforeUnmount, onMounted, ref, watch} from 'vue';
-import {CARET_HOLD_START_MS, DragSpin, DRAG_SPIN_THRESHOLD_PX, caretRepeatDelayMs, digitAtCaret, entryRefusal, pressedDigit, formatFixed, PHONE_MAX_SIGNIFICANT, NUMBER_TEXT, pastedEdit, typedEdit, spinStep, NumberField, type EntryBounds, type FieldSpin, type NumberEdit, type SpinDirection, type SteppedPlace, type StepAt} from '@openisd/design/fields';
+import {CARET_HOLD_START_MS, DragSpin, DRAG_SPIN_THRESHOLD_PX, caretRepeatDelayMs, digitAtCaret, entryRefusal, pressedDigit, formatFixed, PHONE_MAX_SIGNIFICANT, NUMBER_TEXT, numberInPaste, pastedEdit, typedEdit, spinStep, NumberField, type EntryBounds, type FieldSpin, type NumberEdit, type SpinDirection, type SteppedPlace, type StepAt} from '@openisd/design/fields';
 import {inputFrom} from '../logic/domEvents.js';
 import type {StepperPin} from '../logic/stepperPin.js';
 import type {DragClock} from '../logic/dragClock.js';
@@ -461,8 +461,9 @@ export function useNumInput(props: Readonly<NumInputProps>, emit: NumInputEmit, 
     if (el) el.value = display.value;
   }
 
+  /** Refuses a minus, or a negative number, in a box that never holds one, however it arrives: typed, pasted or dropped. */
   function blockMinus(e: Event, text: string): boolean {
-    if (keyboard.value !== 'decimal' || !/^[-−]$/.test(text)) return false;
+    if (keyboard.value !== 'decimal' || !(/^[-−]$/.test(text) || numberInPaste(text)?.startsWith('-'))) return false;
     e.preventDefault();
     minusNote.value = bounds.value.minimumReason ?? (bounds.value.floor === 'positive'
       ? `${bounds.value.label} must be greater than zero.` : `${bounds.value.label} must be zero or greater.`);
@@ -482,8 +483,10 @@ export function useNumInput(props: Readonly<NumInputProps>, emit: NumInputEmit, 
     } else if (e.inputType === 'insertText' || e.inputType === 'insertReplacementText') {
       if (e.data !== null && !blockMinus(e, e.data) && typedEdit(boxOf(el), e.data).kind === 'refuse') e.preventDefault();
     } else if (e.inputType === 'insertFromDrop' && e.dataTransfer) {
+      const dropped = e.dataTransfer.getData('text');
+      if (blockMinus(e, dropped)) return;
       e.preventDefault();
-      applyEdit(el, pastedEdit(boxOf(el), e.dataTransfer.getData('text')));
+      applyEdit(el, pastedEdit(boxOf(el), dropped));
     }
   }
 
@@ -491,8 +494,10 @@ export function useNumInput(props: Readonly<NumInputProps>, emit: NumInputEmit, 
   function onPaste(e: ClipboardEvent) {
     const el = inputEl.value;
     if (!el || isReadonly.value || !e.clipboardData) return;
+    const pasted = e.clipboardData.getData('text');
+    if (blockMinus(e, pasted)) return;
     e.preventDefault();
-    applyEdit(el, pastedEdit(boxOf(el), e.clipboardData.getData('text')));
+    applyEdit(el, pastedEdit(boxOf(el), pasted));
   }
 
   /** Marks a Tab pressed on the unit or a spinner button (see `tabReturn`). */
