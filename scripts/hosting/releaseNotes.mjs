@@ -134,7 +134,7 @@ const readIfThere = path => (existsSync(path) ? readFileSync(path, 'utf8') : nul
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const [mode, from, to] = process.argv.slice(2);
   if (mode === 'notes' && from !== undefined && to) {
-    const keys = () => readdirSync('tasks').filter(f => /^(T\d+|F\d+-fix)\.yml$/.test(f)).map(f => f.slice(0, -4));
+    const keys = () => (existsSync('tasks') ? readdirSync('tasks') : []).filter(f => /^(T\d+|F\d+-fix)\.yml$/.test(f)).map(f => f.slice(0, -4));
     process.stdout.write(notesOf(commitsIn(from, to), key => readIfThere(`tasks/${key}.yml`), readIfThere, keys));
   } else if (mode === 'headline') {
     process.stdout.write(`${headlineOf(readFileSync(0, 'utf8'))}\n`);

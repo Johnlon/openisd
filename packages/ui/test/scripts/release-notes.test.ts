@@ -6,6 +6,10 @@
  */
 import {describe, it} from 'vitest';
 import assert from 'node:assert/strict';
+import {execFileSync} from 'node:child_process';
+import {mkdtempSync, rmSync, writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join, resolve} from 'node:path';
 import {bugSentenceOf, headlineOf, landedShaOf, leaks, notesOf, releaseNoteOf, taskKeysOf} from '../../../../scripts/hosting/releaseNotes.mjs';
 
 const TASKS: Record<string, string> = {
@@ -117,5 +121,24 @@ describe('leaks', () => {
   it('flags task ids, question ids and hashes, not ordinary words', () => {
     for (const bad of ['see T012.', 'fixes F5', 'QO177 says', 'commit 009cb130', 'abc1234def']) assert.equal(leaks(bad), true, bad);
     for (const ok of ['Effaced text', 'Bandpass 6th-order boxes', 'Sd 143 cm2', 'v20260101T0102Z']) assert.equal(leaks(ok), false, ok);
+  });
+});
+
+describe('releaseNotes.mjs command line', () => {
+  it('a repository with no tasks folder gives notes with no task lines', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'release-notes-'));
+    try {
+      const git = (...args: string[]): string => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], {cwd: dir, encoding: 'utf8'});
+      git('init', '-q');
+      writeFileSync(join(dir, 'a.txt'), 'a');
+      git('add', 'a.txt');
+      git('commit', '-q', '-m', 'first');
+      writeFileSync(join(dir, 'a.txt'), 'b');
+      git('commit', '-q', '-am', 'second');
+      const out = execFileSync('node', [resolve(__dirname, '../../../../scripts/hosting/releaseNotes.mjs'), 'notes', 'HEAD~1', 'HEAD'], {cwd: dir, encoding: 'utf8'});
+      assert.equal(out, 'Internal change only (1).\n');
+    } finally {
+      rmSync(dir, {recursive: true, force: true});
+    }
   });
 });
