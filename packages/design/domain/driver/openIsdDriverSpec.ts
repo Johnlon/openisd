@@ -15,6 +15,7 @@ import type {
 import {absentCell, calculatedCell, DualWriteFieldImpl, enteredCell, entryField} from '../cell.js';
 import type {DriverDeviceJson, DriverSpecsSection, ExcursionConvention, ExcursionConventionEntryJson, SpecEntryJson, WiringEntryJson} from '../openisdSchema.js';
 import type {ExcursionFigure} from '../excursionConventionDisplay.js';
+import {excursionConventionOf, setExcursionConventionOf} from '../excursionConventionEntry.js';
 import {calculatedWiring, enteredWiring, VoiceCoilWiring} from '../voiceCoilWiring.js';
 import {inferMeasuredWiring, titleNamesSeveralCoils} from './wiringInference.js';
 import type {DriverContext} from './driverContext.js';
@@ -241,15 +242,11 @@ export class OpenIsdDriverSpec {
     readonly DVol_m3: Readable<number | null> & Entered & Calculated & Precise & Writable<number> & Clearable & Calculatable<number> & Unsolvable;
 
     excursionConvention(figure: ExcursionFigure): ExcursionConventionEntryJson | undefined {
-        return this.#section.value[figure === 'Xmax' ? 'Xmax_convention' : 'Xlim_convention'];
+        return excursionConventionOf(this.#section, figure);
     }
 
     setExcursionConvention(figure: ExcursionFigure, value: ExcursionConvention | null): void {
-        const key = figure === 'Xmax' ? 'Xmax_convention' : 'Xlim_convention';
-        const next = {...this.#section.value};
-        if (value === null) delete next[key];
-        else next[key] = {state: 'E', value};
-        this.#section.set(next);
+        setExcursionConventionOf(this.#section, figure, value);
     }
 
     readonly #driver: DriverEngine;

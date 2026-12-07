@@ -2,6 +2,7 @@ import type { Calculatable, Calculated, Clearable, Entered, Precise, Readable, S
 import type { Air, IssueEngine, PrEngine, PrSpecIssue, PrSpecPrecision, PrSpecValues } from '../../engine/index.js';
 import type { ExcursionConvention, ExcursionConventionEntryJson, PassiveRadiatorSpecsSection, RadiatorDeviceJson } from '../openisdSchema.js';
 import type { ExcursionFigure } from '../excursionConventionDisplay.js';
+import { excursionConventionOf, setExcursionConventionOf } from '../excursionConventionEntry.js';
 import { prSpec } from '../box/prSpec.js';
 import { radiatorSection } from '../box/radiatorSection.js';
 
@@ -71,15 +72,11 @@ export class OpenIsdPassiveRadiatorSpec {
     }
 
     excursionConvention(figure: ExcursionFigure): ExcursionConventionEntryJson | undefined {
-        return this.#section.value[figure === 'Xmax' ? 'Xmax_convention' : 'Xlim_convention'];
+        return excursionConventionOf(this.#section, figure);
     }
 
     setExcursionConvention(figure: ExcursionFigure, value: ExcursionConvention | null): void {
-        const key = figure === 'Xmax' ? 'Xmax_convention' : 'Xlim_convention';
-        const next = {...this.#section.value};
-        if (value === null) delete next[key];
-        else next[key] = {state: 'E', value};
-        this.#section.set(next);
+        setExcursionConventionOf(this.#section, figure, value);
     }
 
     excursionLimit(field: ExcursionFigure, pr: PrEngine) {
