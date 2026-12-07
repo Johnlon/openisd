@@ -35,7 +35,8 @@ const textEntry = z.object({value: z.string()});
 const recordSchema = z.object({
   brand: textEntry, model: textEntry, sku: textEntry, manufacturer: textEntry, provided_by: textEntry, added: textEntry,
   description: textEntry.optional(),
-  specs: z.record(z.string(), z.record(z.string(), z.object({value: z.unknown()}))),
+  // A legacy-origin excursion convention (state L) states no value: the record format lets it be absent.
+  specs: z.record(z.string(), z.record(z.string(), z.object({value: z.unknown().optional()}))),
 });
 const indexSchema = z.array(z.object({path: z.string(), name: z.string(), canonical: z.string().optional()}));
 
