@@ -27,8 +27,9 @@ export interface BundledIndexRow {
   /** Core fields missing or ≤ 0 — the ⚠ flag, for both kinds. */
   readonly dq: boolean;
   /** The maker has discontinued the part (the scraper's driver.json `discontinued`). A discontinued
-   *  driver is an ordinary record. If one causes problems it never interrupts builds, releases or other
-   *  work: it is accepted as bad and discontinued, and the work moves on. */
+   *  driver is an ordinary record. If one causes problems it never holds up a build, a release or other
+   *  work. It is raised as a decision that can be settled in parallel, usually a manual entry in the override
+   *  area, and the work carries on without waiting. */
   readonly discontinued: boolean;
   readonly datasheet: string | null;
   readonly productPage: string | null;
