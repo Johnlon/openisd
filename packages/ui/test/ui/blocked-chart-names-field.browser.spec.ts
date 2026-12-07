@@ -16,6 +16,7 @@ import {driverEditor} from '../fixtures/viewOpenNavigation.js';
 import type {OpenStep} from '../fixtures/viewOpenTypes.js';
 import {WalkSkin, WALK_VIEWPORT} from '../fixtures/viewOpenTypes.js';
 import {goToBarProblem, PROBLEM_RED, problemBar, problemBarText} from '../fixtures/problemBar.js';
+import {listItemText} from '../fixtures/problemListText.js';
 
 const shotDir = process.env['SHOT_DIR'];
 
@@ -155,7 +156,7 @@ for (const [skin, , step] of blockedSteps) {
     const dialogBar = editor.locator('.problem-bar');
     await expect(dialogBar.getByRole('button', {name: '1 of 6', exact: true})).toBeVisible();
     await expect(dialogBar.getByRole('button', {name: /^resonance \(Fs\) is not set/})).toHaveText(
-      'resonance (Fs) is not set. Enter one of:\nFs\nMms and Cms\nEBP and Qes\nη0, Qes and Vas\nRme, Qes and Mms\nQes, BL, Mms and Re', {useInnerText: true});
+      listItemText(page, 'resonance (Fs) is not set. Enter one of:\nFs\nMms and Cms\nEBP and Qes\nη0, Qes and Vas\nRme, Qes and Mms\nQes, BL, Mms and Re'), {useInnerText: true});
     for (const key of ['Fs_hz', 'Qes', 'Qms', 'Vas_m3', 'Re_ohm', 'Sd_m2', 'BL_Tm', 'Cms_m_per_N', 'Mms_kg', 'Rms_kg_per_s']) {
       await expect(editor.locator(`#de-in-${key}`)).not.toHaveCSS('outline-color', PROBLEM_RED);
     }
@@ -167,7 +168,7 @@ for (const [skin, , step] of blockedSteps) {
     await expect(editor.locator('#de-in-Sd_m2')).toBeFocused();
     await expect(dialogBar.getByRole('button', {name: '6 of 6', exact: true})).toBeVisible();
     await expect(dialogBar.getByRole('button', {name: /^cone area \(Sd\) is not set/})).toHaveText(
-      'cone area (Sd) is not set. Enter one of:\nSd\nDd\nVas and Cms\nVd and Xmax', {useInnerText: true});
+      listItemText(page, 'cone area (Sd) is not set. Enter one of:\nSd\nDd\nVas and Cms\nVd and Xmax'), {useInnerText: true});
   });
 }
 
