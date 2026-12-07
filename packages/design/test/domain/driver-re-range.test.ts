@@ -31,7 +31,7 @@ describe('driver Re range', () => {
     const rows = project.problems().filter(p => p.severity === 'error'
       && p.destinations.some(d => d.area === 'driver' && d.field === 'Re_ohm'));
     expect(rows.length).toBe(1);
-    expect(rows[0]!.text).toMatch(/^Re is -?\d+ Ω\./);
+    expect(rows[0]!.text).toMatch(/^Re must be greater than 0$/);
     expect(NumberField.RE_OHM.floor).toBe('positive');
   });
 });

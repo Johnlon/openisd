@@ -141,7 +141,7 @@ export function sweepSettingRules(): readonly SweepSettingRule[] {
     v === null ? requiredValue(label, 'none').text : negativeValue(v, {label, shown: shownIn(v, field)}).text;
   const mustBeAtLeastHz = (field: NumberField, min: number) => (v: number | null): string =>
     v === null ? requiredValue(field.label, 'none').text
-      : `${field.label} is ${shownIn(v, field)}. It must be at least ${min} Hz.`;
+      : `${field.label} must be at least ${min} Hz`;
   const loss = (field: SweepSettingName, read: (P: SweepParams) => number | undefined, boxes: readonly BoxType[], label: string): SweepSettingRule => ({
     field, boxes, read: P => given(read(P)), required: false, usable: positive, text: mustBeAbove(label),
   });

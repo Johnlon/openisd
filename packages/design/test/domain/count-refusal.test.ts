@@ -20,22 +20,22 @@ const CASES: readonly CountCase[] = [
   {
     label: 'Num. of drivers', project: () => loadProject('sealed'), legal: 2,
     set: (p, v) => p.nDrivers.set(v), read: p => p.nDrivers.value,
-    sentence: v => `Can't draw: Num. of drivers is ${v}. It must be at least 1.`,
+    sentence: _v => `Can't draw: Num. of drivers must be at least 1`,
   },
   {
     label: 'Num. of PRs', project: () => loadProject('passive radiator'), legal: 2,
     set: (p, v) => p.box.passiveRadiator.count.set(v), read: p => p.box.passiveRadiator.count.value,
-    sentence: v => `Can't draw: Num. of PRs is ${v}. It must be at least 1.`,
+    sentence: _v => `Can't draw: Num. of PRs must be at least 1`,
   },
   {
     label: 'Number of vents', project: () => loadProject('vented'), legal: 2,
     set: (p, v) => p.box.vented.vent.count.set(v), read: p => p.box.vented.vent.count.value,
-    sentence: v => `Can't draw: Number of vents is ${v}. It must be at least 1.`,
+    sentence: _v => `Can't draw: Number of vents must be at least 1`,
   },
   {
     label: 'Voicecoils', project: () => loadProject('sealed'), legal: 2,
     set: (p, v) => p.driver.specs.numVC.set(v), read: p => p.driver.specs.numVC.value,
-    sentence: v => `Can't draw: Voicecoils is ${v}. It must be greater than 0.`,
+    sentence: _v => `Can't draw: Voicecoils must be greater than 0`,
   },
 ];
 

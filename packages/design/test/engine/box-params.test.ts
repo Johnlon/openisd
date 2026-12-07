@@ -31,7 +31,7 @@ describe('Engine.solveBoxParams', () => {
       assert.equal(result.issues.length, 1, 'exactly the one broken field should be reported');
       assert.equal(result.issues[0].kind, 'missing-dependencies');
       assert.equal(result.issues[0].target, 'Vb', 'the issue must name the field the user has to change');
-      assert.equal(result.issues[0].text, 'Box volume is 0 L. It must be greater than 0.', 'the one sentence names the box, its value and what to do');
+      assert.equal(result.issues[0].text, 'Box volume must be greater than 0', 'the one sentence names the box, its value and what to do');
     });
 
     it('the sentence is plain: no formula and no internal name, whatever the box and the value', () => {
@@ -40,7 +40,7 @@ describe('Engine.solveBoxParams', () => {
         assert.doesNotMatch(issue.text, /Cab|collapses|ρ|Vb\b|\(needs|state /, `Vb = ${Vb}: ${issue.text}`);
       }
       assert.equal(engine.simulation.solveBoxParams('sealed', { ...P_SEALED, Vb: -0.001 }).issues[0].text,
-        'Box volume is -1 L. It must be greater than 0.');
+        'Box volume must be greater than 0');
     });
 
     it('Vb absent and Vb negative are rejected the same as zero', () => {

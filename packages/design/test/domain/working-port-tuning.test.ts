@@ -31,7 +31,7 @@ describe('a port tuning at or below zero with a saved port length', () => {
     const tuningNotes = project.sweep(DEFAULT_GRID).issues.filter(issue => /Tuning freq \(Fb\)/.test(issue.text));
     expect(tuningNotes).toHaveLength(2);
     expect(tuningNotes.filter(issue => issue.text.startsWith('Tuning freq (Fb) is 0 Hz. The dashed curve is for '))).toHaveLength(1);
-    expect(tuningNotes.filter(issue => issue.text === 'Tuning freq (Fb) is 0 Hz. It must be greater than 0.')).toHaveLength(1);
+    expect(tuningNotes.filter(issue => issue.text === 'Tuning freq (Fb) must be greater than 0')).toHaveLength(1);
   });
 
   it('a calculated saved length of 0.2 m supplies the tuning, as an entered one does', () => {

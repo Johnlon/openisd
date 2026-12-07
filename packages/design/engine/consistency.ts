@@ -293,9 +293,9 @@ export interface NamedValue {
 export function invalidValue(value: number, named?: NamedValue): InvalidValueIssue {
   const label = named?.label ?? 'This value';
   const text = !Number.isFinite(value) ? `${label} is not a number. Type a number.`
-    : named?.least !== undefined ? `${label} is ${named.shown}. ${named.standIn === undefined ? `It must be at least ${named.least}.` : `${named.standIn} Pick ${named.least} or more.`}`
-    : named?.shown === '' ? `${label} must be greater than 0.`
-    : `${label} is ${named?.shown ?? String(value)}. ${named?.standIn === undefined ? 'It must be greater than 0.' : `${named.standIn} Change it to a number above 0.`}`;
+    : named?.least !== undefined ? `${named.standIn === undefined ? `${label} must be at least ${named.least}` : `${label} is ${named.shown}. ${named.standIn} Pick ${named.least} or more.`}`
+    : named?.shown === '' || named?.standIn === undefined ? `${label} must be greater than 0`
+    : `${label} is ${named.shown}. ${named.standIn} Change it to a number above 0.`;
   return {kind: 'invalid-value', value, text};
 }
 
@@ -316,7 +316,7 @@ export function requiredValue(label: string, fill: FillRoute): RequiredValueIssu
 export function negativeValue(value: number, named?: NamedValue): NegativeValueIssue {
   const label = named?.label ?? 'This value';
   const text = Number.isFinite(value)
-    ? `${label} is ${named?.shown ?? String(value)}. ${named?.standIn === undefined ? "It can't be below 0." : `${named.standIn} Change it to 0 or more.`}`
+    ? (named?.standIn === undefined ? `${label} must be at least 0` : `${label} is ${named.shown}. ${named.standIn} Change it to 0 or more.`)
     : `${label} is not a number. Type a number.`;
   return {kind: 'negative-value', value, text};
 }

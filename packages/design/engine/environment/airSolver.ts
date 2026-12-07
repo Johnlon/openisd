@@ -294,13 +294,7 @@ export function airFloorIssues(name: AirQuantityName, value: number): readonly A
   const floor = AIR_FLOORS[name];
   if (floor !== 'positive' || value > 0) return [];
   const base = missingDependencies(name, [{formula: `${SAYS[name]} greater than 0`, required: [name], missing: [name]}]);
-  return [{...base, fields: [name], text: `${airShown(name, value)}. It must be greater than 0.`}];
-}
-
-/** "<label> is <value with its unit>", as the Advanced box shows it, for a plain problem sentence. */
-function airShown(name: AirQuantityName, value: number): string {
-  const field = AIR_FIELDS[name];
-  return `${field.fullLabel} is ${`${field.toDisplay(value)} ${field.unitLabel()}`.trim()}`;
+  return [{...base, fields: [name], text: `${AIR_FIELDS[name].fullLabel} must be greater than 0`}];
 }
 
 /** The Advanced-pane field of each air quantity. */
@@ -463,8 +457,8 @@ export function solveAir(inputs: AirInputs, appAir: AppAir): AirSolution {
     const shownAt = (v: number): string => `${field.toDisplay(v)} ${field.unitLabel()}`.trim();
     const above = typed.value > max;
     const text = !Number.isFinite(typed.value) ? `${field.fullLabel} is not a number. Type a number.`
-      : above ? `${airShown(name, typed.value)}. It can't be above ${shownAt(max)}.`
-        : `${airShown(name, typed.value)}. It can't be below ${shownAt(min)}.`;
+      : above ? `${field.fullLabel} must be at most ${shownAt(max)}`
+        : `${field.fullLabel} must be at least ${shownAt(min)}`;
     issues.push({kind: 'out-of-range', field: name, target: name, fields: [name], value: typed.value,
       side: above ? 'above' : 'below', lo: min, hi: max, text});
   }

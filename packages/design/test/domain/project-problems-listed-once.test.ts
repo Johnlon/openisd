@@ -14,7 +14,7 @@ describe('project problems list each out-of-range value once', () => {
   it('a passive-radiator count of 0 gives one row, the count sentence', () => {
     const project = loadProject('passive radiator');
     project.box.passiveRadiator.count.set(0);
-    expect(rowsFor(project, 'enclosure', 'count')).toEqual(['Num. of PRs is 0. It must be at least 1.']);
+    expect(rowsFor(project, 'enclosure', 'count')).toEqual(['Num. of PRs must be at least 1']);
     expect(project.problems().some(p => p.text.includes('usual range'))).toBe(false);
   });
 
@@ -22,7 +22,7 @@ describe('project problems list each out-of-range value once', () => {
     const project = loadProject('passive radiator');
     project.driver.specs.Mcost_kg_per_s.set(-1);
     const rows = project.problems().filter(p => p.text.includes('Mcost')).map(p => p.text);
-    expect(rows).toEqual(['Mcost is -1 kg/s. It must be greater than 0.']);
+    expect(rows).toEqual(['Mcost must be greater than 0']);
   });
 
   it('a usual-range issue with no other row for its box is kept, naming the unit', () => {

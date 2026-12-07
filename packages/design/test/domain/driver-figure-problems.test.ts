@@ -36,20 +36,29 @@ describe('driverFigureErrors', () => {
     const errors = driverFigureErrors(driverFromSpec(engine, {...WITHOUT_VAS, Mms_kg: 0}));
     expect(errors).toHaveLength(1);
     expect(errors[0]?.field).toBe('Mms_kg');
-    expect(errors[0]?.text).toMatch(/is 0 .*It must be greater than 0\.$/);
+    expect(errors[0]?.text).toMatch(/^Mms must be greater than 0$/);
   });
 
   it.each([0, -0.001])('states an Mmd of %s kg once, in words, with no engine limit line', mass => {
     const errors = driverFigureErrors(driverFromSpec(engine, {...WITHOUT_VAS, Mmd_kg: mass, Sd_m2: 0.0005}), 'editor')
       .filter(error => error.field === 'Mmd_kg');
     expect(errors).toHaveLength(1);
-    expect(errors[0]?.text).toMatch(/^Mmd is -?\d+ g\. It must be greater than 0\./);
+    expect(errors[0]?.text).toMatch(/^Mmd must be greater than 0/);
   });
 
   it('states an Mmd of 1 kg once', () => {
     const errors = driverFigureErrors(driverFromSpec(engine, {...WITHOUT_VAS, Mmd_kg: 1, Sd_m2: 0.0005}), 'editor')
       .filter(error => error.field === 'Mmd_kg');
     expect(errors).toHaveLength(1);
-    expect(errors[0]?.text).toBe('Mmd is 1000 g. It must be no more than 100 g.');
+    expect(errors[0]?.text).toBe('Mmd must be at most 100 g');
+  });
+
+  it('marks a value outside the usual range for drivers, in a figure the charts use or not, and no other problem', () => {
+    const bl = driverFigureErrors(driverFromSpec(engine, {...FULL, BL_Tm: 0.05}), 'editor');
+    expect(bl).toEqual([{field: 'BL_Tm', text: 'BL is 0.05 Tm, below the usual range for loudspeaker drivers (0.1–50 Tm).', outsideUsualRange: true}]);
+    const sd = driverFigureErrors(driverFromSpec(engine, {...FULL, Sd_m2: 3}), 'editor');
+    expect(sd).toEqual([{field: 'Sd_m2', text: 'Sd is 30000 cm², above the usual range for loudspeaker drivers (0.1–3000 cm²).', outsideUsualRange: true}]);
+    const mms = driverFigureErrors(driverFromSpec(engine, {...WITHOUT_VAS, Mms_kg: 0}), 'editor');
+    expect(mms.map(error => error.outsideUsualRange)).toEqual([false]);
   });
 });

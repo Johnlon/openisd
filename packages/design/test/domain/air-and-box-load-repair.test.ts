@@ -155,7 +155,7 @@ describe('the driver count, series resistance, box tunings, port lengths, losses
     // No design has no drivers: nothing stands in for the count, the sweep is refused with one sentence.
     const swept = project.sweep(DEFAULT_GRID);
     expect(swept.values).toBeNull();
-    expect(swept.issues.map(i => i.text)).toEqual(["Can't draw: Num. of drivers is 0. It must be at least 1."]);
+    expect(swept.issues.map(i => i.text)).toEqual(["Can't draw: Num. of drivers must be at least 1"]);
     // With a legal count the series resistance is the one stand-in left.
     const legal = opened(owprWith('sealed', r => ({...r, driverEmbedding: {...r.driverEmbedding, nDrivers: 1, Rs_ohm: -2}}))).project;
     expectCharts(legal);
@@ -171,12 +171,12 @@ describe('the driver count, series resistance, box tunings, port lengths, losses
     // The entry note for the out-of-range value is listed as well as the chart note.
     expect(rs.sweep(DEFAULT_GRID).issues.map(i => i.text)).toEqual([
       'Series resistance is -2 Ω. The dashed curve is for 0 Ω. Change it to 0 or more.',
-      'Series resistance is -2 Ω. Series resistance is below its minimum — enter a value between 0.00 and 1000.00 Ω.',
+      'Series resistance must be at least 0 and at most 1000 Ω',
     ]);
     const n = opened(owprWith('sealed', r => ({...r, driverEmbedding: {...r.driverEmbedding, nDrivers: 0}}))).project;
     expect(n.nDrivers.value).toBe(0);
     expect(n.sweep(DEFAULT_GRID).values).toBeNull();
-    expect(n.sweep(DEFAULT_GRID).issues.map(i => i.text)).toEqual(["Can't draw: Num. of drivers is 0. It must be at least 1."]);
+    expect(n.sweep(DEFAULT_GRID).issues.map(i => i.text)).toEqual(["Can't draw: Num. of drivers must be at least 1"]);
   });
 
   it('an invalid saved series resistance also leaves charts usable with a power signal', () => {
@@ -310,7 +310,7 @@ describe('the driver count, series resistance, box tunings, port lengths, losses
     // No design has no radiators: the sweep is refused with one sentence and nothing stands in for the count.
     const refused = pr.project.sweep(DEFAULT_GRID);
     expect(refused.values).toBeNull();
-    expect(refused.issues.map(i => i.text)).toEqual(["Can't draw: Num. of PRs is 0. It must be at least 1."]);
+    expect(refused.issues.map(i => i.text)).toEqual(["Can't draw: Num. of PRs must be at least 1"]);
     // With a legal count the negative added mass is the one stand-in left.
     const legal = opened(owprWith('passive radiator', r => ({...r, box: {...r.box, passiveRadiator: {...r.box.passiveRadiator,
       count: 1, addedMass_kg: {state: 'E', value: -0.01}}}}))).project;

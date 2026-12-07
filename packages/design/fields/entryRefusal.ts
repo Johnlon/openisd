@@ -47,26 +47,26 @@ function zeroIn(b: EntryBounds): string {
   return Number(zero) === 0 ? '0' : zero;
 }
 
-/** "a value between 0.10 and 100.00 L", "a value above 0, up to 10", "a value of at least 0 Hz". */
+/** A shown limit without trailing zeros on a whole number: "100.00" reads "100", "0.10" stays. */
+const tidy = (shown: string): string => shown.replace(/\.0+$/, '');
+
+/** "greater than 0 and at most 500 mm", "at least 0 and at most 100 mH", "greater than 0": the limits stated once, the unit once at the end. */
 function allowedRange(b: EntryBounds): string {
   const u = b.unit === '' ? '' : ` ${b.unit}`;
   const lo = lowerBound(b);
   // A ceiling of the largest double is a field saying it has none (Qes): no number is named.
   const max = b.max === Number.MAX_VALUE ? undefined : b.max;
-  if (!lo.inclusive) return max === undefined ? `a value above ${zeroIn(b)}${u}` : `a value above ${zeroIn(b)}, up to ${b.show(max)}${u}`;
-  return max === undefined ? `a value of at least ${b.show(lo.value)}${u}` : `a value between ${b.show(lo.value)} and ${b.show(max)}${u}`;
+  const floor = lo.inclusive ? `at least ${tidy(b.show(lo.value))}` : `greater than ${zeroIn(b)}`;
+  return `${floor}${max === undefined ? '' : ` and at most ${tidy(b.show(max))}`}${u}`;
 }
 
-/** '' when the number is in range; otherwise an explanation of the entry problem. */
+/** '' when the number is in range; otherwise one short sentence stating what the box accepts, with the limit said once and no full stop. */
 export function entryRefusal(b: EntryBounds, entry: Entry): string {
   const problem = entry.kind === 'number' ? numberEntryProblem(b.floor, b, entry.si) : 'not-a-number';
   if (problem === null) return '';
-  const enter = `enter ${allowedRange(b)}.`;
-  if (problem === 'not-a-number') return `${b.label} is not a number — ${enter}`;
-  if (problem === 'non-finite') return `${b.label} must be a finite number — ${enter}`;
-  if (problem === 'below') {
-    const why = b.minimumReason === undefined ? '' : ` ${b.minimumReason}`;
-    return lowerBound(b).inclusive ? `${b.label} is below its minimum — ${enter}${why}` : `${b.label} must be greater than ${zeroIn(b) === '0' ? '0' : `${zeroIn(b)} ${b.unit}`} — ${enter}${why}`;
-  }
-  return `${b.label} is above its maximum — ${enter}`;
+  const must = `must be ${allowedRange(b)}`;
+  if (problem === 'not-a-number') return `${b.label} is not a number. It ${must}`;
+  if (problem === 'non-finite') return `${b.label} must be a finite number. It ${must}`;
+  const why = problem === 'below' && b.minimumReason !== undefined ? `. ${b.minimumReason}` : '';
+  return `${b.label} ${must}${why}`;
 }

@@ -87,19 +87,21 @@ function numericEntryProblem(area: ProjectProblemArea, key: string, field: Numbe
     minimumReason: field.minimumReason, show: v => field.format(v),
   }, {kind: 'number', si: value});
   const order = field.spin.kind === 'integer' && !Number.isInteger(value)
-    ? `${field.fullLabel} must be a whole number.` : '';
+    ? `${field.fullLabel} must be a whole number` : '';
   const expected = field.plausible;
   const outsideNormalBand = value < expected.min || value > expected.max
     ? `The usual range is ${field.format(expected.min)} to ${field.format(expected.max)} ${field.unitLabel()}.` : '';
   // A count is picked from a list: out of range it says the least it can be and to pick again, like the driver count.
   const countText = field.editor === NumberEditor.CountSelect && (text !== '' || order !== '')
-    ? `It must be at least ${field.limits.min}.` : '';
-  const reason = countText || text || order || outsideNormalBand;
-  if (reason === '') return null;
+    ? `${field.fullLabel} must be at least ${field.limits.min}` : '';
+  const refusal = countText || text || order;
+  if (refusal === '' && outsideNormalBand === '') return null;
+  // A refused value reads as the short rule alone; a value that is only unusual says what it is and the usual range.
+  const sentence = refusal === '' ? `${field.fullLabel} is ${`${field.toDisplay(value)} ${field.unitLabel()}`.trim()}. ${outsideNormalBand}` : refusal;
   return {
     kind: 'numeric-entry',
-    severity: text || order ? 'error' : 'caution',
-    text: `${field.fullLabel} is ${`${field.toDisplay(value)} ${field.unitLabel()}`.trim()}. ${reason}${calculation}`,
+    severity: refusal === '' ? 'caution' : 'error',
+    text: `${sentence}${calculation === '' ? '' : `${refusal === '' ? '' : '.'}${calculation}`}`,
     destinations: [{area, field: key}],
   };
 }
@@ -201,7 +203,7 @@ function problemCollector(): {problems: ProjectProblem[]; add: (issue: DqIssue, 
       const subject = area === 'driver' ? 'Driver' : field.startsWith('radiator.') ? 'Passive radiator' : null;
       // A bad-value sentence already names its field: no prefix in front of it.
       const namesItself = issue.kind === 'invalid-value' || issue.kind === 'negative-value'
-        || (issue.kind === 'out-of-range' && label !== undefined && issue.text.startsWith(`${label} is `));
+        || (issue.kind === 'out-of-range' && label !== undefined && (issue.text.startsWith(`${label} is `) || issue.text.startsWith(`${label} must `)));
       const text = namesItself ? issue.text : [subject, label, issue.text].filter(Boolean).join(': ');
       const title = issue.kind === 'inconsistent-inputs'
         ? `${NumberField.named(issue.target)?.label ?? issue.target} differs by ${issue.gap}`
@@ -349,9 +351,9 @@ export function projectProblemsOf(project: OpenISDProject, issues: IssueEngine, 
 
 /**
  * The errors in a driver's own figures, as the project's problem list words them: the same sentence for the same
- * problem, each with the key of the box it is about. Used by the Driver Editor, whose bar sits inside the dialog.
+ * problem, each with the key of the box it is about and whether it is only a value outside the usual range for drivers. Used by the Driver Editor, whose bar sits inside the dialog.
  */
-export function driverFigureErrors(driver: Pick<OpenISDDriver, 'specs'>, mode: 'errors' | 'editor' = 'errors'): readonly {readonly field: string; readonly text: string}[] {
+export function driverFigureErrors(driver: Pick<OpenISDDriver, 'specs'>, mode: 'errors' | 'editor' = 'errors'): readonly {readonly field: string; readonly text: string; readonly outsideUsualRange: boolean}[] {
   const {problems, cell} = problemCollector();
   const numeric: ProjectProblem[] = [];
   for (const [key, value] of Object.entries(driver.specs)) {
@@ -365,5 +367,5 @@ export function driverFigureErrors(driver: Pick<OpenISDDriver, 'specs'>, mode: '
   }
   for (const problem of numeric) mergeNumericProblem(problems, problem);
   return problems.filter(problem => problem.severity === 'error')
-    .flatMap(problem => problem.destinations.slice(0, 1).map(destination => ({field: destination.field, text: problem.text})));
+    .flatMap(problem => problem.destinations.slice(0, 1).map(destination => ({field: destination.field, text: problem.text, outsideUsualRange: problem.kind === 'out-of-range'})));
 }
