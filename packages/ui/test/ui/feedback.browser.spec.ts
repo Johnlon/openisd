@@ -223,17 +223,22 @@ test.describe('phone skin', () => {
 test.describe('an existing user on the new build', () => {
   test.use({feedbackQuestionQuiet: false, feedbackQuestionExistingUser: true});
 
-  test('gets the question on the first load after the saved welcome-screen mark', async ({page}) => {
+  test('is not asked on the 1st or 2nd load of the build, and is asked on the 3rd', async ({page}) => {
     await standInCollector(page);
     await frozenClock(page);
     await page.addInitScript(() => {
+      if (sessionStorage.getItem('seeded') !== null) return;
+      sessionStorage.setItem('seeded', '1');
       localStorage.setItem('openisd_view', JSON.stringify({ui: {splashSeen: true}}));
       localStorage.removeItem('openisd_feedback_ask_v1');
     });
     await page.goto('/');
     await closeFirstVisitSplash(page);
-    await openAProject(page);
-    await page.clock.runFor(3000);
-    await expect(page.getByTestId('feedback-dialog')).toBeVisible();
+    for (const asked of [false, false, true]) {
+      await openAProject(page);
+      await page.clock.runFor(3000);
+      await expect(page.getByTestId('feedback-dialog')).toBeVisible({visible: asked});
+      if (!asked) await page.reload();
+    }
   });
 });
