@@ -234,11 +234,16 @@ test.describe('an existing user on the new build', () => {
     });
     await page.goto('/');
     await closeFirstVisitSplash(page);
-    for (const asked of [false, false, true]) {
-      await openAProject(page);
-      await page.clock.runFor(3000);
-      await expect(page.getByTestId('feedback-dialog')).toBeVisible({visible: asked});
-      if (!asked) await page.reload();
-    }
+    await openAProject(page);
+    await page.clock.runFor(3000);
+    await expect(page.getByTestId('feedback-dialog')).toBeHidden();
+    await page.reload();
+    await openAProject(page);
+    await page.clock.runFor(3000);
+    await expect(page.getByTestId('feedback-dialog')).toBeHidden();
+    await page.reload();
+    await openAProject(page);
+    await page.clock.runFor(3000);
+    await expect(page.getByTestId('feedback-dialog')).toBeVisible();
   });
 });
