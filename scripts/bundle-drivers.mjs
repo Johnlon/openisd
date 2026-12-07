@@ -9,8 +9,8 @@
  * The corpus is `--corpus <dir>` (required;
  * only scripts/sync-driver-snapshot.sh passes it, from committed winisd_drivers/snapshot/datasheets); each `<brand>/<sku>/openisd.json` is the canonical
  * driver record (ARCHITECTURE.md AD-8), written by winisd_tools. Nothing else is read, with one
- * exception (QO450): the sibling driver.json's top-level `discontinued` boolean. A discontinued
- * record is bundled like any other and its index row carries `discontinued: true` (drivers are not removed without good reason, so the flag is kept); the count is printed.
+ * exception: the sibling driver.json's top-level `discontinued` boolean, written on the record's index
+ * row as `discontinued: true`; the count is printed.
  *
  * Outputs, all under packages/ui/public/ and all tracked in git (CI has no corpus checkout):
  *
