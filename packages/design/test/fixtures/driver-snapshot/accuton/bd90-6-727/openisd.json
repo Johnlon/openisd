@@ -30,7 +30,7 @@
   "provided_by": {
     "value": "OpenIsd"
   },
-  "schemaVersion": 4,
+  "schemaVersion": 6,
   "series": {
     "value": "Diamond"
   },
@@ -138,9 +138,9 @@
         "value": 1.37
       },
       "SPL_dB": {
-        "precision": 0.5,
-        "state": "E",
-        "value": 92
+        "precision": 0.5394813165437995,
+        "state": "C",
+        "value": 90.36789818445664
       },
       "SPLmaxLF_dB": {
         "precision": 0.15068971793397165,
@@ -148,9 +148,9 @@
         "value": 67.4089161870567
       },
       "SPLmax_dB": {
-        "precision": 0.5217147241012299,
+        "precision": 0.561196040642642,
         "state": "C",
-        "value": 109
+        "value": 107.36789818445664
       },
       "Sd_m2": {
         "precision": 0.000005,
@@ -158,9 +158,9 @@
         "value": 0.00733
       },
       "USPL_dB": {
-        "precision": 0.5394813165437995,
-        "state": "C",
-        "value": 93.63210181554336
+        "precision": 0.5,
+        "state": "E",
+        "value": 92
       },
       "Vas_m3": {
         "precision": 0.00005,

@@ -52,18 +52,6 @@
       "origin": "manufacturer_product_page"
     },
     {
-      "actual_reading": "fu - 6000 Hz",
-      "label": "Frequency response",
-      "locator": "https://www.visaton.de/en/products/drivers/archive/gf-250-2-x-4-ohm: Technical Data: Frequency response",
-      "origin": "manufacturer_product_page"
-    },
-    {
-      "actual_reading": "8 mm",
-      "label": "Height of front pole-plate",
-      "locator": "https://www.visaton.de/en/products/drivers/archive/gf-250-2-x-4-ohm: Technical Data: Height of front pole-plate",
-      "origin": "manufacturer_product_page"
-    },
-    {
       "actual_reading": "Eine Schwingspule offen: 1400 µ Weber / Beide Schwingspulen in Reihe: 1430 µ Weber / Beide Schwingspulen parallel: 1430 µ Weber",
       "label": "Magnetic flux",
       "locator": "https://www.visaton.de/en/products/drivers/archive/gf-250-2-x-4-ohm: Technical Data: Magnetic flux",
@@ -88,6 +76,18 @@
   },
   "quality": {},
   "scraper_meta": {
+    "built_from": {
+      "definition": "the dated source copies, as <source>/<file> under routes/, this record was built from",
+      "value": [
+        "manufacturer_listing_page.visaton/20261206T090132Z-001.json",
+        "manufacturer_product_page.visaton/20261206T090132Z-002.json",
+        "openisd.openisd/20261206T090132Z-001.json"
+      ]
+    },
+    "emitted_at": {
+      "definition": "when this record was written",
+      "value": "2026-12-06T09:01:32Z"
+    },
     "scraper": {
       "definition": "the vendor scraper/extraction method that produced this record",
       "value": "visaton_html_extractor"
@@ -147,6 +147,16 @@
             "actual_reading": "20 mm",
             "read_precision": 0.0005,
             "read_value": 0.02
+          }
+        }
+      },
+      "Hg_m": {
+        "definition": "magnetic air-gap height — stored in m, not mm",
+        "readings": {
+          "manufacturer_product_page": {
+            "actual_reading": "8 mm",
+            "read_precision": 0.0005,
+            "read_value": 0.008
           }
         }
       },
@@ -271,10 +281,12 @@
         }
       },
       "Xlim_m": {
-        "definition": "one-way mechanical excursion limit before damage — stored in m, not mm; distinct from Xmax, the linear limit",
+        "definition": "mechanical excursion limit before damage, as printed — stored in m, not mm; distinct from Xmax, the linear limit; each reading states whether its source printed it one-way, peak-to-peak or without saying",
         "readings": {
           "manufacturer_product_page": {
             "actual_reading": "20 mm",
+            "convention": "not-stated",
+            "convention_wording": "Excursion limit",
             "read_precision": 0.0005,
             "read_value": 0.02
           }
@@ -287,6 +299,16 @@
             "actual_reading": "8 Ohm",
             "read_precision": 0.5,
             "read_value": 8.0
+          }
+        }
+      },
+      "freq_high_hz": {
+        "definition": "usable/recommended frequency range, high end (Hz)",
+        "readings": {
+          "manufacturer_product_page": {
+            "actual_reading": "fu - 6000 Hz",
+            "read_precision": 0.5,
+            "read_value": 6000.0
           }
         }
       },

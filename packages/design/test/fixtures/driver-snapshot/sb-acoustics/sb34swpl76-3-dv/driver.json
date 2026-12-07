@@ -65,6 +65,18 @@
       "origin": "manufacturer_product_page"
     },
     {
+      "actual_reading": "2.4 kg",
+      "label": "Magnet weight",
+      "locator": "Specs tab named row: Magnet weight",
+      "origin": "manufacturer_product_page"
+    },
+    {
+      "actual_reading": "0.62 T",
+      "label": "Magnetic flux density",
+      "locator": "Specs tab named row: Magnetic flux density",
+      "origin": "manufacturer_product_page"
+    },
+    {
       "actual_reading": "2 x 2.5 Ω ",
       "label": "DC resistance, Re",
       "locator": "https://sbacoustics.com/product/12in-sb34swpl76-3-dv/: DC resistance, Re",
@@ -89,6 +101,18 @@
   },
   "quality": {},
   "scraper_meta": {
+    "built_from": {
+      "definition": "the dated source copies, as <source>/<file> under routes/, this record was built from",
+      "value": [
+        "manufacturer_datasheet.sb-acoustics/20261205T154639Z-002.json",
+        "manufacturer_product_page.sb-acoustics/20261205T154639Z-002.json",
+        "openisd.openisd/20261205T154639Z-001.json"
+      ]
+    },
+    "emitted_at": {
+      "definition": "when this record was written",
+      "value": "2026-12-05T15:46:39Z"
+    },
     "scraper": {
       "definition": "the vendor scraper/extraction method that produced this record",
       "value": "sbacoustics_html_extractor"
@@ -371,17 +395,21 @@
         }
       },
       "Xmax_m": {
-        "definition": "one-way linear excursion limit — stored in m, not mm",
+        "definition": "linear excursion limit as printed — stored in m, not mm; each reading states whether its source printed it one-way, peak-to-peak or without saying",
         "readings": {
           "manufacturer_datasheet": {
             "actual_reading": "30 mm",
-            "read_precision": 0.00025,
-            "read_value": 0.015
+            "convention": "peak-to-peak",
+            "convention_wording": "Linear coil travel (p-p)",
+            "read_precision": 0.0005,
+            "read_value": 0.03
           },
           "manufacturer_product_page": {
             "actual_reading": "30 mm",
-            "read_precision": 0.00025,
-            "read_value": 0.015
+            "convention": "peak-to-peak",
+            "convention_wording": "Linear coil travel (p-p)",
+            "read_precision": 0.0005,
+            "read_value": 0.03
           }
         }
       },
