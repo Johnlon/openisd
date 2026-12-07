@@ -200,7 +200,7 @@ Source: `PROBE_METHOD.md`.
   - The generator stops at the first scenario WinISD will not answer. It never substitutes an OpenISD value, which would make the test a tautology.
 - **Provenance:** `provenance.json` records the binary's sha256 and the harness commit.
 - **How they are checked:** `winisd-parity-goldens.test.ts` runs OpenISD on the same scenarios and diffs field by field.
-- **Divergences:** deliberate differences are listed in `divergences.json`.
+- **Deliberate differences:** where OpenISD is right and WinISD is not (ParState marks, the air of a project at another temperature), the test asserts OpenISD's own value, with its reason.
 - **Limit:** goldens cover field calculations only. WinISD cannot export curves. `engine/sweep-golden-master.test.ts` pins OpenISD's own sweep output exactly, which guards against regressions, not against disagreement with WinISD.
 
 ### Oracle tiers
