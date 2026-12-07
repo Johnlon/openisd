@@ -286,9 +286,9 @@ describe('DriverRecordConverter — what a .wdr says about readings no value cam
 });
 
 describe('DriverRecordConverter — rows of the .wdr', () => {
-  it('marks a derived value of a non-calculable field as entered', () => {
+  it('marks an Xmax the engine worked out as calculated, like any derived figure', () => {
     const {wdr} = convert(withWoofer({Fs_hz: entry(30), Hc_m: entry(0.03), Hg_m: entry(0.006)}));
-    expect(WinISDDriver.fromWdrIni(wdr ?? '').cell('Xmax').state).toBe('entered');
+    expect(WinISDDriver.fromWdrIni(wdr ?? '').cell('Xmax').state).toBe('calculated');
     expect(WinISDDriver.fromWdrIni(wdr ?? '').cell('Xmax').value).toBe('0.012');
   });
 

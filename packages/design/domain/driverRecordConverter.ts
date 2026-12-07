@@ -645,7 +645,8 @@ export function openIsdDriverToWinIsdDriver(
     wdrRow(errors, spec.fLe_hz, false, "fLe"),
     wdrRow(errors, spec.KLe_H_sqrtHz, true, "KLe"),
     wdrRow(errors, spec.BL_Tm, true, "BL"),
-    wdrRow(errors, {value: spec.excursionLimit("Xmax").value, entered: spec.Xmax_m.entered}, false, "Xmax"),
+    // Calculable: the engine works Xmax out from the printed geometry, and that figure is marked C like any other.
+    wdrRow(errors, {value: spec.excursionLimit("Xmax").value, entered: spec.Xmax_m.entered}, true, "Xmax"),
     wdrRow(errors, spec.Cms_m_per_N, true, "Cms"),
     wdrRow(errors, spec.Qms, true, "Qms"),
     wdrRow(errors, spec.Qes, true, "Qes"),
