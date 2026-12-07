@@ -134,7 +134,10 @@ const refusal = ref('');
 /** The ⚠ sentence: a refused entry first, since it is what the person is looking at. */
 const inputProblem = ref('');
 const preferInputProblem = ref(false);
-const reason = computed(() => refusal.value || (quietBlank.value || editorListExplains.value ? '' : listedProblem.value || (preferInputProblem.value && inputProblem.value ? inputProblem.value : view.value.reason) || inputProblem.value || countProblem.value));
+/** The box refused a key (a minus): what the person just did, so it is said before the stored value's own explanation. */
+const inputKeyRefused = ref(false);
+const reason = computed(() => refusal.value || (inputKeyRefused.value && inputProblem.value ? inputProblem.value
+  : quietBlank.value || editorListExplains.value ? '' : listedProblem.value || (preferInputProblem.value && inputProblem.value ? inputProblem.value : view.value.reason) || inputProblem.value || countProblem.value));
 
 /** The problem display can supply the same explanation to the field marker. */
 const problemBoxes = useProblemBoxes();
@@ -148,10 +151,11 @@ const markerSeverity = computed(() => refusal.value || barred.value ? 'error' : 
 
 const ledger = useRefusalLedger();
 const ledgerOwner = Symbol('UIFieldBody');
-function setInputProblem(text: string, open: boolean): void {
+function setInputProblem(text: string, open: boolean, keyRefused: boolean): void {
   inputProblem.value = text;
   preferInputProblem.value = open;
-  reasonOpen.value = open && text !== '' && !barred.value;
+  inputKeyRefused.value = keyRefused;
+  reasonOpen.value = open && text !== '' && (keyRefused || !barred.value);
   flagTab();
 }
 /** Flag the tab for an input problem that has yet to reach the problem list. */

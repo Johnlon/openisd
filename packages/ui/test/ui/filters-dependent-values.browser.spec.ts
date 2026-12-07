@@ -4,10 +4,11 @@ import {PHONE_FILTER_CHIPS} from '@openisd/design/fields';
 import type {BoxReadings} from '../fixtures/dependentValues.js';
 import type {FilterType} from '@openisd/design/engine';
 import {
-  backAtStart, differences, field, openScreen, openSweepProject, readAllBoxes,
+  backAtStart, field, openScreen, openSweepProject, readAllBoxes,
   type SweepInput, type SweepScreen, type SweepViewport,
 } from '../fixtures/dependentValues.js';
-import {entrySteps, freshVisit, innerProblems, startingBox, visit, type Surface} from '../fixtures/dependentValuesSurfaces.js';
+import {entrySteps, freshVisit, startingBox, visit, type Surface} from '../fixtures/dependentValuesSurfaces.js';
+import {checkSurfaceStep, highOf} from '../fixtures/negativeFromFile.js';
 
 /**
  * Dependent-value sweep, slice 4: the Filters tab (docs/plans/PLAN_20261117_DEPENDENT_VALUE_SWEEP.md). Same method as slices 1 to 3: per input the steps normal, tiny, top accepted, absurdly high,
@@ -151,12 +152,9 @@ for (const viewport of ['desktop', 'phone'] as const satisfies readonly SweepVie
           const steps = entrySteps(input, Number(original) === 0 ? '1' : original, []).map(([step, text]) =>
             // An Order is a whole number (even for Linkwitz-Riley): its normal change is two up. A fraction is kept and flagged on the chart.
             [step, step === 'normal' && label === 'Order' ? String(Number(original) + 2) : text] as const);
+          const high = highOf(steps);
           for (const [step, text] of steps) {
-            const live = await visit(page, viewport, surface, input, '', screens, text);
-            const typed = await freshVisit(browser, baseUrl(), viewport, 'vented', surface, input, '', screens, text);
-            const surfaceDiffs = innerProblems(typed.inner, live);
-            await expect.poll(async () => [...surfaceDiffs, ...differences(typed.outer, await readAllBoxes(page, viewport, screens), 'exact', true)],
-              {message: `${label} typed ${step} (${text}): every box must show what a fresh project shows`, timeout: 20_000}).toEqual([]);
+            await checkSurfaceStep({page, browser, baseURL: baseUrl(), viewport, surface, input, tab: '', screens, key, high}, step, text);
             await surface.open(page, viewport);
             // An order the filters do not offer refuses the sweep: the chart is then empty, and the bottom bar says why.
             pictures.set(step, await chartNow(page, viewport, !(label === 'Order' && step !== 'normal')));

@@ -1,5 +1,6 @@
 import {expect, test} from '../fixtures.js';
 import {fillAndCommit} from '../fixtures/numField.js';
+import {projectStep} from '../fixtures/negativeFromFile.js';
 import {
   desktopScreens, differences, field, freshProjectReadings, openSweepProject, phoneScreens, readAllBoxes, sweepValues, backAtStart,
   type SweepBoxType, type SweepInput, type SweepScreen, type SweepViewport,
@@ -162,8 +163,7 @@ for (const viewport of ['desktop', 'phone'] as const satisfies readonly SweepVie
 
           for (const [step, text] of [['normal', values.normal], ['tiny', values.tiny], ['top', values.top], ['high', values.high], ['low', values.low]] as const) {
             await page.locator('.project-nav li, .mob-tab', {hasText: home.tab}).first().click();
-            await fillAndCommit(item.locate(page), text);
-            const typed = await freshProjectReadings(browser, baseUrl(), viewport, type, screens, item, text);
+            const typed = await projectStep({page, browser, baseURL: baseUrl(), viewport, type, screens, input: item, key: item.field.value, high: values.high, enter: fillAndCommit}, text);
             await expect.poll(async () => differences(typed, await readAllBoxes(page, viewport, screens), 'exact', true),
               {message: `${item.label} typed ${step} (${text}): every box must show what a clean project shows`, timeout: 20_000}).toEqual([]);
           }

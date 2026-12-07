@@ -1,10 +1,11 @@
 import type {Page} from '@playwright/test';
 import {expect, test} from '../fixtures.js';
 import {
-  backAtStart, differences, field, openSweepProject, readAllBoxes,
+  backAtStart, field, openSweepProject, readAllBoxes,
   type SweepInput, type SweepScreen, type SweepViewport,
 } from '../fixtures/dependentValues.js';
-import {entrySteps, freshVisit, innerProblems, projectProblems, startingBox, surfaceOf, visit, type SurfaceName} from '../fixtures/dependentValuesSurfaces.js';
+import {entrySteps, freshVisit, projectProblems, startingBox, surfaceOf, visit, type SurfaceName} from '../fixtures/dependentValuesSurfaces.js';
+import {checkSurfaceStep, highOf} from '../fixtures/negativeFromFile.js';
 
 /**
  * Dependent-value sweep, slice 3: the Driver tab, the Driver Editor and the desktop What-if panel
@@ -116,12 +117,10 @@ for (const viewport of ['desktop', 'phone'] as const satisfies readonly SweepVie
           const options = await locate(page).evaluate(el => el instanceof HTMLSelectElement ? [...el.options].map(o => o.value) : []);
           await surface.leave(page);
 
-          for (const [step, text] of entrySteps(input, original, options)) {
-            const live = await visit(page, viewport, surface, input, row.tab, screens, text);
-            const typed = await freshVisit(browser, baseUrl(), viewport, 'vented', surface, input, row.tab, screens, text);
-            const surfaceDiffs = innerProblems(typed.inner, live);
-            await expect.poll(async () => [...surfaceDiffs, ...differences(typed.outer, await readAllBoxes(page, viewport, screens), 'exact', true)],
-              {message: `${row.label} typed ${step} (${text}): every box must show what a fresh project shows`, timeout: 20_000}).toEqual([]);
+          const steps = entrySteps(input, original, options);
+          const high = highOf(steps);
+          for (const [step, text] of steps) {
+            await checkSurfaceStep({page, browser, baseURL: baseUrl(), viewport, surface, input, tab: row.tab, screens, key: row.key, high}, step, text);
           }
 
           const back = await visit(page, viewport, surface, input, row.tab, screens, original);

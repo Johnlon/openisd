@@ -166,3 +166,20 @@ test('driver editor: the Qes popup closes when focus leaves the field (Shift+Tab
   await page.keyboard.press('Shift+Tab');
   await expect(note).toBeHidden();
 });
+
+test('Box tab: the minus key in a Volume box already flagged out of range shows why it is refused', async ({page}) => {
+  await page.goto('/');
+  await openAProject(page);
+  await page.locator('.project-nav li', {hasText: 'Box'}).first().click();
+  const field = page.locator('[data-field="box_Vb_l"]').first();
+  const box = field.locator('input[data-numinput]');
+  await box.fill('100000');
+  await box.press('Enter');
+  // Outside the plausible band: kept and flagged, listed in the problem bar.
+  await expect(field).toHaveAttribute('data-problem', 'error');
+  await box.focus();
+  await box.press('ControlOrMeta+a');
+  await box.press('-');
+  await expect(box).toHaveValue(/^100000(?:\.0+)?$/);
+  await expect(field.getByRole('note')).toHaveText('Volume must be zero or greater.');
+});

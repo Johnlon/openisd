@@ -4,6 +4,7 @@ import {
   backAtStart, differences, enterText, field, freshProjectReadings, openScreen, openSweepProject, readAllBoxes, sweepValues,
   type SweepBoxType, type SweepInput, type SweepScreen, type SweepViewport,
 } from '../fixtures/dependentValues.js';
+import {highOf, projectStep} from '../fixtures/negativeFromFile.js';
 
 /**
  * Dependent-value sweep, slice 2: Signal, Advanced and passive radiator inputs (docs/plans/PLAN_20261117_DEPENDENT_VALUE_SWEEP.md;
@@ -109,10 +110,10 @@ for (const viewport of ['desktop', 'phone'] as const satisfies readonly SweepVie
           const startedCalculated = start.some(r => r.key.startsWith(`${item.screen.name}|${item.key}`) && r.value === original && r.calculated);
           const steps = await stepsFor(sweepInput, original, page);
 
+          const high = highOf(steps);
           for (const [step, text] of steps) {
             await openScreen(page, viewport, item.screen);
-            await enterText(sweepInput.locate(page), text);
-            const typed = await freshProjectReadings(browser, baseUrl(), viewport, group.type, screens, sweepInput, text);
+            const typed = await projectStep({page, browser, baseURL: baseUrl(), viewport, type: group.type, screens, input: sweepInput, key: item.key, high, enter: enterText}, text);
             await expect.poll(async () => differences(typed, await readAllBoxes(page, viewport, screens), 'exact', true),
               {message: `${item.label} typed ${step} (${text}): every box must show what a clean project shows`, timeout: 20_000}).toEqual([]);
           }

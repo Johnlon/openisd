@@ -172,6 +172,14 @@ export async function freshProjectReadings(
   browser: Browser, baseURL: string, viewport: SweepViewport, type: SweepBoxType,
   screens: readonly SweepScreen[], input: SweepInput, text: string,
 ): Promise<BoxReadings> {
+  return freshProjectReadingsAfter(browser, baseURL, viewport, type, screens, input, [box => enterText(box, text)]);
+}
+
+/** As freshProjectReadings, with each of `actions` done to the one input in turn, as the journey did them. */
+export async function freshProjectReadingsAfter(
+  browser: Browser, baseURL: string, viewport: SweepViewport, type: SweepBoxType,
+  screens: readonly SweepScreen[], input: SweepInput, actions: readonly ((box: Locator) => Promise<void>)[],
+): Promise<BoxReadings> {
   const page = await newReferencePage(browser, baseURL, viewport);
   try {
     await page.goto('/');
@@ -180,7 +188,16 @@ export async function freshProjectReadings(
     await openScreen(page, viewport, {name: 'Box', tab: /^Box$/});
     await page.locator('#og-box-type, #mob-box-type').selectOption(type);
     await openScreen(page, viewport, screens.find(s => s.name === input.screen) ?? screens[0]!);
-    await enterText(input.locate(page), text);
+    const home = screens.find(s => s.name === input.screen) ?? screens[0]!;
+    // After each action every box is read, screen by screen, as the journey reads them after each step; the box redraws
+    // from what it stores when its screen is left and opened again.
+    for (const [i, act] of actions.entries()) {
+      if (i > 0) {
+        await readAllBoxes(page, viewport, screens);
+        await openScreen(page, viewport, home);
+      }
+      await act(input.locate(page));
+    }
     return await readAllBoxes(page, viewport, screens);
   } finally {
     await page.context().close();

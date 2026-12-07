@@ -890,6 +890,8 @@ export function useNumInput(props: Readonly<NumInputProps>, emit: NumInputEmit, 
   });
 
   const showingProblemImmediately = computed(() => liveValue.value !== null || minusNote.value !== '');
+  /** A key the box refused (a minus): said at once, even where the box's stored value is already explained elsewhere. */
+  const keyRefused = computed(() => minusNote.value !== '');
 
   const classes = computed(() => {
     const isEmp = props.modelValue == null || props.modelValue <= 0 || display.value === '';
@@ -907,5 +909,5 @@ export function useNumInput(props: Readonly<NumInputProps>, emit: NumInputEmit, 
     return toDisp(lower) < 0 ? 'text' : 'decimal';
   });
 
-  return {inputEl, unitEl, increaseEl, decreaseEl, isReadonly, keyboard, display, classes, refusal, problem, showingProblemImmediately, helpText, underlineIndex, showStepper, onFocus, onBoxPointer, onBoxPointerUp, onBoxDoubleClick, onKeydown, onGroupKeydown, onKeyup, onBeforeInput, onPaste, onWheel, onInput, onBlur, onStepperPointerDown, onStepperPointerUp, stopRepeat, onStepperLeave, onStepperFocus, onStepperBlur};
+  return {inputEl, unitEl, increaseEl, decreaseEl, isReadonly, keyboard, display, classes, refusal, problem, showingProblemImmediately, keyRefused, helpText, underlineIndex, showStepper, onFocus, onBoxPointer, onBoxPointerUp, onBoxDoubleClick, onKeydown, onGroupKeydown, onKeyup, onBeforeInput, onPaste, onWheel, onInput, onBlur, onStepperPointerDown, onStepperPointerUp, stopRepeat, onStepperLeave, onStepperFocus, onStepperBlur};
 }

@@ -24,9 +24,9 @@ const emit = defineEmits<{
   'blur-notify': [value: number | null];
   /** What is wrong with the text in the box and what to enter instead; '' when it is acceptable. */
   refusal: [text: string];
-  problem: [text: string, open: boolean];
+  problem: [text: string, open: boolean, keyRefused: boolean];
 }>();
-const {inputEl, unitEl, increaseEl, decreaseEl, isReadonly, keyboard, display, classes, refusal, problem, showingProblemImmediately, helpText, underlineIndex, showStepper, onFocus, onBoxPointer, onBoxPointerUp, onBoxDoubleClick, onKeydown, onGroupKeydown, onKeyup, onBeforeInput, onPaste, onWheel, onInput, onBlur, onStepperPointerDown, onStepperPointerUp, stopRepeat, onStepperLeave, onStepperFocus, onStepperBlur} = useNumInput(props, emit, {
+const {inputEl, unitEl, increaseEl, decreaseEl, isReadonly, keyboard, display, classes, refusal, problem, showingProblemImmediately, keyRefused, helpText, underlineIndex, showStepper, onFocus, onBoxPointer, onBoxPointerUp, onBoxDoubleClick, onKeydown, onGroupKeydown, onKeyup, onBeforeInput, onPaste, onWheel, onInput, onBlur, onStepperPointerDown, onStepperPointerUp, stopRepeat, onStepperLeave, onStepperFocus, onStepperBlur} = useNumInput(props, emit, {
   presentationState: useApp().presentation,
   stepperPin: inject(STEPPER_PIN, null),
   fieldEditMode: inject(FIELD_EDIT_MODE, null),
@@ -34,7 +34,7 @@ const {inputEl, unitEl, increaseEl, decreaseEl, isReadonly, keyboard, display, c
   attrs: useAttrs(),
   refusalSeen: useRefusalSeen(),
 });
-watch(problem, text => emit('problem', text, showingProblemImmediately.value), {immediate: true});
+watch(problem, text => emit('problem', text, showingProblemImmediately.value, keyRefused.value), {immediate: true});
 /** In a phone Graph sheet the keyboard's Done key closes the keyboard (logic/enterClosesKeyboard.ts). */
 const enterCloses = inject(ENTER_CLOSES_KEYBOARD, false);
 function closeKeyboardOnEnter(e: KeyboardEvent): void {
