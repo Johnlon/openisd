@@ -518,6 +518,24 @@ describe('every import and export says what it did', () => {
     } finally { restoreGlobals(); }
   });
 
+  it('a .wdr driver import with a row that is not a number says the row was left out', async () => {
+    const downloads: { name: string; body: string | Uint8Array }[] = [];
+    stubDom(downloads);
+    try {
+      const { io, flash } = ioWith(createFileStorage());
+      await importGolden(io);
+      io.exportWdr();
+      const wdr = downloads.find(d => d.name.endsWith('.wdr'));
+      if (!wdr) throw new Error('exportWdr must download a .wdr');
+      const text = typeof wdr.body === 'string' ? wdr.body : new TextDecoder('latin1').decode(wdr.body);
+      expect(text).toMatch(/^Fs=/m);
+      const bad = text.replace(/^Fs=.*$/m, 'Fs=bananas');
+      io.importFile(new File([Uint8Array.from(bad, c => c.charCodeAt(0))], 'bad-fs.wdr'));
+      await settle();
+      expect(flash).toHaveBeenLastCalledWith('Driver imported from bad-fs.wdr: Tang Band W5-1138SMF Fs is not a number: left out');
+    } finally { restoreGlobals(); }
+  });
+
   it('warns that a .wpr export cannot preserve series driver wiring', async () => {
     stubDom([]);
     try {

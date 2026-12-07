@@ -1442,7 +1442,7 @@ textarea.comment, textarea.description { width:100%; border:1px solid #999; bord
 .alignment-modal { width:520px; max-width:92vw; }
 .alignment-modal .field-row { width:100%; }
 .alignment-modal :deep(.field-row > .ui-field) { width:100%; min-width:0; flex:1 1 auto; }
-.alignment-field { width:100%; }
+.field.alignment-field { width:100%; gap:2px; }
 .alignment-modal :deep(.ui-field-readout) { grid-template-columns: 150px minmax(90px, 1fr) 34px 16px minmax(16px, max-content); }
 .alignment-modal :deep(.ui-field-readout .ui-field-value) { width:100%; }
 .alignment-modal :deep(.ui-field-readout .ui-field-value input) { width:100%; }

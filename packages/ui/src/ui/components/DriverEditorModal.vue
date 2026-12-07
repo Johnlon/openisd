@@ -595,7 +595,28 @@ function fromMore(action: () => void) {
 // Opened from the Driver tab's "N values disagree" link, it starts open; the request is read once.
 const disagreeOpen = ref(presentationState.editDriverShowDisagreements);
 presentationState.editDriverShowDisagreements = false;
-const disagreeListShown = computed(() => disagreeOpen.value && !inspectProvenance.value);
+// While a number box has focus (the keypad is up) the list folds to the heading so it cannot cover the box;
+// `disagreeOpen` is untouched, so the list returns as it was when focus leaves the boxes.
+const numberBoxFocused = ref(false);
+function isNumberBox(t: EventTarget | null): boolean {
+  return t instanceof HTMLInputElement && (t.dataset.numinput !== undefined || t.type === 'number');
+}
+let keepBoxInView: ResizeObserver | null = null;
+function trackNumberFocus(e: FocusEvent, focused: boolean) {
+  if (!isNumberBox(e.target)) return;
+  numberBoxFocused.value = focused;
+  keepBoxInView?.disconnect();
+  keepBoxInView = null;
+  const box = e.target;
+  const area = modalRootEl.value?.querySelector('.de-scroll');
+  if (!focused || !(box instanceof HTMLElement) || !area) return;
+  // Folding the list, or a typed digit changing the bars below, resizes the scroll area: keep the box in view.
+  keepBoxInView = new ResizeObserver(() => box.scrollIntoView({block: 'nearest'}));
+  keepBoxInView.observe(area);
+  void nextTick(() => box.scrollIntoView({block: 'nearest'}));
+}
+onBeforeUnmount(() => keepBoxInView?.disconnect());
+const disagreeListShown = computed(() => disagreeOpen.value && !inspectProvenance.value && !numberBoxFocused.value);
 function toggleDisagree() {
   if (inspectProvenance.value) logging.flash(PhoneEditorText.CLOSE_PROVENANCE_FIRST);
   else disagreeOpen.value = !disagreeOpen.value;
@@ -637,7 +658,7 @@ async function handleFileLoaded(e: Event) {
       if (!read) { failed(errors[0]?.message ?? 'unreadable'); return; }
       draft.replace(read);
       forceUpdate();
-      logging.flash(`Driver imported from ${file.name}${driverImportNote(format, errors)}`);
+      logging.flash(`Driver imported from ${file.name}${driverImportNote(errors)}`);
     } catch (err) {
       failed(err instanceof Error ? err.message : String(err));
     }
@@ -683,7 +704,7 @@ const {helpSection, showHelp, closeHelp} = useDriverEditorHelp();
 
 <template>
   <div class="overlay on">
-    <div class="modal de-modal" :class="[skin ? 'de-phone mob-classic' : 'de-desktop', {'de-inspecting': !skin && inspectProvenance}]" :style="modalStyle" ref="modalRootEl">
+    <div class="modal de-modal" :class="[skin ? 'de-phone mob-classic' : 'de-desktop', {'de-inspecting': !skin && inspectProvenance}]" :style="modalStyle" ref="modalRootEl" @focusin="trackNumberFocus($event, true)" @focusout="trackNumberFocus($event, false)">
       <h2>{{ editorTitle }}<button type="button" class="de-help-button" aria-label="Help: Driver editor" title="Key fields and chart-specific data" @click="showHelp(PhoneHelp.EDITOR_OVERVIEW)">?</button><button class="x" @click="cancel" title="Close without keeping changes">✕</button></h2>
 
       <PhoneHelpSheet v-if="helpSection" :section="helpSection" @close="closeHelp" />

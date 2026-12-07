@@ -16,8 +16,10 @@ import {DriverFileFormat, ProjectFileFormat} from '../fileFormat.js';
 import type {DriverError, Engine} from '@openisd/design/engine';
 import type {ExportedFiles, ProjectRepo} from '@openisd/persistence';
 
-export function driverImportNote(format: DriverFileFormat, notes: readonly DriverError[]): string {
-  if (format !== DriverFileFormat.Owdr || notes.length === 0) return '';
+/** What a driver or radiator file import that worked tells the user about the values it could not
+ *  read — every format's notes (a `.wdr` row left out, an `.owdr` field left blank), or ''. */
+export function driverImportNote(notes: readonly DriverError[]): string {
+  if (notes.length === 0) return '';
   return ' ' + notes.map(note => note.message).join(' ');
 }
 
@@ -61,11 +63,12 @@ export class DesignFiles {
     return utf8(this.exportedFiles.stamp(pr.toOwdrText()));
   }
 
-  /** `.owdr` text → a passive radiator, or the reasons it could not be read (a driver's file among them). */
-  passiveRadiatorFromText(text: string): OpenISDPassiveRadiatorStandalone | string[] {
+  /** `.owdr` text → a passive radiator with a note for each number field left blank, or the
+   *  reasons it could not be read (a driver's file among them). */
+  passiveRadiatorFromText(text: string): {radiator: OpenISDPassiveRadiatorStandalone; notes: DriverError[]} | string[] {
     const opened = this.exportedFiles.open(text);
     if (opened.kind === 'newer') return [`this file was saved by a newer OpenISD (its layout ${opened.layout}; this OpenISD reads up to layout ${opened.reads}). Reload this page to get the latest OpenISD, then import it again`];
-    return OpenISDPassiveRadiatorStandalone.fromOwdrText(opened.text);
+    return OpenISDPassiveRadiatorStandalone.readOwdrText(opened.text);
   }
 
   /** The project as the app saves it to a `.owpr` file (JSON text, stamped with the storage layout). */

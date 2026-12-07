@@ -209,9 +209,9 @@ function handleCreate() {
         <!-- Step 4: Sealed Alignment -->
         <template v-else-if="isBoxDetailsStep && isSealed">
           <div class="mob-band"><span class="mob-band-title">{{ PhoneWizardText.BAND_ALIGNMENT }}</span></div>
-          <div class="mob-crow mob-crow-stack">
+          <div class="mob-crow">
             <label class="mob-crow-label" for="np-alignment">{{ PhoneWizardText.ALIGNMENT_LABEL }}</label>
-            <select id="np-alignment" class="mob-cselect mob-cselect-wide" :value="targetQtc" @change="e => { const q = selectedOption(e, SEALED_ALIGNMENT_OPTIONS); if (q !== null) selectSealedAlignment(q); }">
+            <select id="np-alignment" class="mob-cselect mob-cselect-fit" :value="targetQtc" @change="e => { const q = selectedOption(e, SEALED_ALIGNMENT_OPTIONS); if (q !== null) selectSealedAlignment(q); }">
               <option v-for="o in SEALED_ALIGNMENT_OPTIONS" :key="o.value" :value="o.value">{{ o.label }}</option>
             </select>
           </div>
@@ -225,9 +225,9 @@ function handleCreate() {
         <!-- Step 4: Vented Alignment -->
         <template v-else-if="isBoxDetailsStep && isVented">
           <div class="mob-band"><span class="mob-band-title">{{ PhoneWizardText.BAND_ALIGNMENT }}</span></div>
-          <div class="mob-crow mob-crow-stack">
+          <div class="mob-crow">
             <label class="mob-crow-label" for="np-vented-alignment">{{ PhoneWizardText.ALIGNMENT_LABEL }}</label>
-            <select id="np-vented-alignment" class="mob-cselect mob-cselect-wide" :value="selectedVentedAlignment" @change="e => { const a = selectedOption(e, VENTED_ALIGNMENT_OPTIONS); if (a !== null) selectVentedAlignment(a); }">
+            <select id="np-vented-alignment" class="mob-cselect mob-cselect-fit" :value="selectedVentedAlignment" @change="e => { const a = selectedOption(e, VENTED_ALIGNMENT_OPTIONS); if (a !== null) selectVentedAlignment(a); }">
               <option v-for="o in VENTED_ALIGNMENT_OPTIONS" :key="o.value" :value="o.value">{{ o.label }}</option>
             </select>
           </div>
@@ -301,11 +301,11 @@ function handleCreate() {
 .mob-np-title { font-weight: 600; font-size: 16px; }
 .mob-np-close { width: 44px; height: 44px; background: none; border: none; font-size: 18px; padding: 0; color: var(--mut); cursor: pointer; }
 .mob-np-stepbar {
-  position: relative; flex: none; height: 32px; box-sizing: border-box; display: flex; align-items: center;
-  padding: 0 48px 0 16px; background: #f7f8f9; border-bottom: 1px solid #e2e8f0; font-size: 13px; font-weight: 600; color: #444;
+  flex: none; display: flex; align-items: center;
+  padding: 0 4px 0 16px; background: #f7f8f9; border-bottom: 1px solid #e2e8f0; font-size: 13px; font-weight: 600; color: #444;
 }
 .np-step { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.mob-np-help { position: absolute; right: 4px; top: 50%; margin-top: -22px; width: 44px; height: 44px; padding: 0; border: none; background: none; color: var(--acc); display: grid; place-items: center; cursor: pointer; z-index: 2; }
+.mob-np-help { flex: none; width: 44px; height: 44px; padding: 0; border: none; background: none; color: var(--acc); display: grid; place-items: center; cursor: pointer; }
 .mob-np-body { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; display: flex; flex-direction: column; background: #fff; }
 .mob-np-body > :deep(.mob-classic) { flex: 1 0 auto; }
 .mob-np-library-wrap { display: flex; flex-direction: column; flex: 1; min-height: 0; padding: 0; background: var(--m-bg, #EEF1F0); }
@@ -324,10 +324,6 @@ function handleCreate() {
 .mob-np-pic { display: flex; justify-content: center; align-items: center; padding: 12px 0; border-bottom: 1px solid #e6e6e6; }
 .mob-np-pic-note { flex-direction: column; gap: 4px; }
 .mob-np-pic-caption { font-size: 13px; color: #666; }
-
-/* Alignment: prod's option names are long, so the label sits above a full-width select */
-.mob-classic .mob-crow-stack { flex-direction: column; align-items: stretch; height: auto; padding: 0 var(--mob-edge) 8px; }
-.mob-classic .mob-crow-stack .mob-crow-label { width: auto; height: 28px; display: flex; align-items: flex-end; padding: 0 0 4px; }
 
 /* The EBP row: the figure, then the badge on the same line if it fits or whole on the next line, the ⓘ at the right end */
 .mob-np-ebp { min-height: var(--mob-row-min); box-sizing: border-box; padding: 4px 0 4px var(--mob-edge); box-shadow: inset 0 -1px 0 #e6e6e6; display: flex; align-items: center; }

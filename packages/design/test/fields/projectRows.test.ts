@@ -64,10 +64,27 @@ describe('projectRow', () => {
     expect(inactive.title).toBe('Project — A');
     expect(inactive.menu.map(m => m.action))
       .toEqual(['makeActive', 'close', 'hide', 'colour', 'rename', 'duplicate', 'export', 'delete']);
-    const hidden = projectRow(source('A', {open: open({active: true, shown: false})}));
-    expect(hidden.title).toBe('Project — A (Active)');
-    expect(hidden.menu.map(m => m.action)).toEqual(['close', 'show', 'colour', 'rename', 'duplicate', 'export', 'delete']);
+    expect(inactive.traceLocked).toBe(false);
+    const hidden = projectRow(source('A', {open: open({shown: false})}));
+    expect(hidden.menu.map(m => m.action))
+      .toEqual(['makeActive', 'close', 'show', 'colour', 'rename', 'duplicate', 'export', 'delete']);
     expect(hidden.tags).toEqual([{kind: 'hidden', text: 'Hidden'}]);
+    expect(hidden.open).toMatchObject({shown: false});
+    expect(hidden.traceLocked).toBe(false);
+  });
+
+  // TASK-2548: the charts always draw the active project (chart/series.ts), so its row never says
+  // it is hidden, its show box is locked ticked, and its menu offers no Show or Hide.
+  it('the active project is always shown: ticked and locked, never tagged Hidden, no Show or Hide in its menu', () => {
+    for (const shown of [true, false]) {
+      const active = projectRow(source('A', {open: open({active: true, shown})}));
+      expect(active.title).toBe('Project — A (Active)');
+      expect(active.open).toEqual({kind: 'open', active: true, shown: true, unsaved: false, colour: '#3366cc'});
+      expect(active.traceLocked).toBe(true);
+      expect(active.tags).toEqual([]);
+      expect(active.menu.map(m => m.action)).toEqual(['close', 'colour', 'rename', 'duplicate', 'export', 'delete']);
+    }
+    expect(projectRow(source('B')).traceLocked).toBe(false);
   });
 
   it('a project that would not read can only be exported or binned', () => {

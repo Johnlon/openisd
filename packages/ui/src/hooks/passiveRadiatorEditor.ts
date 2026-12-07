@@ -11,11 +11,11 @@ import {computed, ref, shallowRef, triggerRef} from 'vue';
 import type {ComputedRef, Ref} from 'vue';
 import {OpenISDPassiveRadiatorStandalone, type ExcursionConvention, type ExcursionConventionEntryJson} from '@openisd/design';
 import type {MyPassiveRadiatorRepo} from '@openisd/persistence';
-import {type EnvironmentEngine, FixedAir, type PrEngine, type RouteFormulas} from '@openisd/design/engine';
+import {type DriverError, type EnvironmentEngine, FixedAir, type PrEngine, type RouteFormulas} from '@openisd/design/engine';
 import {isoDay, NumberField} from '@openisd/design/fields';
 import type {ClearableUICell} from '../ui/components/uiFieldBinding.js';
 import type {PassiveRadiatorStepCells} from './OriginalNewProject-hooks.js';
-import type {DesignFiles} from '../logic/fileImportExport.js';
+import {driverImportNote, type DesignFiles} from '../logic/fileImportExport.js';
 import type {FileStorage} from '@openisd/persistence';
 import type {Logging} from '../logging/flash.js';
 import {DriverFileFormat} from '../fileFormat.js';
@@ -24,8 +24,8 @@ import {DriverFileFormat} from '../fileFormat.js';
 export interface PassiveRadiatorFiles {
   /** Writes the radiator to a file the user places; the name written, or null when they cancelled. */
   save(pr: OpenISDPassiveRadiatorStandalone, fileName: string): Promise<string | null>;
-  /** A file's text as a radiator, or the reasons it could not be read. */
-  read(text: string): OpenISDPassiveRadiatorStandalone | string[];
+  /** A file's text as a radiator with a note for each number field left blank, or the reasons it could not be read. */
+  read(text: string): {radiator: OpenISDPassiveRadiatorStandalone; notes: readonly DriverError[]} | string[];
   flash(message: string): void;
 }
 
@@ -305,10 +305,11 @@ export function createPassiveRadiatorEditor({myPassiveRadiators, resolve, radiat
       if (files === undefined || draft.value === null) return;
       const read = files.read(text);
       if (Array.isArray(read)) { files.flash(`Could not import ${fileName}: ${read[0] ?? 'unreadable'}`); return; }
-      const copy = copyOf(read);
+      const copy = copyOf(read.radiator);
       if (autoCalculate.value) resolve(copy);
       draft.value = copy;
-      files.flash(`Passive radiator imported from ${fileName}`);
+      const note = driverImportNote(read.notes);
+      files.flash(`Passive radiator imported from ${fileName}${note === '' ? '' : ':' + note}`);
     },
   };
 }

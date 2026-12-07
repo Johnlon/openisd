@@ -124,9 +124,12 @@ export function whatIfRangeWarning<Q extends string>(issue: OutOfRangeIssue, tar
   return outsideNormalBand(target, `${field.label} ${display(issue.value)} is outside the normal range (${display(min)} to ${display(max)}).`);
 }
 
-/** Basket dimensions get a live warning independent of the driver solve. */
+/** Basket dimensions get a live warning independent of the driver solve. A value outside the
+ *  entry limits gets none: its entry error says what is wrong, as for every other numeric field,
+ *  and a caution on the same box would take that error's place in the problem bar. */
 export function basketRangeWarning(value: number): NormalBandIssue<string> | null {
   const field = NumberField.BASKET_M;
+  if (numberEntryProblem(field.floor, field.limits, value) !== null) return null;
   if (rangeIssue(field.value, value) === undefined) return null;
   const {min, max} = field.plausible;
   const unit = field.unitLabel();

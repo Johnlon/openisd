@@ -362,7 +362,7 @@ export function createApplicationIO(deps: {
             presentationState.newProjectOpen = true;
           }
           deps.fileStorage.forget();
-          flash(`Driver imported from ${f.name}: ${displayNameOf(driver)}${driverImportNote(format, errors)}`);
+          flash(`Driver imported from ${f.name}: ${displayNameOf(driver)}${driverImportNote(errors)}`);
           return;
         } else if (format === ProjectFileFormat.Wpr) {
           const { value: project, errors } = deps.files.projectFromText(text, ProjectFileFormat.Wpr);

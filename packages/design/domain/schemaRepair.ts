@@ -78,7 +78,9 @@ export function blankInvalidNumbers(
         const path = keysOf(issue.path);
         if (path === null || path.length === 0 || !numericIssue(issue)) continue;
         const supplied = valueAt(value, path);
-        if (supplied === undefined || typeof supplied === 'number') continue;
+        // A finite number is not malformed; an overflowing one (`1e999` in the file, read as
+        // Infinity) is, where the field holds finite numbers only.
+        if (supplied === undefined || (typeof supplied === 'number' && Number.isFinite(supplied))) continue;
         const entryPath = path.slice(0, -1);
         const entry = valueAt(value, entryPath);
         const key = path[path.length - 1];

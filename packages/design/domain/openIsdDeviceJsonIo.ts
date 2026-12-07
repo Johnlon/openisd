@@ -12,6 +12,7 @@ import {blankInvalidNumbers, type FieldPath} from './schemaRepair.js';
 import {stringifyWithOverflow} from '../json/stringifyWithOverflow.js';
 import {CURRENT_SCHEMA_VERSION, upgradeToCurrent} from './schemaVersion.js';
 import type {OpenISDDeviceJson as OpenISDDeviceJsonRecord} from './openisdSchema.js';
+import type {DriverError} from '../engine/index.js';
 
 // A local type alias, not a re-export statement: the re-export form (`export type {X} from 'Y'`)
 // creates its own local binding for X, which then collides with the `export const OpenISDDeviceJson`
@@ -72,6 +73,15 @@ export function sortKeysDeep(value: unknown): unknown {
 }
 
 type OpenedDevice = {json: OpenISDDeviceJson; blanked: readonly FieldPath[]} | {problems: string[]};
+
+/** What a device file import tells the user about each number field it left blank — one note per
+ *  field, the same for a driver's `.owdr` and a passive radiator's. */
+export function blankedFieldNotes(blanked: readonly FieldPath[]): DriverError[] {
+    return blanked.map(path => {
+        const field = path.join('.');
+        return {level: 'warn', field, message: `${field} was not a number and was left blank.`};
+    });
+}
 
 function readDeviceRecord(record: unknown, fromFile: boolean): OpenedDevice {
     const upgraded = upgradeToCurrent(record);

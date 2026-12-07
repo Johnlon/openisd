@@ -73,7 +73,7 @@ export function driverFromFileText(files: DesignFiles, text: string, format: Dri
     if (!base) return { ok: false, error: `${fileName} carries no brand or model, and its name gives none` };
     driver.model.set(base);
   }
-  return { ok: true, driver, note: driverImportNote(format, parsed.errors) };
+  return { ok: true, driver, note: driverImportNote(parsed.errors) };
 }
 
 // ---- what the editor is editing --------------------------------------------------------
