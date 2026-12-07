@@ -35,7 +35,7 @@ const { rows, plain, listed, cautionRow, driverProblem, driverShown, driverMore,
 </template>
 
 <style scoped>
-.refused { position: absolute; inset: 0; display: flex; overflow: auto; background: #eef0f2; color: #222; font-size: 14px; line-height: 1.3; }
+.refused { position: absolute; inset: 0; display: flex; overflow: auto; background: transparent; color: var(--chart-text, var(--fg)); font-size: 14px; line-height: 1.3; }
 .refused.phone { font-size: 16px; }
 /* margin:auto centres the column and still lets a long list scroll from its top. */
 .refused-box { margin: auto; box-sizing: border-box; width: 100%; max-width: 560px; padding: 6px 16px; }
@@ -43,11 +43,11 @@ const { rows, plain, listed, cautionRow, driverProblem, driverShown, driverMore,
 .refused-reason { margin: 0; text-align: center; }
 .refused-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
 .refused-row {
-  display: flex; align-items: flex-start; gap: 10px; width: 100%; box-sizing: border-box; margin: 0; padding: 5px 10px;
-  border: 1px solid #d5d9dd; border-radius: 5px; background: #fff; color: inherit; font: inherit; text-align: left;
+  display: flex; align-items: flex-start; gap: 10px; width: 100%; box-sizing: border-box; margin: 0; padding: 5px 4px;
+  border: 0; border-radius: 0; background: transparent; color: inherit; font: inherit; text-align: left;
 }
-button.refused-row { cursor: pointer; }
-button.refused-row:hover { border-color: #b3261e; }
+button.refused-row { cursor: pointer; color: var(--acc); }
+button.refused-row:hover .refused-text { text-decoration: underline; }
 button.refused-row:focus-visible { outline: 2px solid #b3261e; outline-offset: 1px; }
 .phone .refused-row { min-height: 44px; align-items: center; }
 .refused-mark { flex: none; width: 10px; height: 10px; margin-top: 0.35em; border-radius: 50%; background: #b3261e; }

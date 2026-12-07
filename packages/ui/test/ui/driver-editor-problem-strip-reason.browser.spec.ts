@@ -45,7 +45,9 @@ async function expectWholeAndClear(page: Page): Promise<void> {
 const lead = 'Saves fine, but the charts stay blank: ';
 const fsBlank = 'resonance (Fs) is not set: enter Fs or one of 5 other sets';
 const qesBlank = 'Qes is not set: enter Qes or one of 3 other sets';
-const fsZero = 'Fs is 0 Hz. It must be greater than 0. Change it to a number above 0.';
+const blOutOfRange = 'Check this value: BL is 0.05 Tm, below the usual range for loudspeaker drivers (0.1–50 Tm).';
+const sdOutOfRange = 'Check this value: Sd is 30000 cm², above the usual range for loudspeaker drivers (0.1–3000 cm²).';
+const fsZero = 'Fs must be greater than 0';
 
 for (const viewport of ['desktop', 'phone'] as const) {
   test.describe(`${viewport} Driver Editor strip names its reason`, () => {
@@ -60,10 +62,10 @@ for (const viewport of ['desktop', 'phone'] as const) {
       await expect(heading(page)).toHaveText(lead + fsBlank, {useInnerText: true});
     });
 
-    test('Fs typed 0: the strip says Fs is 0 Hz and Next shows the following reason', async ({page}) => {
+    test('Fs typed 0: the strip says only Fs must be greater than 0 and Next shows the following reason', async ({page}) => {
       await openEditor(page, viewport, blankDriverProject('strip-reason-fs-zero'));
       await fillAndCommit(page.locator('#de-in-Fs_hz'), '0');
-      await expect(heading(page)).toHaveText(lead + fsZero, {useInnerText: true});
+      await expect(heading(page)).toHaveText(fsZero, {useInnerText: true});
       await expectWholeAndClear(page);
       await strip(page).getByRole('button', {name: 'Next ›', exact: true}).click();
       await expect(heading(page)).toHaveText(lead + qesBlank, {useInnerText: true});
@@ -74,7 +76,7 @@ for (const viewport of ['desktop', 'phone'] as const) {
       await openEditor(page, viewport, driverWithoutVasProject('strip-reason-check'));
       await fillAndCommit(page.locator('#de-in-Vas_m3'), '30');
       await fillAndCommit(page.locator('#de-in-Fs_hz'), '0');
-      await expect(heading(page)).toHaveText(lead + fsZero, {useInnerText: true});
+      await expect(heading(page)).toHaveText(fsZero, {useInnerText: true});
       await expectWholeAndClear(page);
     });
 
@@ -82,9 +84,7 @@ for (const viewport of ['desktop', 'phone'] as const) {
       await openEditor(page, viewport, driverWithoutVasProject('strip-reason-bl'));
       await fillAndCommit(page.locator('#de-in-Vas_m3'), '30');
       await fillAndCommit(page.locator('#de-in-BL_Tm'), '0.05');
-      const text = oneLine(await heading(page).innerText());
-      expect(text).toMatch(/^Check this value: .*BL/);
-      expect(text).not.toContain('charts stay blank');
+      await expect(heading(page)).toHaveText(blOutOfRange, {useInnerText: true});
       await expectWholeAndClear(page);
     });
 
@@ -95,10 +95,47 @@ for (const viewport of ['desktop', 'phone'] as const) {
       await expect(heading(page)).toHaveText(lead + fsBlank, {useInnerText: true});
       await strip(page).getByRole('button', {name: '‹ Previous', exact: true}).click();
       await expect(strip(page).getByRole('button', {name: '7 of 7', exact: true})).toBeVisible();
-      const text = oneLine(await heading(page).innerText());
-      expect(text).toMatch(/^Check this value: .*BL/);
-      expect(text).not.toContain('charts stay blank');
+      await expect(heading(page)).toHaveText(blOutOfRange, {useInnerText: true});
+      await expectWholeAndClear(page);
+    });
+
+    test('a figure the charts use, typed outside its usual range, does not stop the charts and comes after the blank figures', async ({page}) => {
+      await openEditor(page, viewport, blankDriverProject('strip-reason-sd-usual'));
+      await fillAndCommit(page.locator('#de-in-Sd_m2'), '30000');
+      await expect(heading(page)).toHaveText(lead + fsBlank, {useInnerText: true});
+      await strip(page).getByRole('button', {name: '‹ Previous', exact: true}).click();
+      await expect(heading(page)).toHaveText(sdOutOfRange, {useInnerText: true});
       await expectWholeAndClear(page);
     });
   });
 }
+
+/** The height of the one-line-message strip this one replaces, measured on the previous build at 390 × 844 with Fs typed 0. */
+const PREVIOUS_STRIP_HEIGHT_PX = 51;
+
+test('390 × 844 phone: the strip is one row, no taller than the one it replaced, with Show and Next beside the message', async ({page}) => {
+  await page.setViewportSize({width: 390, height: 844});
+  await forceMobileSkin(page);
+  await page.goto('/');
+  await openAMobileProject(page, blankDriverProject('strip-phone-one-row'));
+  await page.locator('.mob-tab', {hasText: 'Driver'}).click();
+  await page.getByText('Edit', {exact: true}).click();
+  await expect(page.locator('.de-modal')).toBeVisible();
+  await fillAndCommit(page.locator('#de-in-Fs_hz'), '0');
+  await expect(heading(page)).toContainText('Fs must be greater than 0');
+
+  const stripBox = (await strip(page).boundingBox())!;
+  expect(stripBox.height).toBeLessThanOrEqual(PREVIOUS_STRIP_HEIGHT_PX);
+  const message = (await heading(page).boundingBox())!;
+  const lineHeight = await heading(page).evaluate(el => parseFloat(getComputedStyle(el).lineHeight));
+  expect(message.height).toBeLessThanOrEqual(2 * lineHeight + 1);
+  const middle = (box: {y: number; height: number}): number => box.y + box.height / 2;
+  const sharesRow = (a: {y: number; height: number}, b: {y: number; height: number}): boolean => Math.abs(middle(a) - middle(b)) < Math.min(a.height, b.height);
+  for (const name of ['Show', '‹ Previous', 'Next ›']) {
+    const button = (await strip(page).getByRole('button', {name, exact: true}).boundingBox())!;
+    expect(sharesRow(message, button), `${name} is on the message's row`).toBe(true);
+    expect(button.x, `${name} is to the right of the message`).toBeGreaterThanOrEqual(message.x + message.width - 1);
+  }
+  await strip(page).getByRole('button', {name: 'Show', exact: true}).click();
+  await expect(strip(page).locator('.driver-problem-list')).toBeVisible();
+});

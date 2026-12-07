@@ -78,7 +78,7 @@ describe('the store unions every hardening layer into one issue list', () => {
 
     const vb = appState.allIssues.value.find(e => e.field === 'Vb' && e.level === 'error');
     assert.ok(vb, `appState.allIssues must carry the Vb error; got: ${appState.allIssues.value.map(e => e.field).join(', ')}`);
-    assert.match(vb.message, /^Box volume is 0 L\. It must be greater than 0\.$/, 'the message must state the requirement');
+    assert.match(vb.message, /^Box volume must be greater than 0$/, 'the message must state the requirement');
     assert.equal(
       appState.allIssues.value.some(e => e.field === 'sweep' && e.level === 'error'),
       false,

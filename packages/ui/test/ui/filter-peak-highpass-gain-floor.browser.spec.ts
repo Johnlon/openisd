@@ -4,7 +4,7 @@ import {expect, openAMobileProject, openAProject, test} from '../fixtures.js';
 import {fillAndCommit} from '../fixtures/numField.js';
 import {forceMobileSkin} from '../fixtures/mobileSkin.js';
 
-const NOTE = /^Gpk is below its minimum — enter a value between 0\.00 and 60\.00 dB\. A 2nd-order high-pass cannot peak below its flat level\.$/;
+const NOTE = /^Gpk must be at least 0 and at most 60 dB\. A 2nd-order high-pass cannot peak below its flat level\.$/;
 
 function gpkField(scope: Locator): Locator {
   return scope.locator('.ui-field').filter({has: scope.page().locator('label').filter({hasText: /^Gpk$/})});

@@ -16,7 +16,7 @@ test('390 × 844 phone wraps the whole passive-radiator problem above the contro
 
   const bar = problemBar(page);
   const sentence = bar.locator('.problem-bar-primary');
-  await expect(sentence).toHaveText('Xmax is 19000 mm. Xmax is above its maximum — enter a value above 0, up to 500.00 mm.');
+  await expect(sentence).toHaveText('Xmax must be greater than 0 and at most 500 mm');
   await expect(bar.getByRole('button', {name: 'All 1 problem'})).toBeVisible();
   const {scrollWidth, clientWidth} = await sentence.evaluate(el => ({
     scrollWidth: el.scrollWidth,

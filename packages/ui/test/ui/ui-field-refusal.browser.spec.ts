@@ -22,7 +22,7 @@ test('typing 0 into a positive field is explained and kept on leaving', async ({
   await box.fill('0');
   await expect(box).toHaveClass(/inp-bad/);
   // The dialog's bar says it once, and the box carries the red outline: no note or triangle beside the box.
-  await expect(dialogProblemBar(page).locator('.driver-problem-list li').first()).toHaveText('Qts is 0. It must be greater than 0.');
+  await expect(dialogProblemBar(page).locator('.driver-problem-list li').first()).toHaveText('Qts must be greater than 0');
   await expect(box).toHaveCSS('outline-color', PROBLEM_RED);
   await expect(qts.locator('.ui-field-note')).toHaveCount(0);
 

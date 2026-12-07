@@ -106,7 +106,7 @@ test.describe('MobileBoxTab', () => {
     expect(await boxOf(qms)).toEqual(qmsBefore);
     expect(await boxOf(next)).toEqual(nextBefore);
     // Last: the sentence the bar gives for the negative volume.
-    await goToBarProblem(page, /Box volume is -1[^.]*\. It must be greater than 0\./);
+    await goToBarProblem(page, /Box volume must be greater than 0/);
   });
 
   test('editing the volume writes the value through to the field', async ({ appPage: page }) => {

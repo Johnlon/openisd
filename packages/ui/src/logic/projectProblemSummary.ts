@@ -10,6 +10,8 @@ export interface ProjectProblemAction extends Pick<ProjectProblem, 'negativeVent
   readonly missing?: true;
   /** True when this problem stops the charts being drawn; false when the charts draw anyway. */
   readonly blocksCharts?: boolean;
+  /** A value outside the usual range for drivers, not a refused entry. */
+  readonly usualRange?: true;
   readonly subject?: string;
   readonly guidance?: DriverProblemGuidance;
   readonly severity: ProblemSeverity;

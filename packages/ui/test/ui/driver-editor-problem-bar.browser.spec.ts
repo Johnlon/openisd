@@ -97,7 +97,7 @@ for (const viewport of ['desktop', 'phone'] as const) {
       await showList(page, viewport);
       await expect(rows(page)).toHaveCount(2);
       await expect(rows(page).first()).toHaveText(vasList, {useInnerText: true});
-      await expect(rows(page).last()).toHaveText(/^Mms is 0 .*It must be greater than 0\.$/);
+      await expect(rows(page).last()).toHaveText(/^Mms must be greater than 0$/);
       await expect(dialogBar(page).getByRole('button', {name: '1 of 2'})).toBeVisible();
       await expectRedBox(page, 'Mms_kg');
       await expectPlainBox(page, 'Vas_m3');

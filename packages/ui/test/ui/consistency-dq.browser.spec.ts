@@ -120,7 +120,7 @@ test('What-if: an entered low Fs keeps its alert icon, which opens the range rea
   await expect(note).toBeHidden();
   await mark.click();
   await expect(note).toBeVisible();
-  await expect(note).toContainText(/below its minimum/);
+  await expect(note).toContainText(/must be at least 1 and at most 5000 Hz/);
 
   // The note is a popup: it is read inside the window, never off its edge.
   const inside = await note.evaluate(el => {

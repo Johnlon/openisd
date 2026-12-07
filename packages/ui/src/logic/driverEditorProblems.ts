@@ -13,6 +13,8 @@ export interface DriverFigureProblem {
   readonly guidance?: DriverProblemGuidance;
   /** Whether the charts stop because of this figure. */
   readonly blocksCharts?: boolean;
+  /** A value outside the usual range for drivers: kept and drawn, said under "Check this value:". */
+  readonly usualRange?: true;
 }
 
 interface DriverProblemPart {
@@ -102,7 +104,7 @@ export function driverEditorProblems(invalid: readonly DriverFigureProblem[], bl
   const blocking = (problem: DriverFigureProblem): boolean => problem.blocksCharts !== false;
   const all = [...invalid.filter(blocking), ...blanks.filter(problem => !stated.has(problem.field)), ...invalid.filter(problem => !blocking(problem))];
   return all.map(problem => ({
-    severity: 'error' as const, blocksCharts: blocking(problem), text: problem.text, missing: problem.missing, subject: problem.subject, guidance: problem.guidance, boxId: driverEditorBoxId(problem.field), go: () => go(problem.field),
+    severity: 'error' as const, blocksCharts: blocking(problem), usualRange: problem.usualRange, text: problem.text, missing: problem.missing, subject: problem.subject, guidance: problem.guidance, boxId: driverEditorBoxId(problem.field), go: () => go(problem.field),
   }));
 }
 
@@ -111,7 +113,8 @@ export function driverEditorFigures(driver: OpenISDDriver, provenance: Provenanc
   const blank = driver.chartFiguresToEnter().filter(({field}) => driver.specs[field].value === null);
   const invalid = driverFigureErrors(driver, 'editor');
   return {
-    invalid: invalid.map(problem => ({...problem, blocksCharts: CHART_INPUT_FIELDS.has(problem.field)})),
+    // A value outside the usual range for drivers is kept and drawn: only an impossible value in a chart figure stops the charts.
+    invalid: invalid.map(({outsideUsualRange, ...problem}) => ({...problem, blocksCharts: !outsideUsualRange && CHART_INPUT_FIELDS.has(problem.field), ...(outsideUsualRange ? {usualRange: true as const} : {})})),
     blanks: blank.map(({field}) => {
       const subject = missingFigureSubject(field);
       const opening = `${subject} is not set`;

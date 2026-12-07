@@ -89,7 +89,7 @@ for (const shell of ['desktop', 'phone'] as const) {
     expect(count).toBeGreaterThanOrEqual(3);
     await expect(rows).toHaveCount(count);
     await expect(problemBarText(page)).toHaveText(/^Can.t draw: Air pressure is 0 Pa\./);
-    await expect(rows.first()).toHaveText(/^Air pressure is 0 Pa\. It must be greater than 0\.$/);
+    await expect(rows.first()).toHaveText(/^Air pressure must be greater than 0$/);
     await expect(problemBar(page).getByRole('button', {name: `All ${count} problems`, exact: true})).toBeVisible();
     await expect(area).toContainText('Can’t draw this chart');
     const size = Number.parseFloat(await rows.first().evaluate(el => getComputedStyle(el).fontSize));
@@ -117,3 +117,29 @@ for (const shell of ['desktop', 'phone'] as const) {
     await expect(page.locator('.problem-bar')).toHaveCount(0);
   });
 }
+
+test('desktop: a chart that cannot be drawn is an empty chart in the chart colours, its problems plain link-style lines with no card or grey fill', async ({page}, testInfo) => {
+  await open(page, 'desktop', threeErrorProject(testInfo));
+  const area = refused(page);
+  await expect(area).toBeVisible();
+  const background = (el: Locator): Promise<string> => el.evaluate(node => getComputedStyle(node).backgroundColor);
+  const panelColour = await area.evaluate(node => getComputedStyle(node.closest('.gpanel')!).backgroundColor);
+  // The area paints nothing of its own, so the chart panel's colour shows through.
+  expect(await background(area)).toBe('rgba(0, 0, 0, 0)');
+  const rows = area.locator('button.refused-row');
+  expect(await rows.count()).toBeGreaterThanOrEqual(3);
+  for (const row of await rows.all()) {
+    expect(await background(row)).toBe('rgba(0, 0, 0, 0)');
+    expect(await row.evaluate(node => getComputedStyle(node).borderTopWidth)).toBe('0px');
+  }
+  await expect(area).toContainText('Can’t draw this chart');
+
+  await rows.first().click();
+  await fillAndBlur(airBox(page, 'desktop', 'Air pressure'), '101325');
+  await fillAndBlur(airBox(page, 'desktop', 'Relative humidity'), '50');
+  await fillAndBlur(airBox(page, 'desktop', 'Sound velocity'), '343');
+  await expect(page.locator('.gblocked')).toHaveCount(0);
+  const drawn = page.locator('canvas').first();
+  await expect(drawn).toBeVisible();
+  expect(await drawn.evaluate(node => getComputedStyle(node.closest('.gpanel')!).backgroundColor), 'a drawn chart has the same panel colour').toBe(panelColour);
+});

@@ -45,8 +45,8 @@ test.describe('loaded values no design can use', () => {
     const path = testInfo.outputPath('invalid-driver-count.wpr');
     writeFileSync(path, source);
     await openAProject(page, path);
-    await expectChartRefused(page, /^Num\. of drivers is 0\. It must be at least 1\.$/);
-    await expect(problemBarText(page)).toHaveText(/^Can.t draw: Num\. of drivers is 0\. It must be at least 1\.$/);
+    await expectChartRefused(page, /^Num\. of drivers must be at least 1$/);
+    await expect(problemBarText(page)).toHaveText(/^Can.t draw: Num\. of drivers must be at least 1$/);
     await goToBarProblem(page, /Num\. of drivers is 0/);
     const drivers = page.locator('#og-ndrivers');
     await expect(drivers).toHaveValue('0');
@@ -70,11 +70,11 @@ test.describe('loaded values no design can use', () => {
 
   test('passive-radiator count 0 refuses the chart and reports the project error', async ({page}) => {
     await openAProject(page, fixture('p2_pr_count0.wpr'));
-    await expectChartRefused(page, /^Num\. of PRs is 0\. It must be at least 1\.$/);
+    await expectChartRefused(page, /^Num\. of PRs must be at least 1$/);
     // The count is listed once: no second row for the same box.
     await expect(chartBlocked(page).getByRole('button', {name: /Num\. of PRs/})).toHaveCount(1);
     await expect(chartBlocked(page)).not.toContainText('usual range');
-    await expect(problemBarText(page)).toHaveText(/^Can.t draw: Num\. of PRs is 0\. It must be at least 1\.$/);
+    await expect(problemBarText(page)).toHaveText(/^Can.t draw: Num\. of PRs must be at least 1$/);
     await goToBarProblem(page, /Num\. of PRs is 0/);
     const count = page.locator('#og-pr-count');
     await expect(count).toHaveValue('0');
@@ -83,9 +83,9 @@ test.describe('loaded values no design can use', () => {
 
   test('passive-radiator Fs 0 refuses the chart and reports the exact correction', async ({page}) => {
     await openAProject(page, fixture('p3_pr_Fs0.wpr'));
-    const fsRow = chartBlocked(page).getByRole('button', {name: /^Passive radiator Fs is 0 or less\. It must be greater than 0\.$/});
+    const fsRow = chartBlocked(page).getByRole('button', {name: /^Passive radiator Fs must be greater than 0$/});
     await expect(fsRow).toBeVisible();
-    await expect(problemBarText(page)).toHaveText(/^Can.t draw: Passive radiator Fs is 0 or less\. It must be greater than 0\.$/);
+    await expect(problemBarText(page)).toHaveText(/^Can.t draw: Passive radiator Fs must be greater than 0$/);
     await page.locator('.project-nav li', {hasText: 'Passive Radiator'}).click();
     const fs = page.locator('#og-pr-fs');
     await fsRow.click();
@@ -107,8 +107,8 @@ test.describe('loaded values no design can use', () => {
     await expect(page.locator('#og-fb-target-field .ui-field-dq-btn')).toHaveCount(1);
     await expectChartDrawn(page);
     await expect(problemBar(page)).toHaveAttribute('data-count', '1');
-    await expect(problemBarText(page)).toContainText(/Tuning freq \(Fb\) is 0 Hz\. It must be greater than 0\./);
-    await goToBarProblem(page, /Tuning freq \(Fb\) is 0 Hz\. It must be greater than 0\./);
+    await expect(problemBarText(page)).toContainText(/Tuning freq \(Fb\) must be greater than 0/);
+    await goToBarProblem(page, /Tuning freq \(Fb\) must be greater than 0/);
     // The sentence goes to the Vented tab's tuning box, the one the file's saved port length belongs to.
     await expect(page.locator('#og-vent-fb-target')).toBeFocused();
     await expectProblemBox(page.locator('#og-vent-fb-target'));
@@ -130,10 +130,10 @@ test.describe('loaded values no design can use, phone width', () => {
     await page.goto('/');
     await openAMobileProject(page, fixture('p3_pr_Fs0.wpr'));
     await page.locator('.mob-tab', {hasText: 'Box'}).click();
-    await expect(problemBarText(page)).toHaveText(/^Can.t draw: Passive radiator Fs is 0 or less\. It must be greater than 0\.$/);
+    await expect(problemBarText(page)).toHaveText(/^Can.t draw: Passive radiator Fs must be greater than 0$/);
     await expect(mobileFieldRow(page, 'Mms').locator('.ui-field-dq-btn').first()).toBeVisible();
     await page.locator('.mob-tab', {hasText: 'Graph'}).click();
-    await chartBlocked(page).getByRole('button', {name: /^Passive radiator Fs is 0 or less/}).click();
+    await chartBlocked(page).getByRole('button', {name: /^Passive radiator Fs must be greater than 0/}).click();
     await expectProblemBox(page.locator('#pr-editor-fs'));
     await expect(page.locator('#pr-editor-fs')).toBeFocused();
   });

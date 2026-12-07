@@ -12,8 +12,8 @@ type Shell = 'desktop' | 'phone';
 
 /** The bar's sentence for each typed drive level. */
 const VOLTS_SENTENCE: Record<string, RegExp> = {
-  '0': /^Driver input voltage \(each\) is 0 V\. It must be greater than 0\.$/,
-  '-6': /^Driver input voltage \(each\) is -6 V\. It must be greater than 0\.$/,
+  '0': /^Driver input voltage \(each\) must be greater than 0$/,
+  '-6': /^Driver input voltage \(each\) must be greater than 0$/,
 };
 
 /** The sample project with its drive level set to an entered -6 V, as a file a person opens. */

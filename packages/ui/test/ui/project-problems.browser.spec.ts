@@ -50,7 +50,7 @@ for (const skin of skins) {
     await skin.showChart?.(page);
     await expect(shell.locator('canvas').first()).toBeVisible();
     await expect(shell.locator('.gblocked')).toHaveCount(0);
-    const xmax = 'Xmax is 19000 mm. Xmax is above its maximum — enter a value above 0, up to 500.00 mm.';
+    const xmax = 'Xmax must be greater than 0 and at most 500 mm';
     await expect(problemBarText(page)).toHaveText(xmax);
     const more = problemBar(page).getByRole('button', {name: 'All 1 problem', exact: true});
     await page.screenshot({path: testInfo.outputPath(`${skin.name}-bar.png`)});

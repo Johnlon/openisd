@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import {nextTick, ref, useId, useTemplateRef} from 'vue';
+import {computed, nextTick, ref, useId, useTemplateRef} from 'vue';
 import type {ProblemBarApi} from '../../hooks/problemBar.js';
 import ProblemSentence from './ProblemSentence.vue';
 import type {BarEntry} from '../../logic/problemBar.js';
@@ -33,6 +33,13 @@ function openProblem(entry: BarEntry): void {
   props.bar.open(entry);
 }
 
+/** What the driver editor's strip says before the sentence: a blank figure the charts need, or a value that is only unusual, gets a lead; a refused value reads as its rule alone. */
+const driverLead = computed(() => {
+  const shown = props.bar.shown.value;
+  if (shown === null) return '';
+  if (shown.missing) return 'Saves fine, but the charts stay blank:';
+  return shown.usualRange ? 'Check this value:' : '';
+});
 </script>
 
 <template>
@@ -40,7 +47,7 @@ function openProblem(entry: BarEntry): void {
            :data-count="bar.entries.value.length" aria-label="Problems">
     <div class="problem-bar-header">
       <p v-if="driverList" class="problem-bar-heading">
-        {{ bar.shown.value.blocksCharts === false ? 'Check this value:' : 'Saves fine, but the charts stay blank:' }} <ProblemSentence :entry="bar.shown.value" mode="short" />
+        <template v-if="driverLead">{{ driverLead }} </template><ProblemSentence :entry="bar.shown.value" mode="short" />
       </p>
       <button v-else type="button" class="problem-bar-primary" :aria-label="bar.shown.value.text" @click="bar.activate()">
         <span class="problem-bar-text" aria-live="polite"><ProblemSentence :entry="bar.shown.value" mode="short" /></span>
@@ -49,9 +56,9 @@ function openProblem(entry: BarEntry): void {
         {{ expanded ? 'Hide' : 'Show' }}
       </button>
       <div class="problem-navigation" role="group" aria-label="Go to a problem">
-        <button type="button" @click="bar.move(-1)">‹ Previous</button>
+        <button type="button" aria-label="‹ Previous" @click="bar.move(-1)">‹<span class="problem-nav-word"> Previous</span></button>
         <button type="button" :title="bar.shown.value.text" @click="bar.open(bar.shown.value)">{{ bar.position.value }} of {{ bar.entries.value.length }}</button>
-        <button type="button" @click="bar.move(1)">Next ›</button>
+        <button type="button" aria-label="Next ›" @click="bar.move(1)"><span class="problem-nav-word">Next </span>›</button>
       </div>
       <button v-if="listProblems" ref="more" type="button" class="problem-bar-more" aria-haspopup="dialog" @click="showProblemList">
         All {{ bar.entries.value.length }} {{ bar.entries.value.length === 1 ? 'problem' : 'problems' }}
@@ -136,8 +143,15 @@ function openProblem(entry: BarEntry): void {
 .problem-bar-phone { font-size: 12px; }
 .problem-bar-phone:not(.problem-bar-list) { font-size: 14px; }
 .problem-bar-phone .problem-bar-header { flex-wrap: wrap; }
-.problem-bar-phone.problem-bar-list .problem-navigation { justify-content: flex-end; width: 100%; }
 .problem-bar-phone button { min-height: 28px; }
+/* The driver editor's strip on a phone is one row: the message (two lines at most) and the controls at its right. */
+.problem-bar-phone.problem-bar-list .problem-bar-header { flex-wrap: nowrap; gap: 4px 6px; }
+.problem-bar-phone.problem-bar-list .problem-bar-heading {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; line-height: 1.25;
+}
+.problem-bar-phone.problem-bar-list .problem-navigation { flex: none; margin-left: 0; gap: 2px; }
+.problem-bar-phone.problem-bar-list .problem-nav-word { display: none; }
+.problem-bar-phone.problem-bar-list .problem-bar-header button { min-height: 24px; padding: 0 6px; }
 .problem-bar-phone .driver-problem-list { margin-top: 4px; }
 .problem-bar-phone .driver-problem-list button {
   display: block;

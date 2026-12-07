@@ -5,9 +5,9 @@ import {describe, expect, it} from 'vitest';
 import {useProblemBar} from '../../src/hooks/problemBar.js';
 import {driverEditorBoxId, driverEditorProblems} from '../../src/logic/driverEditorProblems.js';
 
-const MMS = {field: 'Mms_kg', text: 'Mms is 0 g. It must be greater than 0.'};
+const MMS = {field: 'Mms_kg', text: 'Mms must be greater than 0'};
 const VAS = {field: 'Vas_m3', text: 'Vas is blank. Enter Vas to draw the charts.'};
-const RMS = {field: 'Rms_kg_per_s', text: 'Rms is 0 kg/s. It must be greater than 0.'};
+const RMS = {field: 'Rms_kg_per_s', text: 'Rms must be greater than 0'};
 
 describe('driverEditorProblems', () => {
   it('has no entry for a driver with nothing wrong', () => {
@@ -22,8 +22,8 @@ describe('driverEditorProblems', () => {
   });
 
   it('asks for a figure once when it is both impossible and needed', () => {
-    const entries = driverEditorProblems([{field: 'Vas_m3', text: 'Vas is 0 L. It must be greater than 0.'}], [VAS], () => undefined);
-    expect(entries.map(entry => entry.text)).toEqual(['Vas is 0 L. It must be greater than 0.']);
+    const entries = driverEditorProblems([{field: 'Vas_m3', text: 'Vas must be greater than 0'}], [VAS], () => undefined);
+    expect(entries.map(entry => entry.text)).toEqual(['Vas must be greater than 0']);
   });
 
   it('goes to the figure the entry is about', () => {
