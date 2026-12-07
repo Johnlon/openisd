@@ -146,7 +146,7 @@ Calculated summaries of how good the motor is. WinISD shows them; nothing simula
 | API name | Record | Unit | Meaning |
 | --- | --- | --- | --- |
 | `Thick_m` | `Thick` | m | Thickness of the basket plate. WH |
-| `Depth_m` | `Depth` | m | Overall depth of the driver. WH |
+| `Depth_m` | `Depth` | m | Driver depth, overall or mounting depth as printed. WH |
 | `MagDepth_m` | `MagDepth` | m | Magnet depth — the cylinder height. WH |
 | `Magnet_m` | `Magnet` | m | Magnet diameter. WH |
 | `Basket_m` | `Basket` | m | Basket diameter — **the hole to cut in the baffle**. WH |
