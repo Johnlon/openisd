@@ -50,8 +50,8 @@ for (const skin of skins) {
     await all.click();
     const dialog = page.getByRole('dialog', {name: 'Project problems'});
     const rows = dialog.getByRole('listitem');
-    const goToMcost = rows.filter({hasText: 'Mcost is 0 kg/s.'}).getByRole('button', {name: /^Go to (?:Mcost|box)$/});
-    const goToXmax = rows.filter({hasText: 'Xmax is 19000 mm.'}).getByRole('button', {name: /^Go to (?:Xmax|box)$/});
+    const goToMcost = rows.filter({hasText: 'Mcost must be greater than 0'}).getByRole('button', {name: /^Go to (?:Mcost|box)$/});
+    const goToXmax = rows.filter({hasText: 'Xmax must be greater than 0 and at most 500 mm'}).getByRole('button', {name: /^Go to (?:Xmax|box)$/});
     await expect(goToMcost).toBeVisible();
     await expect(goToXmax).toBeVisible();
     await goToMcost.click();

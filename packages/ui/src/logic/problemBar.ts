@@ -58,7 +58,9 @@ export interface BarNote {
 
 const SETTINGS_FIELDS = ['plot-window', 'application-settings', 'tone-generator'];
 const isMaxChart = (id: ChartId): boolean => id === 'MaxSPL' || id === 'MaxPwr';
-const sentence = (text: string): string => /[.!?]$/.test(text.trim()) ? text.trim() : `${text.trim()}.`;
+/** A refused value's one-line rule ("Fs must be greater than 0") has no full stop; any other message ends in one. */
+const isRule = (text: string): boolean => /^.+ must be [^.]+$/.test(text);
+const sentence = (text: string): string => /[.!?]$/.test(text.trim()) || isRule(text.trim()) ? text.trim() : `${text.trim()}.`;
 export const withoutDriverDirections = (text: string): string => text
   .replace(/\s+Open Driver(?: tab)? > Edit(?: > Parameters)?\.$/, '')
   .replace(/ in Driver(?: tab)? > Edit(?: > Parameters)?\.$/, '.');
@@ -139,7 +141,10 @@ export function problemBarEntries(problems: readonly ProjectProblemAction[], ref
     } else if (!stated.has(same)) {
       stated.add(same);
       const entry = projectEntry(same, ventLengthToken);
-      refused.push({...entry, text: cantDraw(refusal.charts, sentence(entry.text), refusal.fix, same.negativeVentLength_m !== undefined)});
+      // A refusal that names its own box (a radiator figure, the radiator count) goes to that box.
+      const target = targetOf?.(refusal) ?? null;
+      refused.push({...entry, ...(target === null ? {} : {go: target.go, boxId: target.boxId}),
+        text: cantDraw(refusal.charts, sentence(entry.text), refusal.fix, same.negativeVentLength_m !== undefined)});
     }
   }
   const others = errors.filter(problem => !stated.has(problem))

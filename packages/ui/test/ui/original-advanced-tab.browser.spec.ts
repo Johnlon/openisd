@@ -277,7 +277,7 @@ test.describe('Original Advanced tab', () => {
       await expect(hum).toHaveValue(/^153(\.0+)?$/);
       await expect(hum).toHaveClass(/inp-bad/);
       await expectProblemBox(hum);
-      await expect(problemBarText(page)).toHaveText(/^Relative humidity is -?\d+(\.0+)? %\. It can.t be (below 0 %|above 100 %)\.$/);
+      await expect(problemBarText(page)).toHaveText(/^Relative humidity must be at (?:most 100|least 0) %$/);
       await expect(vel).not.toHaveValue(velAt80);
       expect(parseFloat(await vel.inputValue())).toBeGreaterThan(parseFloat(velAt80));
       await expect(density).not.toHaveValue(rhoAt80);

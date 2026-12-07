@@ -47,7 +47,7 @@ test.describe('loaded values no design can use', () => {
     await openAProject(page, path);
     await expectChartRefused(page, /^Num\. of drivers must be at least 1$/);
     await expect(problemBarText(page)).toHaveText(/^Can.t draw: Num\. of drivers must be at least 1$/);
-    await goToBarProblem(page, /Num\. of drivers is 0/);
+    await goToBarProblem(page, /Num\. of drivers must be at least 1/);
     const drivers = page.locator('#og-ndrivers');
     await expect(drivers).toHaveValue('0');
     await expectProblemBox(drivers);
@@ -75,7 +75,7 @@ test.describe('loaded values no design can use', () => {
     await expect(chartBlocked(page).getByRole('button', {name: /Num\. of PRs/})).toHaveCount(1);
     await expect(chartBlocked(page)).not.toContainText('usual range');
     await expect(problemBarText(page)).toHaveText(/^Can.t draw: Num\. of PRs must be at least 1$/);
-    await goToBarProblem(page, /Num\. of PRs is 0/);
+    await goToBarProblem(page, /Num\. of PRs must be at least 1/);
     const count = page.locator('#og-pr-count');
     await expect(count).toHaveValue('0');
     await expectProblemBox(count);
@@ -95,7 +95,7 @@ test.describe('loaded values no design can use', () => {
 
   test('passive-radiator count 0 is shown as 0 and its box is red outlined', async ({page}) => {
     await openAProject(page, fixture('p2_pr_count0.wpr'));
-    await goToBarProblem(page, /Num\. of PRs is 0/);
+    await goToBarProblem(page, /Num\. of PRs must be at least 1/);
     const count = page.locator('#og-pr-count');
     await expect(count).toHaveValue('0');
     await expectProblemBox(count);

@@ -56,7 +56,7 @@ for (const viewport of ['desktop', 'phone'] as const) {
       await expect(box(page, 'Gloss')).toBeVisible();
       await expect(page.getByRole('button', {name: 'Parameters', exact: true}), 'the sentence is the bar\'s alone: the tab name carries no warning sign').toBeVisible();
       await expect(tabButton(page, 'Parameters')).not.toHaveClass(/de-tab-refused/);
-      await expect(dialogProblemBar(page).locator('.driver-problem-list li').first(), 'the bar still says it on another tab').toHaveText(/^Qts is 0\./);
+      await expect(dialogProblemBar(page).locator('.driver-problem-list li').first(), 'the bar still says it on another tab').toHaveText(/^Qts must be greater than 0/);
       await tabButton(page, 'Parameters').click();
 
       await expect(box(page, 'Qts')).toHaveValue(/^0(?:\.0+)?$/);

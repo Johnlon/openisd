@@ -136,6 +136,33 @@ test('390 × 844 phone: the strip is one row, no taller than the one it replaced
     expect(sharesRow(message, button), `${name} is on the message's row`).toBe(true);
     expect(button.x, `${name} is to the right of the message`).toBeGreaterThanOrEqual(message.x + message.width - 1);
   }
+  // Touch targets: each control is at least 44 × 44 px, with text as large as the phone's other buttons.
+  const controls = [strip(page).getByRole('button', {name: 'Show', exact: true}), strip(page).getByRole('button', {name: '‹ Previous', exact: true}), strip(page).getByRole('button', {name: 'Next ›', exact: true})];
+  for (const control of controls) {
+    const box = (await control.boundingBox())!;
+    expect(box.width).toBeGreaterThanOrEqual(44);
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    expect(parseFloat(await control.evaluate(el => getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(14);
+  }
   await strip(page).getByRole('button', {name: 'Show', exact: true}).click();
   await expect(strip(page).locator('.driver-problem-list')).toBeVisible();
+});
+
+test('desktop: in the expanded list every option sits under its field, lined up, and each item is one block so its bullet is on its first line', async ({page}) => {
+  await openEditor(page, 'desktop', blankDriverProject('strip-list-options'));
+  await fillAndCommit(page.locator('#de-in-Fs_hz'), '0');
+  const items = strip(page).locator('.driver-problem-list li');
+  expect(await items.count()).toBeGreaterThanOrEqual(3);
+  for (const item of await items.all()) {
+    const button = item.locator('button');
+    expect(await button.evaluate(el => getComputedStyle(el).display), 'the item is a block, so its bullet sits on its first line').toBe('block');
+    const options = item.locator('.problem-choice');
+    const lefts = await options.evaluateAll(els => els.map(el => el.getBoundingClientRect().left));
+    if (lefts.length === 0) continue;
+    const buttonLeft = (await button.boundingBox())!.x;
+    for (const left of lefts) {
+      expect(Math.abs(left - lefts[0]!), 'every option starts at the same left edge').toBeLessThan(1);
+      expect(left, 'options are indented under their field').toBeGreaterThan(buttonLeft);
+    }
+  }
 });

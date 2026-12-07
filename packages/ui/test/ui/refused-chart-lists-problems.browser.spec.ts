@@ -88,7 +88,7 @@ for (const shell of ['desktop', 'phone'] as const) {
     const count = Number(await problemBar(page).getAttribute('data-count'));
     expect(count).toBeGreaterThanOrEqual(3);
     await expect(rows).toHaveCount(count);
-    await expect(problemBarText(page)).toHaveText(/^Can.t draw: Air pressure is 0 Pa\./);
+    await expect(problemBarText(page)).toHaveText(/^Can.t draw: Air pressure must be greater than 0$/);
     await expect(rows.first()).toHaveText(/^Air pressure must be greater than 0$/);
     await expect(problemBar(page).getByRole('button', {name: `All ${count} problems`, exact: true})).toBeVisible();
     await expect(area).toContainText('Can’t draw this chart');

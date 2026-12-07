@@ -44,13 +44,13 @@ for (const skin of skins) {
     const bar = problemBar(page);
     await expect(bar.getByRole('button', {name: 'All 2 problems'})).toBeVisible();
     await expect(bar.getByText('1 of 2', {exact: true})).toBeVisible();
-    await expect(problemBarText(page)).toContainText('Mcost is 0 kg/s.');
+    await expect(problemBarText(page)).toContainText('Mcost must be greater than 0');
     await bar.getByRole('button', {name: 'Next ›', exact: true}).click();
     await expect(page.locator('#pr-editor-xmax')).toBeFocused();
     await expect(page.locator('#pr-editor-xmax')).toHaveCSS('animation-name', 'problem-box-lit');
     await page.locator('.prd-panel').getByRole('button', {name: 'Close', exact: true}).click();
     await expect(bar.getByText('2 of 2', {exact: true})).toBeVisible();
-    await expect(problemBarText(page)).toContainText('Xmax is 19000 mm.');
+    await expect(problemBarText(page)).toContainText('Xmax must be greater than 0 and at most 500 mm');
     await bar.getByRole('button', {name: '‹ Previous', exact: true}).click();
     await expect(page.locator('#de-in-Mcost_kg_per_s')).toBeFocused();
     await expect(page.locator('#de-in-Mcost_kg_per_s')).toHaveCSS('animation-name', 'problem-box-lit');

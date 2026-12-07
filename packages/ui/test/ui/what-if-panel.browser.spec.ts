@@ -353,7 +353,7 @@ test.describe('What-if panel', () => {
       await pasteNumber(mms, '-5');
       await mms.press('Enter');
 
-      await expect(row.getByRole('note')).toHaveText(/Mms must be greater than 0 .*above 0.* g/);
+      await expect(row.getByRole('note')).toHaveText(/^Mms must be greater than 0 and at most \d+ g$/);
       await expect(mms).toHaveValue('-5');
       await mms.blur();
       expect(Number(await mms.inputValue())).toBe(-5);
