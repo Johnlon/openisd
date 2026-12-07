@@ -79,14 +79,14 @@
     "built_from": {
       "definition": "the dated source copies, as <source>/<file> under routes/, this record was built from",
       "value": [
-        "manufacturer_listing_page.visaton/20261206T090132Z-001.json",
-        "manufacturer_product_page.visaton/20261206T090132Z-002.json",
-        "openisd.openisd/20261206T090132Z-001.json"
+        "manufacturer_listing_page.visaton/20261207T104331Z-001.json",
+        "manufacturer_product_page.visaton/20261207T104331Z-001.json",
+        "openisd.openisd/20261207T104331Z-001.json"
       ]
     },
     "emitted_at": {
       "definition": "when this record was written",
-      "value": "2026-12-06T09:01:32Z"
+      "value": "2026-12-07T10:43:31Z"
     },
     "scraper": {
       "definition": "the vendor scraper/extraction method that produced this record",

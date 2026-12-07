@@ -1,5 +1,5 @@
 {
-  "winisd_drivers_commit": "b54e53e925dbe6c28f8c8eee63e1fc98ef5110a2",
+  "winisd_drivers_commit": "4605d602c83319fa530021bf82d57e6e0c753a5e",
   "fixtures": {
     "accuton/bd90-6-727/driver.json": "55e08ce7786cad95e21a6a93544247e25a3b2f3fe17cb8a6806f05f64f8f8a88",
     "accuton/bd90-6-727/openisd.json": "5029bd43fef49dcf55c75a2b64451e0fa50014389a8f9db03038b2748a49e8ee",
@@ -8,8 +8,8 @@
     "dayton-audio/mx6-22/driver.json": "ffc10adc6dd6a19d034ffc4b01f196c825cd0a3a731e5c3e30eb6ee41fbf134f",
     "dayton-audio/rss265ho-44/driver.json": "e1cb7681abf386f53f8483ac98b98c4fe374dfb979bac8ce4cc8f8ecf73593c8",
     "dayton-audio/rss315ho-44/driver.json": "44858dfeb21ca72515c497a2f43363ea49bb8188d9ded11fedbf8da5d1e3ad31",
-    "sb-acoustics/sb34swpl76-3-dv/driver.json": "1d487ce36d84a955ea6b0699d3a615d4e326db230c1427c181873263e6067593",
-    "visaton/gf-250-2-x-4-ohm/driver.json": "7835799ebc16e4695deb9b9b068b9c8dfc6e3a28f32727acaac235420861eca4"
+    "sb-acoustics/sb34swpl76-3-dv/driver.json": "ca5222b073ae9ca9cd2430f777fa8f9231cca0c9c176fc4ce76ecbfa859f42c6",
+    "visaton/gf-250-2-x-4-ohm/driver.json": "b12bdeaef43896521d1ab0ff4590e61d36c87a0d2f6628d5279b3acc82344697"
   },
-  "bundle_sha256": "5130e10bd23d788b3c1911c8a633fdc737e749ea3b9042bc13f80211a5228e64"
+  "bundle_sha256": "78d53ab35c266b04bff298015d025a34de45fa9041c1c3a2438d50d5b9c8526b"
 }
