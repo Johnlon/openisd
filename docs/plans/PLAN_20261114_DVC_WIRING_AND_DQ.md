@@ -35,7 +35,6 @@ Outcome:
 | V4 | `schemaVersion` 3 → 4. The upgrade step (also for drivers embedded in projects), for numVC ≥ 2: VCCon E → multiply back by the wiring factor; VCCon C → leave the figures, VCCon becomes unknown; single coil untouched |
 | DQ | numVC ≥ 2 and no stated wiring → DQ **warning** "measured wiring not stated". Inferred → **note**. Stated → clear. A multi-coil title with no numVC → warning |
 | D1 | Work on this machine (the other one is broken). Install Python 3.14 + `../.venv` |
-| D2 | Local board `../questions.yml` from **QO900**. These decisions are recorded verbatim and used as `ruling:` ids |
 
 ## How the wiring maths works after the fix
 - T/S relations and consistency checks run on the stored, as-published figures. VCCon is **not read**.

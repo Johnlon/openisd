@@ -14,9 +14,6 @@
 | [CONTRIBUTING.md](CONTRIBUTING.md)                                 | How to contribute                                                                |
 | [RELEASES.md](RELEASES.md)                                         | Every release: stamp, date, commit, links, notes                                 |
 
-The decision ledger is the one inbox, `../questions.yml` (openisd's items are the QO ones),
-outside every repo. `inbox.py` reads and writes it.
-
 ## Specifications
 
 | Document                                             | What it covers                                                          |
