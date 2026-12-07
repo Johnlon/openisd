@@ -22,6 +22,12 @@ export function decimal(v: number): string {
   return Math.abs(v) < 0.1 && v !== 0 ? v.toPrecision(2) : String(Math.round(v * 10) / 10);
 }
 
+/** A stated figure quoted in a sentence: six significant figures and no padding zeros (3 reads "3", 1234567 reads
+ *  "1234570"). The one place the engine rounds a figure for a sentence this way (dupscan display-rounding home). */
+export function significantText(v: number): string {
+  return String(Number(v.toPrecision(6)));
+}
+
 /** The value as the user reads it on screen: volumes in litres, tunings in hertz. */
 export function quantified(quantity: VentedDesignQuantity, value: number): string {
   switch (quantity) {

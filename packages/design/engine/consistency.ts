@@ -1,4 +1,4 @@
-import {decimal, pct, plainNames} from './issueText.js';
+import {decimal, pct, plainNames, significantText} from './issueText.js';
 import type {MaxCurvesResult, SweepResult, Wiring} from './types.js';
 import type {VentedPlausibilityIssue} from './plausibility.js';
 import type {NonFiniteResultIssue} from '../calculatedResult.js';
@@ -233,7 +233,7 @@ export function outOfRange(
   field: string, value: number, lo: number, hi: number, side: 'below' | 'above',
 ): OutOfRangeIssue {
   const spec = NumberField.named(field);
-  const show = (si: number): string => String(Number((spec === undefined ? si : spec.toDisplay(si)).toPrecision(6)));
+  const show = (si: number): string => significantText(spec === undefined ? si : spec.toDisplay(si));
   const unit = spec === undefined ? '' : spec.unitLabel();
   const withUnit = (text: string): string => `${text} ${unit}`.trim();
   const label = spec === undefined ? plainNames(field) : spec.fullLabel;

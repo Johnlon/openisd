@@ -35,5 +35,8 @@
  ],
  "resonance-mass-compliance": [
   "packages/design/engine/driver/routes/smallSignalRoutes.ts:CMS_SD_ROUTES"
+ ],
+ "display-rounding": [
+  "packages/design/engine/issueText.ts:significantText"
  ]
 }
