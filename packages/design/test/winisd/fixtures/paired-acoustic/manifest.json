@@ -1,0 +1,86 @@
+[
+  {
+    "id": "DRV-RE",
+    "topology": "sealed",
+    "section": "Driver",
+    "field": "Re",
+    "balanced": 3.4,
+    "perturbed": 5.1,
+    "unit": "ohm",
+    "intent": "Change coil resistance only. The saved electrical Q no longer agrees with Fs, Mms, Re and BL.",
+    "scenarios": {
+      "balanced": "Coil resistance is 3.4 ohm. The stated 0.523 electrical Q agrees with the stated 7 T m motor strength. It provides the reference impedance and normalized acoustic response.",
+      "perturbed": "Coil resistance is 5.1 ohm. The stated 7 T m motor strength implies 0.785 electrical Q, but the record still states 0.523. OpenISD derives damping from the fixed Qes, so inferred BL^2/Re stays constant. Expect changed electrical impedance and the same normalized acoustic response."
+    }
+  },
+  {
+    "id": "BOX-VOL",
+    "topology": "sealed",
+    "section": "Box",
+    "field": "Vr",
+    "balanced": 0.015,
+    "perturbed": 0.03,
+    "unit": "m3",
+    "intent": "Double net air volume from 15 L to 30 L. A weaker air spring lowers the installed resonance.",
+    "scenarios": {
+      "balanced": "Net sealed volume is 15 L. The stiff air spring puts installed resonance near 54.33 Hz. This is the reference transfer and impedance sweep.",
+      "perturbed": "Net sealed volume is 30 L. The softer air spring lowers installed resonance to about 47.71 Hz. Expect the transfer and impedance sweeps to change."
+    }
+  },
+  {
+    "id": "PORT-LEN",
+    "topology": "vented",
+    "section": "VentRear",
+    "field": "len",
+    "balanced": 0.22602839115470344,
+    "perturbed": 0.3390425867320552,
+    "unit": "m",
+    "intent": "Change only the redundant saved port length. It now implies a lower Helmholtz tuning than the stated 35 Hz.",
+    "scenarios": {
+      "balanced": "The 226.03 mm saved rear port length agrees with 35 Hz tuning and 45 mm diameter. With WinISD transmission-line ports off (TLPorts=0), its response, impedance and port velocity are the references.",
+      "perturbed": "The 339.04 mm saved length implies 29.20 Hz, while tuning still states 35 Hz. At fixed tuning with TLPorts=0, WinISD and OpenISD derive 226.03 mm. Expect identical normalized acoustic response, electrical impedance and port velocity."
+    }
+  },
+  {
+    "id": "PORT-DIA",
+    "topology": "vented",
+    "section": "VentRear",
+    "field": "dia1",
+    "balanced": 0.045,
+    "perturbed": 0.06,
+    "unit": "m",
+    "intent": "Increase round port diameter from 45 mm to 60 mm. With tuning held at 35 Hz the required port is longer.",
+    "scenarios": {
+      "balanced": "The 45 mm round port agrees with 226.03 mm length at 35 Hz. With WinISD transmission-line ports off (TLPorts=0), its response, impedance and port velocity are the references.",
+      "perturbed": "The active diameter is 60 mm and tuning remains 35 Hz. With TLPorts=0, WinISD and OpenISD are expected to recalculate a longer port (416.47 mm in OpenISD). The larger area lowers port velocity near tuning. Expect the same normalized acoustic response and electrical impedance in the lumped port model."
+    }
+  },
+  {
+    "id": "PR-MASS",
+    "topology": "radiator",
+    "section": "PassiveRadiator",
+    "field": "Me",
+    "balanced": 0,
+    "perturbed": 0.02,
+    "unit": "kg",
+    "intent": "Add 20 g to the radiator only. Its in-box resonance falls and the unchanged saved tuning readout disagrees.",
+    "scenarios": {
+      "balanced": "No added radiator mass (Me = 0 kg). The 30.96 Hz saved tuning agrees with the radiator and 15 L box. This is the reference radiator transfer sweep.",
+      "perturbed": "The radiator has 20 g added mass (Me = 0.020 kg). System tuning falls to about 28.97 Hz, while the saved readout still says 30.96 Hz. Expect the radiator transfer sweep to change."
+    }
+  },
+  {
+    "id": "PR-FR",
+    "topology": "radiator",
+    "section": "Box",
+    "field": "Fr",
+    "balanced": 30.956959368344517,
+    "perturbed": 40,
+    "unit": "Hz",
+    "intent": "Change only the redundant saved tuning readout to 40 Hz. The radiator mass and compliance still imply the control tuning.",
+    "scenarios": {
+      "balanced": "The radiator has no added mass. The saved 30.96 Hz tuning agrees with the radiator and 15 L box. This is the reference radiator transfer sweep.",
+      "perturbed": "The saved tuning readout is 40 Hz. The radiator still has no added mass, so OpenISD calculates 30.96 Hz in the 15 L box. Expect the same radiator transfer sweep."
+    }
+  }
+]
