@@ -13,7 +13,8 @@ const here = dirname(fileURLToPath(import.meta.url));
 
 // A real WinISD-written `.wpr` with a [Filters] section (2 entries): the sample this bridge's
 // own doc points at.
-const SAMPLE_PASSIVE_RADIATOR_WPR = join(here, '..', '..', '..', '..', 'docs', 'samples', 'sample_project_passive-radiator.wpr');
+// The passive-radiator sample shipped before 7.0.963, kept as a fixture: it carries two filters pinned below.
+const SAMPLE_PASSIVE_RADIATOR_WPR = join(here, 'fixtures', 'previous-samples', 'sample_project_passive-radiator.wpr');
 
 // 20 filters, every WinISD type and every low/highpass subtype, none missing/malformed
 // (winisd_research/runs/filt-all-1/w5.wpr — copied per this task's own brief).

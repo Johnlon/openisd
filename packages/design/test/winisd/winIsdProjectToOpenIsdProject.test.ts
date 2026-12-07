@@ -19,7 +19,8 @@ const GOLDEN_PASSIVE_RADIATOR_WPR = join(GOLDENS_DIR, 'passive-radiator.wpr');
 
 // A real WinISD-written vented `.wpr`: dia1=0.102, endcorrection=0.732, Rg=0.1, Qlr=10/Qar=100/
 // Qpr=100 — this task's own ground truth for the box-losses/vent-geometry/Rg import.
-const SAMPLE_VENTED_WPR = join(here, '..', '..', '..', '..', 'docs', 'samples', 'sample_project_vented.wpr');
+// The vented sample shipped before 7.0.963, kept as a fixture: its losses, vent geometry and Rg are pinned below.
+const SAMPLE_VENTED_WPR = join(here, 'fixtures', 'previous-samples', 'sample_project_vented.wpr');
 
 /** One `KEY=value` from a golden `.wpr`'s named section, as written by WinISD itself. The
  *  goldens ARE the oracle for these tests: an expected value transcribed into the test by hand
