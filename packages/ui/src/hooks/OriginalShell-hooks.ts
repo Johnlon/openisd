@@ -14,13 +14,12 @@
  * `../logic/tabId.ts`. This file JIT-composes them here with the shell's own `project` /
  * `selectedBox` / `projectChanged`.
  */
-import {settingsProblems} from '../logic/plotWindow.js';
 import { useDismissOnOutside } from './dismissOnOutside.js';
 import {RADIATOR_REFUSAL_FIELD, desktopProblemField, radiatorFigureBoxId} from '../logic/problemDestination.js';
 import {useProblemBar} from './problemBar.js';
 import type {ChartRefusal, RefusalPlace, RefusalTarget} from '../logic/problemBar.js';
-import type {ProjectProblemAction} from '../logic/projectProblemSummary.js';
-import {compareProblemSeverity, type ProjectProblem, type ProjectProblemDestination, type VentPort} from '@openisd/design';
+import {type ProjectProblemAction, withSettingsProblems} from '../logic/projectProblemSummary.js';
+import {type ProjectProblem, type ProjectProblemDestination, type VentPort} from '@openisd/design';
 import {compatSwitchSetter} from './compatSwitch.js';
 import type {ComputedRef, Ref} from 'vue';
 import {reportDisagreementsSeen} from '../logic/telemetry/valuesProblem.js';
@@ -820,14 +819,10 @@ export function useOriginalShell(options?: { sealedReadouts?: typeof createSeale
       boxId: problemBoxId(problem),
       go: () => goToProjectProblem(problem),
     }));
-    return [...projectEntries, ...settingsProblems(presentationState, appState).map(issue => ({
-      severity: issue.severity,
-      text: issue.message,
-      go: () => {
-        if (issue.field === 'tone-generator') document.getElementById('og-tone-frequency')?.focus();
-        else presentationState.optionsOpen = true;
-      },
-    }))].sort(compareProblemSeverity);
+    return withSettingsProblems(projectEntries, presentationState, appState, issue => {
+      if (issue.field === 'tone-generator') document.getElementById('og-tone-frequency')?.focus();
+      else presentationState.optionsOpen = true;
+    });
   });
   watch(prEditor.cells, cells => { if (cells === null) presentationState.radiatorProblemField = null; });
   /** The id of the box on a tab that a problem is about; null when its box is in an editor, or it has none. */

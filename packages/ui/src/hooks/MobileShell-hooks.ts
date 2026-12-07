@@ -3,14 +3,13 @@
  * destination, plus the manual skin switch and the no-project empty state. One hook, one
  * component (`.claude/rules/ui.md`); every ref/computed/write lives here.
  */
-import {settingsProblems} from '../logic/plotWindow.js';
 import {type Ref, computed, nextTick, onMounted, onUnmounted, provide, ref, watch} from 'vue';
-import {compareProblemSeverity, type OpenISDProject, type ProjectProblem} from '@openisd/design';
+import {type OpenISDProject, type ProjectProblem} from '@openisd/design';
 import {RADIATOR_REFUSAL_FIELD, mobileProblemField, radiatorFigureBoxId} from '../logic/problemDestination.js';
 import {useProblemBar, type ProblemBarApi} from './problemBar.js';
 import type {ChartRefusal, RefusalPlace, RefusalTarget} from '../logic/problemBar.js';
 import {ChartSelection} from './chartSelection.js';
-import type {ProjectProblemAction} from '../logic/projectProblemSummary.js';
+import {type ProjectProblemAction, withSettingsProblems} from '../logic/projectProblemSummary.js';
 import {cycleTraceColor} from '../logic/presentationState.js';
 import {useApp} from '../logic/app.js';
 import {useFeatureUse, useRecentActions} from './telemetryContext.js';
@@ -220,11 +219,7 @@ export function useMobileShell(): MobileShellApi {
       boxId: problemBoxId(problem),
       go: () => goToProjectProblem(problem),
     }));
-    return [...projectEntries, ...settingsProblems(presentationState, appState).map(issue => ({
-      severity: issue.severity,
-      text: issue.message,
-      go: () => { presentationState.optionsOpen = true; },
-    }))].sort(compareProblemSeverity);
+    return withSettingsProblems(projectEntries, presentationState, appState, () => { presentationState.optionsOpen = true; });
   });
   /** The id of the box on a tab that a problem is about; null when its box is in an editor, or it has none. */
   function problemBoxId(problem: ProjectProblem): string | null {
