@@ -178,7 +178,7 @@ export {FIELD_APPEARANCE_SAMPLES, FIELD_APPEARANCES, FieldEditor, FieldAccess, F
 
 export {
   FeedbackFace, FEEDBACK_TEXTS, FEEDBACK_ASK_NEVER, FEEDBACK_DAY_MS, MAX_FEEDBACK_COMMENT,
-  feedbackAskAfter, feedbackAskDue, feedbackBrowserWasUsedBefore, feedbackExistingUserOnBuild, parseFeedbackAskState,
+  feedbackAskAfter, feedbackAskDue, feedbackAskOnBuild, feedbackBrowserWasUsedBefore, feedbackExistingUserOnBuild, parseFeedbackAskState,
   type FeedbackAskEvent, type FeedbackAskState, type FeedbackTexts, type FeedbackTone,
 } from './feedback.js';
 

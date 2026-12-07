@@ -71,7 +71,7 @@ const MIN_GAP_DAYS = 30;
 const NOT_NOW_DAYS = 30;
 const ANSWERED_DAYS = 90;
 
-/** A new visitor waits until their 3rd launch; a returning user is asked on this build's 1st launch (QO946.c238, QO946.c285). */
+/** Everyone is asked from the 3rd launch of a build, so they have had a chance to look at it first. */
 const FIRST_ASK_LAUNCH = 3;
 
 /** A splash mark written by builds before 30 Nov proves this browser had already used OpenISD. */
@@ -95,18 +95,24 @@ export interface FeedbackAskState {
   readonly shownAtMs: number | null;
   readonly quietUntilMs: number;
   readonly launches: number;
+  /** The build those launches were counted on. */
+  readonly build: string | null;
 }
 
 export type FeedbackAskEvent = 'launched' | 'shown' | 'not_now' | 'answered';
 
-export const FEEDBACK_ASK_NEVER: FeedbackAskState = {shownAtMs: null, quietUntilMs: 0, launches: 0};
+export const FEEDBACK_ASK_NEVER: FeedbackAskState = {shownAtMs: null, quietUntilMs: 0, launches: 0, build: null};
 
-/** May the app show the prompt now? Existing users qualify on this build's 1st launch; new visitors on their 3rd.
- *  At most once every 30 days from the last
+/** The state as this build sees it: launches count from nothing on a build not seen before; the quiet times stay. */
+export function feedbackAskOnBuild(state: FeedbackAskState, build: string): FeedbackAskState {
+  return state.build === build ? state : {...state, build, launches: 0};
+}
+
+/** May the app show the prompt now? From the 3rd launch of the build, at most once every 30 days from the last
  *  showing, and not before the quiet time the user's last reply set (Not now 30 days, an answer 90 days). */
-export function feedbackAskDue(state: FeedbackAskState, nowMs: number, existingUser: boolean): boolean {
+export function feedbackAskDue(state: FeedbackAskState, nowMs: number): boolean {
   const gapEnds = state.shownAtMs === null ? 0 : state.shownAtMs + MIN_GAP_DAYS * FEEDBACK_DAY_MS;
-  return state.launches >= (existingUser ? 1 : FIRST_ASK_LAUNCH) && nowMs >= gapEnds && nowMs >= state.quietUntilMs;
+  return state.launches >= FIRST_ASK_LAUNCH && nowMs >= gapEnds && nowMs >= state.quietUntilMs;
 }
 
 export function feedbackAskAfter(state: FeedbackAskState, event: FeedbackAskEvent, nowMs: number): FeedbackAskState {
@@ -134,5 +140,6 @@ export function parseFeedbackAskState(json: string | null): FeedbackAskState {
   // A state stored before launches were counted has none: it is read as 0, not refused.
   const counted = raw['launches'];
   const launches = typeof counted === 'number' && Number.isFinite(counted) && counted > 0 ? Math.floor(counted) : 0;
-  return {shownAtMs: shown, quietUntilMs: quiet, launches};
+  const seenOn = raw['build'];
+  return {shownAtMs: shown, quietUntilMs: quiet, launches, build: typeof seenOn === 'string' ? seenOn : null};
 }

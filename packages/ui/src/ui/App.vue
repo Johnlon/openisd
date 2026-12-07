@@ -118,6 +118,7 @@ const feedback = createFeedbackDialog({
   onlineAgain: feedbackServices.onlineAgain,
   defer: fn => { window.setTimeout(fn, 2000); },
   promptOutcome: outcome => featureUse.feedbackPrompt({kind: 'feedback_prompt', outcome}),
+  build: import.meta.env.VITE_BUILD_VERSION ?? '',
 });
 provideFeedbackDialog(feedback);
 

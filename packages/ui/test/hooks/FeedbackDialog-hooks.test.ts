@@ -45,7 +45,7 @@ function setup(busy: () => boolean = () => false, launches = 3, splashSeen = tru
   });
   const deps: FeedbackDialogDeps = {
     outbox, storage, now: () => clock.now, skin: () => 'original', screen: () => 'original/Vented',
-    busy, splashOpen, onlineAgain: online, defer: fn => { deferred.push(fn); }, promptOutcome: o => { outcomes.push(o); },
+    busy, splashOpen, onlineAgain: online, defer: fn => { deferred.push(fn); }, promptOutcome: o => { outcomes.push(o); }, build: 'v1',
   };
   for (let i = 1; i < launches; i++) createFeedbackDialog(deps).stop();
   deferred.length = 0;
@@ -212,10 +212,12 @@ describe('the occasional prompt at app start, after the splash closes', () => {
     }
   });
 
-  it('an existing user is asked on this build\'s first launch', () => {
-    const {dialog, runDeferred} = setup(() => false, 1, true, true);
-    runDeferred();
-    expect(dialog.open.value).toBe(true);
+  it('a long-time user is not asked on a new build\'s 1st or 2nd launch, only from its 3rd', () => {
+    for (const [launches, asked] of [[1, false], [2, false], [3, true]] as const) {
+      const {dialog, runDeferred} = setup(() => false, launches, true, true);
+      runDeferred();
+      expect(dialog.open.value).toBe(asked);
+    }
   });
 
   it('is not asked on a save: there is no save trigger any more (QO946.c238)', () => {
