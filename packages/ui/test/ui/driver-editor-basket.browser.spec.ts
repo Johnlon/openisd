@@ -5,9 +5,8 @@ import {fillAndBlur, typeInto} from '../fixtures/numField.js';
 import {dialogProblemBar, PROBLEM_RED} from '../fixtures/problemBar.js';
 import {ensureSampleProject, OLD_BASKET_PROJECT_OWPR} from '../fixtures/sampleProject.js';
 
-function basketOutsideNormalRange(value: string): string {
-  return `Driver: Basket Diameter: Basket diameter ${value} mm is outside the normal range (10.00 to 610.00 mm).`;
-}
+/** A basket diameter above the 1000 mm hard maximum is refused with the field's one-line rule. */
+const BASKET_ABOVE_MAXIMUM = 'Basket Diameter must be at least 10 and at most 1000 mm';
 
 async function openDimensions(page: Page): Promise<void> {
   await openDriverEditor(page);
@@ -29,14 +28,14 @@ test('Basket Diameter saves 2380 mm with an error and 750 mm with a caution', as
   await expect(input).toHaveValue('165.00');
   await typeInto(input, '2380');
   await expect(input).toHaveValue('2380');
-  await expect(dialogProblemBar(page).locator('.driver-problem-list li').first()).toHaveText(basketOutsideNormalRange('2380.00'));
+  await expect(dialogProblemBar(page).locator('.driver-problem-list li').first()).toHaveText(BASKET_ABOVE_MAXIMUM);
   await expect(input).toHaveCSS('outline-color', PROBLEM_RED);
   await expect(basket.getByRole('note')).toHaveCount(0);
   await ok.click();
 
   await openDimensions(page);
   expect(Number(await input.inputValue())).toBe(2380);
-  await expect(dialogProblemBar(page).locator('.driver-problem-list li').first()).toHaveText(basketOutsideNormalRange('2380.00'));
+  await expect(dialogProblemBar(page).locator('.driver-problem-list li').first()).toHaveText(BASKET_ABOVE_MAXIMUM);
   await expect(input).toHaveCSS('outline-color', PROBLEM_RED);
   await expect(basket.getByRole('button', {name: 'Why this value is flagged'})).toHaveCount(0);
   await fillAndBlur(input, '750');
@@ -72,7 +71,7 @@ test('an old Dayton project displays its loaded basket with an error and draws a
   const input = basket.getByRole('textbox');
   await expect(input).toHaveValue('2377.44');
   await input.focus();
-  await expect(dialogProblemBar(page).locator('.driver-problem-list li').first()).toHaveText(basketOutsideNormalRange('2377.44'));
+  await expect(dialogProblemBar(page).locator('.driver-problem-list li').first()).toHaveText(BASKET_ABOVE_MAXIMUM);
   await expect(input).toHaveCSS('outline-color', PROBLEM_RED);
   await expect(basket.getByRole('button', {name: 'Why this value is flagged'})).toHaveCount(0);
   await expect(input).toHaveValue('2377.44');

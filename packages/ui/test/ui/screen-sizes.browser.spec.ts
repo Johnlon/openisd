@@ -23,17 +23,27 @@ function modeFor(group: 'must-fit' | 'may-scroll', skin: SizeSkin): AuditMode {
 async function audit(page: Page, label: string, mode: AuditMode): Promise<string[]> {
   // Loading a project can show a short-lived status message. Let it clear before checking
   // persistent controls, since the message intentionally sits above the screen content.
-  // The message is raised a moment after the project opens, so first give it a chance to appear (it is
-  // not always raised), then wait for it to go; waiting for 'hidden' alone returns before it has shown.
-  await page.locator('.flash').waitFor({state: 'visible', timeout: 3000}).catch(() => undefined);
   await page.locator('.flash').waitFor({state: 'hidden'});
   return (await page.evaluate(auditScreen, mode)).map(fault => `${label}: ${fault}`);
+}
+
+/**
+ * Opening a project raises its "Project imported" message a moment AFTER the screen is up, so waiting for the
+ * message to be hidden straight away can return before it has appeared. The caller starts watching for it
+ * before opening the project (so a short-lived message is never missed); this waits for it to show, then for
+ * it to go, so the audit never runs while it covers the controls.
+ */
+async function importMessageGone(page: Page, shown: Promise<void>): Promise<void> {
+  await shown;
+  await expect(page.getByText(/^Project imported from/)).toBeHidden();
 }
 
 async function startDesktop(page: Page, size: ScreenSize, box: BoxTypeName): Promise<void> {
   await page.setViewportSize(size);
   await page.goto('/');
+  const imported = expect(page.getByText(/^Project imported from/)).toBeVisible();
   await openAProject(page, COMPLETE_DRIVER_PROJECT_OWPR);
+  await importMessageGone(page, imported);
   await setFocusedBoxType(page, box);
 }
 
@@ -41,7 +51,9 @@ async function startPhone(page: Page, size: ScreenSize, box: BoxTypeName): Promi
   await page.setViewportSize(size);
   await forceMobileSkin(page);
   await page.goto('/');
+  const imported = expect(page.getByText(/^Project imported from/)).toBeVisible();
   await openAMobileProject(page, COMPLETE_DRIVER_PROJECT_OWPR);
+  await importMessageGone(page, imported);
   await page.locator('.mob-tab', {hasText: 'Box'}).click();
   await page.locator('#mob-box-type').selectOption(box);
 }
