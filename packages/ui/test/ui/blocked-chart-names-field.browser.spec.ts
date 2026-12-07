@@ -132,12 +132,14 @@ for (const [skin, , step] of blockedSteps) {
   test(`importing a driver with no figures shows how to restore SPL on ${skin}`, async ({page}) => {
     await importBlankDriver(page, skin, step);
     await expect(panel(page)).toBeVisible();
-    const chartAction = panel(page).getByRole('button', {name: 'View problems', exact: true});
+    const chartAction = panel(page).getByRole('button', {name: /^Fs is blank/});
     await expect(chartAction).toBeVisible();
-    await expect(panel(page).getByRole('button')).toHaveCount(1);
+    // One problem and "and 5 more", each its own button.
+    await expect(panel(page).getByRole('button')).toHaveCount(2);
+    await expect(panel(page).getByRole('button', {name: 'and 5 more', exact: true})).toBeVisible();
     const bar = problemBar(page);
     const sentence = problemBarText(page);
-    await expect(sentence).toHaveText('Fs is blank. Enter Fs, or Mms and Cms, or EBP and Qes, or η0, Qes and Vas, or Rme, Qes and Mms, or Qes, BL, Mms and Re.');
+    await expect(sentence).toHaveText('Fs is blank: enter Fs or one of 5 other sets');
     await expect(sentence).toHaveCSS('font-size', '14px');
     await expect(sentence).toHaveCSS('text-align', 'left');
     await expect(bar).toBeInViewport({ratio: 1});
@@ -153,7 +155,7 @@ for (const [skin, , step] of blockedSteps) {
     const dialogBar = editor.locator('.problem-bar');
     await expect(dialogBar.getByRole('button', {name: '1 of 6', exact: true})).toBeVisible();
     await expect(dialogBar.getByRole('button', {name: /^resonance \(Fs\) is not set/})).toHaveText(
-      'resonance (Fs) is not set. Enter Fs, or Mms and Cms, or EBP and Qes, or η0, Qes and Vas, or Rme, Qes and Mms, or Qes, BL, Mms and Re.');
+      'resonance (Fs) is not set. Enter one of:\nFs\nMms and Cms\nEBP and Qes\nη0, Qes and Vas\nRme, Qes and Mms\nQes, BL, Mms and Re', {useInnerText: true});
     for (const key of ['Fs_hz', 'Qes', 'Qms', 'Vas_m3', 'Re_ohm', 'Sd_m2', 'BL_Tm', 'Cms_m_per_N', 'Mms_kg', 'Rms_kg_per_s']) {
       await expect(editor.locator(`#de-in-${key}`)).not.toHaveCSS('outline-color', PROBLEM_RED);
     }
@@ -165,7 +167,7 @@ for (const [skin, , step] of blockedSteps) {
     await expect(editor.locator('#de-in-Sd_m2')).toBeFocused();
     await expect(dialogBar.getByRole('button', {name: '6 of 6', exact: true})).toBeVisible();
     await expect(dialogBar.getByRole('button', {name: /^cone area \(Sd\) is not set/})).toHaveText(
-      'cone area (Sd) is not set. Enter Sd (or Dd), or Vas and Cms, or Vd and Xmax.');
+      'cone area (Sd) is not set. Enter one of:\nSd\nDd\nVas and Cms\nVd and Xmax', {useInnerText: true});
   });
 }
 
@@ -178,7 +180,7 @@ test('entering the suggested datasheet figures with Dd instead of Sd restores SP
   await problemBar(page).getByRole('button', {name: 'All 6 problems', exact: true}).click();
   const problems = page.getByRole('dialog', {name: 'Project problems'});
   await expect(problems.locator('.problem-list-message').filter({hasText: /^Sd is blank/}))
-    .toHaveText('Sd is blank. Enter Sd (or Dd), or Vas and Cms, or Vd and Xmax.');
+    .toHaveText('Sd is blank. Enter one of:\nSd\nDd\nVas and Cms\nVd and Xmax', {useInnerText: true});
   await problems.getByRole('button', {name: 'Close', exact: true}).click();
   await driverEditor(page, skin);
   const editor = page.locator('.de-modal');

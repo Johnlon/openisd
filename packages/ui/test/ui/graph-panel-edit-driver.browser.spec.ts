@@ -36,7 +36,7 @@ for (const [skin, , step] of blockedSteps) {
       await step.open(page);
       await expect(page.locator('.gblocked').first()).toBeVisible();
       const bar = problemBar(page);
-      await expect(problemBarText(page)).toHaveText('Fs is blank. Enter Fs, or Mms and Cms, or EBP and Qes, or η0, Qes and Vas, or Rme, Qes and Mms, or Qes, BL, Mms and Re.');
+      await expect(problemBarText(page)).toHaveText('Fs is blank: enter Fs or one of 5 other sets');
       await expect(bar).toBeInViewport({ratio: 1});
       await expect.poll(() => bar.evaluate(el => [el.scrollWidth - el.clientWidth, el.scrollHeight - el.clientHeight])).toEqual([0, 0]);
       await bar.getByRole('button', {name: /^Fs is blank/}).click();

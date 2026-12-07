@@ -60,7 +60,7 @@ for (const {name, openProject, checkDisagreements, showList, borderColor} of cas
     await checkDisagreements(editor);
     await showList(editor);
     await expect(editor.locator('.driver-problem-list li')).toHaveText([
-      'equivalent volume (Vas) is not set. Enter Vas, or Cms and Sd, or η0, Qes and Fs.',
+      'equivalent volume (Vas) is not set. Enter one of:\nVas\nCms and Sd\nη0, Qes and Fs',
     ], {useInnerText: true});
   });
 
@@ -77,11 +77,11 @@ for (const {name, openProject, checkDisagreements, showList, borderColor} of cas
     const rows = editor.locator('.driver-problem-list li');
     await expect(rows).toHaveText([
       message,
-      'Qes is not set. Enter Qes, or Qts and Qms, or η0, Fs and Vas, or Fs, Mms, Re and BL.',
-      'Qms is not set. Enter Qms, or Qts and Qes, or Fs, Mms and Rms.',
-      'equivalent volume (Vas) is not set. Enter Vas, or Cms and Sd, or η0, Qes and Fs.',
-      'coil resistance (Re) is not set. Enter Re, or USPL and SPL, or USPL and calculated reference SPL, or Qes, BL, Fs and Mms.',
-      'cone area (Sd) is not set. Enter Sd (or Dd), or Vas and Cms, or Vd and Xmax.',
+      'Qes is not set. Enter one of:\nQes\nQts and Qms\nη0, Fs and Vas\nFs, Mms, Re and BL',
+      'Qms is not set. Enter one of:\nQms\nQts and Qes\nFs, Mms and Rms',
+      'equivalent volume (Vas) is not set. Enter one of:\nVas\nCms and Sd\nη0, Qes and Fs',
+      'coil resistance (Re) is not set. Enter one of:\nRe\nUSPL and SPL\nUSPL and calculated reference SPL\nQes, BL, Fs and Mms',
+      'cone area (Sd) is not set. Enter one of:\nSd\nDd\nVas and Cms\nVd and Xmax',
     ], {useInnerText: true});
     const previous = editor.getByRole('button', {name: '‹ Previous'});
     const next = editor.getByRole('button', {name: 'Next ›'});
@@ -93,7 +93,7 @@ for (const {name, openProject, checkDisagreements, showList, borderColor} of cas
     expect(previousBox?.y).toBe(nextBox?.y);
     expect(firstRow?.y).toBeGreaterThanOrEqual((previousBox?.y ?? Infinity) + (previousBox?.height ?? 0));
     await editor.getByRole('button', {name: 'Cancel', exact: true}).click();
-    await expect(mainLine).toContainText('Fs is blank.');
+    await expect(mainLine).toContainText('Fs is blank: enter Fs');
     await page.getByRole('button', {name: /^(?:✎ )?Edit$/}).click();
     await fillAndCommit(editor.locator('#de-in-Fs_hz'), '0');
     await editor.getByRole('button', {name: 'OK', exact: true}).click();

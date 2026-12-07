@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {computed, nextTick, ref, useId, useTemplateRef} from 'vue';
 import type {ProblemBarApi} from '../../hooks/problemBar.js';
+import ProblemSentence from './ProblemSentence.vue';
 import type {BarEntry} from '../../logic/problemBar.js';
 
 const props = defineProps<{bar: ProblemBarApi; driverList?: boolean; listProblems?: boolean; phone?: boolean; openList?: boolean}>();
@@ -40,10 +41,10 @@ const missingFigures = computed(() => props.bar.entries.value.some(entry => entr
            :data-count="bar.entries.value.length" aria-label="Problems">
     <div class="problem-bar-header">
       <p v-if="driverList" class="problem-bar-heading">
-        {{ missingFigures ? 'Saves fine, but the charts stay blank:' : 'Check these driver values:' }} {{ bar.shown.value.text }}
+        {{ missingFigures ? 'Saves fine, but the charts stay blank:' : 'Check these driver values:' }} <ProblemSentence :entry="bar.shown.value" mode="short" />
       </p>
       <button v-else type="button" class="problem-bar-primary" :aria-label="bar.shown.value.text" @click="bar.activate()">
-        <span class="problem-bar-text" aria-live="polite"><template v-if="bar.shown.value.guidance"><span v-for="(part, index) in bar.shown.value.guidance.parts" :key="index" :style="{color: part.color}">{{ part.text }}</span></template><template v-else>{{ bar.shown.value.text }}</template></span>
+        <span class="problem-bar-text" aria-live="polite"><ProblemSentence :entry="bar.shown.value" mode="short" /></span>
       </button>
       <button v-if="driverList && phone" type="button" :aria-expanded="expanded" :aria-controls="listId" @click="expanded = !expanded">
         {{ expanded ? 'Hide' : 'Show' }}
@@ -60,7 +61,7 @@ const missingFigures = computed(() => props.bar.entries.value.some(entry => entr
     </div>
     <ul v-if="driverList" v-show="!phone || expanded" :id="listId" class="driver-problem-list">
       <li v-for="entry in bar.entries.value" :key="entry.boxId + entry.text" :class="{'driver-problem-error': !entry.missing}">
-        <button type="button" :aria-current="bar.selectedBox.value !== null && bar.selectedBox.value === entry.boxId ? 'true' : undefined" @click="bar.open(entry)"><strong>{{ entry.subject }}</strong><template v-if="entry.guidance"><span v-for="(part, index) in entry.guidance.parts" :key="index" :style="{color: part.color}">{{ index === 0 ? part.text.slice(entry.subject?.length ?? 0) : part.text }}</span></template><template v-else>{{ entry.text.slice(entry.subject?.length ?? 0) }}</template></button>
+        <button type="button" :aria-label="entry.text" :aria-current="bar.selectedBox.value !== null && bar.selectedBox.value === entry.boxId ? 'true' : undefined" @click="bar.open(entry)"><ProblemSentence :entry="entry" mode="list" bold-subject /></button>
       </li>
     </ul>
   </section>
@@ -73,7 +74,7 @@ const missingFigures = computed(() => props.bar.entries.value.some(entry => entr
     <div class="body">
       <ul class="problem-list" role="list">
         <li v-for="(entry, index) in bar.entries.value" :key="index">
-          <span class="problem-list-message"><template v-if="entry.guidance"><span v-for="(part, index) in entry.guidance.parts" :key="index" :style="{color: part.color}">{{ part.text }}</span></template><template v-else>{{ entry.text }}</template></span>
+          <span class="problem-list-message"><ProblemSentence :entry="entry" mode="list" /></span>
           <button type="button" class="problem-list-action" @click="openProblem(entry)">Go to {{ entry.fieldLabel ?? 'box' }}</button>
         </li>
       </ul>

@@ -232,7 +232,7 @@ test('a missing Fs appears in the pink list, and the driver can still be filed',
   await field(page, 'Fs').blur();
 
   await expect(dialogBar(page)).toBeVisible();
-  await expect(dialogBar(page)).toContainText('resonance (Fs) is not set. Enter Fs, or Mms and Cms, or EBP and Qes, or η0, Qes and Vas, or Rme, Qes and Mms, or Qes, BL, Mms and Re.');
+  await expect(dialogBar(page)).toContainText('resonance (Fs) is not set. Enter one of:\nFs\nMms and Cms\nEBP and Qes\nη0, Qes and Vas\nRme, Qes and Mms\nQes, BL, Mms and Re', {useInnerText: true});
   await expect(page.locator('.de-incomplete', { hasText: 'charts stay blank' })).toHaveCount(0);
 
   // Brand and Model are untouched, so the driver still has a name to be filed under.
@@ -294,7 +294,7 @@ test('two of Qts/Qes/Qms are needed to simulate — the bar asks for the one the
   await clearWithKeyboard(field(page, 'Qes'));
   await field(page, 'Qms').blur();
   // No single Q is mandatory: the bar asks for the one the circuit needs (Qes), with Qts listed as one way to calculate Qes.
-  await expect(dialogBar(page)).toContainText('Qes is not set. Enter Qes, or Qts and Qms, or η0, Fs and Vas, or Fs, Mms, Re and BL.');
+  await expect(dialogBar(page)).toContainText('Qes is not set. Enter one of:\nQes\nQts and Qms\nη0, Fs and Vas\nFs, Mms, Re and BL', {useInnerText: true});
   await expect(dialogBar(page).locator('.driver-problem-list li')).not.toHaveText(/^Qts is not set/);
   await expect(okBtn(page)).toBeEnabled();
 });

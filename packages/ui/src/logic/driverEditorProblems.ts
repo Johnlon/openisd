@@ -24,9 +24,25 @@ interface DriverProblemRoute {
 }
 
 export interface DriverProblemGuidance {
+  /** The whole sentence in pieces: the run-on form, used as the sentence's accessible name. */
   readonly parts: readonly DriverProblemPart[];
   readonly routes: readonly DriverProblemRoute[];
+  /** What is wrong, without the way to put it right ("Fs is blank"). */
+  readonly opening: string;
+  /** Every way to put it right, one per line where there is room: the figure itself first, then each set of figures it follows from. */
+  readonly choices: readonly DriverProblemPart[];
 }
+
+/** The sentence in a place with room for one line: what is wrong, the figure to enter, and how many other sets would do. */
+export function shortProblemParts(guidance: DriverProblemGuidance): readonly DriverProblemPart[] {
+  const [first, ...others] = guidance.choices;
+  if (first === undefined) return [{text: guidance.opening}];
+  const rest = others.length === 0 ? '' : ` or one of ${others.length} other ${others.length === 1 ? 'set' : 'sets'}`;
+  return [{text: `${guidance.opening}: enter `}, first, {text: rest}];
+}
+
+/** `shortProblemParts` as one string. */
+export const shortProblemText = (guidance: DriverProblemGuidance): string => shortProblemParts(guidance).map(part => part.text).join('');
 
 const routeColors = ['#1a73e8', '#188038', '#a142f4'];
 
@@ -43,10 +59,12 @@ function blankFigureGuidance(field: string, opening: string, provenance: Provena
     .sort((a, b) => a.length - b.length);
   if (inputs.length === 0) return undefined;
   const parts: DriverProblemPart[] = [{text: `${opening}. Enter ${fieldName(field)}`}];
+  const routeTexts: string[] = [];
   const routes = inputs.map((fields, index) => {
     const color = routeColors[Math.min(index, routeColors.length - 1)];
     const names = fields.map(fieldName);
     const text = names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
+    routeTexts.push(text);
     if (field === 'Sd_m2' && fields.length === 1 && fields[0] === 'Dd_m') {
       parts.push({text: ' (or '}, {text, color}, {text: ')'});
     } else {
@@ -55,7 +73,8 @@ function blankFigureGuidance(field: string, opening: string, provenance: Provena
     return {fields, color};
   });
   parts.push({text: '.'});
-  return {parts, routes};
+  const choices = [{text: fieldName(field)}, ...routes.map((route, index) => ({text: routeTexts[index], color: route.color}))];
+  return {parts, routes, opening, choices};
 }
 
 function blankFigureProblem(field: string, opening: string, fallback: string, provenance: ProvenanceMap): DriverFigureProblem {
@@ -111,5 +130,5 @@ export function driverChartProblems(driver: OpenISDDriver, provenance: Provenanc
   // A pending invalid entry replaces the blank prompt on the screen behind the editor.
   const invalid = draftErrors.filter(problem => blanks.some(blank => blank.field === problem.field));
   return driverEditorProblems(invalid, blanks.map(({field, text}) =>
-    blankFigureProblem(field, `${fieldName(field)} is blank`, text, provenance)), go);
+    ({...blankFigureProblem(field, `${fieldName(field)} is blank`, text, provenance), subject: fieldName(field)})), go);
 }

@@ -153,13 +153,14 @@ test('a chart that cannot be drawn for a driver with no figures points to its pr
   await page.locator('.de-footer button.pri', { hasText: 'OK' }).click();
   await page.locator('.de-body').waitFor({ state: 'hidden' });
 
-  // The chart that cannot be drawn offers one way to the driver's problems in its own area; the bottom bar names the first one.
+  // The chart that cannot be drawn offers each driver problem as a button in its own area; the bottom bar names the first one.
   const blocked = page.locator('.gblocked').first();
   await expect(blocked).toBeVisible();
-  await expect(blocked.getByRole('button', {name: 'View problems', exact: true})).toBeVisible();
-  await expect(blocked.getByRole('button')).toHaveCount(1);
+  await expect(blocked.getByRole('button', {name: /^Fs is blank/})).toBeVisible();
+  await expect(blocked.getByRole('button')).toHaveCount(2);
+  await expect(blocked.getByRole('button', {name: 'and 5 more', exact: true})).toBeVisible();
   const chartMessage = page.locator('.problem-bar .problem-bar-text');
   await expect(chartMessage).toBeVisible();
-  await expect(chartMessage).toHaveText('Fs is blank. Enter Fs, or Mms and Cms, or EBP and Qes, or η0, Qes and Vas, or Rme, Qes and Mms, or Qes, BL, Mms and Re.');
+  await expect(chartMessage).toHaveText('Fs is blank: enter Fs or one of 5 other sets');
   await expect(chartMessage).not.toContainText('Simulation produced no usable values');
 });

@@ -34,7 +34,12 @@ const field = (page: Page, key: string): Locator => page.locator(`.de-modal .ui-
 const box = (page: Page, key: string): Locator => field(page, key).locator('input').first();
 const dialogBar = (page: Page): Locator => page.locator('.de-modal .problem-bar');
 const rows = (page: Page): Locator => dialogBar(page).locator('.driver-problem-list li');
+/** The entry's accessible name: the whole sentence on one line. */
 const vasLine = 'equivalent volume (Vas) is not set. Enter Vas, or Cms and Sd, or η0, Qes and Fs.';
+/** The entry as the expanded list shows it: what is wrong, then each way to put it right on its own line. */
+const vasList = 'equivalent volume (Vas) is not set. Enter one of:\nVas\nCms and Sd\nη0, Qes and Fs';
+/** The same problem in a one-line place. */
+const vasShort = 'equivalent volume (Vas) is not set: enter Vas or one of 2 other sets';
 
 async function expectRedBox(page: Page, key: string): Promise<void> {
   await expect(box(page, key)).toHaveCSS('outline-color', PROBLEM_RED);
@@ -54,11 +59,11 @@ for (const viewport of ['desktop', 'phone'] as const) {
       await expect(dialogBar(page)).toHaveCount(1);
       await expect(dialogBar(page)).not.toHaveCSS('background-color', PROBLEM_RED);
       await expect(dialogBar(page)).not.toContainText(/and \d+ more/);
-      await expect(dialogBar(page)).toContainText('Saves fine, but the charts stay blank: equivalent volume (Vas) is not set. Enter Vas, or Cms and Sd, or η0, Qes and Fs.');
+      await expect(dialogBar(page)).toContainText(`Saves fine, but the charts stay blank: ${vasShort}`);
       await expect(page.locator('.de-modal .de-incomplete')).toHaveCount(0);
       await showList(page, viewport);
       await expect(rows(page)).toHaveCount(1);
-      await expect(rows(page).first()).toHaveText(vasLine);
+      await expect(rows(page).first()).toHaveText(vasList, {useInnerText: true});
       await expect(dialogBar(page).getByRole('button', {name: '1 of 1'})).toBeVisible();
 
       for (const key of ['Vas_m3', 'Mms_kg', 'Cms_m_per_N', 'Rms_kg_per_s', 'BL_Tm', 'Fs_hz', 'Qes', 'Qms', 'Re_ohm', 'Sd_m2']) {
@@ -101,7 +106,7 @@ for (const viewport of ['desktop', 'phone'] as const) {
       await expect(box(page, 'Mms_kg')).toBeFocused();
       await dialogBar(page).getByRole('button', {name: 'Next ›'}).click();
       await expect(dialogBar(page).getByRole('button', {name: '2 of 2'})).toBeVisible();
-      await expect(rows(page).last()).toHaveText(vasLine);
+      await expect(rows(page).last()).toHaveText(vasList, {useInnerText: true});
       await expect(box(page, 'Vas_m3')).toBeFocused();
       await dialogBar(page).getByRole('button', {name: '‹ Previous'}).click();
       await expect(box(page, 'Mms_kg')).toBeFocused();
@@ -109,13 +114,14 @@ for (const viewport of ['desktop', 'phone'] as const) {
   });
 }
 
+const chartBlankShortFs = 'Fs is blank: enter Fs or one of 5 other sets';
 const chartBlankPrompts = {
-  Fs: 'Fs is blank. Enter Fs, or Mms and Cms, or EBP and Qes, or η0, Qes and Vas, or Rme, Qes and Mms, or Qes, BL, Mms and Re.',
-  Qes: 'Qes is blank. Enter Qes, or Qts and Qms, or η0, Fs and Vas, or Fs, Mms, Re and BL.',
-  Qms: 'Qms is blank. Enter Qms, or Qts and Qes, or Fs, Mms and Rms.',
-  Vas: 'Vas is blank. Enter Vas, or Cms and Sd, or η0, Qes and Fs.',
-  Re: 'Re is blank. Enter Re, or USPL and SPL, or USPL and calculated reference SPL, or Qes, BL, Fs and Mms.',
-  Sd: 'Sd is blank. Enter Sd (or Dd), or Vas and Cms, or Vd and Xmax.',
+  Fs: 'Fs is blank. Enter one of:\nFs\nMms and Cms\nEBP and Qes\nη0, Qes and Vas\nRme, Qes and Mms\nQes, BL, Mms and Re',
+  Qes: 'Qes is blank. Enter one of:\nQes\nQts and Qms\nη0, Fs and Vas\nFs, Mms, Re and BL',
+  Qms: 'Qms is blank. Enter one of:\nQms\nQts and Qes\nFs, Mms and Rms',
+  Vas: 'Vas is blank. Enter one of:\nVas\nCms and Sd\nη0, Qes and Fs',
+  Re: 'Re is blank. Enter one of:\nRe\nUSPL and SPL\nUSPL and calculated reference SPL\nQes, BL, Fs and Mms',
+  Sd: 'Sd is blank. Enter one of:\nSd\nDd\nVas and Cms\nVd and Xmax',
 };
 
 async function openRouteProject(page: Page, viewport: Viewport, path: string): Promise<void> {
@@ -141,11 +147,11 @@ for (const viewport of ['desktop', 'phone'] as const) {
     await openRouteProject(page, viewport, blankDriverProject(`blank-route-guidance-${viewport}`));
 
     const main = page.locator(viewport === 'phone' ? '.mobile-root' : '.original-root');
-    await expect.soft(main.locator('.problem-bar-text')).toHaveText(chartBlankPrompts.Fs);
+    await expect.soft(main.locator('.problem-bar-text')).toHaveText(chartBlankShortFs);
     await main.getByRole('button', {name: 'All 6 problems', exact: true}).click();
     const list = page.getByRole('dialog', {name: 'Project problems'});
     const messages = list.locator('.problem-list-message');
-    await expect.soft(messages).toHaveText(Object.values(chartBlankPrompts));
+    await expect.soft(messages).toHaveText(Object.values(chartBlankPrompts), {useInnerText: true});
     const vasMessage = messages.filter({hasText: /^Vas is blank/});
     const blue = 'rgb(26, 115, 232)';
     const green = 'rgb(24, 128, 56)';
@@ -160,7 +166,7 @@ for (const viewport of ['desktop', 'phone'] as const) {
     const pink = dialogBar(page).locator('.driver-problem-list');
     await expect.soft(pink).toBeVisible();
     const vasItem = pink.getByRole('button', {name: /^equivalent volume/, includeHidden: true});
-    await expect.soft(vasItem).toHaveText('equivalent volume (Vas) is not set. Enter Vas, or Cms and Sd, or η0, Qes and Fs.');
+    await expect.soft(vasItem).toHaveText(vasList, {useInnerText: true});
     for (const [key, color] of [['Cms_m_per_N', blue], ['Sd_m2', blue], ['no', green], ['Qes', green], ['Fs_hz', green]]) {
       await expect.soft(box(page, key), key).toHaveCSS('outline', `${color} solid 2px`);
       await expect(box(page, key)).toHaveCSS('background-color', 'rgb(255, 255, 255)');

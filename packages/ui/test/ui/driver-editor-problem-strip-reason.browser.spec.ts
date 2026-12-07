@@ -28,13 +28,6 @@ const strip = (page: Page): Locator => page.locator('.de-modal .problem-bar');
 const heading = (page: Page): Locator => strip(page).locator('.problem-bar-heading');
 const oneLine = (text: string): string => text.replace(/\s+/g, ' ').trim();
 
-async function entryTexts(page: Page, viewport: Viewport): Promise<string[]> {
-  if (viewport === 'phone') await strip(page).getByRole('button', {name: 'Show', exact: true}).click();
-  const texts = await strip(page).locator('.driver-problem-list li').allInnerTexts();
-  if (viewport === 'phone') await strip(page).getByRole('button', {name: 'Hide', exact: true}).click();
-  return texts.map(oneLine);
-}
-
 async function expectWholeAndClear(page: Page): Promise<void> {
   const text = oneLine(await heading(page).innerText());
   expect(text).not.toMatch(/:$/);
@@ -49,33 +42,31 @@ async function expectWholeAndClear(page: Page): Promise<void> {
   }
 }
 
+const lead = 'Saves fine, but the charts stay blank: ';
+const fsBlank = 'resonance (Fs) is not set: enter Fs or one of 5 other sets';
+const qesBlank = 'Qes is not set: enter Qes or one of 3 other sets';
+const fsZero = 'Fs is 0 Hz. It must be greater than 0. Change it to a number above 0.';
+
 for (const viewport of ['desktop', 'phone'] as const) {
   test.describe(`${viewport} Driver Editor strip names its reason`, () => {
     test('a brand-new driver: the strip states the current reason and Next changes it', async ({page}) => {
       await openEditor(page, viewport, blankDriverProject('strip-reason-new'));
-      const reasons = await entryTexts(page, viewport);
-      expect(reasons.length).toBeGreaterThan(1);
-      const lead = 'Saves fine, but the charts stay blank: ';
-      await expect(heading(page)).toHaveText(lead + reasons[0], {useInnerText: true});
+      await expect(heading(page)).toHaveText(lead + fsBlank, {useInnerText: true});
       await expectWholeAndClear(page);
       await strip(page).getByRole('button', {name: 'Next ›', exact: true}).click();
-      await expect(heading(page)).toHaveText(lead + reasons[1], {useInnerText: true});
+      await expect(heading(page)).toHaveText(lead + qesBlank, {useInnerText: true});
       await expectWholeAndClear(page);
       await strip(page).getByRole('button', {name: '‹ Previous', exact: true}).click();
-      await expect(heading(page)).toHaveText(lead + reasons[0], {useInnerText: true});
+      await expect(heading(page)).toHaveText(lead + fsBlank, {useInnerText: true});
     });
 
     test('Fs typed 0: the strip says Fs is 0 Hz and Next shows the following reason', async ({page}) => {
       await openEditor(page, viewport, blankDriverProject('strip-reason-fs-zero'));
       await fillAndCommit(page.locator('#de-in-Fs_hz'), '0');
-      const reasons = await entryTexts(page, viewport);
-      const first = 'Fs is 0 Hz. It must be greater than 0. Change it to a number above 0.';
-      expect(reasons[0]).toBe(first);
-      const lead = 'Saves fine, but the charts stay blank: ';
-      await expect(heading(page)).toHaveText(lead + first, {useInnerText: true});
+      await expect(heading(page)).toHaveText(lead + fsZero, {useInnerText: true});
       await expectWholeAndClear(page);
       await strip(page).getByRole('button', {name: 'Next ›', exact: true}).click();
-      await expect(heading(page)).toHaveText(lead + reasons[1], {useInnerText: true});
+      await expect(heading(page)).toHaveText(lead + qesBlank, {useInnerText: true});
       await expectWholeAndClear(page);
     });
 
@@ -83,10 +74,7 @@ for (const viewport of ['desktop', 'phone'] as const) {
       await openEditor(page, viewport, driverWithoutVasProject('strip-reason-check'));
       await fillAndCommit(page.locator('#de-in-Vas_m3'), '30');
       await fillAndCommit(page.locator('#de-in-Fs_hz'), '0');
-      const reasons = await entryTexts(page, viewport);
-      const text = oneLine(await heading(page).innerText());
-      expect(text).toMatch(/^(Check these driver values|Saves fine, but the charts stay blank): \S/);
-      expect(text.endsWith(reasons[0])).toBe(true);
+      await expect(heading(page)).toHaveText(`Check these driver values: ${fsZero}`, {useInnerText: true});
       await expectWholeAndClear(page);
     });
   });
