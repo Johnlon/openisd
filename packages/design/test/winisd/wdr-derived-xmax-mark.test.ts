@@ -16,8 +16,8 @@ describe('derived Xmax in the .wdr', () => {
     const text = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'fixtures', 'openisd', 'wf166tu01.driver.json'), 'utf8');
     const out = new DriverRecordConverter(createEngine()).driverYmlToOpenisdAndWdr(text);
     expect(out.wdr).not.toBeNull();
-    const record = JSON.parse(out.openisd ?? 'null');
-    expect(record.specs.woofer.Xmax_m.state).toBe('C');
+    const record: unknown = JSON.parse(out.openisd ?? 'null');
+    expect(record).toMatchObject({specs: {woofer: {Xmax_m: {state: 'C'}}}});
     const parState = /^ParState=(.*?)\r?$/m.exec(out.wdr ?? '')?.[1] ?? '';
     expect(parState[XMAX_SLOT]).toBe('C');
   });
