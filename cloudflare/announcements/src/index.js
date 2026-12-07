@@ -11,6 +11,7 @@ const ANNOUNCEMENTS = [
   {
     id: 'openisd-7.0.962',
     version: '7.0.962',
+    unpublished: true, // a bug-fix release publishes no announcement of its own
     published: '2026-11-30',
     title: 'More room for your project',
     summary: 'Project messages take up less space and have a close button.',
@@ -119,8 +120,10 @@ function escapeHtml(value) {
   })[character]);
 }
 
+const PUBLISHED = ANNOUNCEMENTS.filter(item => !item.unpublished);
+
 function reviewPage(refreshUrl) {
-  const cards = ANNOUNCEMENTS.map(item =>
+  const cards = PUBLISHED.map(item =>
     '<article><p class="date">' + escapeHtml(item.published) + ' | OpenISD ' + escapeHtml(item.version) + '</p>'
     + '<h2>' + escapeHtml(item.title) + '</h2><p>' + escapeHtml(item.summary) + '</p><ul>'
     + item.body.map(line => '<li>' + escapeHtml(line) + '</li>').join('')
@@ -156,7 +159,7 @@ export default {
     }
 
     if (url.pathname === '/announcements' || url.pathname === '/announcements/') {
-      const body = JSON.stringify({version: 1, announcements: ANNOUNCEMENTS});
+      const body = JSON.stringify({version: 1, announcements: PUBLISHED});
       return new Response(request.method === 'HEAD' ? null : body, {headers});
     }
 

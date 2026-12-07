@@ -20,7 +20,7 @@ test('feed preserves versioned announcement records and allows only configured a
   const response = await worker.fetch(request, env);
   const payload = await response.json();
   assert.equal(payload.version, 1);
-  assert.deepEqual(payload.announcements, ANNOUNCEMENTS);
+  assert.deepEqual(payload.announcements, ANNOUNCEMENTS.filter(item => !item.unpublished));
   assert.equal(response.headers.get('Access-Control-Allow-Origin'), 'https://test.openisd.app');
   const rejected = await worker.fetch(new Request(request.url, {headers: {Origin: 'https://attacker.example'}}), env);
   assert.equal(rejected.headers.get('Access-Control-Allow-Origin'), null);
@@ -66,6 +66,12 @@ test('the latest announcement leads with the three new headlines', () => {
   assert.equal(ANNOUNCEMENTS[0].title, '831 new drivers, 8 new makers');
   assert.equal(ANNOUNCEMENTS[0].summary, 'Excursion conventions: Xmax and Xlim keep the printed number and say which convention it follows.');
   assert.deepEqual(ANNOUNCEMENTS[0].body, ['One clear problem list.']);
+});
+
+test('the feed leaves out 7.0.962, a bug-fix release with no announcement of its own', async () => {
+  const response = await worker.fetch(new Request('https://x.example/announcements'), {});
+  const ids = (await response.json()).announcements.map(item => item.id);
+  assert.deepEqual(ids.slice(0, 2), ['openisd-7.0.963', 'openisd-7.0.961']);
 });
 
 test('the 7.0.962 announcement describes compact, dismissible messages', () => {
