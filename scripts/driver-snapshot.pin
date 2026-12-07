@@ -1,5 +1,5 @@
 {
-  "winisd_drivers_commit": "5800ca5020ccabfdcc5410a8a2ebfc21dec6d3b1",
+  "winisd_drivers_commit": "3e8c047b202a012b5a34eaba3179997d792cc23a",
   "fixtures": {
     "accuton/bd90-6-727/driver.json": "577b4517a5d6b8dc933c75cc150d9cc086df23ac428863081399445a77c1cd23",
     "accuton/bd90-6-727/openisd.json": "b6a9b79918701dc1d3efa6812adb4d001568f949f4a720d70b8fb76276f5a8e8",
@@ -11,5 +11,5 @@
     "sb-acoustics/sb34swpl76-3-dv/driver.json": "ca5222b073ae9ca9cd2430f777fa8f9231cca0c9c176fc4ce76ecbfa859f42c6",
     "visaton/gf-250-2-x-4-ohm/driver.json": "b12bdeaef43896521d1ab0ff4590e61d36c87a0d2f6628d5279b3acc82344697"
   },
-  "bundle_sha256": "bf816d452acf2acb74bb88379ab2d7797dbc7dcce8e8bdc7598887a3946c0dde"
+  "bundle_sha256": "7c30f6d473e213c423a3cc491d2bea0de9efacf1040dc302aae7a1ad16a6c603"
 }
