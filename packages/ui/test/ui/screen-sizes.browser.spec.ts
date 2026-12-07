@@ -23,6 +23,9 @@ function modeFor(group: 'must-fit' | 'may-scroll', skin: SizeSkin): AuditMode {
 async function audit(page: Page, label: string, mode: AuditMode): Promise<string[]> {
   // Loading a project can show a short-lived status message. Let it clear before checking
   // persistent controls, since the message intentionally sits above the screen content.
+  // The message is raised a moment after the project opens, so first give it a chance to appear (it is
+  // not always raised), then wait for it to go; waiting for 'hidden' alone returns before it has shown.
+  await page.locator('.flash').waitFor({state: 'visible', timeout: 3000}).catch(() => undefined);
   await page.locator('.flash').waitFor({state: 'hidden'});
   return (await page.evaluate(auditScreen, mode)).map(fault => `${label}: ${fault}`);
 }
