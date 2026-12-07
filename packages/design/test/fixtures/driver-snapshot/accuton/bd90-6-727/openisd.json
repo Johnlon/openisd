@@ -24,13 +24,16 @@
   "model": {
     "value": "BD90-6-727"
   },
+  "nominal_size_cm": {
+    "value": 12.7
+  },
   "product_image": {
     "value": "https://accuton.com/application/files/2217/0031/1913/BD90-6-727.webp"
   },
   "provided_by": {
     "value": "OpenIsd"
   },
-  "schemaVersion": 6,
+  "schemaVersion": 7,
   "series": {
     "value": "Diamond"
   },
@@ -63,6 +66,15 @@
         "state": "C",
         "value": 0.09660665537585256
       },
+      "Depth_m": {
+        "readings": {
+          "manufacturer_product_page": {
+            "actual_reading": "<span style=\"color:#000000;\">53</span> mm",
+            "rejected": "encoding-changed"
+          }
+        },
+        "state": "N"
+      },
       "EBP_hz": {
         "precision": 8.500000001873786,
         "state": "C",
@@ -82,6 +94,11 @@
         "precision": 0.000005,
         "state": "E",
         "value": 0.00013
+      },
+      "Mmd_kg": {
+        "precision": 0.00005073860608831998,
+        "state": "C",
+        "value": 0.007278135649356125
       },
       "Mms_kg": {
         "precision": 0.00005,
@@ -176,6 +193,10 @@
         "precision": 3.8150000000026054e-7,
         "state": "C",
         "value": 0.00002199
+      },
+      "Xmax_convention": {
+        "state": "E",
+        "value": "one-way"
       },
       "Xmax_m": {
         "precision": 0.00005,

@@ -93,37 +93,31 @@
       "origin": "manufacturer_product_page"
     },
     {
-      "actual_reading": "<span style=\"color:#000000;\">8</span> mm",
+      "actual_reading": "8 mm",
       "label": "Min. frontplate thickness",
       "locator": "https://accuton.com/home-audio/drivers/diamond/BD90-6-727: mechanical_data: Min. frontplate thickness",
       "origin": "manufacturer_product_page"
     },
     {
-      "actual_reading": "<span style=\"color:#000000;\">53</span> mm",
-      "label": "Overall depth",
-      "locator": "https://accuton.com/home-audio/drivers/diamond/BD90-6-727: mechanical_data: Overall depth",
-      "origin": "manufacturer_product_page"
-    },
-    {
-      "actual_reading": "<span style=\"color:#000000;\">--</span> mm",
+      "actual_reading": "-- mm",
       "label": "Motor assembly depth",
       "locator": "https://accuton.com/home-audio/drivers/diamond/BD90-6-727: mechanical_data: Motor assembly depth",
       "origin": "manufacturer_product_page"
     },
     {
-      "actual_reading": "<span style=\"color:#000000;\">--</span> mm",
+      "actual_reading": "-- mm",
       "label": "Motor assembly diameter",
       "locator": "https://accuton.com/home-audio/drivers/diamond/BD90-6-727: mechanical_data: Motor assembly diameter",
       "origin": "manufacturer_product_page"
     },
     {
-      "actual_reading": "<span style=\"color:#000000;\">--</span> mm",
+      "actual_reading": "-- mm",
       "label": "Screwfitting",
       "locator": "https://accuton.com/home-audio/drivers/diamond/BD90-6-727: mechanical_data: Screwfitting",
       "origin": "manufacturer_product_page"
     },
     {
-      "actual_reading": "<span style=\"color:#000000;\">+: 6.3 x 0.8 / -: 4.8 x 0.8</span> mm",
+      "actual_reading": "+: 6.3 x 0.8 / -: 4.8 x 0.8 mm",
       "label": "Terminal",
       "locator": "https://accuton.com/home-audio/drivers/diamond/BD90-6-727: mechanical_data: Terminal",
       "origin": "manufacturer_product_page"
@@ -135,7 +129,7 @@
       "origin": "manufacturer_product_page"
     },
     {
-      "actual_reading": "<span style=\"color:#000000;\">350/160/110</span> mm",
+      "actual_reading": "350/160/110 mm",
       "label": "Shipping box size (pair)",
       "locator": "https://accuton.com/home-audio/drivers/diamond/BD90-6-727: mechanical_data: Shipping box size (pair)",
       "origin": "manufacturer_product_page"
@@ -177,9 +171,20 @@
   },
   "quality": {},
   "scraper_meta": {
+    "built_from": {
+      "definition": "the dated source copies, as <source>/<file> under routes/, this record was built from",
+      "value": [
+        "manufacturer_product_page.accuton/20261207T104124Z-002.json",
+        "openisd.openisd/20261207T104124Z-001.json"
+      ]
+    },
     "category": {
       "definition": "the category text parsed from the manufacturer product page",
       "value": "Diamond"
+    },
+    "emitted_at": {
+      "definition": "when this record was written",
+      "value": "2026-12-07T15:26:55Z"
     },
     "scraper": {
       "definition": "the vendor scraper/extraction method that produced this record",
@@ -239,6 +244,15 @@
             "actual_reading": "0.21 mm/n",
             "read_precision": 5e-06,
             "read_value": 0.00021
+          }
+        }
+      },
+      "Depth_m": {
+        "definition": "driver depth, overall or mounting depth as printed — stored in m, not mm",
+        "readings": {
+          "manufacturer_product_page": {
+            "actual_reading": "<span style=\"color:#000000;\">53</span> mm",
+            "rejected": "encoding-changed"
           }
         }
       },
@@ -383,10 +397,12 @@
         }
       },
       "Xmax_m": {
-        "definition": "one-way linear excursion limit — stored in m, not mm",
+        "definition": "linear excursion limit as printed — stored in m, not mm; each reading states whether its source printed it one-way, peak-to-peak or without saying",
         "readings": {
           "manufacturer_product_page": {
             "actual_reading": "+/-3.0 mm",
+            "convention": "one-way",
+            "convention_wording": "+/-3.0 mm",
             "read_precision": 5e-05,
             "read_value": 0.003
           }
