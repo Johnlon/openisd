@@ -618,7 +618,7 @@ async function handleFileLoaded(e: Event) {
       if (!read) { failed(errors[0]?.message ?? 'unreadable'); return; }
       draft.replace(read);
       forceUpdate();
-      logging.flash(`Driver imported from ${file.name}${driverImportNote(format, errors)}`);
+      logging.flash(`Driver imported from ${file.name}${driverImportNote(errors)}`);
     } catch (err) {
       failed(err instanceof Error ? err.message : String(err));
     }

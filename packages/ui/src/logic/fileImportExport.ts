@@ -16,8 +16,10 @@ import {DriverFileFormat, ProjectFileFormat} from '../fileFormat.js';
 import type {DriverError, Engine} from '@openisd/design/engine';
 import type {ExportedFiles, ProjectRepo} from '@openisd/persistence';
 
-export function driverImportNote(format: DriverFileFormat, notes: readonly DriverError[]): string {
-  if (format !== DriverFileFormat.Owdr || notes.length === 0) return '';
+/** What a driver or radiator file import that worked tells the user about the values it could not
+ *  read — every format's notes (a `.wdr` row left out, an `.owdr` field left blank), or ''. */
+export function driverImportNote(notes: readonly DriverError[]): string {
+  if (notes.length === 0) return '';
   return ' ' + notes.map(note => note.message).join(' ');
 }
 

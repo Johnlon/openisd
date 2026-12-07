@@ -299,7 +299,7 @@ export function createPassiveRadiatorEditor({myPassiveRadiators, resolve, radiat
       const copy = copyOf(read.radiator);
       if (autoCalculate.value) resolve(copy);
       draft.value = copy;
-      const note = driverImportNote(DriverFileFormat.Owdr, read.notes);
+      const note = driverImportNote(read.notes);
       files.flash(`Passive radiator imported from ${fileName}${note === '' ? '' : ':' + note}`);
     },
   };
