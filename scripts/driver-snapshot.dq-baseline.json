@@ -221,7 +221,7 @@
     "woofer.Vcd_m: sources disagree: manufacturer_datasheet=# mm, manufacturer_product_page=#\"": 1,
     "woofer.Vcd_m: sources disagree: manufacturer_datasheet=#,# mm, manufacturer_product_page=# mm": 1,
     "woofer.Vd_m3: sources disagree: manufacturer_datasheet=# cm³, manufacturer_product_page=# cm³": 1,
-    "woofer.Xlim_m: excursion convention is unknown": 350,
+    "woofer.Xlim_m: excursion convention is unknown": 338,
     "woofer.Xlim_m: sources disagree: distributor_datasheet=# mm, manufacturer_datasheet=# mm": 2,
     "woofer.Xmax_m: distributor_datasheet and manufacturer_datasheet differ by a factor of two; review their excursion readings": 1,
     "woofer.Xmax_m: distributor_datasheet and manufacturer_product_page differ by a factor of two; review their excursion readings": 1,
