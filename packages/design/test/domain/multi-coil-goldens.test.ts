@@ -327,8 +327,12 @@ describe('Dayton RSS315HO-44 (2 coils; wiring NOT stated anywhere; "4 Ohms Per C
     expect(num(driver.specs.Mpow_N_per_sqrtW.value)).toBeCloseTo(10.394, 3);
   });
 
-  it('no inconsistent-inputs issue (the printed figures agree within precision)', () => {
-    expect(inconsistencies(project(RSS315).driver)).toEqual([]);
+  // The record keeps the printed Vd 720.6 cm³. Sd 507.1 cm² x Xmax 14.0 mm gives 709.9 cm³ (706.3..713.5 across their printed
+  // precision), so the maker's own figures do not agree and the app says so. No other inconsistency.
+  it('one inconsistent-inputs issue: the printed Vd does not match the printed Sd and Xmax', () => {
+    expect(inconsistencies(project(RSS315).driver)).toEqual([
+      'Vd differs by 1.5%. Using Sd and Xmax gives 709.9 cm³. The box shows 720.6 cm³. Fix any incorrect value. To recalculate a value from the remaining inputs, empty its box.',
+    ]);
   });
 
   // Znom is printed per coil, "4+4 ohms" (stored read_value 4, precision 0.5). The per-coil rule (QO915) needs a STATED wiring to
