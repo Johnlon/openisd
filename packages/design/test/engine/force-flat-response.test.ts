@@ -149,6 +149,17 @@ describe('force-flat response', () => {
       assert.ok(issue && issue.level === 'warn', 'a bound clamp must surface a warn, never silently');
     });
 
+    it('names the highest frequency the clamp bound at, so "below X Hz" covers every short-of-flat point (TASK-2958)', () => {
+      const clamped = engine.simulation.sweep(DERIVED_DRV, LE_H, 'vented', { ...VENTED, forceFlatResponse: true, winisdFlatModel: false, flatMaxBoostDb: 6 }).values!;
+      const plain   = engine.simulation.sweep(DERIVED_DRV, LE_H, 'vented', VENTED).values!;
+      const ref     = engine.simulation.passbandRef(plain.spl);
+      const bound   = plain.fs.filter((_, i) => Number.isFinite(plain.spl[i]) && ref - plain.spl[i] > 6);
+      assert.ok(bound.length > 1, 'fixture: the clamp binds at more than one frequency');
+      assert.equal(clamped.flatClamped, Math.max(...bound), 'the reported edge is the highest clamped frequency, not the first');
+      const f = clamped.flatClamped!;
+      assert.match(engine.simulation.classifyFlatClamp(clamped)!.message, new RegExp(`below ${f >= 100 ? f.toFixed(0) : f.toFixed(1)} Hz`));
+    });
+
     it('is off by default — an unspecified flag changes nothing', () => {
       const dflt  = engine.simulation.sweep(DERIVED_DRV, LE_H, 'vented', VENTED).values!;
       const plain = engine.simulation.sweep(DERIVED_DRV, LE_H, 'vented', { ...VENTED, forceFlatResponse: false }).values!;

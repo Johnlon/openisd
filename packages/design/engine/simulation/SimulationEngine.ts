@@ -707,7 +707,8 @@ export class SimulationEngineImpl implements SimulationEngine {
         const want = ref - spl[i];
         if (want <= 0 && !winisd) continue;
         const gDb = Math.min(want, maxBoost);
-        if (want > maxBoost && flatClamped === null) flatClamped = fs[i];
+        // The highest frequency the ceiling bound at: the warning says the response is short of flat below it (TASK-2958).
+        if (want > maxBoost) flatClamped = flatClamped === null ? fs[i] : Math.max(flatClamped, fs[i]);
         const a = Math.pow(10, gDb / 20);
         spl[i]  += gDb;
         exc[i]   *= a;
