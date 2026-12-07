@@ -488,6 +488,10 @@ export const SHARED_BRANCH_MAP:BranchMap={
   'conditional-branch-abfe2bbf84884c12':{kind:'partOf',view:'shared/problem-bar'}, // components/ProblemBar.vue: all problems button
   'conditional-branch-fe4b13912e838cc7':{kind:'partOf',view:'shared/problem-bar'}, // components/ProblemBar.vue: phone Show and Hide
   'conditional-branch-3214392fdaa9720f':{kind:'partOf',view:'shared/problem-bar'}, // components/ProblemBar.vue: editor list
+  'conditional-branch-7b15050b5719f81b':{kind:'partOf',view:'shared/problem-bar'}, // components/ProblemBar.vue: editor strip short sentence
+  'conditional-branch-3a2d7b51c26515af':{kind:'partOf',view:'shared/problem-bar'}, // components/ProblemBar.vue: editor strip sentence from the entry
+  'conditional-branch-9e8140f95d5c1288':{kind:'partOf',view:'shared/problem-bar'}, // components/ProblemBar.vue: phone position as n/total
+  'conditional-branch-ba085523c3e7d18f':{kind:'partOf',view:'shared/problem-bar'}, // components/ProblemBar.vue: desktop position as n of total
   'conditional-branch-8a283f9e82f99d71':{kind:'partOf',view:'field-dq'}, // components/UIFieldBody.vue: field mark
   'conditional-branch-b6e2144d357e42f3':{kind:'partOf',view:'field-dq'}, // components/UIFieldBody.vue: field note
   'conditional-branch-f6f54d8cb70a1248':{kind:'partOf',view:'shared/problem-bar'}, // components/ProblemBar.vue: project problems dialog

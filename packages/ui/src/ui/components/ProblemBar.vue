@@ -60,7 +60,7 @@ function openProblem(entry: BarEntry): void {
     </div>
     <ul v-if="driverList" v-show="!phone || expanded" :id="listId" class="driver-problem-list">
       <li v-for="entry in bar.entries.value" :key="entry.boxId + entry.text" :class="{'driver-problem-error': !entry.missing}">
-        <button type="button" :aria-label="entry.text" :aria-current="bar.selectedBox.value !== null && bar.selectedBox.value === entry.boxId ? 'true' : undefined" @click="bar.open(entry)"><ProblemSentence :entry="entry" mode="list" bold-subject /></button>
+        <button type="button" :aria-label="entry.text" :aria-current="bar.selectedBox.value !== null && bar.selectedBox.value === entry.boxId ? 'true' : undefined" @click="bar.open(entry)"><ProblemSentence :entry="entry" mode="list" bold-subject :inline="!phone" /></button>
       </li>
     </ul>
   </section>

@@ -147,9 +147,15 @@ test('390 × 844 phone: the strip is one row, no taller than the one it replaced
   await expect(strip(page).locator('.driver-problem-list')).toBeVisible();
 });
 
-test('desktop: in the expanded list every option sits under its field, lined up, and each item is one block so its bullet is on its first line', async ({page}) => {
-  await openEditor(page, 'desktop', blankDriverProject('strip-list-options'));
+test('phone: in the expanded list every option sits under its field, lined up, and each item is one block so its bullet is on its first line', async ({page}) => {
+  await page.setViewportSize({width: 390, height: 844});
+  await forceMobileSkin(page);
+  await page.goto('/');
+  await openAMobileProject(page, blankDriverProject('strip-list-options'));
+  await page.locator('.mob-tab', {hasText: 'Driver'}).click();
+  await page.getByText('Edit', {exact: true}).click();
   await fillAndCommit(page.locator('#de-in-Fs_hz'), '0');
+  await strip(page).getByRole('button', {name: 'Show', exact: true}).click();
   const items = strip(page).locator('.driver-problem-list li');
   expect(await items.count()).toBeGreaterThanOrEqual(3);
   const rows = await items.evaluateAll(els => els.map(li => {
@@ -161,6 +167,30 @@ test('desktop: in the expanded list every option sits under its field, lined up,
   }));
   expect(rows.map(row => row.display), 'each item is a block, so its bullet sits on its first line').toEqual(rows.map(() => 'block'));
   expect(rows.map(row => row.misaligned), 'every option starts at one left edge, indented under its field').toEqual(rows.map(() => 0));
+});
+
+test('desktop 1280 × 914: every problem of the Fs-0 case shows on its own single line, with its ways side by side and no scrolling', async ({page}) => {
+  await page.setViewportSize({width: 1280, height: 914});
+  await openEditor(page, 'desktop', blankDriverProject('strip-list-horizontal'));
+  await fillAndCommit(page.locator('#de-in-Fs_hz'), '0');
+  const list = strip(page).locator('.driver-problem-list');
+  await expect(list).toBeVisible();
+  const items = list.locator('li');
+  await expect(items).toHaveCount(6);
+  const listBox = (await list.boundingBox())!;
+  const lineHeight = await list.evaluate(el => parseFloat(getComputedStyle(el).lineHeight));
+  const shape = await items.evaluateAll(els => els.map(li => {
+    const rect = li.getBoundingClientRect();
+    const choices = [...li.querySelectorAll('.problem-choice')].map(choice => Math.round(choice.getBoundingClientRect().top));
+    return {height: rect.height, rows: new Set(choices).size, top: rect.top, bottom: rect.bottom};
+  }));
+  for (const item of shape) {
+    expect(item.height, 'one line tall').toBeLessThanOrEqual(lineHeight * 1.5);
+    expect(item.rows, 'its ways share one row').toBeLessThanOrEqual(1);
+    expect(item.top, 'visible inside the list').toBeGreaterThanOrEqual(listBox.y - 1);
+    expect(item.bottom, 'visible inside the list').toBeLessThanOrEqual(listBox.y + listBox.height + 1);
+  }
+  expect(await list.evaluate(el => el.scrollHeight - el.clientHeight), 'no scrolling').toBeLessThanOrEqual(0);
 });
 
 async function openPhoneEditor(page: Page, path: string): Promise<void> {
