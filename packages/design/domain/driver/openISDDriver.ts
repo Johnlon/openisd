@@ -7,7 +7,7 @@ import { openIsdDriverToWinIsdDriver } from '../driverRecordConverter.js';
 import { asDriverDevice } from '../openisdSchema.js';
 import type { DriverDeviceJson } from '../openisdSchema.js';
 import { deviceWithoutImportSku } from '../project/withoutImportSku.js';
-import { OpenISDDeviceJson } from '../openIsdDeviceJsonIo.js';
+import { OpenISDDeviceJson, blankedFieldNotes } from '../openIsdDeviceJsonIo.js';
 import { blankDeviceRecord } from './blankDeviceRecord.js';
 import { OpenISDDevice } from './openISDDevice.js';
 import { CURRENT_SCHEMA_VERSION } from '../schemaVersion.js';
@@ -99,10 +99,7 @@ export abstract class OpenISDDriver extends OpenISDDevice {
         if (driver === null) return [NOT_A_DRIVER];
         return {
             driver: OpenISDDriverStandalone.wrap(driver, engine, AppContext.of(engine)),
-            notes: parsed.blanked.map(path => {
-                const field = path.join('.');
-                return {level: 'warn', field, message: `${field} was not a number and was left blank.`};
-            }),
+            notes: blankedFieldNotes(parsed.blanked),
         };
     }
 

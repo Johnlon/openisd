@@ -1,9 +1,9 @@
 import { realAppContext } from '../appContext.js';
 import type { AppServices } from '../appContext.js';
 import { asRadiatorDevice } from '../openisdSchema.js';
-import { OpenISDDeviceJson } from '../openIsdDeviceJsonIo.js';
+import { OpenISDDeviceJson, blankedFieldNotes } from '../openIsdDeviceJsonIo.js';
 import type { RadiatorDeviceJson } from '../openisdSchema.js';
-import type { Air, IssueEngine, PrEngine, PrSpecIssue } from '../../engine/index.js';
+import type { Air, DriverError, IssueEngine, PrEngine, PrSpecIssue } from '../../engine/index.js';
 import { blankDeviceRecord } from '../driver/blankDeviceRecord.js';
 import { OpenISDPassiveRadiator } from './openISDPassiveRadiator.js';
 import { CURRENT_SCHEMA_VERSION } from '../schemaVersion.js';
@@ -38,11 +38,18 @@ export class OpenISDPassiveRadiatorStandalone extends OpenISDPassiveRadiator {
     /** `.owdr` text (OpenISD device JSON) back to a radiator, or the reasons it could not be read. The inverse of
      *  `toOwdrText()`; a driver's file is refused. */
     static fromOwdrText(text: string): OpenISDPassiveRadiatorStandalone | string[] {
+        const result = OpenISDPassiveRadiatorStandalone.readOwdrText(text);
+        return Array.isArray(result) ? result : result.radiator;
+    }
+
+    /** `.owdr` text back to a radiator with a note for each number field it left blank (as
+     *  `OpenISDDriver.readOwdrText`), or the reasons it could not be read. */
+    static readOwdrText(text: string): {radiator: OpenISDPassiveRadiatorStandalone; notes: DriverError[]} | string[] {
         const parsed = OpenISDDeviceJson.fromOpenisdDriverJson(text);
         if ('problems' in parsed) return parsed.problems;
         const radiator = asRadiatorDevice(parsed.json);
         if (radiator === null) return ['this file is a driver, not a passive radiator'];
-        return OpenISDPassiveRadiatorStandalone.wrap(radiator);
+        return {radiator: OpenISDPassiveRadiatorStandalone.wrap(radiator), notes: blankedFieldNotes(parsed.blanked)};
     }
 
     private constructor(

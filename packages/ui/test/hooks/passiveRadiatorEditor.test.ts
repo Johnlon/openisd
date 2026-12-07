@@ -1,10 +1,12 @@
 // The passive-radiator editor: OK applies, Cancel discards, Save to My PRs files a copy.
 import {describe, expect, it, vi} from 'vitest';
-import {createMemoryStorage} from '@openisd/persistence';
+import {ref} from 'vue';
+import {createFileStorage, createMemoryStorage} from '@openisd/persistence';
 import {OpenISDPassiveRadiatorStandalone} from '@openisd/design';
 import {createEngine} from '@openisd/design/engine';
-import {type ApplyRadiator, createPassiveRadiatorEditor} from '../../src/hooks/passiveRadiatorEditor.js';
-import {myPassiveRadiatorRepoOn} from '../fixtures/repoOn.js';
+import {type ApplyRadiator, appPassiveRadiatorFiles, createPassiveRadiatorEditor} from '../../src/hooks/passiveRadiatorEditor.js';
+import {DesignFiles} from '../../src/logic/fileImportExport.js';
+import {exportedFilesOn, myPassiveRadiatorRepoOn, projectRepoOn} from '../fixtures/repoOn.js';
 import {RADIATOR_ROUTES} from '../../../design/engine/driver/routes/index.js';
 
 function setUp() {
@@ -164,7 +166,7 @@ describe('createPassiveRadiatorEditor — the driver editor\'s tools', () => {
       myPassiveRadiators, resolve: vi.fn(), radiatorFormulas: createEngine().pr.routeFormulas(),
       files: {
         save: async (pr, fileName) => { saved.push({name: fileName, text: pr.toOwdrText()}); return fileName; },
-        read: text => OpenISDPassiveRadiatorStandalone.fromOwdrText(text),
+        read: text => OpenISDPassiveRadiatorStandalone.readOwdrText(text),
         flash,
       },
     });
@@ -187,6 +189,34 @@ describe('createPassiveRadiatorEditor — the driver editor\'s tools', () => {
     editor.importText('junk.owdr', 'not json');
     expect(flash.mock.calls.at(-1)?.[0]).toMatch(/^Could not import junk\.owdr: /);
     expect(editor.cells.value?.Xmax_m.value).toBe(0.012);
+  });
+
+  it('Import of a file with a number field holding text says the field was left blank, as a driver import does', () => {
+    const engine = createEngine();
+    const flash = vi.fn();
+    const files = appPassiveRadiatorFiles({
+      designFiles: new DesignFiles(engine,
+        projectRepoOn(engine, createFileStorage(), createMemoryStorage(), 'http://localhost'), exportedFilesOn()),
+      driverFileStorage: createFileStorage(),
+      logging: {message: ref(''), flash},
+    });
+    const editor = createPassiveRadiatorEditor({
+      myPassiveRadiators: myPassiveRadiatorRepoOn(createMemoryStorage()), resolve: vi.fn(),
+      radiatorFormulas: engine.pr.routeFormulas(), files,
+    });
+    const source = OpenISDPassiveRadiatorStandalone.empty();
+    source.model.set('ASP190');
+    source.spec.Fs_hz.set(20);
+    editor.open(source, 'Edit', vi.fn());
+    const fsValue = /("Fs_hz": \{[^}]*?"value": )[^,\n}]+/;
+    const text = source.toOwdrText();
+    expect(text).toMatch(fsValue);
+
+    editor.importText('bad-fs.owdr', text.replace(fsValue, '$1"bananas"'));
+
+    expect(flash).toHaveBeenLastCalledWith(
+      'Passive radiator imported from bad-fs.owdr: specs.passive-radiator.Fs_hz was not a number and was left blank.');
+    expect(editor.cells.value?.Fs_hz.value).toBeNull();
   });
 });
 
