@@ -308,3 +308,19 @@ for (const phone of [false, true]) for (const radiator of [false, true]) {
     }
   });
 }
+
+for (const phone of [false, true]) {
+  test(`driver ${phone ? 'phone' : 'desktop'}: both type boxes show the whole word, peak-to-peak and one-way`, async ({page}) => {
+    await openProjectPanel(page, phone, false);
+    const editor = await openEditor(page, phone, false);
+    for (const name of ['Xmax type', 'Xlim type']) {
+      const select = typeSelect(editor, name);
+      for (const [value, label] of [['peak-to-peak', 'Peak-to-peak'], ['one-way', 'One-way']]) {
+        await select.selectOption(value);
+        await expectSelectedLabel(select, value, label);
+        const [scroll, client] = await select.evaluate((element: HTMLSelectElement) => [element.scrollWidth, element.clientWidth]);
+        expect(scroll, `${name} ${label}`).toBeLessThanOrEqual(client);
+      }
+    }
+  });
+}
