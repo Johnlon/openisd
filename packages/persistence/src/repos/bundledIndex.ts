@@ -26,8 +26,9 @@ export interface BundledIndexRow {
   readonly name: string;
   /** Core fields missing or ≤ 0 — the ⚠ flag, for both kinds. */
   readonly dq: boolean;
-  /** The maker has discontinued the part (the scraper's driver.json `discontinued`). Carried, never
-   *  hidden: a discontinued record is bundled and listed like any other. */
+  /** The maker has discontinued the part (the scraper's driver.json `discontinued`). A discontinued
+   *  driver is an ordinary record. If one causes problems it never interrupts builds, releases or other
+   *  work: it is accepted as bad and discontinued, and the work moves on. */
   readonly discontinued: boolean;
   readonly datasheet: string | null;
   readonly productPage: string | null;

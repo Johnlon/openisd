@@ -1,7 +1,6 @@
 /**
- * Drivers are not taken away without good reason. A record whose sibling
- * driver.json says `"discontinued": true` IS in the bundled catalogue, its index row carries
- * `discontinued: true` ("disc flag is important"), and a flag change changes the bundle fingerprint.
+ * The `discontinued` flag is read from a record's driver.json, carried on its index row like any other
+ * field, and a flag change changes the bundle fingerprint.
  */
 import {describe, it} from 'vitest';
 import assert from 'node:assert/strict';
