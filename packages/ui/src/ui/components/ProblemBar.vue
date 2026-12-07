@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import {computed, nextTick, ref, useId, useTemplateRef} from 'vue';
+import {nextTick, ref, useId, useTemplateRef} from 'vue';
 import type {ProblemBarApi} from '../../hooks/problemBar.js';
 import ProblemSentence from './ProblemSentence.vue';
 import type {BarEntry} from '../../logic/problemBar.js';
@@ -33,13 +33,6 @@ function openProblem(entry: BarEntry): void {
   props.bar.open(entry);
 }
 
-/** What the driver editor's strip says before the sentence: a blank figure the charts need, or a value that is only unusual, gets a lead; a refused value reads as its rule alone. */
-const driverLead = computed(() => {
-  const shown = props.bar.shown.value;
-  if (shown === null) return '';
-  if (shown.missing) return 'Saves fine, but the charts stay blank:';
-  return shown.usualRange ? 'Check this value:' : '';
-});
 </script>
 
 <template>
@@ -47,7 +40,7 @@ const driverLead = computed(() => {
            :data-count="bar.entries.value.length" aria-label="Problems">
     <div class="problem-bar-header">
       <p v-if="driverList" class="problem-bar-heading">
-        <template v-if="driverLead">{{ driverLead + ' ' }}</template><ProblemSentence :entry="bar.shown.value" mode="short" />
+        <template v-if="bar.shown.value.strip !== undefined">{{ bar.shown.value.strip }}</template><ProblemSentence v-else :entry="bar.shown.value" mode="short" />
       </p>
       <button v-else type="button" class="problem-bar-primary" :aria-label="bar.shown.value.text" @click="bar.activate()">
         <span class="problem-bar-text" aria-live="polite"><ProblemSentence :entry="bar.shown.value" mode="short" /></span>
@@ -57,7 +50,7 @@ const driverLead = computed(() => {
       </button>
       <div class="problem-navigation" role="group" aria-label="Go to a problem">
         <button type="button" aria-label="‹ Previous" @click="bar.move(-1)">‹<span class="problem-nav-word"> Previous</span></button>
-        <button type="button" :title="bar.shown.value.text" :aria-label="`${bar.position.value} of ${bar.entries.value.length}`" @click="bar.open(bar.shown.value)">{{ bar.position.value }}<span class="problem-of-long"> of </span><span class="problem-of-short">/</span>{{ bar.entries.value.length }}</button>
+        <button type="button" :title="bar.shown.value.text" :aria-label="`${bar.position.value} of ${bar.entries.value.length}`" @click="bar.open(bar.shown.value)"><template v-if="phone">{{ bar.position.value }}/{{ bar.entries.value.length }}</template><template v-else>{{ bar.position.value }} of {{ bar.entries.value.length }}</template></button>
         <button type="button" aria-label="Next ›" @click="bar.move(1)"><span class="problem-nav-word">Next </span>›</button>
       </div>
       <button v-if="listProblems" ref="more" type="button" class="problem-bar-more" aria-haspopup="dialog" @click="showProblemList">
@@ -152,9 +145,6 @@ const driverLead = computed(() => {
 }
 .problem-bar-phone.problem-bar-list .problem-navigation { flex: none; margin-left: 0; gap: 2px; }
 .problem-bar-phone.problem-bar-list .problem-nav-word { display: none; }
-.problem-of-short { display: none; }
-.problem-bar-phone.problem-bar-list .problem-of-long { display: none; }
-.problem-bar-phone.problem-bar-list .problem-of-short { display: inline; }
 /* Touch-sized controls, as the app's other phone buttons: the message gives way (two lines) before a button shrinks. */
 .problem-bar-phone.problem-bar-list { padding: 3px 8px; }
 .problem-bar-phone.problem-bar-list .problem-bar-header button { flex: none; min-width: 44px; min-height: 44px; padding: 0 6px; font-size: 14px; }

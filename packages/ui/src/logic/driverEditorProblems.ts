@@ -13,8 +13,10 @@ export interface DriverFigureProblem {
   readonly guidance?: DriverProblemGuidance;
   /** Whether the charts stop because of this figure. */
   readonly blocksCharts?: boolean;
-  /** A value outside the usual range for drivers: kept and drawn, said under "Check this value:". */
+  /** A value outside the usual range for drivers: kept and drawn, said under "Check this value:" in the full list. */
   readonly usualRange?: true;
+  /** The short sentence for a place with one or two lines (the dialog's strip). */
+  readonly strip?: string;
 }
 
 interface DriverProblemPart {
@@ -104,7 +106,7 @@ export function driverEditorProblems(invalid: readonly DriverFigureProblem[], bl
   const blocking = (problem: DriverFigureProblem): boolean => problem.blocksCharts !== false;
   const all = [...invalid.filter(blocking), ...blanks.filter(problem => !stated.has(problem.field)), ...invalid.filter(problem => !blocking(problem))];
   return all.map(problem => ({
-    severity: 'error' as const, blocksCharts: blocking(problem), usualRange: problem.usualRange, text: problem.text, missing: problem.missing, subject: problem.subject, guidance: problem.guidance, boxId: driverEditorBoxId(problem.field), go: () => go(problem.field),
+    severity: 'error' as const, blocksCharts: blocking(problem), usualRange: problem.usualRange, strip: problem.strip, text: problem.text, missing: problem.missing, subject: problem.subject, guidance: problem.guidance, boxId: driverEditorBoxId(problem.field), go: () => go(problem.field),
   }));
 }
 
@@ -114,13 +116,20 @@ export function driverEditorFigures(driver: OpenISDDriver, provenance: Provenanc
   const invalid = driverFigureErrors(driver, 'editor');
   return {
     // A value outside the usual range for drivers is kept and drawn: only an impossible value in a chart figure stops the charts.
-    invalid: invalid.map(({outsideUsualRange, ...problem}) => ({...problem, blocksCharts: !outsideUsualRange && CHART_INPUT_FIELDS.has(problem.field), ...(outsideUsualRange ? {usualRange: true as const} : {})})),
+    invalid: invalid.map(({outsideUsualRange, ...problem}) => ({...problem, blocksCharts: !outsideUsualRange && CHART_INPUT_FIELDS.has(problem.field),
+      ...(outsideUsualRange ? {usualRange: true as const, strip: usualRangeStrip(problem.text)} : {})})),
     blanks: blank.map(({field}) => {
       const subject = missingFigureSubject(field);
       const opening = `${subject} is not set`;
-      return {...blankFigureProblem(field, opening, opening, provenance), subject, blocksCharts: true};
+      return {...blankFigureProblem(field, opening, opening, provenance), subject, blocksCharts: true, strip: `${fieldName(field)} is not set`};
     }),
   };
+}
+
+/** "BL is 0.05 Tm, below the usual range for loudspeaker drivers (0.1–50 Tm)." as "BL 0.05 Tm is below the usual range (0.1–50 Tm)". */
+function usualRangeStrip(text: string): string {
+  const parts = /^(.+?) is ([^,]+), (below|above) the usual range for loudspeaker drivers (\(.+\))\.$/.exec(text);
+  return parts === null ? text : `${parts[1]} ${parts[2]} is ${parts[3]} the usual range ${parts[4]}`;
 }
 
 function missingFigureSubject(field: string): string {

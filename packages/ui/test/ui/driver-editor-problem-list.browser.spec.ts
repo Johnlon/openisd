@@ -125,7 +125,7 @@ for (const {name, openProject, checkDisagreements, showList, borderColor} of cas
     await expect(vas).toHaveCSS('animation-name', 'problem-box-lit');
     await expect(vas).toHaveValue('');
     await expect(vas).not.toHaveCSS('outline-color', PROBLEM_RED);
-    await expect(editor.getByText(/Saves fine, but the charts stay blank/)).toBeVisible();
+    await expect(editor.locator('.problem-bar-heading')).toHaveText('Vas is not set');
     await expect(editor.locator('.driver-problem-list')).toBeVisible();
     await editor.getByRole('button', {name: 'equivalent volume (Vas) is not set. Enter Vas, or Cms and Sd, or η0, Qes and Fs.', exact: true}).click();
     await expect(vas).toBeFocused();
@@ -135,7 +135,7 @@ for (const {name, openProject, checkDisagreements, showList, borderColor} of cas
     const marker = editor.locator('[data-field-key="Fs_hz"]').getByRole('button', {name: 'Why this value is flagged'});
     await expect(marker).toHaveCount(0);
     await expect(editor.locator('.driver-problem-list li').first()).toContainText(/^Fs must be greater than 0$/);
-    await expect(editor.getByText('1 of 2')).toBeVisible();
+    await expect(editor.getByRole('button', {name: '1 of 2', exact: true})).toBeVisible();
     await editor.getByRole('button', {name: 'Next ›', exact: true}).click();
     await expect(vas).toBeFocused();
     await editor.getByRole('button', {name: '‹ Previous', exact: true}).click();

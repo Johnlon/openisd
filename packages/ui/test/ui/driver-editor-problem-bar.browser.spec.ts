@@ -39,7 +39,6 @@ const vasLine = 'equivalent volume (Vas) is not set. Enter Vas, or Cms and Sd, o
 /** The entry as the expanded list shows it: what is wrong, then each way to put it right on its own line. */
 const vasList = 'equivalent volume (Vas) is not set. Enter one of:\nVas\nCms and Sd\nη0, Qes and Fs';
 /** The same problem in a one-line place. */
-const vasShort = 'equivalent volume (Vas) is not set: enter Vas or one of 2 other sets';
 
 async function expectRedBox(page: Page, key: string): Promise<void> {
   await expect(box(page, key)).toHaveCSS('outline-color', PROBLEM_RED);
@@ -59,7 +58,7 @@ for (const viewport of ['desktop', 'phone'] as const) {
       await expect(dialogBar(page)).toHaveCount(1);
       await expect(dialogBar(page)).not.toHaveCSS('background-color', PROBLEM_RED);
       await expect(dialogBar(page)).not.toContainText(/and \d+ more/);
-      await expect(dialogBar(page)).toContainText(`Saves fine, but the charts stay blank: ${vasShort}`);
+      await expect(dialogBar(page)).toContainText('Vas is not set');
       await expect(page.locator('.de-modal .de-incomplete')).toHaveCount(0);
       await showList(page, viewport);
       await expect(rows(page)).toHaveCount(1);

@@ -12,6 +12,8 @@ export interface ProjectProblemAction extends Pick<ProjectProblem, 'negativeVent
   readonly blocksCharts?: boolean;
   /** A value outside the usual range for drivers, not a refused entry. */
   readonly usualRange?: true;
+  /** The short one-or-two-line sentence for the dialog's strip. */
+  readonly strip?: string;
   readonly subject?: string;
   readonly guidance?: DriverProblemGuidance;
   readonly severity: ProblemSeverity;
