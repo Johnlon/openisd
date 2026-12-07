@@ -38,6 +38,19 @@ for (const skin of skins) {
   const viewport = phone ? {width: 390, height: 844} : {width: 1280, height: 720};
   const shellClass = phone ? '.mobile-root' : '.original-root';
 
+  test(`${skin.name}: the shipped passive radiator sample opens with no problem bar`, async ({page}) => {
+    // WinISD stores [PassiveRadiator] Xmax in metres, as the WinISD-made golden (Xmax=0.019 for this radiator) shows;
+    // the sample's Xmax=19 opened as 19000 mm and a red bar. Its Mcost=0 is WinISD's "not set" (TASK-2353 ruling).
+    await page.setViewportSize(viewport);
+    await page.addInitScript(() => localStorage.removeItem('openisd_view'));
+    await page.goto('/');
+    await page.locator('.sp-x').click();
+    const sample = fileURLToPath(new URL('../../../../docs/samples/sample_project_passive-radiator.wpr', import.meta.url));
+    await page.locator(shellClass).locator('input[type=file]').setInputFiles(sample);
+    await expect(page.locator('.flash, .mob-flash-banner')).toBeHidden();
+    await expectNoProblemBar(page);
+  });
+
   test(`${skin.name}: the problem bar's count button shows every problem in the imported passive radiator project`, async ({page}, testInfo) => {
     await page.setViewportSize(viewport);
     await page.addInitScript(() => localStorage.removeItem('openisd_view'));
@@ -45,10 +58,10 @@ for (const skin of skins) {
     await page.locator('.sp-x').click();
 
     const shell = page.locator(shellClass);
-    const sample = fileURLToPath(new URL('../../../../docs/samples/sample_project_passive-radiator.wpr', import.meta.url));
+    const sample = fileURLToPath(new URL('../fixtures/problems/passive-radiator-two-problems.wpr', import.meta.url));
     await shell.locator('input[type=file]').setInputFiles(sample);
     await expect(page.locator('.flash, .mob-flash-banner')).toBeHidden();
-    const mcost = 'Mcost is 0 kg/s. It must be greater than 0. Change it to a number above 0.';
+    const mcost = 'Driver: Mcost: Mcost 1000000 is above the physical limit 1000.';
     await expect(problemBarText(page)).toHaveText(mcost);
     const more = problemBar(page).getByRole('button', {name: 'All 2 problems', exact: true});
     await page.screenshot({path: testInfo.outputPath(`${skin.name}-bar.png`)});

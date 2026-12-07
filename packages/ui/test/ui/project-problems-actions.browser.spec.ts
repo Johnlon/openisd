@@ -3,7 +3,7 @@ import type {Page} from '@playwright/test';
 import {expect, test} from '../fixtures.js';
 import {problemBar} from '../fixtures/problemBar.js';
 
-const sample = fileURLToPath(new URL('../../../../docs/samples/sample_project_passive-radiator.wpr', import.meta.url));
+const sample = fileURLToPath(new URL('../fixtures/problems/passive-radiator-two-problems.wpr', import.meta.url));
 const skins = [
   {name: 'desktop', width: 1280, height: 720, shell: '.original-root'},
   {name: 'phone', width: 390, height: 844, shell: '.mobile-root'},
@@ -51,7 +51,7 @@ for (const skin of skins) {
     await all.click();
     const dialog = page.getByRole('dialog', {name: 'Project problems'});
     const rows = dialog.getByRole('listitem');
-    const goToMcost = rows.filter({hasText: 'Mcost is 0 kg/s.'}).getByRole('button', {name: /^Go to (?:Mcost|box)$/});
+    const goToMcost = rows.filter({hasText: 'Mcost 1000000 is above'}).getByRole('button', {name: /^Go to (?:Mcost|box)$/});
     const goToXmax = rows.filter({hasText: 'Xmax is 19000 mm.'}).getByRole('button', {name: /^Go to (?:Xmax|box)$/});
     await expect(goToMcost).toBeVisible();
     await expect(goToXmax).toBeVisible();
