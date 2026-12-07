@@ -97,15 +97,16 @@ test.describe('MobileBoxTab', () => {
     const boxOf = (row: typeof qms) => row.evaluate(el => { const r = el.getBoundingClientRect(); return {y: r.y, width: r.width, height: r.height}; });
     const qmsBefore = await boxOf(qms);
     const nextBefore = await boxOf(next);
-    await qms.locator('input').fill('-1');
+    // 0 is typed: the box refuses a negative by key and by paste alike.
+    await qms.locator('input').fill('0');
     await qms.locator('input').blur();
-    // A negative volume is an error: the bar says so and the box is outlined, with no mark or note of its own in the row.
+    // A zero volume is an error: the bar says so and the box is outlined, with no mark or note of its own in the row.
     await expectProblemBox(qms.locator('input'));
     await expect(qms.locator('.ui-field-note')).toHaveCount(0);
 
     expect(await boxOf(qms)).toEqual(qmsBefore);
     expect(await boxOf(next)).toEqual(nextBefore);
-    // Last: the sentence the bar gives for the negative volume.
+    // Last: the sentence the bar gives for the zero volume.
     await goToBarProblem(page, /Box volume must be greater than 0/);
   });
 

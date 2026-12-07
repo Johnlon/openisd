@@ -152,13 +152,14 @@ test.describe('Driver Editor — solver wiring', () => {
     await expect(fsf).not.toHaveClass(/inp-bad/);
   });
 
-  test('UI flags unphysical negative parameters (Re = -8.0 Ohm, Fs = -35.0 Hz) with Data Quality (DQ) warning', async ({ page }) => {
+  test('UI flags an unphysical parameter (Re = 0.0 Ohm) with Data Quality (DQ) warning', async ({ page }) => {
+    // 0 is typed: Re never holds a negative, and its box refuses one by key and by paste alike.
     const ref = page.locator('.de-fld:has-text("Re") input');
-    await ref.fill('-8.0');
+    await ref.fill('0.0');
 
     // While being entered the input echoes the text as typed (fcf7d691: text edits are not
     // reformatted mid-edit), is state E, and receives the .inp-bad class
-    await expect(ref).toHaveValue('-8.0');
+    await expect(ref).toHaveValue('0.0');
     await expect(ref).toHaveClass(/value-e/);
     await expect(ref).toHaveClass(/inp-bad/);
   });

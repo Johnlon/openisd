@@ -7,10 +7,11 @@
  * the location is single-sourced instead of a per-spec `join('..','fixtures', …)` that breaks
  * the moment the file moves.
  */
-import {existsSync, readFileSync, statSync} from 'node:fs';
+import {existsSync, readFileSync, statSync, writeFileSync} from 'node:fs';
 import {dirname, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {execSync} from 'node:child_process';
+import {openISDProjectSessionJsonSchema, type OpenISDProjectSessionJson} from '../../../design/domain/openisdSchema.js';
 
 /** Absolute path of the generated sample project, inside the ignored `build/` dir. */
 export const SAMPLE_PROJECT_OWPR = join(
@@ -68,4 +69,13 @@ export function readSampleProject(): Buffer {
 /** The complete driver project's bytes, generating it first if needed. */
 export function readCompleteDriverProject(): Buffer {
   return readFileSync(ensureCompleteDriverProject());
+}
+
+/** Writes `source` to `path` with `edit` applied: a project file as saved elsewhere, holding a value
+ *  the app's own boxes refuse to take (a negative in a box that never holds one). Returns `path`. */
+export function writeEditedProject(path: string, source: Buffer, edit: (session: OpenISDProjectSessionJson) => void): string {
+  const session = openISDProjectSessionJsonSchema.parse(JSON.parse(source.toString('utf8')));
+  edit(session);
+  writeFileSync(path, JSON.stringify(session));
+  return path;
 }

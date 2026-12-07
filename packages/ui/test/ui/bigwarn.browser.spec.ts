@@ -3,9 +3,18 @@ import type {Page, TestInfo} from '@playwright/test';
 import {openISDProjectSessionJsonSchema} from '../../../design/domain/openisdSchema.js';
 import {expect, openAMobileProject, openAProject, test} from '../fixtures.js';
 import {forceMobileSkin} from '../fixtures/mobileSkin.js';
-import {pasteNumber} from '../fixtures/numField.js';
-import {COMPLETE_DRIVER_PROJECT_OWPR, readSampleProject} from '../fixtures/sampleProject.js';
+import {readCompleteDriverProject, readSampleProject, writeEditedProject} from '../fixtures/sampleProject.js';
 import {expectNoProblemBar, expectProblemBox, noteDot, problemBar, problemBarText, PROBLEM_BAR_PAINT, PROBLEM_RED} from '../fixtures/problemBar.js';
+
+/** The complete driver project saved with a vent length of -1 cm and no tuning goal, as typing a length
+ *  leaves it. A negative can't be typed or pasted into that box, so it arrives the one way a user still
+ *  has: a file saved elsewhere. */
+function negativeVentProject(testInfo: TestInfo): string {
+  return writeEditedProject(testInfo.outputPath('negative-vent-length.owpr'), readCompleteDriverProject(), session => {
+    session.saved.box.vented.vent.length_m = {state: 'E', value: -0.01};
+    delete session.saved.box.vented.chamber.tuning_goal_hz;
+  });
+}
 
 async function screenshot(page: Page, testInfo: TestInfo, name: string): Promise<void> {
   await expect(page.locator('.flash, .mob-flash-banner')).toHaveCount(0);
@@ -42,12 +51,9 @@ for (const layout of ['desktop', 'phone', 'phone-desktop'] as const) {
     const driverTab = (page: Page) => page.locator(phoneLayout ? '.mob-tab' : '.project-nav li', {hasText: /^Driver$/});
 
     test('one problem is one prominent sentence in the viewport and the bar takes you to its field', async ({page}, testInfo) => {
-      await openProject(page, COMPLETE_DRIVER_PROJECT_OWPR);
+      await openProject(page, negativeVentProject(testInfo));
       await openVented(page);
       const field = lengthField(page);
-      await expectNoProblemBar(page);
-      await pasteNumber(field, '-1');
-      await field.blur();
       const bar = problemBar(page);
       await expect(bar).toHaveCount(1);
       await expect(bar).toHaveAttribute('data-count', '1');
@@ -156,9 +162,10 @@ test('desktop: the error bar cannot be dismissed, says a new error is waiting, a
   await expect(page.locator('#og-vent-length')).toBeFocused();
 
   const diameter = page.locator('[id^="og-vent-diameter"]');
-  await diameter.fill('-1');
+  // A second error, typed: 0 is a diameter no port can have (a negative is refused at the key).
+  await diameter.fill('0');
   await diameter.press('Tab');
-  await expect(diameter).toHaveValue('-1');
+  await expect(diameter).toHaveValue(/^0(?:\.0+)?$/);
   await expect(bar).toHaveAttribute('data-count', /[2-9]/);
   await expect(bar.getByRole('button', {name: /^All [2-9] problems$/})).toBeVisible();
   // Next steps to the next error.
@@ -172,14 +179,13 @@ test('desktop: the error bar cannot be dismissed, says a new error is waiting, a
   await expect(problemBar(page)).toHaveAttribute('data-count', '1');
 });
 
-test('reduced motion lights the box the bar goes to without animating it', async ({page}) => {
+test('reduced motion lights the box the bar goes to without animating it', async ({page}, testInfo) => {
   await page.emulateMedia({reducedMotion: 'reduce'});
   await page.goto('/');
-  await openAProject(page, COMPLETE_DRIVER_PROJECT_OWPR);
+  await openAProject(page, negativeVentProject(testInfo));
   await page.locator('.project-nav li', {hasText: /^Vented$/}).click();
   const field = page.locator('#og-vent-length');
-  await pasteNumber(field, '-1');
-  await field.blur();
+  await expect(field).toHaveValue('-1.00');
   await page.locator('.project-nav li', {hasText: /^Box$/}).click();
   await problemBar(page).locator('.problem-bar-primary').click();
   await expect(field).toBeFocused();

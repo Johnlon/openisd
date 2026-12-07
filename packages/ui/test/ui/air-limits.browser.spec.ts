@@ -1,7 +1,8 @@
 /**
  * The Advanced tab's air boxes on each shell (T924; QO953.c14: refuse
  * impossible, warn odd; c28, c30, c31 for a loaded value).
- *  - Typed impossible: relative humidity above 100 % or below 0 %, and a temperature at or below 0 K,
+ *  - Typed impossible: relative humidity above 100 %, and a temperature at or below 0 K. A humidity below
+ *    0 % is a negative, which the box refuses by key and by paste alike, so it arrives from a file,
  *    are refused: the box goes red with a note saying what to enter, and nothing is stored.
  *  - Typed odd: an air pressure of 5000 Pa or a temperature of 400 K is kept and used, and the box
  *    carries a ⚠ warning that names the normal band.
@@ -17,7 +18,7 @@ import {expectProblemBox, problemBar, problemBarText} from '../fixtures/problemB
 import {fillAndBlur} from '../fixtures/numField.js';
 import {forceMobileSkin, mobileFieldRow} from '../fixtures/mobileSkin.js';
 import {PIXEL_9} from '../fixtures/phoneSizes.js';
-import {readSampleProject, SAMPLE_PROJECT_OWPR} from '../fixtures/sampleProject.js';
+import {readSampleProject, SAMPLE_PROJECT_OWPR, writeEditedProject} from '../fixtures/sampleProject.js';
 
 type Shell = 'desktop' | 'phone';
 
@@ -131,16 +132,34 @@ async function expectWarned(page: Page, field: Locator, text: string, warning: s
 }
 
 for (const shell of ['desktop', 'phone'] as const) {
-  test(`${shell}: humidity above 100 % or below 0 %, and a temperature of 0 K or below, are kept as typed and flagged with a note`, async ({page}, testInfo) => {
+  test(`${shell}: humidity above 100 % and a temperature of 0 K are kept as typed and flagged with a note; a typed -5 % is refused`, async ({page}, testInfo) => {
     await open(page, shell, SAMPLE_PROJECT_OWPR);
     await expect(openingMessage(page, shell)).toBeHidden();
     await openAdvanced(page, shell);
     const humidity = row(page, shell, 'Relative humidity');
     await expect(humidity).toBeVisible();
     await expectKeptAndFlagged(page, humidity, '101', HUMIDITY_NOTE_ABOVE, testInfo.outputPath(`${shell}-humidity-101-kept.png`));
-    await expectKeptAndFlagged(page, humidity, '-5', HUMIDITY_NOTE_BELOW, testInfo.outputPath(`${shell}-humidity-minus5-kept.png`));
+    const humidityInput = humidity.locator('input').first();
+    await fillAndBlur(humidityInput, '-5');
+    await expect(humidityInput).toHaveValue(/^101(?:\.0+)?$/);
     const temperature = row(page, shell, 'Temperature');
     await expectKeptAndFlagged(page, temperature, '0', TEMPERATURE_NOTE, testInfo.outputPath(`${shell}-temperature-0K-kept.png`));
+  });
+
+  test(`${shell}: a humidity of -5 % from a file is kept as saved and flagged with a note`, async ({page}, testInfo) => {
+    const project = writeEditedProject(testInfo.outputPath('humidity-minus-5.owpr'), readSampleProject(), session => {
+      session.saved.environment.humidity_pct = {state: 'E', value: -5};
+    });
+    await open(page, shell, project);
+    await openAdvanced(page, shell);
+    const humidity = row(page, shell, 'Relative humidity');
+    const input = humidity.locator('input').first();
+    await expect(input).toHaveValue(/^-5(?:\.0+)?$/);
+    await expect(input).toHaveClass(/inp-bad/);
+    await expectProblemBox(input);
+    await expect(problemBarText(page)).toContainText(new RegExp(HUMIDITY_NOTE_BELOW.source.replace(/^\^/, '').replace(/\$$/, '')));
+    await expectInside(page, problemBar(page));
+    await page.screenshot({path: testInfo.outputPath(`${shell}-humidity-minus5-opened.png`)});
   });
 
   test(`${shell}: an air pressure of 5000 Pa and a temperature of 400 K are kept with a warning naming the normal band`, async ({page}, testInfo) => {

@@ -165,10 +165,11 @@ test.describe('NumInput', () => {
     const before = await vb.inputValue();
     const goodReadouts = await otherBoxReadouts(page);
     expect(goodReadouts.length).toBeGreaterThan(0);
-    await pasteNumber(vb, '-5');
+    // 0 is pasted: the box refuses a negative by key and by paste alike.
+    await pasteNumber(vb, '0');
     await expect(vb).toHaveClass(/inp-bad/);
     await vb.blur();
-    await expect(vb).toHaveValue('-5');
+    await expect(vb).toHaveValue(/^0(?:\.0+)?$/);
     await expect(vb).toHaveClass(/inp-bad/);
     await expect.poll(() => otherBoxReadouts(page)).not.toEqual(goodReadouts);
     await fillAndBlur(vb, before);
@@ -176,21 +177,22 @@ test.describe('NumInput', () => {
     await page.locator('.project-nav li', {hasText: /^Advanced$/}).click();
     const rh = page.locator('.tab-section.active .field', {hasText: 'Relative humidity'}).locator('input');
     const rhBefore = await rh.inputValue();
-    for (const value of ['-20', '250']) {
-      await fillAndBlur(rh, value);
-      await expect(rh).toHaveValue(value);
-      await expect(rh).toHaveClass(/inp-bad/);
-      await expectProblemBox(rh);
-      await expect(problemBarText(page)).toHaveText(/^Relative humidity must be at (?:most 100|least 0) %$/);
-    }
+    // Above its range: kept and flagged. Below it is a negative, which the box refuses by key and paste alike.
+    await fillAndBlur(rh, '250');
+    await expect(rh).toHaveValue('250');
+    await expect(rh).toHaveClass(/inp-bad/);
+    await expectProblemBox(rh);
+    await expect(problemBarText(page)).toHaveText(/^Relative humidity must be at most 100 %$/);
+    await fillAndBlur(rh, '-20');
+    await expect(rh).toHaveValue(/^250(?:\.0+)?$/);
     await fillAndBlur(rh, rhBefore);
 
     await page.locator('.project-nav li', {hasText: /^Driver$/}).click();
     await page.locator('.save-rail .what-if-btn').click();
     const fs = page.locator('.what-if-panel .what-if-fld', {hasText: 'Fs'}).first().locator('input');
-    await pasteNumber(fs, '-40');
+    await pasteNumber(fs, '0');
     await fs.press('Enter');
-    await expect(fs).toHaveValue('-40');
+    await expect(fs).toHaveValue(/^0(?:\.0+)?$/);
     await expect(fs).toHaveClass(/inp-bad/);
     await page.locator('.what-if-panel .close-btn').click();
   });

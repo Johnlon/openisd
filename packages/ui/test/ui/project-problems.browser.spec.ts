@@ -1,11 +1,10 @@
-import {pasteNumber} from '../fixtures/numField.js';
 import type {Page} from '@playwright/test';
 import {writeFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {readSampleProject} from '../fixtures/sampleProject.js';
 import {openISDProjectSessionJsonSchema} from '../../../design/domain/openisdSchema.js';
-import {expect, openAMobileProject, openAProject, SAMPLE_PROJECT_OWPR, test} from '../fixtures.js';
-import {OLD_BASKET_PROJECT_OWPR, readCompleteDriverProject} from '../fixtures/sampleProject.js';
+import {expect, openAMobileProject, openAProject, test} from '../fixtures.js';
+import {OLD_BASKET_PROJECT_OWPR, readCompleteDriverProject, writeEditedProject} from '../fixtures/sampleProject.js';
 import {forceMobileSkin} from '../fixtures/mobileSkin.js';
 import {DELIBERATELY_OUT_OF_RANGE_XMAX_PROJECT} from '../fixtures/driverProblemProjects.js';
 import {expectNoProblemBar, expectProblemBox, goToBarProblem, noteDot, problemBar, problemBarText, PROBLEM_BAR_PAINT} from '../fixtures/problemBar.js';
@@ -183,14 +182,16 @@ for (const skin of skins) {
 }
 
 for (const skin of skins) {
-  test(`${skin.name}: typing a negative length replaces the port length and the bar says the chart can't be drawn`, async ({page}, testInfo) => {
-    await skin.open(page, SAMPLE_PROJECT_OWPR);
-    await expectNoProblemBar(page);
+  test(`${skin.name}: a negative length from a file is the port length shown and the bar says the chart can't be drawn`, async ({page}, testInfo) => {
+    // The sample project saved with a vent length of -1 cm and no tuning goal, as typing a length leaves
+    // it. The box refuses a negative by key and by paste, so a file is the route a user still has.
+    const path = writeEditedProject(testInfo.outputPath('negative-vent-length.owpr'), readSampleProject(), session => {
+      session.saved.box.vented.vent.length_m = {state: 'E', value: -0.01};
+      delete session.saved.box.vented.chamber.tuning_goal_hz;
+    });
+    await skin.open(page, path);
     await skin.tab(page, skin.name === 'desktop' ? 'Vented' : 'Box').click();
     const field = page.locator(skin.ventField);
-    expect(Number(await field.inputValue())).toBeGreaterThan(0);
-    await pasteNumber(field, '-1');
-    await field.blur();
     await expect(field).toHaveValue(/^-1(?:\.0+)?$/);
     await expect(field).toHaveClass(/dq-root/);
     await expect(problemBar(page)).toHaveAttribute('data-count', '1');
@@ -270,10 +271,14 @@ for (const skin of skins) {
 for (const skin of skins) {
   test(`${skin.name}: an air caution is a dot by Advanced and a mark on its box, and goes when put right`, async ({page}) => {
     await skin.open(page, OLD_BASKET_PROJECT_OWPR);
+    // The bar holds the basket error and one note: the bundled driver's datasheet states no Xmax convention.
+    const bar = problemBar(page);
+    await expect(bar).toContainText(/Basket Diameter/);
+    await expect(bar).toHaveAttribute('data-count', '2');
     await skin.editAir(page);
-    // A caution never reaches the bar: it says the project's one error and nothing about the air.
-    await expect(problemBar(page)).toHaveAttribute('data-count', '1');
-    await expect(problemBar(page)).not.toContainText(/temperature/i);
+    // A caution never reaches the bar: its count is unchanged and it says nothing about the air.
+    await expect(bar).toHaveAttribute('data-count', '2');
+    await expect(bar).not.toContainText(/temperature/i);
     await skin.openAdvancedMenu(page);
     await expect(noteDot(skin.advancedName(page))).toHaveCount(1);
     await skin.advancedName(page).click();

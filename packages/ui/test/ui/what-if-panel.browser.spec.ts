@@ -4,6 +4,7 @@ import type {Page} from '@playwright/test';
 import {measureCursorOrdinaryInk} from '../fixtures/fieldCursorContract.js';
 import {chartFontReport, watchChartFonts} from '../fixtures/chartFonts.js';
 import {expectProblemBox, goToBarProblem, noteDot, problemBar, problemBarText} from '../fixtures/problemBar.js';
+import {readSampleProject, writeEditedProject} from '../fixtures/sampleProject.js';
 
 /**
  * The docked What-if? panel (OriginalWhatIf.vue): a What-if over the focused project's driver
@@ -52,16 +53,19 @@ test.describe('What-if panel', () => {
     expect(await fs.evaluate((input, point) => document.elementFromPoint(point.x, point.y) === input, {x, y})).toBe(true);
   });
 
-  test('a typed negative port length replaces the What-if length and is reported', async ({page}, testInfo) => {
+  test('a negative port length from a file is the What-if length, is reported, and a What-if fix stays temporary', async ({page}, testInfo) => {
+    // The sample project saved with a vent length of -1 cm and no tuning goal, as typing a length leaves
+    // it. The box refuses a negative by key and by paste alike, so a file is the route a user still has.
+    const project = writeEditedProject(testInfo.outputPath('negative-vent-length.owpr'), readSampleProject(), session => {
+      session.saved.box.vented.vent.length_m = {state: 'E', value: -0.01};
+      delete session.saved.box.vented.chamber.tuning_goal_hz;
+    });
     await page.goto('/');
-    await openAProject(page);
+    await openAProject(page, project);
 
     const panel = await openWhatIfPanel(page);
     await expect(noteDot(page.locator('.project-nav li', {hasText: /^Driver$/}))).toHaveCount(1);
     const length = whatIfField(page, 'Port length').locator('input');
-    expect(Number(await length.inputValue())).toBeGreaterThan(0);
-    await pasteNumber(length, '-1');
-    await length.blur();
     await expect(length).toHaveValue(/^-1(?:\.0+)?$/);
     await expect(length).toHaveClass(/dq-root/);
     await expect(problemBar(page)).toBeVisible();
@@ -73,8 +77,12 @@ test.describe('What-if panel', () => {
     await expect(page.locator('#og-vent-length')).toBeFocused();
     await expect(page.locator('#og-vent-length')).toHaveValue(/^-1(?:\.0+)?$/);
     await expectProblemBox(page.locator('#og-vent-length'));
-    await panel.getByRole('button', {name: 'Close', exact: true}).click();
+    // Put right in What-if only: the bar goes while What-if is open, and the project keeps its -1 cm after.
+    await length.fill('10');
+    await length.press('Tab');
     await expect(problemBar(page)).toHaveCount(0);
+    await panel.getByRole('button', {name: 'Close', exact: true}).click();
+    await expect(problemBarText(page)).toContainText(/Vent length -1\.00 cm is below zero\./);
     expect(await focusedIsModified(page)).toBe(false);
   });
 
@@ -344,19 +352,24 @@ test.describe('What-if panel', () => {
       await expect(page.locator('.what-if-panel .dq-flag')).toHaveCount(0);
     });
 
-    test('pasting -5 g in Mms keeps it in What-if and shows the range problem', async ({ page }) => {
+    test('pasting -5 g in Mms is refused; a typed 0 g stays in What-if and shows the range problem', async ({ page }) => {
       await openWhatIf(page, COMPLETE_DRIVER_PROJECT_OWPR);
       const row = whatIfField(page, 'Mms');
       const mms = row.locator('input');
       const fs = await whatIfField(page, 'Fs').locator('input').inputValue();
+      const mmsBefore = await mms.inputValue();
       await expect(row.locator('.ui-field-unit')).toHaveText('g');
+      // A box that never holds a negative refuses one by paste as it does by key, and says why.
       await pasteNumber(mms, '-5');
-      await mms.press('Enter');
+      await expect(row.getByRole('note')).toHaveText('Mms must be greater than zero.');
+      await expect(mms).toHaveValue(mmsBefore);
 
+      await mms.fill('0');
+      await mms.press('Enter');
       await expect(row.getByRole('note')).toHaveText(/^Mms must be greater than 0 and at most \d+ g$/);
-      await expect(mms).toHaveValue('-5');
+      await expect(mms).toHaveValue(/^0(?:\.0+)?$/);
       await mms.blur();
-      expect(Number(await mms.inputValue())).toBe(-5);
+      expect(Number(await mms.inputValue())).toBe(0);
       await expect(whatIfField(page, 'Fs').locator('input')).toHaveValue(fs);
       expect(await focusedIsModified(page)).toBe(false);
     });

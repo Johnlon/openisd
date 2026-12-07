@@ -27,9 +27,10 @@ const skins = {
 };
 
 for (const [shell, open] of Object.entries(skins)) {
-  test(`${shell}: a box volume of -1 L names the SPL response chart once in the problem line`, async ({page}) => {
+  test(`${shell}: a box volume of 0 L names the SPL response chart once in the problem line`, async ({page}) => {
     await open(page);
-    await setFocusedBoxVolume(page, -0.001);
+    // 0 is typed: a box that never holds a negative refuses one by key and by paste alike.
+    await setFocusedBoxVolume(page, 0);
     const bar = problemBar(page);
     await expect(bar).toBeVisible();
     await expect(problemBarText(page)).toContainText('Box volume');

@@ -86,14 +86,18 @@ function frcField(page: Page, shell: Shell): Locator {
 const FRC_NOTE = /^Tuning freq \(Frc\) must be greater than 0$/;
 
 for (const shell of ['desktop', 'phone'] as const) {
-  test(`${shell}: air pressure, sound velocity and air density store and flag 0 and -1 with a note, and take a value above 0`, async ({page}) => {
+  test(`${shell}: air pressure, sound velocity and air density store and flag 0 with a note, refuse -1 and keep the 0, and take a value above 0`, async ({page}) => {
     await open(page, shell);
     await openAdvanced(page, shell);
     for (const {label, note, odd} of AIR) {
       const field = row(page, shell, label);
       await expect(field).toBeVisible();
       await expectFlagged(page, field, '0', note, false);
-      await expectFlagged(page, field, '-1', note, false);
+      // A negative is refused by key and by paste alike: the box keeps its 0, still flagged.
+      const input = field.locator('input').first();
+      await fillAndBlur(input, '-1');
+      await expect(input).toHaveValue(/^0(?:\.0+)?$/);
+      await expect(input).toHaveClass(/inp-bad/);
       await expectAccepted(field, odd);
     }
   });

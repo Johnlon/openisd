@@ -45,7 +45,8 @@ test('Box screen: a refused box has a red border, an accepted one does not', asy
   await box.blur();
   await expect(box).not.toHaveClass(/inp-bad/);
   const accepted = await borderColour(box);
-  await refuse(page, box, '-5');
+  // 0 is typed: the box refuses a negative by key and by paste alike.
+  await refuse(page, box, '0');
   const refused = await borderColour(box);
   expect(accepted).not.toBe(refused);
   expect(refused).toBe(await redOfTheApp(page));

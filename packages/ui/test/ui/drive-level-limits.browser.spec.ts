@@ -112,14 +112,15 @@ for (const shell of ['desktop', 'phone'] as const) {
     expect(Number(await input.inputValue())).toBe(-5);
   });
 
-  test(`${shell}: 0 and -6 V are stored with a note naming 10 mV and update the calculated power`, async ({page}, testInfo) => {
+  test(`${shell}: 0 V is stored with a note naming 10 mV and updates the calculated power; a typed -6 V is refused`, async ({page}, testInfo) => {
     await open(page, shell, SAMPLE_PROJECT_OWPR);
     await openSignal(page, shell);
     const volts = row(page, shell, 'Driver input voltage', 'Volts');
     const power = row(page, shell, 'System input power', 'Power').locator('input').first();
     await expect(volts).toBeVisible();
     const powerBefore = await power.inputValue();
-    for (const text of ['0', '-6']) {
+    // A negative is refused by key and by paste alike; -6 V reaches the app only from a file (tested below).
+    for (const text of ['0']) {
       const input = volts.locator('input').first();
       await pasteNumber(input, text);
       await input.blur();
@@ -142,6 +143,7 @@ for (const shell of ['desktop', 'phone'] as const) {
     const volts = row(page, shell, 'Driver input voltage', 'Volts');
     await expect(volts.locator('input').first()).toHaveValue('-6');
     await expectProblemBox(volts.locator('input').first());   // an error: red outline, no mark of its own
+    await expect(problemBarText(page)).toHaveText(VOLTS_SENTENCE['-6']!);
     await page.screenshot({path: testInfo.outputPath(`${shell}-opened-minus-six-volts-signal.png`)});
   });
 
@@ -176,11 +178,12 @@ async function expectWhole(input: Locator): Promise<void> {
   expect(fits, `the value ${await input.inputValue()} runs past the edge of its box`).toBe(true);
 }
 
-test('desktop: the chart keeps drawing at the working reference with -6 V entered', async ({page}) => {
+test('desktop: the chart keeps drawing at the working reference with 0 V entered', async ({page}) => {
   await open(page, 'desktop', SAMPLE_PROJECT_OWPR);
   await openSignal(page, 'desktop');
   const input = row(page, 'desktop', 'Driver input voltage', 'Volts').locator('input').first();
-  await fillAndBlur(input, '-6');
+  // 0 is typed: a negative is refused by key and by paste alike (a -6 V file is drawn in the next test).
+  await fillAndBlur(input, '0');
   await expect(input).toHaveClass(/inp-bad/);
   await expectChartDrawn(page);
 });

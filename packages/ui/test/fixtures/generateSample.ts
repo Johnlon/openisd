@@ -96,6 +96,8 @@ completeRecord.specs.woofer = {
   Re_ohm: { state: 'E', value: 6.6, origin: 'entered', readings: { entered: { read_value: 6.6, read_precision: 0.05 } } },
   Le_H: { state: 'E', value: 0.0008, origin: 'entered', readings: { entered: { read_value: 0.0008, read_precision: 0.000005 } } },
   Xmax_m: { state: 'E', value: 0.006, origin: 'entered', readings: { entered: { read_value: 0.006, read_precision: 0.00005 } } },
+  // A datasheet states which way Xmax is measured; one left unstated is flagged as a note.
+  Xmax_convention: { state: 'E', value: 'one-way' },
   Pe_W: { state: 'E', value: 150, origin: 'entered', readings: { entered: { read_value: 150, read_precision: 0.5 } } },
   Znom_ohm: { state: 'E', value: 8, origin: 'entered', readings: { entered: { read_value: 8, read_precision: 0.5 } } }
 };
