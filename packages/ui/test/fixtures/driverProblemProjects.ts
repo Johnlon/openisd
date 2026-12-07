@@ -8,7 +8,7 @@ import {COMPLETE_DRIVER_PROJECT_OWPR, ensureSampleProject} from './sampleProject
 /** The figures that follow from Vas, Fs, Sd and the Qs: blank in a file whose driver has no Vas. */
 const FOLLOW_FROM_VAS = ['Vas_m3', 'Cms_m_per_N', 'Mms_kg', 'Rms_kg_per_s', 'BL_Tm'];
 
-interface Entry { state: string; value: number | null; precision?: number }
+interface Entry { state: string; value?: number | null; precision?: number }
 interface Project { saved: { driverEmbedding: { device: { specs: { woofer: Record<string, Entry> } } } } }
 
 function isProject(value: unknown): value is Project {
@@ -36,6 +36,10 @@ function writeDriverProject(name: string, edit: (woofer: Record<string, Entry>) 
 export function driverWithoutVasProject(name: string, options: {mmsZero?: boolean} = {}): string {
   return writeDriverProject(name, woofer => {
     for (const key of FOLLOW_FROM_VAS) delete woofer[key];
+    // The sample's excursion figures state no convention, which the project problem list reports as a note. This fixture is about the blank Vas alone.
+    for (const field of ['Xmax', 'Xlim']) {
+      if (woofer[`${field}_m`] !== undefined) woofer[`${field}_convention`] = {state: 'L'};
+    }
     if (options.mmsZero === true) woofer['Mms_kg'] = {state: 'E', value: 0, precision: 0.001};
     return woofer;
   });
