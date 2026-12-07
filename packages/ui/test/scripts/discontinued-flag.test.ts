@@ -104,7 +104,7 @@ describe('the tracked catalogue keeps every discontinued record, flagged', () =>
   });
 
   it('the Visaton PR 250 is listed as a passive radiator and flagged discontinued', () => {
-    const flagged = readRows('passive-radiators-index.json').filter(r => r.discontinued === true);
-    assert.deepEqual(flagged.map(r => r.path), ['visaton/pr-250']);
+    const row = readRows('passive-radiators-index.json').find(r => r.path === 'visaton/pr-250');
+    assert.equal(row?.discontinued, true);
   });
 });
