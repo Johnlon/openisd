@@ -30,7 +30,7 @@ import {useAnnouncementCenter} from '../../../hooks/Announcements-hooks.js';
 import {injectFeedbackDialog} from '../../../hooks/FeedbackDialog-hooks.js';
 import {OpenableFiles} from '../../../fileFormat.js';
 import {inputChecked} from '../../../logic/domEvents.js';
-import {APP_UPDATE_TEXT, NO_PROJECT_OPEN, PhoneHeaderSizes} from '@openisd/design/fields';
+import {APP_UPDATE_TEXT, NO_PROJECT_OPEN, PROJECT_LIST_TEXT, PhoneHeaderSizes} from '@openisd/design/fields';
 import {phoneClassicFieldVars} from './phoneClassicFieldVars.js';
 
 /** The header's sizes (44 px controls, 14 px project name on two lines) as CSS variables. */
@@ -189,8 +189,8 @@ const diagnostics = injectDiagnosticsModal();
           <div v-for="row in openProjectRows" :key="row.key" class="mob-open-project" :class="{ focused: row.open.kind === 'open' && row.open.active }">
             <template v-if="row.open.kind === 'open'">
               <label class="mob-open-project-show-wrap">
-                <input type="checkbox" class="mob-open-project-show" :checked="row.open.shown"
-                       :aria-label="'Show ' + row.name + ' on the graphs'" title="Show/hide this project's trace on the graphs"
+                <input type="checkbox" class="mob-open-project-show" :checked="row.open.shown" :disabled="row.traceLocked"
+                       :aria-label="'Show ' + row.name + ' on the graphs'" :title="row.traceLocked ? PROJECT_LIST_TEXT.TRACE_ALWAYS_SHOWN_TITLE : 'Show/hide this project\'s trace on the graphs'"
                        @change="setProjectTraceVisible(row, inputChecked($event))">
               </label>
               <button type="button" class="mob-open-project-colour-wrap" :aria-label="'Change the colour of ' + row.name" title="Tap to change this project's curve colour"
