@@ -324,3 +324,26 @@ for (const phone of [false, true]) {
     }
   });
 }
+
+test('driver editor at 1280x720: every control of the large-signal rows, fourth column included, lies inside the dialog', async ({page}) => {
+  await openProjectPanel(page, false, false);
+  const editor = await openEditor(page, false, false);
+  const dialog = await editor.boundingBox();
+  expect(dialog).not.toBeNull();
+  const rows = editor.locator('.de-group:has(#de-in-Xmax_m)');
+  const boxes = await rows.locator('input, select, .num-stepper-btn, .excursion-select-arrow').evaluateAll(elements => elements
+    .filter(element => element.checkVisibility())
+    .map(element => {
+      const box = element.getBoundingClientRect();
+      return {name: element.id || element.className, left: box.left, right: box.right, top: box.top, bottom: box.bottom};
+    }));
+  expect(boxes.length).toBeGreaterThanOrEqual(8);
+  for (const box of boxes) {
+    expect(box.left, box.name).toBeGreaterThanOrEqual(dialog!.x);
+    expect(box.right, box.name).toBeLessThanOrEqual(dialog!.x + dialog!.width);
+    expect(box.top, box.name).toBeGreaterThanOrEqual(dialog!.y);
+    expect(box.bottom, box.name).toBeLessThanOrEqual(dialog!.y + dialog!.height);
+  }
+  const fourth = boxes.filter(box => box.left > dialog!.x + dialog!.width * 0.6);
+  expect(fourth.length, 'fourth column controls checked: Vd, Xlim type and their arrows').toBeGreaterThanOrEqual(5);
+});
