@@ -29,7 +29,7 @@ export const PHONE_BRANCH_MAP:BranchMap={
   'native-ui-de37bdac75fa3915':{kind:'notAView',reason:'charts-per-screen select, a control on the Graph page'}, // MobileChartView.vue:27
   'conditional-branch-360b1ce54eee0d71':{kind:'partOf',view:'tab-graph'}, // MobileChartView.vue:35
   'surface-root-fffdafa3e7668767':{kind:'view',view:'chart-picker'}, // MobileChartView.vue:40
-  'conditional-branch-95c87e63dded118b':{kind:'partOf',view:'chart-picker'}, // MobileChartView.vue:41
+  'conditional-branch-ff907a262b5d3fd9':{kind:'partOf',view:'chart-picker'}, // MobileChartView.vue:41
   'conditional-branch-e050febbb6e1d727':{kind:'notAView',reason:'Data chip, a trigger for the chart data dialog'}, // MobileChartView.vue:53
   'conditional-branch-22690dabc3c89a32':{kind:'notAView',reason:'All chip, exports every chart as one ZIP (T856)'}, // MobileChartView.vue:57
   'surface-root-ddbc0e17254ca99a':{kind:'partOf',view:'tab-graph'}, // MobileChartView.vue:60
@@ -65,8 +65,11 @@ export const PHONE_BRANCH_MAP:BranchMap={
   'conditional-branch-2bdea8c707768ead':{kind:'view',view:'phone/wizard-isobarik-note'}, // MobileNewProject.vue:187
   'conditional-branch-8b07b49310d89c3d':{kind:'view',view:'wizard-sealed-3'}, // MobileNewProject.vue:198
   'conditional-branch-04e32cc2e2adb6d4':{kind:'notAView',reason:'EBP badge value shown or hidden in a row'}, // MobileNewProject.vue:209
-  'conditional-branch-b984624ebd5179ce':{kind:'view',view:'wizard-sealed-4'}, // MobileNewProject.vue:217
-  'conditional-branch-a50ee3fc71418490':{kind:'view',view:'wizard-vented-4'}, // MobileNewProject.vue:233
+  'conditional-branch-11b96be5c2ebb236':{kind:'notAView',reason:'layout wrapper: the alignment step shared by sealed and vented; each box type has its own branch below'}, // MobileNewProject.vue:210
+  'conditional-branch-e3b8b8b194146302':{kind:'partOf',view:'wizard-sealed-4'}, // MobileNewProject.vue:214
+  'conditional-branch-c597ff13effa422e':{kind:'partOf',view:'wizard-vented-4'}, // MobileNewProject.vue:217
+  'conditional-branch-a943d2d196f0ffc9':{kind:'view',view:'wizard-sealed-4'}, // MobileNewProject.vue:221
+  'conditional-branch-47caff8ef84cc79b':{kind:'view',view:'wizard-vented-4'}, // MobileNewProject.vue:228
   'conditional-branch-012fdc01742c9450':{kind:'view',view:'phone/wizard-vented-volume-warning'}, // MobileNewProject.vue:242
   'conditional-branch-e4f09d4debae5f04':{kind:'view',view:'phone/wizard-vented-tuning-warning'}, // MobileNewProject.vue:244
   'conditional-branch-7f264eb2e75c906b':{kind:'view',view:'wizard-box-passive-radiator-4'}, // MobileNewProject.vue:249
@@ -163,7 +166,6 @@ export const PHONE_BRANCH_MAP:BranchMap={
   'surface-root-c9cab78489a8d82d':{kind:'partOf',view:'menu'}, // MobileShell.vue:171
   'surface-root-36134d015c97d9fd':{kind:'partOf',view:'menu'}, // MobileShell.vue:172
   'conditional-branch-7b1aaef0e4c7577f':{kind:'partOf',view:'menu'}, // MobileShell.vue:174
-  'native-ui-90f9472d457836c0':{kind:'notAView',reason:'trace show/hide button in a menu row'}, // MobileShell.vue:176
   'native-ui-c2796d097da999e9':{kind:'notAView',reason:'colour button in a menu row'}, // MobileShell.vue:180
   'conditional-branch-841c5b8a0744107c':{kind:'partOf',view:'menu'}, // MobileShell.vue:183
   'surface-root-1df8abb2914eae8d':{kind:'partOf',view:'menu'}, // MobileShell.vue:190

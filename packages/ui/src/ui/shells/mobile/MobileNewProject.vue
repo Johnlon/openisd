@@ -206,36 +206,32 @@ function handleCreate() {
           <div class="mob-np-pic"><BoxTypeDiagram :box-type="boxType" /></div>
         </template>
 
-        <!-- Step 4: Sealed Alignment -->
-        <template v-else-if="isBoxDetailsStep && isSealed">
+        <!-- Step 4: Sealed or Vented Alignment: one alignment row, the box type's own select -->
+        <template v-else-if="isBoxDetailsStep && (isSealed || isVented)">
           <div class="mob-band"><span class="mob-band-title">{{ PhoneWizardText.BAND_ALIGNMENT }}</span></div>
           <div class="mob-crow">
-            <label class="mob-crow-label" for="np-alignment">{{ PhoneWizardText.ALIGNMENT_LABEL }}</label>
-            <select id="np-alignment" class="mob-cselect mob-cselect-fit" :value="targetQtc" @change="e => { const q = selectedOption(e, SEALED_ALIGNMENT_OPTIONS); if (q !== null) selectSealedAlignment(q); }">
+            <label class="mob-crow-label" :for="isSealed ? 'np-alignment' : 'np-vented-alignment'">{{ PhoneWizardText.ALIGNMENT_LABEL }}</label>
+            <select v-if="isSealed" id="np-alignment" class="mob-cselect mob-cselect-wide" :value="targetQtc" @change="e => { const q = selectedOption(e, SEALED_ALIGNMENT_OPTIONS); if (q !== null) selectSealedAlignment(q); }">
               <option v-for="o in SEALED_ALIGNMENT_OPTIONS" :key="o.value" :value="o.value">{{ o.label }}</option>
             </select>
-          </div>
-          <UIFixedField class="mob-ui-field" input-id="np-sealed-volume" :label="PhoneWizardText.BOX_VOLUME_LABEL" :field="NumberField.BOX_VB_L" :value="sealedVolume_m3" @update:value="setSealedVolume_m3" />
-          <div class="mob-band"><span class="mob-band-title">{{ PhoneWizardText.BAND_KEY_FIGURES }}</span></div>
-          <UIFixedField class="mob-ui-field" :label="PhoneWizardText.CALCULATED_QTC_LABEL" :field="NumberField.BOX_QTC_VALUE" :value="qtc" :deviation="sealedPickerDeviationShown ? WinisdDeviation.SEALED_PICKER : undefined" readonly plain />
-          <UIFixedField class="mob-ui-field" :label="PhoneWizardText.BOX_RESONANCE_LABEL" :field="NumberField.BOX_FSC_HZ" :value="sealedFsc_hz" readonly plain />
-          <div class="mob-np-pic"><BoxTypeDiagram :box-type="boxType" /></div>
-        </template>
-
-        <!-- Step 4: Vented Alignment -->
-        <template v-else-if="isBoxDetailsStep && isVented">
-          <div class="mob-band"><span class="mob-band-title">{{ PhoneWizardText.BAND_ALIGNMENT }}</span></div>
-          <div class="mob-crow">
-            <label class="mob-crow-label" for="np-vented-alignment">{{ PhoneWizardText.ALIGNMENT_LABEL }}</label>
-            <select id="np-vented-alignment" class="mob-cselect mob-cselect-fit" :value="selectedVentedAlignment" @change="e => { const a = selectedOption(e, VENTED_ALIGNMENT_OPTIONS); if (a !== null) selectVentedAlignment(a); }">
+            <select v-else id="np-vented-alignment" class="mob-cselect mob-cselect-wide" :value="selectedVentedAlignment" @change="e => { const a = selectedOption(e, VENTED_ALIGNMENT_OPTIONS); if (a !== null) selectVentedAlignment(a); }">
               <option v-for="o in VENTED_ALIGNMENT_OPTIONS" :key="o.value" :value="o.value">{{ o.label }}</option>
             </select>
           </div>
-          <UIFixedField class="mob-ui-field" input-id="np-vented-volume" :label="PhoneWizardText.BOX_VOLUME_LABEL" :field="NumberField.BOX_VB_L" :value="ventedVolume_m3" @update:value="setVentedVolume_m3" />
-          <div v-if="ventedVolumeWarning" class="mob-chint mob-chint-warn" role="alert" aria-live="polite" data-testid="np-vented-volume-warning">{{ ventedVolumeWarning }}</div>
-          <UIFixedField class="mob-ui-field" input-id="np-vented-tuning" :label="PhoneWizardText.TUNING_FREQUENCY_LABEL" :field="NumberField.BOX_FB_HZ" :value="ventedTuning_hz" @update:value="setVentedTuning_hz" />
-          <div v-if="ventedTuningWarning" class="mob-chint mob-chint-warn" role="alert" aria-live="polite" data-testid="np-vented-tuning-warning">{{ ventedTuningWarning }}</div>
-          <div class="mob-np-pic"><BoxTypeDiagram :box-type="boxType" /></div>
+          <template v-if="isSealed">
+            <UIFixedField class="mob-ui-field" input-id="np-sealed-volume" :label="PhoneWizardText.BOX_VOLUME_LABEL" :field="NumberField.BOX_VB_L" :value="sealedVolume_m3" @update:value="setSealedVolume_m3" />
+            <div class="mob-band"><span class="mob-band-title">{{ PhoneWizardText.BAND_KEY_FIGURES }}</span></div>
+            <UIFixedField class="mob-ui-field" :label="PhoneWizardText.CALCULATED_QTC_LABEL" :field="NumberField.BOX_QTC_VALUE" :value="qtc" :deviation="sealedPickerDeviationShown ? WinisdDeviation.SEALED_PICKER : undefined" readonly plain />
+            <UIFixedField class="mob-ui-field" :label="PhoneWizardText.BOX_RESONANCE_LABEL" :field="NumberField.BOX_FSC_HZ" :value="sealedFsc_hz" readonly plain />
+            <div class="mob-np-pic"><BoxTypeDiagram :box-type="boxType" /></div>
+          </template>
+          <template v-else>
+            <UIFixedField class="mob-ui-field" input-id="np-vented-volume" :label="PhoneWizardText.BOX_VOLUME_LABEL" :field="NumberField.BOX_VB_L" :value="ventedVolume_m3" @update:value="setVentedVolume_m3" />
+            <div v-if="ventedVolumeWarning" class="mob-chint mob-chint-warn" role="alert" aria-live="polite" data-testid="np-vented-volume-warning">{{ ventedVolumeWarning }}</div>
+            <UIFixedField class="mob-ui-field" input-id="np-vented-tuning" :label="PhoneWizardText.TUNING_FREQUENCY_LABEL" :field="NumberField.BOX_FB_HZ" :value="ventedTuning_hz" @update:value="setVentedTuning_hz" />
+            <div v-if="ventedTuningWarning" class="mob-chint mob-chint-warn" role="alert" aria-live="polite" data-testid="np-vented-tuning-warning">{{ ventedTuningWarning }}</div>
+            <div class="mob-np-pic"><BoxTypeDiagram :box-type="boxType" /></div>
+          </template>
         </template>
 
         <!-- Step 4: Passive Radiator (WinISD's own wizard step: the radiator and its Vas / Qms / Fs / Sd / Xmax) -->
