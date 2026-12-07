@@ -29,7 +29,8 @@ const NUMERIC_DRIVER_NAMES = DRIVER_SPEC_FIELD_NAMES.filter(
 );
 
 const SpecEntrySchema = z.object({
-  state: z.enum(['E', 'C', 'N']),
+  // L: the state the bundled Xmax/Xlim convention entries carry, which the app's driver spec accepts (openIsdDriverSpec.ts).
+  state: z.enum(['E', 'C', 'N', 'L']),
   value: z.union([z.number(), z.string()]).optional(),
   readings: z.record(z.string(), z.object({actual_reading: z.string()}).passthrough()).optional(),
 }).passthrough();
