@@ -4,7 +4,6 @@
  * so a row showing it says "from Sd" and never reads as the maker's nominal size. Both skins.
  */
 import type {Page} from '@playwright/test';
-import {z} from 'zod';
 import {expect, openAMobileProject, openAProject, test} from '../fixtures.js';
 import {forceMobileSkin} from '../fixtures/mobileSkin.js';
 
@@ -54,17 +53,27 @@ test('phone: the 5 in size chip, inside Filters, narrows the library and each ro
 
 /** The driver given a printed size here: the test catalogue's one driver that prints none. */
 const UNPRINTED = 'Tang Band W5-1138SMF';
-const CATALOGUE_SHAPE = z.object({driverRows: z.array(z.object({name: z.string()}).passthrough())}).passthrough();
-
 /** Gives the Tang Band row in the catalogue the test server answers with a printed 8 in size, whatever its Sd says
- *  (its Sd gives the 5 in class), so a chip found by the printed size cannot be the class from Sd. */
+ *  (its Sd gives the 5 in class), so a chip found by the printed size cannot be the class from Sd. The browser loads
+ *  the served catalogue itself and the row is changed in the page: a spec never fetches through the test runner
+ *  (architecture/browser-specs-never-fetch-through-runner.test.ts). */
 async function printNominalSizeOnUnprintedRow(page: Page): Promise<void> {
-  await page.route('**/catalogue.json', async route => {
-    const response = await route.fetch();
-    const served = CATALOGUE_SHAPE.parse(await response.json());
-    const driverRows = served.driverRows.map(row => row.name === UNPRINTED ? {...row, nominalSize_cm: 20.32} : row);
-    await route.fulfill({response, json: {...served, driverRows}});
-  });
+  await page.addInitScript(({name, nominalSize_cm}) => {
+    const load = window.fetch.bind(window);
+    window.fetch = async (input, init) => {
+      const response = await load(input, init);
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      if (!new URL(url, location.href).pathname.endsWith('/catalogue.json') || !response.ok) return response;
+      const served: unknown = await response.clone().json();
+      if (typeof served !== 'object' || served === null) throw new Error('the served catalogue is not an object');
+      const rows: unknown = Reflect.get(served, 'driverRows');
+      if (!Array.isArray(rows)) throw new Error('the served catalogue has no driverRows');
+      const driverRows = rows.map((row: unknown) =>
+        typeof row === 'object' && row !== null && Reflect.get(row, 'name') === name ? {...row, nominalSize_cm} : row);
+      return new Response(JSON.stringify({...served, driverRows}),
+        {status: response.status, statusText: response.statusText, headers: response.headers});
+    };
+  }, {name: UNPRINTED, nominalSize_cm: 20.32});
 }
 
 /** The Tang Band row's size, among the rows listed. */
