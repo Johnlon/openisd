@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import {onBeforeUnmount, onMounted, ref, watch} from 'vue';
+import {onBeforeUnmount, onMounted, reactive, ref, watch} from 'vue';
 import {useApp} from '../../logic/app.js';
 import {DriverFileFormat} from '../../fileFormat.js';
 import {NUMBER_TEXT, NumberField, PhoneDriverListText, PhoneHelp, PhoneRowSizes, pastedEdit, typedEdit} from '@openisd/design/fields';
@@ -69,6 +69,8 @@ async function usePreviewDriver() {
 }
 
 const numericFilters = {fsMin, fsMax, rangeFrom, rangeTo, sdMin, sdMax};
+/** The text as typed in a box being edited. Rewriting the box mid-entry loses the decimal mark. */
+const typedText = reactive<Partial<Record<keyof typeof numericFilters, string>>>({});
 
 function numberBox(input: HTMLInputElement) {
   return {
@@ -84,9 +86,10 @@ function filterInput(field: keyof typeof numericFilters) {
   function update(input: HTMLInputElement) {
     const raw = input.value;
     if (!NUMBER_TEXT.test(raw)) {
-      input.value = model.value;
+      input.value = typedText[field] ?? model.value;
       return;
     }
+    typedText[field] = raw;
     const decimal = raw.replace(',', '.');
     model.value = Number.isFinite(parseFloat(decimal)) ? decimal : '';
   }
@@ -122,6 +125,7 @@ function filterInput(field: keyof typeof numericFilters) {
     },
     blur(e: Event) {
       const input = inputFrom(e);
+      delete typedText[field];
       if (input !== null) input.value = model.value;
     },
   };
@@ -238,17 +242,17 @@ onBeforeUnmount(() => firstRowWatch?.disconnect());
         <div class="param-row">
           <span class="pgroup pg-fs">
           <span class="plabel" :class="{ active: fsMin || fsMax }">Fs</span>
-          <input class="pnum" :class="{ active: fsMin }" type="text" inputmode="decimal" :value="fsMin" v-on="fsMinEvents" placeholder="min" title="Minimum Fs (Hz)">
+          <input class="pnum" :class="{ active: fsMin }" type="text" inputmode="decimal" :value="typedText.fsMin ?? fsMin" v-on="fsMinEvents" placeholder="min" title="Minimum Fs (Hz)">
           <span class="pmid">–</span>
-          <input class="pnum" :class="{ active: fsMax }" type="text" inputmode="decimal" :value="fsMax" v-on="fsMaxEvents" placeholder="max" title="Maximum Fs (Hz)">
+          <input class="pnum" :class="{ active: fsMax }" type="text" inputmode="decimal" :value="typedText.fsMax ?? fsMax" v-on="fsMaxEvents" placeholder="max" title="Maximum Fs (Hz)">
           <span class="plabel" :class="{ active: fsMin || fsMax }">Hz</span>
           </span>
 
           <span class="pgroup pg-range">
           <span class="plabel" :class="{ active: rangeFrom || rangeTo }">Range</span>
-          <input class="pnum" :class="{ active: rangeFrom }" type="text" inputmode="decimal" :value="rangeFrom" v-on="rangeFromEvents" placeholder="from" title="The maker's stated range must reach down to this frequency (Hz). The checkbox keeps or hides drivers that state no range.">
+          <input class="pnum" :class="{ active: rangeFrom }" type="text" inputmode="decimal" :value="typedText.rangeFrom ?? rangeFrom" v-on="rangeFromEvents" placeholder="from" title="The maker's stated range must reach down to this frequency (Hz). The checkbox keeps or hides drivers that state no range.">
           <span class="pmid">–</span>
-          <input class="pnum" :class="{ active: rangeTo }" type="text" inputmode="decimal" :value="rangeTo" v-on="rangeToEvents" placeholder="to" title="The maker's stated range must reach up to this frequency (Hz). The checkbox keeps or hides drivers that state no range.">
+          <input class="pnum" :class="{ active: rangeTo }" type="text" inputmode="decimal" :value="typedText.rangeTo ?? rangeTo" v-on="rangeToEvents" placeholder="to" title="The maker's stated range must reach up to this frequency (Hz). The checkbox keeps or hides drivers that state no range.">
           <span class="plabel" :class="{ active: rangeFrom || rangeTo }">Hz</span>
           </span>
 
@@ -260,9 +264,9 @@ onBeforeUnmount(() => firstRowWatch?.disconnect());
 
           <span class="pgroup pg-sd">
           <span class="plabel" :class="{ active: sdMin || sdMax }">Sd</span>
-          <input class="pnum" :class="{ active: sdMin }" type="text" inputmode="decimal" :value="sdMin" v-on="sdMinEvents" placeholder="min" title="Minimum Sd (cm²)">
+          <input class="pnum" :class="{ active: sdMin }" type="text" inputmode="decimal" :value="typedText.sdMin ?? sdMin" v-on="sdMinEvents" placeholder="min" title="Minimum Sd (cm²)">
           <span class="pmid">–</span>
-          <input class="pnum" :class="{ active: sdMax }" type="text" inputmode="decimal" :value="sdMax" v-on="sdMaxEvents" placeholder="max" title="Maximum Sd (cm²)">
+          <input class="pnum" :class="{ active: sdMax }" type="text" inputmode="decimal" :value="typedText.sdMax ?? sdMax" v-on="sdMaxEvents" placeholder="max" title="Maximum Sd (cm²)">
           <span class="plabel" :class="{ active: sdMin || sdMax }">cm²</span>
           </span>
 
