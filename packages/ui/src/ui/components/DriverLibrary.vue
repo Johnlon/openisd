@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import {onMounted, ref} from 'vue';
+import {onBeforeUnmount, onMounted, ref, watch} from 'vue';
 import {useApp} from '../../logic/app.js';
 import {DriverFileFormat} from '../../fileFormat.js';
 import {NUMBER_TEXT, NumberField, PhoneDriverListText, PhoneHelp, PhoneRowSizes, pastedEdit, typedEdit} from '@openisd/design/fields';
@@ -160,10 +160,35 @@ function openNew() { openNewDriver(); }
 
 // Wherever the library is shown, the pool is built and My Drivers re-read on the way in.
 onMounted(openedLibrary);
+
+// On the phone the list never shrinks below its first row, however many lines that row's name and size take: the
+// filters give way instead (`--dl-list-min`). Two rows' height is the floor; a taller first row raises it.
+const listEl = ref<HTMLElement | null>(null);
+const firstRowEnd = ref(0);
+let firstRowWatch: ResizeObserver | null = null;
+function measureFirstRow(list: HTMLElement, row: HTMLElement): void {
+  firstRowEnd.value = row.getBoundingClientRect().bottom - list.getBoundingClientRect().top + list.scrollTop;
+}
+function watchFirstRow(): void {
+  firstRowWatch?.disconnect();
+  firstRowWatch = null;
+  firstRowEnd.value = 0;
+  const list = listEl.value;
+  if (!props.phone || list === null) return;
+  const row = list.querySelector<HTMLElement>('.ditem');
+  if (row === null) return;
+  measureFirstRow(list, row);
+  firstRowWatch = new ResizeObserver(() => measureFirstRow(list, row));
+  firstRowWatch.observe(row);
+}
+// The list is drawn again after a driver's summary closes: a new list element is measured like a new set of rows.
+watch([displayedDrivers, listEl], watchFirstRow, {flush: 'post'});
+onMounted(watchFirstRow);
+onBeforeUnmount(() => firstRowWatch?.disconnect());
 </script>
 
 <template>
-  <div class="driver-library" :class="{ 'dl-phone': props.phone }">
+  <div class="driver-library" :class="{ 'dl-phone': props.phone }" :style="props.phone ? {'--dl-first-row': `${firstRowEnd}px`} : undefined">
         <template v-if="!previewDriver">
         <template v-if="props.phone">
           <PhoneBand :section="PhoneHelp.DRIVER_SEARCH" />
@@ -299,7 +324,7 @@ onMounted(openedLibrary);
                   @click="clearAllFilters()">Clear filters</button>
         </div>
 
-        <div class="dlist">
+        <div ref="listEl" class="dlist">
           <!-- QO81 failure surfaces: the bucket's own state, before any list -->
           <div v-if="myDriversRead.kind === 'unavailable'" class="my-storage-note">
             Saved drivers are unavailable in this browser mode (storage is inaccessible).
@@ -1226,7 +1251,7 @@ onMounted(openedLibrary);
 }
 
 /* ── Classic phone list (screens 6 and 7): filters folded behind one button, the list gets the screen ── */
-.driver-library.dl-phone { gap: 0; --dl-row-min: 52px; --dl-list-min: calc(2 * var(--dl-row-min)); }
+.driver-library.dl-phone { gap: 0; --dl-row-min: 52px; --dl-list-min: max(calc(2 * var(--dl-row-min)), var(--dl-first-row, 0px)); }
 .driver-library.dl-phone :deep(.mob-band) { flex: none; display: flex; align-items: center; justify-content: space-between; box-sizing: border-box; height: 28px; margin-top: 12px; padding: 0 16px; background: #ececec; color: #333; font-size: 12px; font-weight: 600; letter-spacing: 0.5px; text-transform: uppercase; }
 .driver-library.dl-phone > :deep(.mob-band:first-child) { margin-top: 0; }
 .driver-library.dl-phone :deep(.mob-band-help) { width: 22px; height: 22px; padding: 0; border: 1px solid #999; border-radius: 50%; background: #fff; color: #333; font: inherit; font-size: 12px; font-weight: 600; line-height: 1; cursor: pointer; }
