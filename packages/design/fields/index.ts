@@ -182,4 +182,4 @@ export {
   type FeedbackAskEvent, type FeedbackAskState, type FeedbackTexts, type FeedbackTone,
 } from './feedback.js';
 
-export {ventedLimitsProblem, workingEnvDefaults} from './numericSettings.js';
+export {type VentedLimitPair, type VentedLimitsFault, ventedLimitsFault, ventedLimitsProblem, workingEnvDefaults} from './numericSettings.js';

@@ -12,7 +12,7 @@
  */
 import {computed, type ComputedRef, ref, type Ref} from 'vue';
 import type {AirValues, ChartId, EnvDefaults, EnvironmentEngine, VentedDesignLimits} from '@openisd/design/engine';
-import {NumberField, ventedLimitsProblem, workingEnvDefaults} from '@openisd/design/fields';
+import {NumberField, ventedLimitsFault, workingEnvDefaults} from '@openisd/design/fields';
 import {CHART_COLOR_ROWS, chartColorDefault, type ChartColorKey, type ChartColorRow} from '@openisd/design/chart';
 import {DEFAULT_ENV_DEFAULTS, DEFAULT_VENTED_DESIGN_LIMITS} from '@openisd/design/engine';
 import {useApp} from '../logic/app.js';
@@ -85,6 +85,8 @@ export interface OptionsModalAPI {
   setFreqRange(fmin: number | string, fmax: number | string): void;
   /** Guidance for the stated vented-design band. */
   readonly error: ComputedRef<string | null>;
+  /** The limits sentence for a box of this pair, or nothing: only the boxes the sentence is about carry it. */
+  limitMarks(pair: 'volume' | 'tuning'): readonly string[];
   /** Guidance for the stated frequency range. */
   readonly freqError: ComputedRef<string | null>;
   readonly canApply: ComputedRef<boolean>;
@@ -161,7 +163,10 @@ export function useOptionsModal(deps?: OptionsModalDeps): OptionsModalAPI {
     pressurePa: pressurePa.value,
   }));
 
-  const error = computed(() => ventedLimitsProblem(editedBand.value));
+  const fault = computed(() => ventedLimitsFault(editedBand.value));
+  const error = computed(() => fault.value?.text ?? null);
+  /** The sentence to mark on a box of the given pair: only the boxes the sentence is about carry it. */
+  const limitMarks = (pair: 'volume' | 'tuning'): readonly string[] => fault.value?.pair === pair ? [fault.value.text] : [];
   const freqError = computed<string | null>(() => {
     const lo = freqRangeDraft.value.fmin, hi = freqRangeDraft.value.fmax;
     if (!isFiniteNumber(lo) || !isFiniteNumber(hi)) {
@@ -223,7 +228,7 @@ export function useOptionsModal(deps?: OptionsModalDeps): OptionsModalAPI {
     minVolume_m3, maxVolume_m3, minTuning_hz, maxTuning_hz,
     tempK, humidityPct, pressurePa, differenceCuesShown,
     freqRangeDraft, setFreqRange, freqError,
-    error, canApply, limitsAreFactory, envIsFactory, defaultAir,
+    error, limitMarks, canApply, limitsAreFactory, envIsFactory, defaultAir,
     resetLimits, resetEnv, resetDifferenceCues, apply,
   };
 }

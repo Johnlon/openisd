@@ -108,7 +108,7 @@ async function onBackupFile(e: Event) {
 const {
   tempK, humidityPct, pressurePa, defaultAir, envIsFactory, resetEnv,
   differenceCuesShown, resetDifferenceCues,
-  minVolume_m3, maxVolume_m3, minTuning_hz, maxTuning_hz, error: limitsError, limitsAreFactory, resetLimits,
+  minVolume_m3, maxVolume_m3, minTuning_hz, maxTuning_hz, error: limitsError, limitMarks, limitsAreFactory, resetLimits,
   setFreqRange,
   canApply, freqError, apply: applyAppSettings,
   colorRows, colorDefault,
@@ -239,10 +239,10 @@ function limitShown(row: LimitRow, key: 'min' | 'max'): number {
           <p>OpenISD gives the same answer, so its results match WinISD.</p>
           <p>If a design falls outside the limits below, OpenISD shows it exactly as designed and marks it.</p>
         </div>
-        <UIFixedField class="mob-ui-field" label="Min box volume" :field="NumberField.BOX_VB_L" :value="minVolume_m3" :dq="limitsError ? [limitsError] : []" stepper @update:value="v => minVolume_m3 = v" />
-        <UIFixedField class="mob-ui-field" label="Min tuning" :field="NumberField.BOX_FB_HZ" :value="minTuning_hz" :dq="limitsError ? [limitsError] : []" stepper @update:value="v => minTuning_hz = v" />
-        <UIFixedField class="mob-ui-field" label="Max box volume" :field="NumberField.BOX_VB_L" :value="maxVolume_m3" :dq="limitsError ? [limitsError] : []" stepper @update:value="v => maxVolume_m3 = v" />
-        <UIFixedField class="mob-ui-field" label="Max tuning" :field="NumberField.BOX_FB_HZ" :value="maxTuning_hz" :dq="limitsError ? [limitsError] : []" stepper @update:value="v => maxTuning_hz = v" />
+        <UIFixedField class="mob-ui-field" label="Min box volume" :field="NumberField.BOX_VB_L" :value="minVolume_m3" :dq="limitMarks('volume')" stepper @update:value="v => minVolume_m3 = v" />
+        <UIFixedField class="mob-ui-field" label="Min tuning" :field="NumberField.BOX_FB_HZ" :value="minTuning_hz" :dq="limitMarks('tuning')" stepper @update:value="v => minTuning_hz = v" />
+        <UIFixedField class="mob-ui-field" label="Max box volume" :field="NumberField.BOX_VB_L" :value="maxVolume_m3" :dq="limitMarks('volume')" stepper @update:value="v => maxVolume_m3 = v" />
+        <UIFixedField class="mob-ui-field" label="Max tuning" :field="NumberField.BOX_FB_HZ" :value="maxTuning_hz" :dq="limitMarks('tuning')" stepper @update:value="v => maxTuning_hz = v" />
         <div class="mob-cbtns mob-dbtns-one">
           <button type="button" data-testid="settings-reset" :disabled="limitsAreFactory" @click="resetLimits">Reset to defaults</button>
         </div>
@@ -358,10 +358,10 @@ function limitShown(row: LimitRow, key: 'min' | 'max'): number {
               <button type="button" class="opt-more-btn" @click="limitsMoreOpen = false">Close</button>
             </div>
             <div class="opt-env-grid">
-              <div class="opt-fld"><UIFixedField input-id="set-min-volume" label="Min box volume" :field="NumberField.BOX_VB_L" :value="minVolume_m3" :dq="limitsError ? [limitsError] : []" @update:value="v => minVolume_m3 = v" /></div>
-              <div class="opt-fld"><UIFixedField input-id="set-min-tuning" label="Min tuning" :field="NumberField.BOX_FB_HZ" :value="minTuning_hz" :dq="limitsError ? [limitsError] : []" @update:value="v => minTuning_hz = v" /></div>
-              <div class="opt-fld"><UIFixedField input-id="set-max-volume" label="Max box volume" :field="NumberField.BOX_VB_L" :value="maxVolume_m3" :dq="limitsError ? [limitsError] : []" @update:value="v => maxVolume_m3 = v" /></div>
-              <div class="opt-fld"><UIFixedField input-id="set-max-tuning" label="Max tuning" :field="NumberField.BOX_FB_HZ" :value="maxTuning_hz" :dq="limitsError ? [limitsError] : []" @update:value="v => maxTuning_hz = v" /></div>
+              <div class="opt-fld"><UIFixedField input-id="set-min-volume" label="Min box volume" :field="NumberField.BOX_VB_L" :value="minVolume_m3" :dq="limitMarks('volume')" @update:value="v => minVolume_m3 = v" /></div>
+              <div class="opt-fld"><UIFixedField input-id="set-min-tuning" label="Min tuning" :field="NumberField.BOX_FB_HZ" :value="minTuning_hz" :dq="limitMarks('tuning')" @update:value="v => minTuning_hz = v" /></div>
+              <div class="opt-fld"><UIFixedField input-id="set-max-volume" label="Max box volume" :field="NumberField.BOX_VB_L" :value="maxVolume_m3" :dq="limitMarks('volume')" @update:value="v => maxVolume_m3 = v" /></div>
+              <div class="opt-fld"><UIFixedField input-id="set-max-tuning" label="Max tuning" :field="NumberField.BOX_FB_HZ" :value="maxTuning_hz" :dq="limitMarks('tuning')" @update:value="v => maxTuning_hz = v" /></div>
             </div>
             <div v-if="limitsError" class="opt-error">{{ limitsError }}</div>
             <div class="opt-group-actions">

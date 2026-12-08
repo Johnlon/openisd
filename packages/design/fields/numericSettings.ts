@@ -21,12 +21,25 @@ export interface VentedDesignLimits {
   readonly maxFb_hz: number;
 }
 
-export function ventedLimitsProblem(limits: VentedDesignLimits): string | null {
-  if (!(limits.minVb_m3 > 0 && limits.maxVb_m3 > 0)) return 'Both volume limits must be greater than zero.';
-  if (!(limits.minFb_hz > 0 && limits.maxFb_hz > 0)) return 'Both tuning limits must be greater than zero.';
-  if (limits.minVb_m3 >= limits.maxVb_m3) return 'Minimum volume must be below maximum volume.';
-  if (limits.minFb_hz >= limits.maxFb_hz) return 'Minimum tuning must be below maximum tuning.';
+/** The pair of limit boxes a problem is about. */
+export type VentedLimitPair = 'volume' | 'tuning';
+
+export interface VentedLimitsFault {
+  readonly text: string;
+  readonly pair: VentedLimitPair;
+}
+
+/** The first problem with the limits, and the pair of boxes it is about; null when they are usable. */
+export function ventedLimitsFault(limits: VentedDesignLimits): VentedLimitsFault | null {
+  if (!(limits.minVb_m3 > 0 && limits.maxVb_m3 > 0)) return {text: 'Both volume limits must be greater than zero.', pair: 'volume'};
+  if (!(limits.minFb_hz > 0 && limits.maxFb_hz > 0)) return {text: 'Both tuning limits must be greater than zero.', pair: 'tuning'};
+  if (limits.minVb_m3 >= limits.maxVb_m3) return {text: 'Minimum volume must be below maximum volume.', pair: 'volume'};
+  if (limits.minFb_hz >= limits.maxFb_hz) return {text: 'Minimum tuning must be below maximum tuning.', pair: 'tuning'};
   return null;
+}
+
+export function ventedLimitsProblem(limits: VentedDesignLimits): string | null {
+  return ventedLimitsFault(limits)?.text ?? null;
 }
 
 /** Keep the user's settings for display and persistence. Use the factory air when its inputs are unusable. */
