@@ -130,3 +130,56 @@ describe('bridge excursion conventions', () => {
     expect(woofer.Xmax_convention).toEqual({state: 'E', value: 'one-way'});
   });
 });
+
+describe('one-way Xmax worked out where no source states a convention', () => {
+  const from = (role: string, values: Record<string, number>) => Object.fromEntries(Object.entries(values)
+    .map(([field, value]) => [field, {readings: {[role]: {
+      ...reading(`${value}`, value), ...(field === 'Xmax_m' ? {convention: 'not-stated'} : {})}}}]));
+  const sheet = (values: Record<string, number>) => from('manufacturer_datasheet', values);
+  const workedOut = {state: 'C', value: 'one-way'};
+  const unknown = {level: 'warn', field: 'woofer.Xmax_m', message: 'excursion convention is unknown'};
+
+  it('takes it from the same source\'s displacement volume, and keeps the printed number', () => {
+    const {woofer, notes} = project(driverWith(sheet({Xmax_m: 0.003, Sd_m2: 0.03447, Vd_m3: 0.000103})));
+    expect(woofer.Xmax_m).toEqual({state: 'E', value: 0.003, precision: 0.0005});
+    expect(woofer.Xmax_convention).toEqual(workedOut);
+    expect(notes).not.toContainEqual(unknown);
+  });
+
+  it('takes it from the voice coil and gap heights', () => {
+    const {woofer} = project(driverWith(sheet({Xmax_m: 0.0096, Hc_m: 0.025, Hg_m: 0.0115})));
+    expect(woofer.Xmax_convention).toEqual(workedOut);
+  });
+
+  it.each([
+    ['the heights fit peak-to-peak while the volume fits one-way',
+      sheet({Xmax_m: 0.008, Hc_m: 0.014, Hg_m: 0.006, Sd_m2: 0.033, Vd_m3: 0.000264})],
+    ['the heights fit both and there is no volume', sheet({Xmax_m: 0.004, Hc_m: 0.010, Hg_m: 0.006})],
+    ['the volume comes from another source',
+      {...sheet({Xmax_m: 0.003, Sd_m2: 0.03447}), ...from('manufacturer_product_page', {Vd_m3: 0.000103})}],
+    ['the volume does not match', sheet({Xmax_m: 0.003, Sd_m2: 0.03447, Vd_m3: 0.000207})],
+  ])('leaves it unknown when %s', (_case, specs) => {
+    const {woofer, notes} = project(driverWith(specs));
+    expect(woofer.Xmax_convention).toEqual({state: 'N'});
+    expect(notes).toContainEqual(unknown);
+  });
+
+  it('takes it from any one source that prints the same Xmax with its own Sd and Vd', () => {
+    const page = from('manufacturer_product_page', {Xmax_m: 0.003, Sd_m2: 0.03447, Vd_m3: 0.000103});
+    const specs = {...page, Xmax_m: {readings: {
+      ...sheet({Xmax_m: 0.003}).Xmax_m!.readings, ...page.Xmax_m!.readings}}};
+    expect(project(driverWith(specs)).woofer.Xmax_convention).toEqual(workedOut);
+  });
+
+  it.each(['SEAS', 'Dayton Audio', 'GRS'])('takes it from the volume for %s like any other maker', maker => {
+    const text = driverWith(sheet({Xmax_m: 0.003, Sd_m2: 0.03447, Vd_m3: 0.000103})).replaceAll('Acme', maker);
+    expect(project(text).woofer.Xmax_convention).toEqual(workedOut);
+  });
+
+  it('keeps a stated peak-to-peak although the volume matches', () => {
+    const specs = sheet({Xmax_m: 0.003, Sd_m2: 0.03447, Vd_m3: 0.000103});
+    const stated = {...specs, Xmax_m: {readings: {manufacturer_datasheet: {
+      ...reading('0.003', 0.003), convention: 'peak-to-peak', convention_wording: 'peak to peak'}}}};
+    expect(project(driverWith(stated)).woofer.Xmax_convention).toEqual({state: 'E', value: 'peak-to-peak'});
+  });
+});

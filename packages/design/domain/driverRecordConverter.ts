@@ -46,6 +46,7 @@ import {sortKeysDeep} from "./openIsdDeviceJsonIo.js";
 import {slimmedDevice} from "./slimModel.js";
 import {MeasurementNote} from "./measurementNote.js";
 import {dqMarks} from "./specEntry.js";
+import {derivedXmaxConvention} from "./derivedExcursionConvention.js";
 import {MANUAL_CANDIDATES_KEY, chooseFieldValue, selectExcursionConvention, selectOrigin, selectWiringOrigin} from "./selectOrigin.js";
 import {sourceRank} from "./sourceRank.js";
 import {Corroboration, ReaderAgreement, corroborate, excursionFactorOfTwoPairs, isRecognisedRejection, isUsable, readerVerdict, type Reading} from "./corroboration.js";
@@ -882,7 +883,7 @@ export class DriverRecordConverter {
         if (field === DEAD_KEY) continue;
         const cleaned = stripDefinitionField(entry);
         if ((field === "Xmax_m" || field === "Xlim_m") && isKeyedObject(entry) && hasPrintedExcursionReadings(entry)) {
-          const excursion = this.#projectExcursionEntry(cleaned, sectionKey, field, warnings);
+          const excursion = this.#projectExcursionEntry(cleaned, {section, sectionKey, field}, warnings);
           if (excursion !== undefined) {
             fields[field] = excursion.measurement;
             conventions[field === "Xmax_m" ? "Xmax_convention" : "Xlim_convention"] = excursion.convention;
@@ -899,8 +900,7 @@ export class DriverRecordConverter {
 
   #projectExcursionEntry(
     entry: unknown,
-    section: string,
-    field: string,
+    at: {section: object; sectionKey: string; field: "Xmax_m" | "Xlim_m"},
     warnings: DriverError[],
   ): {measurement: ProjectedEntry; convention: ExcursionConventionEntryJson} | undefined {
     if (!isKeyedObject(entry)) return undefined;
@@ -911,16 +911,20 @@ export class DriverRecordConverter {
       const {convention: _convention, convention_wording: _wording, ...measurement} = reading;
       return [role, measurement];
     }));
-    const measurement = this.#projectParsedEntry({readings: measurements}, section, field, warnings);
+    const measurement = this.#projectParsedEntry({readings: measurements}, at.sectionKey, at.field, warnings);
     const value = measurement.state === "E" ? selectExcursionConvention(readings, measurement.origin) : undefined;
-    const path = `${section}.${field}`;
-    if (value === undefined) {
+    const derived = value === undefined && at.field === "Xmax_m" && measurement.state === "E"
+      ? derivedXmaxConvention(at.section, measurement.origin, measurement.value)
+      : undefined;
+    const path = `${at.sectionKey}.${at.field}`;
+    if (value === undefined && derived === undefined) {
       warnings.push({level: "warn", field: path, message: "excursion convention is unknown"});
     }
     for (const [a, b] of excursionFactorOfTwoPairs(readings)) {
       warnings.push({level: "warn", field: path, message: `${a} and ${b} differ by a factor of two; review their excursion readings`});
     }
-    return {measurement, convention: value === undefined ? {state: "N"} : {state: "E", value}};
+    if (value !== undefined) return {measurement, convention: {state: "E", value}};
+    return {measurement, convention: derived === undefined ? {state: "N"} : {state: "C", value: derived}};
   }
 
   /** One scraper-supplied spec entry — `scraperEntrySchema`'s shape — projected into the entry the
