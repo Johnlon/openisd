@@ -221,6 +221,8 @@ export function createSyncEngine(deps: SyncEngineDeps | VersionSyncEngineDeps): 
     let versionIndexRefused = false;
     // True when a pulled change replaces or removes local data: the staged commit then runs inside one backup.
     let destructivePlanned = false;
+    // Conflict copies uploaded before the run's commit, each with whether the commit saved it on this device.
+    const uploadedConflictCopies: { readonly fileId: FileId; readonly saved: () => boolean }[] = [];
 
     function stage(effect: () => void): void {
       if (binding === null) effect();
@@ -246,7 +248,19 @@ export function createSyncEngine(deps: SyncEngineDeps | VersionSyncEngineDeps): 
           ? mapCloudError({ kind: 'malformed', reason: 'Unable to persist the version index' }, 0)
           : complete();
       };
-      return binding === null ? commit() : binding.whileCurrent(commit, reconnect);
+      const outcome = binding === null ? commit() : binding.whileCurrent(commit, reconnect);
+      return uploadedConflictCopies.length === 0 ? outcome : Promise.resolve(outcome).then(removeUnsavedConflictCopies);
+    }
+
+    /** A conflict copy this device did not save (its commit was refused or skipped) is taken off Drive again: the
+     *  next run makes the copy afresh, so one left there would be a second copy of the same edit. */
+    async function removeUnsavedConflictCopies(outcome: RunOutcome): Promise<RunOutcome> {
+      for (const copy of uploadedConflictCopies) {
+        if (copy.saved()) continue;
+        const res = await cloud.removeFile(copy.fileId);
+        if (res.kind !== 'ok') return mapCloudError(res, pushedCount);
+      }
+      return outcome;
     }
 
     function stop(error: CloudError, pushed: number): RunOutcome | Promise<RunOutcome> {
@@ -376,7 +390,13 @@ export function createSyncEngine(deps: SyncEngineDeps | VersionSyncEngineDeps): 
         changesOnly = true;
         skippedNewer += changes.value.skipped;
         for (const change of changes.value.changed) {
-          if ('id' in change) remoteDocs.set(docIdKey(change.id), change);
+          if ('id' in change) {
+            remoteDocs.set(docIdKey(change.id), change);
+            continue;
+          }
+          // A file removed after an earlier change in this list (a duplicate or an unsaved conflict copy taken off
+          // Drive) is no longer there to read.
+          for (const [key, doc] of remoteDocs) if (doc.fileId.toString() === change.fileId.toString()) remoteDocs.delete(key);
         }
       } else if (changes.kind !== 'cursorExpired') {
         return stop(changes, 0);
@@ -847,6 +867,7 @@ export function createSyncEngine(deps: SyncEngineDeps | VersionSyncEngineDeps): 
         if (copySaved === undefined) setRow(row);
         else {
           observe(row.seq);
+          uploadedConflictCopies.push({ fileId: row.fileId, saved: copySaved });
           stage(() => { if (copySaved()) deps.ledger.set(row); });
         }
         uploaded(push, 'saved');
