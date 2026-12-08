@@ -43,6 +43,8 @@ export class ChartInputs {
 
   /** The fill used by field dots and colour keys, in the browser's computed format. */
   static readonly DOT_COLOUR_RGB = 'rgb(124, 58, 237)';
+  /** That fill's name, as the help says it. */
+  static readonly DOT_COLOUR_NAME = 'Violet';
 
   /** The dot's entry in the colour key. */
   static readonly KEY_TEXT = 'Used by charts';

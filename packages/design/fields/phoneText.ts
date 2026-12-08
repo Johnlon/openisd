@@ -1,4 +1,5 @@
 import type {BoxType, FilterType} from '../engine/index.js';
+import {ChartInputs} from './chartInputs.js';
 import {EnumField, NumberField, ToggleField} from './field.js';
 import {WinisdDeviation, WinisdFilterDeviation} from './winisdDeviation.js';
 import {WinisdDifference} from './winisdDifference.js';
@@ -154,7 +155,7 @@ export class PhoneHelpRows {
   static readonly PR_FS: PhoneHelpRow = {label: 'Fs', text: 'the frequency at which the passive radiator vibrates most freely, out of a box.'};
   static readonly PR_QMS: PhoneHelpRow = {label: 'Qms', text: 'how sharply the passive radiator resonates, from its suspension.'};
   static readonly PR_VAS: PhoneHelpRow = {label: 'Vas', text: 'the volume of air that is as easy to compress as the passive radiator\'s suspension is to stretch.'};
-  static readonly PR_DRIVING: PhoneHelpRow = {label: 'Red dot', text: 'Red dots mark Sd, Fs, Vas and Qms, the starting figures used for the charts. A value you type is never overwritten; boxes that disagree are marked.'};
+  static readonly PR_DRIVING: PhoneHelpRow = {label: `${ChartInputs.DOT_COLOUR_NAME} dot`, text: `${ChartInputs.DOT_COLOUR_NAME} dots mark Sd, Fs, Vas and Qms, the starting figures used for the charts. A value you type is never overwritten; boxes that disagree are marked.`};
   static readonly PR_XMAX: PhoneHelpRow = {label: 'Xmax', text: 'how far the passive radiator can move each way before it distorts.'};
   static readonly PR_COUNT: PhoneHelpRow = {label: 'Num. of PRs', text: 'the number of passive radiators.'};
   static readonly PR_FP: PhoneHelpRow = {label: 'Fp (frequency, passive)', text: 'the tuning you want. The app adds mass to the radiator to reach it.'};
@@ -287,7 +288,7 @@ export class PhoneHelp {
     {label:'Core requirements', text:'Fs, Vas, Re and Sd must be available, together with enough Q information. Thick borders mark required fields; red highlights missing required data. Green numbers are entered; blue numbers are calculated.'},
     {label:'Xmax — optional', text:'Not a core requirement. It supplies the limit line on the cone-excursion chart and contributes to excursion-limited maximum-output calculations. Without it, the cone-excursion curve can still be shown, but its Xmax limit line is absent.'},
     {label:'Pe — optional', text:'The thermal power rating contributes to power-limited maximum-output calculations. A missing rating does not prevent basic response calculations.'},
-    {label:'Red dot', text:'Red dots mark Sd, Fs, Vas, Qms, Qes, Re and Le, the starting figures used for the charts. Missing figures are calculated where possible. Fields that disagree carry a warning.'},
+    {label:`${ChartInputs.DOT_COLOUR_NAME} dot`, text:`${ChartInputs.DOT_COLOUR_NAME} dots mark Sd, Fs, Vas, Qms, Qes, Re and Le, the starting figures used for the charts. Missing figures are calculated where possible. Fields that disagree carry a warning.`},
     {label:'Other fields', text:'Additional parameters support their associated calculations. Missing or conflicting data are explained by the field’s warning or provenance information.'},
   ]);
 
