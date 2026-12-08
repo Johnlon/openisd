@@ -35,7 +35,8 @@ export async function moveToBin(
   if (saved && repo.saveToStorage(open.committedSnapshot()).kind !== 'saved') return 'refused';
   if (bin.moveToBin(id) === 'refused') {
     // The project stays open with its edits unsaved: the stored copy goes back to what it held before the save.
-    if (saved && before !== null) repo.restoreStoredEntry(before);
+    // Where it cannot go back, the edits stay stored, so the project shows them as saved.
+    if (saved && (before === null || repo.restoreStoredEntry(before) !== 'done')) open.save();
     return 'refused';
   }
   if (index >= 0) appState.removeProject(index);

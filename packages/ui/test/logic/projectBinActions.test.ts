@@ -16,7 +16,7 @@ class FakeConfirm implements ConfirmPort {
   }
 }
 
-function harness(answer: boolean, opts: {openId?: string; unsaved?: boolean; binResult?: 'done' | 'refused'} = {}) {
+function harness(answer: boolean, opts: {openId?: string; unsaved?: boolean; binResult?: 'done' | 'refused'; restoreResult?: 'done' | 'notStored' | 'refused'} = {}) {
   const open = [projectOf(), projectOf()];
   const calls: string[] = [];
   const stored = {text: 'before the edit'};
@@ -29,14 +29,19 @@ function harness(answer: boolean, opts: {openId?: string; unsaved?: boolean; bin
     storedIdOf: (p: OpenISDProject) => (p === open[1] ? opts.openId ?? null : null),
     saveToStorage: () => { calls.push('save'); stored.text = 'with the edit'; return {kind: 'saved' as const}; },
     storedEntryOf: (id: string) => ({id, text: stored.text, modified: 'stamp'}),
-    restoreStoredEntry: (entry: {text: string}) => { calls.push('restore'); stored.text = entry.text; return 'done' as const; },
+    restoreStoredEntry: (entry: {text: string}) => {
+      calls.push('restore');
+      const result = opts.restoreResult ?? 'done';
+      if (result === 'done') stored.text = entry.text;
+      return result;
+    },
   };
   const bin = {
     moveToBin: (id: string) => { calls.push(`bin ${id}`); return opts.binResult ?? 'done'; },
     deleteForever: (id: string) => { calls.push(`forever ${id}`); return 'done' as const; },
     emptyBin: () => { calls.push('empty'); return 'done' as const; },
   };
-  return {appState, repo, bin, confirm: new FakeConfirm(answer), calls, stored};
+  return {appState, repo, bin, confirm: new FakeConfirm(answer), calls, stored, open};
 }
 
 describe('Bin actions', () => {
@@ -71,6 +76,19 @@ describe('Bin actions', () => {
     expect(h.stored.text).toBe('before the edit');
     expect(h.calls).toEqual(['save', 'bin p-1', 'restore']);
   });
+
+  for (const restoreResult of ['refused', 'notStored'] as const) {
+    it(`a refused Move to Bin whose stored copy cannot be put back (${restoreResult}) shows the edits as saved, as they are stored`, async () => {
+      const h = harness(true, {openId: 'p-1', unsaved: true, binResult: 'refused', restoreResult});
+      const project = h.open[1]!;
+      project.description.set('an edit made before Move to Bin');
+      expect(project.isModified()).toBe(true);
+      expect(await moveToBin(h.appState, h.repo, h.bin, h.confirm, 'p-1', 'Sub 12')).toBe('refused');
+      expect(h.stored.text).toBe('with the edit');
+      expect(project.isModified()).toBe(false);
+      expect(project.description.value).toBe('an edit made before Move to Bin');
+    });
+  }
 
   it('Delete forever and Empty Bin ask first, saying the backup is taken', async () => {
     const h = harness(true);
