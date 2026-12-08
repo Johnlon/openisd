@@ -112,10 +112,15 @@ function bisectVolume(guess: number, quantityAt: (Vb_m3: number) => number, targ
 /** The smallest volume at which the lossy `quantityAt` has fallen to `target`, or null when it never does.
  *  The lossy Qtc falls as the box grows, reaches a minimum (which can lie below the driver Qts), then
  *  creeps back up towards Qts, so a target just under Qts has two volumes; the smaller is the box a person
- *  means. Steps up from a tenth of `Vas` by 5 % until the quantity is at or below `target`, then bisects the
- *  last step. Stops at 50·Vas: past it the box adds under 1 % to the lossless Q and the lossy dip is a rounding of Qts, not a design. */
+ *  means. Starts at a tenth of `Vas`, halving it while the quantity there is already at or below `target` (a
+ *  low-Qts driver needs a smaller box for a high target: Qts 0.20 reaches 0.707 at Vas/11.5), down to a
+ *  millionth of `Vas`, where the lossless Q is a thousand times Qts. Then steps up by 5 % until the quantity is at
+ *  or below `target` and bisects the last step. Stops at 50·Vas: past it the box adds under 1 % to the lossless Q
+ *  and the lossy dip is a rounding of Qts, not a design. */
 function firstVolumeAtOrBelow(Vas_m3: number, quantityAt: (Vb_m3: number) => number, target: number): number | null {
   let lo = Vas_m3 / 10;
+  const smallest = Vas_m3 * 1e-6;
+  while (!(quantityAt(lo) > target) && lo > smallest) lo /= 2;
   if (!(quantityAt(lo) > target)) return null;
   const limit = Vas_m3 * 50;
   for (let hi = lo * 1.05; lo < limit; lo = hi, hi *= 1.05) {
