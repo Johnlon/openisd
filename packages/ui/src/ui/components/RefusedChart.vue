@@ -49,10 +49,9 @@ const { rows, plain, listed, cautionRow, driverProblem, driverShown, driverMore,
 button.refused-row { cursor: pointer; color: var(--acc); }
 button.refused-row:hover .refused-text { text-decoration: underline; }
 button.refused-row:focus-visible { outline: 2px solid #b3261e; outline-offset: 1px; }
-.phone .refused-row { min-height: 44px; align-items: center; }
+.phone .refused-row { min-height: 44px; padding-block: 12px; }
 .refused-mark { flex: none; width: 10px; height: 10px; margin-top: 0.35em; border-radius: 50%; background: #b3261e; }
 .refused-mark-caution { background: #b8790f; }
-.phone .refused-mark { margin-top: 0; }
 .refused-text { min-width: 0; overflow-wrap: anywhere; }
 /* Beside a phone's narrow chart, the ways to put a figure right stay in one column; with room they sit in two aligned columns so the list fits the chart area. */
 .refused:not(.phone) .refused-text :deep(.problem-choices) { columns: 2; column-gap: 16px; }

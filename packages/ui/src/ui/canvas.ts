@@ -24,8 +24,9 @@ export function drawOne(
   dragRange: DragRange | null,
   style: DrawStyle = DESKTOP_DRAW_STYLE,
 ): Geo | null {
-  // No plot to read (the chart cannot be drawn): a measurement left from an earlier curve is cleared.
+  // No plot (the chart cannot be drawn): the earlier curve and a measurement left from it are cleared.
   if (!plotData && readEl) readEl.style.display = 'none';
+  if (canvas && !plotData) canvas.getContext('2d')?.clearRect(0, 0, canvas.width, canvas.height);
   if (!canvas || !plotData) return null;
   const ctx = canvas.getContext('2d')!;
   const dpr = window.devicePixelRatio || 1;
