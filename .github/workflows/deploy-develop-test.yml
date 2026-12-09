@@ -1,0 +1,86 @@
+name: Deploy develop to test
+
+on:
+  push:
+    branches: [develop]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: openisd-develop-test
+  queue: max
+
+jobs:
+  build:
+    if: github.repository == 'Johnlon/openisd' && !github.event.deleted
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: Build OpenISD
+        run: bash scripts/build-release.sh
+        env:
+          OPENISD_RELATIVE_BASE: '1'
+      - name: Record the exact source commit
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test -s packages/ui/dist/index.html
+          jq -e '.version | test("^v[0-9]{8}T[0-9]{4}Z$")' packages/ui/dist/build-info.json
+          jq --arg sha "$GITHUB_SHA" '. + {commit: $sha}' packages/ui/dist/build-info.json > build-info.json
+          mv build-info.json packages/ui/dist/build-info.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: test-site
+          path: packages/ui/dist
+          if-no-files-found: error
+          retention-days: 3
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          sparse-checkout: scripts/hosting/push-site.sh
+          sparse-checkout-cone-mode: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: test-site
+          path: test-site
+      - name: Validate test artifact
+        run: |
+          set -euo pipefail
+          test -s test-site/index.html
+          jq -e --arg sha "$GITHUB_SHA" '.commit == $sha and (.version | test("^v[0-9]{8}T[0-9]{4}Z$"))' test-site/build-info.json
+          if [[ -n "$(find test-site -mindepth 1 \( -type l -o -name '.*' -o -name '*.map' \) -print -quit)" ]]; then
+            echo 'Unexpected symbolic link, hidden entry or source map in the public test artifact.' >&2
+            exit 1
+          fi
+          printf '%s\n' test.openisd.app > test-site/CNAME
+      - name: Publish test.openisd.app
+        env:
+          DEPLOY_KEY: ${{ secrets.TEST_SITE_DEPLOY_KEY }}
+          TMPDIR: ${{ runner.temp }}
+        run: |
+          set -euo pipefail
+          test -n "$DEPLOY_KEY"
+          key="$(mktemp)"
+          trap 'rm -f "$key"' EXIT
+          printf '%s\n' "$DEPLOY_KEY" > "$key"
+          chmod 600 "$key"
+          GIT_SSH_COMMAND="ssh -i $key -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new" \
+            bash scripts/hosting/push-site.sh test-site git@github.com:Johnlon/openisd-test.git
+          jq -r '"Deployed " + .commit + " as " + .version' test-site/build-info.json >> "$GITHUB_STEP_SUMMARY"
