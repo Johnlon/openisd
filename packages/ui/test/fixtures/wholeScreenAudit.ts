@@ -6,7 +6,7 @@
  */
 export interface WholeScreenResult {readonly issues: string[]; readonly measured: number}
 
-export function measureWholeScreen(root: Element): WholeScreenResult {
+export function measureWholeScreen(root: Element, intentionalEllipsisSelector: string | null): WholeScreenResult {
   const issues: string[] = [];
   const doc = root.ownerDocument;
   const view = doc.defaultView;
@@ -50,7 +50,12 @@ export function measureWholeScreen(root: Element): WholeScreenResult {
   for (const text of texts) {
     const style = view.getComputedStyle(text);
     const clips = /^(hidden|clip)$/.test(style.overflowX);
-    if (clips && text.scrollWidth > text.clientWidth + 1) issues.push(`W3 ${name(text)} "${label(text)}" text is cut ${text.scrollWidth - text.clientWidth}px`);
+    // The caller may exempt one explicitly checked label whose design is a single-line ellipsis.
+    const intentionalEllipsis = intentionalEllipsisSelector !== null
+      && text.matches(intentionalEllipsisSelector)
+      && style.whiteSpace === 'nowrap'
+      && style.textOverflow === 'ellipsis';
+    if (clips && !intentionalEllipsis && text.scrollWidth > text.clientWidth + 1) issues.push(`W3 ${name(text)} "${label(text)}" text is cut ${text.scrollWidth - text.clientWidth}px`);
   }
   // W4: no two visible controls overlap, other than the parts joined inside one field.
   const owner = (el: Element) => el.closest('.ui-field') ?? el.closest('.num-input-wrap');

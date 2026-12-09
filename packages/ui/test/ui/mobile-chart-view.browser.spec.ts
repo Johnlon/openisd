@@ -5,6 +5,7 @@
  */
 import {expect, openAMobileProject, test} from '../fixtures.js';
 import {forceMobileSkin} from '../fixtures/mobileSkin.js';
+import {PIXEL_9} from '../fixtures/phoneSizes.js';
 import type {Page} from '@playwright/test';
 
 test.beforeEach(async ({ page }) => {
@@ -38,6 +39,27 @@ test('ticking charts stacks them in a list that scrolls up and down', async ({ p
   expect(scrollHeight).toBeGreaterThan(clientHeight);
   await stack.evaluate(e => { e.scrollTop = e.scrollHeight; });
   await expect(page.locator('.mob-chart-cell').last().locator('canvas')).toBeInViewport();
+});
+
+test('three long chart names truncate on one line without moving the chart', async ({ page }) => {
+  await page.setViewportSize(PIXEL_9);
+  const picker = page.locator('.mob-chart-pick');
+  const stack = page.locator('.mob-chart-stack');
+  await picker.click();
+  await pickerRow(page, 'Transfer function magnitude').locator('.mob-chart-name').click();
+  const chartTop = await stack.evaluate(element => element.getBoundingClientRect().top);
+
+  await picker.click();
+  await pickerRow(page, 'Maximum Power').getByRole('checkbox').check();
+  await pickerRow(page, 'Rear port - Air velocity').getByRole('checkbox').check();
+  await picker.click();
+
+  const label = page.locator('.mob-chart-pick-label');
+  await expect(label).toHaveText('Transfer function magnitude, Maximum Power, Rear port - Air velocity');
+  await expect(label).toHaveCSS('white-space', 'nowrap');
+  await expect(label).toHaveCSS('text-overflow', 'ellipsis');
+  expect(await label.evaluate(element => element.scrollWidth)).toBeGreaterThan(await label.evaluate(element => element.clientWidth));
+  expect(await stack.evaluate(element => element.getBoundingClientRect().top)).toBe(chartTop);
 });
 
 test('the per-screen number sizes each stacked chart to a whole fraction of the screen', async ({ page }) => {

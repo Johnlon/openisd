@@ -1,7 +1,7 @@
 import {expect, test} from '../fixtures.js';
 import {measureFieldLayoutRules} from '../fixtures/fieldLayoutAudit.js';
 import {measureWholeScreen} from '../fixtures/wholeScreenAudit.js';
-import {openTargets, startWalk, stepperGapFor} from '../fixtures/viewOpen.js';
+import {openTargets, startWalk, stepperGapFor, WalkSkin} from '../fixtures/viewOpen.js';
 import {PhoneRowColumns} from '@openisd/design/fields';
 
 /**
@@ -26,7 +26,14 @@ for (const {view, skin, plan} of openTargets()) {
     await page.locator(root).first().waitFor({state: 'visible'});
     const stepperGap = stepperGapFor(skin, PhoneRowColumns.MIN_STEPPER_GAP_PX);
     const fieldIssues = await page.locator(root).first().evaluate(measureFieldLayoutRules, stepperGap);
-    const whole = await page.locator(root).first().evaluate(measureWholeScreen);
+    const phoneChartView = skin === WalkSkin.Phone && view.id.startsWith('chart-');
+    const closedPhoneChartPicker = phoneChartView && view.id !== 'chart-picker';
+    if (closedPhoneChartPicker) {
+      await expect(page.locator('.mob-chart-pick')).toHaveAttribute('aria-expanded', 'false');
+      await expect(page.locator('.mob-chart-pick-label')).toHaveCSS('white-space', 'nowrap');
+      await expect(page.locator('.mob-chart-pick-label')).toHaveCSS('text-overflow', 'ellipsis');
+    }
+    const whole = await page.locator(root).first().evaluate(measureWholeScreen, phoneChartView ? '.mob-chart-pick-label' : null);
     expect(whole.measured, `${view.id}: nothing measured`).toBeGreaterThanOrEqual(MIN_MEASURED);
     const issues = [...fieldIssues, ...whole.issues];
     expect(issues).toEqual([]);

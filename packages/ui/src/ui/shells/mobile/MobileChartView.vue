@@ -211,7 +211,7 @@ defineExpose({
   font: inherit;
   font-size: 14px;
 }
-.mob-chart-pick-label { flex: 1; min-width: 0; overflow-wrap: anywhere; line-height: 1.15; }
+.mob-chart-pick-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.15; }
 /* The checklist drops over the charts rather than pushing them down. */
 .mob-chart-backdrop { position: absolute; inset: 0; z-index: 4; }
 .mob-chart-list {
