@@ -206,10 +206,10 @@ function handleCreate() {
           <div class="mob-np-pic"><BoxTypeDiagram :box-type="boxType" /></div>
         </template>
 
-        <!-- Step 4: Sealed or Vented Alignment: one alignment row, the box type's own select -->
+        <!-- Step 4: Sealed or Vented Alignment -->
         <template v-else-if="isBoxDetailsStep && (isSealed || isVented)">
           <div class="mob-band"><span class="mob-band-title">{{ PhoneWizardText.BAND_ALIGNMENT }}</span></div>
-          <div class="mob-crow">
+          <div class="mob-crow mob-crow-stack">
             <label class="mob-crow-label" :for="isSealed ? 'np-alignment' : 'np-vented-alignment'">{{ PhoneWizardText.ALIGNMENT_LABEL }}</label>
             <select v-if="isSealed" id="np-alignment" class="mob-cselect mob-cselect-wide" :value="targetQtc" @change="e => { const q = selectedOption(e, SEALED_ALIGNMENT_OPTIONS); if (q !== null) selectSealedAlignment(q); }">
               <option v-for="o in SEALED_ALIGNMENT_OPTIONS" :key="o.value" :value="o.value">{{ o.label }}</option>
@@ -324,6 +324,10 @@ function handleCreate() {
 .mob-np-pic { display: flex; justify-content: center; align-items: center; padding: 12px 0; border-bottom: 1px solid #e6e6e6; }
 .mob-np-pic-note { flex-direction: column; gap: 4px; }
 .mob-np-pic-caption { font-size: 13px; color: #666; }
+
+/* Give the long alignment names the full row width on phones. */
+.mob-classic .mob-crow-stack { flex-direction: column; align-items: stretch; height: auto; padding: 0 var(--mob-edge) 8px; }
+.mob-classic .mob-crow-stack .mob-crow-label { width: auto; height: 28px; display: flex; align-items: flex-end; padding: 0 0 4px; }
 
 /* The EBP row: the figure, then the badge on the same line if it fits or whole on the next line, the ⓘ at the right end */
 .mob-np-ebp { min-height: var(--mob-row-min); box-sizing: border-box; padding: 4px 0 4px var(--mob-edge); box-shadow: inset 0 -1px 0 #e6e6e6; display: flex; align-items: center; }
