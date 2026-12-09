@@ -109,6 +109,9 @@ function bisectVolume(guess: number, quantityAt: (Vb_m3: number) => number, targ
   return Math.sqrt(lo * hi);
 }
 
+/** The search gives up below this fraction of Vas: a ratio of two volumes, not a unit conversion. */
+const SMALLEST_BOX_FRACTION_OF_VAS = 1e-6;
+
 /** The smallest volume at which the lossy `quantityAt` has fallen to `target`, or null when it never does.
  *  The lossy Qtc falls as the box grows, reaches a minimum (which can lie below the driver Qts), then
  *  creeps back up towards Qts, so a target just under Qts has two volumes; the smaller is the box a person
@@ -119,7 +122,7 @@ function bisectVolume(guess: number, quantityAt: (Vb_m3: number) => number, targ
  *  and the lossy dip is a rounding of Qts, not a design. */
 function firstVolumeAtOrBelow(Vas_m3: number, quantityAt: (Vb_m3: number) => number, target: number): number | null {
   let lo = Vas_m3 / 10;
-  const smallest = Vas_m3 * 1e-6;
+  const smallest = Vas_m3 * SMALLEST_BOX_FRACTION_OF_VAS;
   while (!(quantityAt(lo) > target) && lo > smallest) lo /= 2;
   if (!(quantityAt(lo) > target)) return null;
   const limit = Vas_m3 * 50;
