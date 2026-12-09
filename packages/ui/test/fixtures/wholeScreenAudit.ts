@@ -72,9 +72,12 @@ export function measureWholeScreen(root: Element, intentionalEllipsis: Intention
   for (const text of texts) {
     const style = view.getComputedStyle(text);
     const clips = /^(hidden|clip)$/.test(style.overflowX);
-    // The caller may exempt one explicitly checked label whose design is a single-line ellipsis.
-    const thisIsIntentionalEllipsis = intentionalEllipsis !== null
-      && text.matches(intentionalEllipsis.labelSelector)
+    const chartPickerLabel = intentionalEllipsis !== null && text.matches(intentionalEllipsis.labelSelector);
+    // Desktop driver name buttons disclose the full text on hover and focus, checked in driver-list-name.browser.spec.ts.
+    const driverNameButton = text.matches('.driver-library:not(.dl-phone) .ditem > button.driver-name-button > b')
+      ? text.closest<HTMLButtonElement>('button') : null;
+    const focusableDriverName = driverNameButton !== null && !driverNameButton.disabled && driverNameButton.tabIndex === 0;
+    const thisIsIntentionalEllipsis = (chartPickerLabel || focusableDriverName)
       && style.whiteSpace === 'nowrap'
       && style.textOverflow === 'ellipsis';
     if (clips && !thisIsIntentionalEllipsis && text.scrollWidth > text.clientWidth + 1) issues.push(`W3 ${name(text)} "${label(text)}" text is cut ${text.scrollWidth - text.clientWidth}px`);

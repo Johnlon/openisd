@@ -6,6 +6,7 @@ import {NUMBER_TEXT, NumberField, PhoneDriverListText, PhoneHelp, PhoneRowSizes,
 import {inputFrom} from '../../logic/domEvents.js';
 import PhoneButton from '../shells/mobile/PhoneButton.vue';
 import PhoneBand from '../shells/mobile/PhoneBand.vue';
+import {useDriverLibraryNameHint} from '../../hooks/DriverLibrary-hooks.js';
 
 const znomUnit = NumberField.ZNOM_OHM.unitLabel();
 
@@ -168,6 +169,7 @@ onMounted(openedLibrary);
 // On the phone the list never shrinks below its first row, however many lines that row's name and size take: the
 // filters give way instead (`--dl-list-min`). Two rows' height is the floor; a taller first row raises it.
 const listEl = ref<HTMLElement | null>(null);
+const {nameHint, refreshNameHint, hoverName, focusName} = useDriverLibraryNameHint(listEl);
 const firstRowEnd = ref(0);
 let firstRowWatch: ResizeObserver | null = null;
 function measureFirstRow(list: HTMLElement, row: HTMLElement): void {
@@ -187,6 +189,7 @@ function watchFirstRow(): void {
 }
 // The list is drawn again after a driver's summary closes: a new list element is measured like a new set of rows.
 watch([displayedDrivers, listEl], watchFirstRow, {flush: 'post'});
+watch([displayedDrivers, filteredMyDrivers, sizeUnit], refreshNameHint, {flush: 'post'});
 onMounted(watchFirstRow);
 onBeforeUnmount(() => firstRowWatch?.disconnect());
 </script>
@@ -328,7 +331,7 @@ onBeforeUnmount(() => firstRowWatch?.disconnect());
                   @click="clearAllFilters()">Clear filters</button>
         </div>
 
-        <div ref="listEl" class="dlist">
+        <div ref="listEl" class="dlist" @scroll.passive="refreshNameHint">
           <!-- QO81 failure surfaces: the bucket's own state, before any list -->
           <div v-if="myDriversRead.kind === 'unavailable'" class="my-storage-note">
             Saved drivers are unavailable in this browser mode (storage is inaccessible).
@@ -354,7 +357,11 @@ onBeforeUnmount(() => firstRowWatch?.disconnect());
             <div v-for="row in filteredMyDrivers" :key="row.uuid"
                  class="ditem my-ditem"
                  @click="handleItemClick(row.driver)">
-              <b>{{ displayNameOf(row.driver) }}</b>
+              <b v-if="props.phone">{{ displayNameOf(row.driver) }}</b>
+              <button v-else type="button" class="driver-name-button"
+                      @mouseenter="hoverName" @mouseleave="hoverName" @focus="focusName" @blur="focusName">
+                <b>{{ displayNameOf(row.driver) }}</b>
+              </button>
               <span v-if="driverHasDqIssues(row.driver)" class="dq-flag" title="Data quality issues detected on this driver — some fields may be missing or have suspicious values">⚠</span>
               <button class="fav-btn" :class="{ on: isFavorite(driverId(row.driver)) }"
                       :title="isFavorite(driverId(row.driver)) ? 'Remove from favourites' : 'Add to favourites'"
@@ -390,7 +397,10 @@ onBeforeUnmount(() => firstRowWatch?.disconnect());
                       @click.stop="toggleFavorite(d.uuid)">{{ isFavorite(d.uuid) ? '★' : '☆' }}</button>
             </template>
             <template v-else>
-            <b>{{ d.name }}</b>
+            <button type="button" class="driver-name-button"
+                    @mouseenter="hoverName" @mouseleave="hoverName" @focus="focusName" @blur="focusName">
+              <b>{{ d.name }}</b>
+            </button>
             <span v-if="d.dq" class="dq-flag" title="Data quality issues detected — some core fields may be missing or have suspicious values (e.g. Fs=0). Open to review.">⚠</span>
             <span class="dmeta">
               <span v-if="sizeOf(d)" class="dsize" :title="sizeOf(d)?.title">{{ sizeOf(d)?.label }}</span>
@@ -513,6 +523,11 @@ onBeforeUnmount(() => firstRowWatch?.disconnect());
             <input type="file" ref="fileInputEl" style="display:none" @change="loadFromDisk" :accept="DriverFileFormat.ACCEPT">
           </div>
         </div>
+        <Teleport to="body">
+          <div v-if="nameHint && !previewDriver" class="driver-name-hint" :class="{ above: nameHint.above }"
+               :style="{ left: `${nameHint.left}px`, top: `${nameHint.top}px`, maxWidth: `${nameHint.width}px` }"
+               aria-hidden="true">{{ nameHint.text }}</div>
+        </Teleport>
   </div>
 </template>
 
@@ -956,6 +971,33 @@ onBeforeUnmount(() => firstRowWatch?.disconnect());
   min-width: 0;
   flex: 1;
 }
+.driver-library .driver-name-button,
+.driver-library .driver-name-button:hover {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+}
+.driver-library .driver-name-button b { display: block; }
+.driver-library .driver-name-button:focus-visible { outline: 2px solid var(--acc2); }
+.driver-name-hint {
+  position: fixed;
+  z-index: 10001;
+  box-sizing: border-box;
+  padding: 5px 8px;
+  border: 1px solid #777;
+  border-radius: 4px;
+  background: #fff;
+  box-shadow: 0 2px 6px #0003;
+  color: #171717;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+.driver-name-hint.above { transform: translateY(-100%); }
 .driver-library .ditem:hover {
   background: #eaf2ff !important;
   color: #000 !important;
