@@ -297,11 +297,15 @@ function handleCreate() {
 .mob-np-title { font-weight: 600; font-size: 16px; }
 .mob-np-close { width: 44px; height: 44px; background: none; border: none; font-size: 18px; padding: 0; color: var(--mut); cursor: pointer; }
 .mob-np-stepbar {
-  flex: none; display: flex; align-items: center;
-  padding: 0 4px 0 16px; background: #f7f8f9; border-bottom: 1px solid #e2e8f0; font-size: 13px; font-weight: 600; color: #444;
+  position: relative; flex: none; height: 32px; box-sizing: border-box; display: flex; align-items: center;
+  padding: 0 48px 0 16px; background: #f7f8f9; border-bottom: 1px solid #e2e8f0; font-size: 13px; font-weight: 600; color: #444;
 }
 .np-step { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.mob-np-help { flex: none; width: 44px; height: 44px; padding: 0; border: none; background: none; color: var(--acc); display: grid; place-items: center; cursor: pointer; }
+/* The Help hit area extends into the static legend above the step, clear of the controls below. */
+.mob-np-help {
+  position: absolute; right: 4px; bottom: 0; box-sizing: border-box; width: 44px; height: 44px; padding: 12px 0 0;
+  border: none; background: none; color: var(--acc); display: grid; place-items: center; cursor: pointer;
+}
 .mob-np-body { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; display: flex; flex-direction: column; background: #fff; }
 .mob-np-body > :deep(.mob-classic) { flex: 1 0 auto; }
 .mob-np-library-wrap { display: flex; flex-direction: column; flex: 1; min-height: 0; padding: 0; background: var(--m-bg, #EEF1F0); }

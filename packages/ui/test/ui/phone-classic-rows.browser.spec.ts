@@ -377,6 +377,31 @@ test('classic wizard: the ? on the step bar opens that step\'s help and closes a
   await expect(sheet).toHaveCount(0);
 });
 
+for (const {step, box} of [{step: 3, box: 'sealed'}, {step: 4, box: 'box-passive-radiator'}]) {
+  test(`classic wizard: compact step header keeps the Help target on ${box} step ${step}`, async ({page}) => {
+    await page.setViewportSize({width: 390, height: 844});
+    await forceMobileSkin(page);
+    await page.goto('/');
+    await wizardAt(page, step, box);
+
+    const bar = page.locator('.mob-np-stepbar');
+    const help = bar.getByRole('button', {name: 'Help for this step'});
+    const [header, target, body] = await Promise.all([
+      bar.boundingBox(), help.boundingBox(), page.locator('.mob-np-body').boundingBox(),
+    ]);
+    expect(header!.height, 'the header leaves room for wizard content').toBeLessThanOrEqual(32 + TOL);
+    expect(target!.width).toBeGreaterThanOrEqual(44);
+    expect(target!.height).toBeGreaterThanOrEqual(44);
+    expect(target!.y + target!.height, 'Help stays above the content').toBeLessThanOrEqual(body!.y + TOL);
+
+    await page.mouse.click(target!.x + target!.width / 2, target!.y + 2);
+    const sheet = page.getByRole('dialog', {name: /^Help:/});
+    await expect(sheet).toHaveAccessibleName('Help: ' + await bar.locator('.np-step').innerText());
+    await sheet.getByRole('button', {name: 'Close help'}).click();
+    await expect(sheet).toHaveCount(0);
+  });
+}
+
 test('classic wizard: Iso-Barik shows its drawing and the not-modelled note; the ⓘ explains placement', async ({page}) => {
   await page.setViewportSize(PIXEL_9);
   await forceMobileSkin(page);
