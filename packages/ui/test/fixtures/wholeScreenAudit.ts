@@ -5,8 +5,13 @@
  * view that measured nothing can fail instead of passing empty. A fault is one line naming the rule.
  */
 export interface WholeScreenResult {readonly issues: string[]; readonly measured: number}
+export interface IntentionalEllipsis {
+  readonly labelSelector: string;
+  readonly pickerSelector: string;
+  readonly expectedExpanded: 'false' | null;
+}
 
-export function measureWholeScreen(root: Element, intentionalEllipsisSelector: string | null): WholeScreenResult {
+export function measureWholeScreen(root: Element, intentionalEllipsis: IntentionalEllipsis | null): WholeScreenResult {
   const issues: string[] = [];
   const doc = root.ownerDocument;
   const view = doc.defaultView;
@@ -18,6 +23,23 @@ export function measureWholeScreen(root: Element, intentionalEllipsisSelector: s
   const controls = everything.filter(el => el.matches('button,a[href],input:not([type=hidden]),select,textarea,[role=button],[role=tab],[role=menuitem],label'));
   const texts = everything.filter(el => [...el.childNodes].some(node => node.nodeType === Node.TEXT_NODE && (node.textContent ?? '').trim() !== ''));
   const measured = new Set([...controls, ...texts]).size;
+
+  if (intentionalEllipsis !== null) {
+    const label = doc.querySelector(intentionalEllipsis.labelSelector);
+    const picker = doc.querySelector(intentionalEllipsis.pickerSelector);
+    if (label === null) issues.push(`The intentional ellipsis label ${intentionalEllipsis.labelSelector} is missing`);
+    else {
+      const style = view.getComputedStyle(label);
+      if (style.whiteSpace !== 'nowrap' || style.textOverflow !== 'ellipsis') {
+        issues.push(`The intentional ellipsis label ${intentionalEllipsis.labelSelector} is not single-line ellipsis text`);
+      }
+    }
+    if (picker === null) issues.push(`The chart picker ${intentionalEllipsis.pickerSelector} is missing`);
+    else if (intentionalEllipsis.expectedExpanded !== null
+        && picker.getAttribute('aria-expanded') !== intentionalEllipsis.expectedExpanded) {
+      issues.push(`The chart picker must be closed but aria-expanded is ${picker.getAttribute('aria-expanded')}`);
+    }
+  }
 
   // The painted part of a box: cut to the frame of every ancestor that clips or scrolls it.
   const painted = (part: Element) => {
@@ -51,11 +73,11 @@ export function measureWholeScreen(root: Element, intentionalEllipsisSelector: s
     const style = view.getComputedStyle(text);
     const clips = /^(hidden|clip)$/.test(style.overflowX);
     // The caller may exempt one explicitly checked label whose design is a single-line ellipsis.
-    const intentionalEllipsis = intentionalEllipsisSelector !== null
-      && text.matches(intentionalEllipsisSelector)
+    const thisIsIntentionalEllipsis = intentionalEllipsis !== null
+      && text.matches(intentionalEllipsis.labelSelector)
       && style.whiteSpace === 'nowrap'
       && style.textOverflow === 'ellipsis';
-    if (clips && !intentionalEllipsis && text.scrollWidth > text.clientWidth + 1) issues.push(`W3 ${name(text)} "${label(text)}" text is cut ${text.scrollWidth - text.clientWidth}px`);
+    if (clips && !thisIsIntentionalEllipsis && text.scrollWidth > text.clientWidth + 1) issues.push(`W3 ${name(text)} "${label(text)}" text is cut ${text.scrollWidth - text.clientWidth}px`);
   }
   // W4: no two visible controls overlap, other than the parts joined inside one field.
   const owner = (el: Element) => el.closest('.ui-field') ?? el.closest('.num-input-wrap');

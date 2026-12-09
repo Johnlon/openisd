@@ -15,6 +15,15 @@ import {PhoneRowColumns} from '@openisd/design/fields';
 /** A view that measures fewer controls and text elements than this is empty, and fails. */
 const MIN_MEASURED = 1;
 
+const intentionalEllipsisFor = (skin: WalkSkin, viewId: string) =>
+  skin === WalkSkin.Phone && viewId.startsWith('chart-')
+    ? {
+      labelSelector: '.mob-chart-pick-label',
+      pickerSelector: '.mob-chart-pick',
+      expectedExpanded: viewId === 'chart-picker' ? null : 'false' as const,
+    }
+    : null;
+
 for (const {view, skin, plan} of openTargets()) {
   test(`${skin} ${view.id}`, async ({page, browserLog}) => {
     await startWalk(page, skin);
@@ -26,14 +35,7 @@ for (const {view, skin, plan} of openTargets()) {
     await page.locator(root).first().waitFor({state: 'visible'});
     const stepperGap = stepperGapFor(skin, PhoneRowColumns.MIN_STEPPER_GAP_PX);
     const fieldIssues = await page.locator(root).first().evaluate(measureFieldLayoutRules, stepperGap);
-    const phoneChartView = skin === WalkSkin.Phone && view.id.startsWith('chart-');
-    const closedPhoneChartPicker = phoneChartView && view.id !== 'chart-picker';
-    if (closedPhoneChartPicker) {
-      await expect(page.locator('.mob-chart-pick')).toHaveAttribute('aria-expanded', 'false');
-      await expect(page.locator('.mob-chart-pick-label')).toHaveCSS('white-space', 'nowrap');
-      await expect(page.locator('.mob-chart-pick-label')).toHaveCSS('text-overflow', 'ellipsis');
-    }
-    const whole = await page.locator(root).first().evaluate(measureWholeScreen, phoneChartView ? '.mob-chart-pick-label' : null);
+    const whole = await page.locator(root).first().evaluate(measureWholeScreen, intentionalEllipsisFor(skin, view.id));
     expect(whole.measured, `${view.id}: nothing measured`).toBeGreaterThanOrEqual(MIN_MEASURED);
     const issues = [...fieldIssues, ...whole.issues];
     expect(issues).toEqual([]);
