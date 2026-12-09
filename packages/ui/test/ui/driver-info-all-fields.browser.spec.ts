@@ -5,12 +5,19 @@ import type {Locator, Page} from '@playwright/test';
 import {expect, test} from '../fixtures.js';
 import {measureSummaryContent} from '../fixtures/fieldVisualContract.js';
 import {forceMobileSkin, tapMobileMenuItem} from '../fixtures/mobileSkin.js';
+import {spl1WFromSplAt283V} from '../../../design/engine/efficiency.js';
 
 const MODEL = 'SB23NRXS45-4';
+const RE_OHM = 3.3;
+const USPL_DB = 92;
+
+function expectedSplDb(): number {
+  return spl1WFromSplAt283V(USPL_DB, RE_OHM);
+}
+const SPL_DB = expectedSplDb();
 
 /** Label on screen → value shown, for fields the SB Acoustics sheet states. */
 const STATED: ReadonlyArray<readonly [string, RegExp]> = [
-  ['SPL', /^92(\.0+)?$/],
   ['Mms', /^27\.2/],
   ['Cms', /^1\.33/],
   ['Rms', /^0\.80?/],
@@ -21,7 +28,7 @@ const STATED: ReadonlyArray<readonly [string, RegExp]> = [
 ];
 
 /** Labels of fields the record holds as calculated. */
-const CALCULATED: readonly string[] = ['USPL', 'Vd', 'Dd', 'SPLmax'];
+const CALCULATED: readonly string[] = ['Vd', 'Dd', 'SPLmax'];
 
 function row(preview: Locator, page: Page, label: string): Locator {
   return preview.locator('.spec-row').filter({has: page.locator('.spec-lbl', {hasText: new RegExp(`^${label.replace(/[()]/g, '\\$&')}$`)})});
@@ -34,6 +41,14 @@ async function expectEveryField(preview: Locator, page: Page): Promise<void> {
     await expect(r.locator('.spec-val b')).toHaveText(value);
     await expect(r).toHaveClass(/\bvalue-e\b/);
   }
+  const spl = row(preview, page, 'SPL');
+  await expect(spl, 'SPL is shown').toHaveCount(1);
+  await expect(spl.locator('.spec-val b')).toHaveText(SPL_DB.toFixed(2));
+  await expect(spl).toHaveClass(/\bvalue-c\b/);
+  const uspl = row(preview, page, 'USPL');
+  await expect(uspl, 'USPL is shown').toHaveCount(1);
+  await expect(uspl.locator('.spec-val b')).toHaveText(USPL_DB.toFixed(2));
+  await expect(uspl).toHaveClass(/\bvalue-e\b/);
   for (const label of CALCULATED) {
     const r = row(preview, page, label);
     await expect(r, `${label} is shown`).toHaveCount(1);

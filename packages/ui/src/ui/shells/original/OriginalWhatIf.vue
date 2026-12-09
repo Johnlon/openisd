@@ -16,7 +16,8 @@ import WhatIfBoxField from '../../components/WhatIfBoxField.vue';
 import {provideCellScope} from '../../components/cellScope.js';
 import {useEscToClose} from '../../../logic/useEscToClose.js';
 import {useOriginalWhatIf} from '../../../hooks/OriginalWhatIf-hooks.js';
-const {appState, appVersion, presentation: presentationState} = useApp();
+import {injectSplashModal} from '../../../hooks/SplashModal-hooks.js';
+const {appState, presentation: presentationState} = useApp();
 const {projectChanged} = appState;
 const props = defineProps<{updateStripBottom: number}>();
 const topClearance = computed(() => `${props.updateStripBottom + 16}px`);
@@ -86,7 +87,8 @@ const DERIVED: PanelField[] = [
 ];
 
 const ebpVal = whatIf.ebp;
-const version = computed(() => import.meta.env.MODE === 'test' ? '0.0.0' : appVersion.label.value);
+/** The public version the banner shows; none in a build without one. */
+const {bannerVersion: version} = injectSplashModal();
 // Every way out ends the What-if: its values are discarded and the project is as it was.
 function close() { whatIf.close(); presentationState.editDriver = false; }
 async function reset(): Promise<void> {

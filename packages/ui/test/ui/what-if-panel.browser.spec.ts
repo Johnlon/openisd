@@ -86,9 +86,11 @@ test.describe('What-if panel', () => {
     expect(await focusedIsModified(page)).toBe(false);
   });
 
-  test('the title shows the fixed test build version', async ({page}) => {
+  test('a build with no public number shows no version in the title, as the banner shows none', async ({page}) => {
     const panel = await openWhatIf(page);
-    await expect(panel.getByTestId('what-if-version')).toHaveText('0.0.0');
+    await expect(panel.locator('.what-if-title')).toHaveText('What-if');
+    await expect(page.getByTestId('banner-version')).toHaveCount(0);
+    await expect(panel.getByTestId('what-if-version')).toHaveCount(0);
   });
 
   test.describe('on the sample project', () => {
