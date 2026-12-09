@@ -61,6 +61,26 @@ afterEach(() => {
 });
 
 describe('sweepTransport — the worker fails', () => {
+  it('reports a worker startup failure and calculates the requested curve asynchronously on this thread', async () => {
+    const fault = new DOMException('Worker startup blocked', 'SecurityError');
+    vi.stubGlobal('Worker', class {
+      constructor() { throw fault; }
+    });
+    const request: SweepRequest = {id: 7, job: job(), withMax: false};
+    const replies: SweepReply[] = [];
+    const onFault = vi.fn<(fault: Error) => void>();
+    const computer = new SweepComputer(engine.simulation);
+    const send = sweepTransport(computer, reply => replies.push(reply), onFault);
+
+    send(request);
+    expect(replies).toEqual([]);
+    await Promise.resolve();
+
+    expect(onFault.mock.calls).toEqual([[fault]]);
+    expect(replies).toEqual([computer.run(request)]);
+    expect(replies[0]?.sweep.values).not.toBeNull();
+  });
+
   it('reports the fault with the worker\'s message and place, stops the event, and answers on this thread', async () => {
     vi.stubGlobal('Worker', FakeWorker);
     const request: SweepRequest = {id: 7, job: job(), withMax: false};

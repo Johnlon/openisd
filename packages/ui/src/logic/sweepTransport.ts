@@ -32,7 +32,13 @@ export function sweepTransport(
   const inThread = (req: SweepRequest) => queueMicrotask(() => onReply(runLocal(req)));
   if (typeof Worker === 'undefined') return inThread;
 
-  let worker: Worker | null = new Worker(new URL('./sweepWorker.ts', import.meta.url), {type: 'module'});
+  let worker: Worker | null;
+  try {
+    worker = new Worker(new URL('./sweepWorker.ts', import.meta.url), {type: 'module'});
+  } catch (thrown) {
+    onWorkerFault(thrown instanceof Error ? thrown : new Error(String(thrown)));
+    return inThread;
+  }
   let sent: SweepRequest | null = null;
   worker.addEventListener('message', (e: MessageEvent<SweepReply>) => {
     sent = null;
