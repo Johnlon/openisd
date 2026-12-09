@@ -125,19 +125,16 @@ export class WinISDProject {
     const lines = text.split(/\r?\n/);
     const driverStart = lines.findIndex(l => l.trim().toLowerCase() === '[driver]');
     const driverLines: string[] = [];
-    const rest: string[] = [];
-    if (driverStart === -1) {
-      rest.push(...lines);
-    } else {
-      rest.push(...lines.slice(0, driverStart));
-      let i = driverStart;
-      driverLines.push(lines[i].trim());
-      for (i = driverStart + 1; i < lines.length; i++) {
-        const t = lines[i].trim();
-        if (t.startsWith('[') && t.endsWith(']')) break;
-        driverLines.push(lines[i]);
+    let rest = lines;
+    if (driverStart !== -1) {
+      driverLines.push(lines[driverStart].trim());
+      let driverEnd = driverStart + 1;
+      for (; driverEnd < lines.length; driverEnd++) {
+        const trimmed = lines[driverEnd].trim();
+        if (trimmed.startsWith('[') && trimmed.endsWith(']')) break;
+        driverLines.push(lines[driverEnd]);
       }
-      rest.push(...lines.slice(i));
+      rest = lines.slice(0, driverStart).concat(lines.slice(driverEnd));
     }
 
     // `parseIni` keeps section and key order and every key the file states, known or not.

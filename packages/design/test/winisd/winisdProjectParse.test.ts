@@ -55,6 +55,12 @@ describe('fromWprIni — keys the file does not carry are absent, never fabricat
 });
 
 describe('fromWprIni — every key the file states is kept, known to this class or not', () => {
+  it('reads distinct keys across repeated section headings', () => {
+    const wpr = WinISDProject.fromWprIni('[Box]\nVr=10\n[Box]\nVf=20\n');
+    assert.equal(wpr.number('Box', 'Vr'), 10);
+    assert.equal(wpr.number('Box', 'Vf'), 20);
+  });
+
   it('a key nothing consumes still reads back — nothing is silently destroyed', () => {
     const wpr = WinISDProject.fromWprIni('[Box]\nBType=1\ncrosscalc_of_the_future=7\n');
     assert.equal(wpr.value('Box', 'crosscalc_of_the_future'), '7');
@@ -62,5 +68,22 @@ describe('fromWprIni — every key the file states is kept, known to this class 
   it('vent provenance (crosscalc) survives a read — the key the old reader dropped', () => {
     const wpr = WinISDProject.fromWprIni('[VentRear]\nNum=1\ndia1=0.05\ncrosscalc=0\n');
     assert.equal(wpr.number('VentRear', 'crosscalc'), 0);
+  });
+});
+
+describe('fromWprIni — project files with many comment lines', () => {
+  const comments = '; comment\n'.repeat(200_000);
+  const driver = '[Driver]\r\nFs=37.2';
+  const box = '[Box]\nVr=10\n';
+
+  it.each([
+    {where: 'in a file without a driver', text: box + comments, expectedDriver: ''},
+    {where: 'before the driver', text: comments + driver + '\n' + box, expectedDriver: driver},
+    {where: 'after the driver', text: driver + '\n' + box + comments, expectedDriver: driver},
+  ])('reads the box and driver with comments $where', ({text, expectedDriver}) => {
+    const wpr = WinISDProject.fromWprIni(text);
+    assert.equal(wpr.number('Box', 'Vr'), 10);
+    assert.equal(wpr.driverWdrText(), expectedDriver);
+    assert.equal(wpr.toWpr(), text);
   });
 });

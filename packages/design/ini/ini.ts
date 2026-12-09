@@ -38,11 +38,11 @@ function isCommentLine(trimmed: string): boolean {
  * Parse INI text into section → key → value. Lines before any `[Section]` header belong to a
  * section named `''`. A blank line or whole-line comment is skipped; every other line is read as
  * `key=value`, split on the FIRST `=` so a value itself containing `=` survives. A line with no
- * `=` is not a WinISD `.wdr`/`.wpr` shape and is skipped rather than guessed at.
+ * `=` is not a WinISD `.wdr`/`.wpr` shape and is skipped rather than guessed at. A repeated
+ * section heading continues the existing section.
  */
 export function parseIni(text: string): Ini {
-  const sections: Ini = {};
-  let name = '';
+  const sections = new Map<string, Record<string, string>>();
   let current: Record<string, string> | null = null;
 
   for (const line of text.split(/\r?\n/)) {
@@ -50,18 +50,22 @@ export function parseIni(text: string): Ini {
     if (trimmed === '' || isCommentLine(trimmed)) continue;
 
     if (trimmed.startsWith('[') && trimmed.endsWith(']')) {
-      name = trimmed.slice(1, -1).trim();
-      current = sections[name] = {};
+      const name = trimmed.slice(1, -1).trim();
+      current = sections.get(name) ?? {};
+      sections.set(name, current);
       continue;
     }
 
     const i = line.indexOf('=');
     if (i < 0) continue;
-    if (current === null) current = sections[name] = {}; // section-less entries, named ''.
+    if (current === null) {
+      current = {};
+      sections.set('', current);
+    }
     current[line.slice(0, i).trim()] = line.slice(i + 1);
   }
 
-  return sections;
+  return Object.fromEntries(sections);
 }
 
 /**
