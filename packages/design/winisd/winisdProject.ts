@@ -118,23 +118,22 @@ export class WinISDProject {
 
   /** Read a file WinISD (or we) wrote earlier. Every key of every section is kept. */
   static fromWprIni(text: string): WinISDProject {
-    // The `[Driver]` block is a whole `.wdr` embedded verbatim — its `Comment=` can carry
-    // newlines and exact padding that a key/value parse would flatten. Cut it out by line
-    // range (`[Driver]` header to the next `[Section]` header or EOF) and keep it as text;
-    // `parseIni` then handles only the plain `key=value` sections around it.
-    const lines = text.split(/\r?\n/);
-    const driverStart = lines.findIndex(l => l.trim().toLowerCase() === '[driver]');
+    // Keep the embedded driver as text so its own parser can read free-text padding
+    // and apply duplicate-key precedence across repeated driver headings.
     const driverLines: string[] = [];
-    let rest = lines;
-    if (driverStart !== -1) {
-      driverLines.push(lines[driverStart].trim());
-      let driverEnd = driverStart + 1;
-      for (; driverEnd < lines.length; driverEnd++) {
-        const trimmed = lines[driverEnd].trim();
-        if (trimmed.startsWith('[') && trimmed.endsWith(']')) break;
-        driverLines.push(lines[driverEnd]);
+    const rest: string[] = [];
+    let inDriver = false;
+    for (const line of text.split(/\r?\n/)) {
+      const trimmed = line.trim();
+      if (trimmed.startsWith('[') && trimmed.endsWith(']')) {
+        inDriver = trimmed.toLowerCase() === '[driver]';
+        if (inDriver) {
+          // Match the first header's spelling so parseIni sees one repeated section.
+          driverLines.push(driverLines[0] ?? trimmed);
+          continue;
+        }
       }
-      rest = lines.slice(0, driverStart).concat(lines.slice(driverEnd));
+      (inDriver ? driverLines : rest).push(line);
     }
 
     // `parseIni` keeps section and key order and every key the file states, known or not.

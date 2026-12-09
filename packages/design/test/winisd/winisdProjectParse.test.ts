@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {dirname, join} from 'node:path';
-import {WinISDProject} from '@openisd/design/winisd';
+import {WinISDDriver, WinISDProject} from '@openisd/design/winisd';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const GOLDEN_SEALED_SMALL = join(here, 'fixtures', 'winisd-parity', 'goldens', 'sealed-small.wpr');
@@ -55,6 +55,17 @@ describe('fromWprIni — keys the file does not carry are absent, never fabricat
 });
 
 describe('fromWprIni — every key the file states is kept, known to this class or not', () => {
+  it('reads driver keys from repeated embedded headings without losing intervening box values', () => {
+    const text = '[Driver]\nFs=37.2\n[Box]\nVr=10\n[driver]\nQes=0.40\n[Box]\nVf=20\n';
+    const project = WinISDProject.fromWprIni(text);
+    const driver = WinISDDriver.fromWdrIni(project.driverWdrText());
+    assert.equal(driver.cell('Fs').value, '37.2');
+    assert.equal(driver.cell('Qes').value, '0.40');
+    assert.equal(project.number('Box', 'Vr'), 10);
+    assert.equal(project.number('Box', 'Vf'), 20);
+    assert.equal(project.toWpr(), text);
+  });
+
   it('reads distinct keys across repeated section headings', () => {
     const wpr = WinISDProject.fromWprIni('[Box]\nVr=10\n[Box]\nVf=20\n');
     assert.equal(wpr.number('Box', 'Vr'), 10);
