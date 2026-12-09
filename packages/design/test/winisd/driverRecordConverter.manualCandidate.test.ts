@@ -54,6 +54,20 @@ describe('the bridge chooses the manual candidate for every field of driver.json
     expect(w.value).toBe(77);
   });
 
+  it('a manual spec reading wins while the bridge retains the other source readings', () => {
+    const rec = record();
+    const woofer = at(at(rec, 'specs'), 'woofer');
+    at(woofer, 'Fs_hz').readings = {
+      manufacturer_datasheet: {actual_reading: '40 Hz', read_value: 40},
+      manual: {actual_reading: '42 Hz', read_value: 42},
+    };
+    const {openisd, wdr} = convert(rec);
+    const w = at(at(at(openisd, 'specs'), 'woofer'), 'Fs_hz');
+    expect(w.value).toBe(42);
+    expect(w).toEqual({state: 'E', value: 42});
+    expect(wdr).toContain('Fs=42');
+  });
+
   it('model: readings.manual is the value, in openisd.json and the .wdr header; readings stay out', () => {
     const rec = record();
     at(rec, 'model').readings = {manual: 'Hand Model 1'};
