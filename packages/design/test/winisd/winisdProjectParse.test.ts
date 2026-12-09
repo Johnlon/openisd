@@ -61,6 +61,18 @@ describe('fromWprIni — every key the file states is kept, known to this class 
     assert.equal(wpr.number('Box', 'Vf'), 20);
   });
 
+  it('uses the later section value when the same key is spelled with different case', () => {
+    const wpr = WinISDProject.fromWprIni('[Box]\nVr=10\n[Box]\nvr=20\n');
+    assert.equal(wpr.number('Box', 'Vr'), 20);
+    assert.equal(wpr.number('Box', 'vr'), 20);
+  });
+
+  it('keeps exact-spelling lookups for differently cased keys within the same section block', () => {
+    const wpr = WinISDProject.fromWprIni('[Box]\nVr=10\nvr=20\n');
+    assert.equal(wpr.number('Box', 'Vr'), 10);
+    assert.equal(wpr.number('Box', 'vr'), 20);
+  });
+
   it('a key nothing consumes still reads back — nothing is silently destroyed', () => {
     const wpr = WinISDProject.fromWprIni('[Box]\nBType=1\ncrosscalc_of_the_future=7\n');
     assert.equal(wpr.value('Box', 'crosscalc_of_the_future'), '7');
