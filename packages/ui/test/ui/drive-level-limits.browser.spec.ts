@@ -74,6 +74,30 @@ async function expectInside(page: Page, el: Locator): Promise<void> {
 }
 
 for (const shell of ['desktop', 'phone'] as const) {
+  test(`${shell}: Driver input voltage and System input power reject a minus sign and negative paste`, async ({page}) => {
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    await open(page, shell, SAMPLE_PROJECT_OWPR);
+    await openSignal(page, shell);
+    for (const input of [
+      row(page, shell, 'Driver input voltage', 'Volts').locator('input').first(),
+      row(page, shell, 'System input power', 'Power').locator('input').first(),
+    ]) {
+      await expect(input).toBeEditable();
+      const before = await input.inputValue();
+      await input.selectText();
+      await page.keyboard.insertText('-');
+      await expect(input).toHaveValue(before);
+      for (const negative of ['-6', '−6']) {
+        await page.evaluate(text => navigator.clipboard.writeText(text), negative);
+        await input.selectText();
+        await input.press('Control+v');
+        await expect(input).toHaveValue(before);
+      }
+      await input.press('Tab');
+      await expect(input).toHaveValue(before);
+    }
+  });
+
   test(`${shell}: minus is blocked and every step control stops at the voltage floor`, async ({page}) => {
     await open(page, shell, SAMPLE_PROJECT_OWPR);
     await openSignal(page, shell);
