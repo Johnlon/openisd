@@ -4,6 +4,7 @@
  * stays on the chart (original-chart-auto-y.browser.spec.ts).
  */
 import {expect, openAMobileProject, test} from '../fixtures.js';
+import {fillAndCommit} from '../fixtures/numField.js';
 import {forceMobileSkin} from '../fixtures/mobileSkin.js';
 import {PIXEL_9} from '../fixtures/phoneSizes.js';
 import type {Page} from '@playwright/test';
@@ -56,16 +57,32 @@ for (const [sheetName, hasReset] of [['Tune', false], ['What-if', true]] as cons
   });
 }
 
-test('Tune sheet: with Auto Y unticked an edit leaves the Y range, ticked it rescales', async ({page}) => {
+test('Tune holds the SPL scale with Auto Y off and refits the changed curve when enabled', async ({page}) => {
   const panel = await openGraph(page);
+  const chartData = page.locator('.mob-chart-cell .mob-band').first().getByRole('button', {name: 'Data'});
+  const data = page.getByRole('dialog', {name: 'SPL response data'});
+  const dataRows = data.locator('tbody');
+  await chartData.click();
+  await expect(dataRows.locator('tr').first()).toBeVisible();
+  const originalCurve = await dataRows.innerText();
+  await data.getByRole('button', {name: 'Close', exact: true}).click();
+
   await page.getByRole('button', {name: 'Open Tune'}).click();
   const sheet = page.locator('.mob-sheet');
-  const box = sheet.getByRole('checkbox', {name: 'Auto Y'});
-  const cell = sheet.locator('.ui-field', {has: page.locator('.ui-field-label', {hasText: 'Box volume'})});
-  const before = (await panel.getAttribute('data-y-range')) ?? '';
-  await box.uncheck();
-  for (let i = 0; i < 12; i++) await cell.getByTitle('Increase').click();
-  await expect(panel).toHaveAttribute('data-y-range', before);
-  await box.check();
-  await expect.poll(() => panel.getAttribute('data-y-range')).not.toBe(before);
+  const autoY = sheet.getByRole('checkbox', {name: 'Auto Y'});
+  const volume = sheet.getByRole('textbox', {name: 'Box volume'});
+  const originalRange = (await panel.getAttribute('data-y-range')) ?? '';
+  await autoY.uncheck();
+  // The original desktop test uses the same volume to move the curve beyond the existing scale.
+  await fillAndCommit(volume, '0.5');
+  await expect(volume).toHaveValue(/^0\.50*$/);
+
+  await chartData.click();
+  await expect(dataRows.locator('tr').first()).toBeVisible();
+  await expect.poll(() => dataRows.innerText()).not.toBe(originalCurve);
+  await data.getByRole('button', {name: 'Close', exact: true}).click();
+  await expect(panel).toHaveAttribute('data-y-range', originalRange);
+
+  await autoY.check();
+  await expect(panel).not.toHaveAttribute('data-y-range', originalRange);
 });
