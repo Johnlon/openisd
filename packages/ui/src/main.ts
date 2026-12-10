@@ -232,6 +232,7 @@ function startApp(store: OpenStore, overlay: LoadingOverlay | null, recordedProj
   const appSettingsRepo = createAppSettingsRepo(storage, storageBackup, fault => console.error(fault), forgetCloudSyncRecord, saves.notify);
   const engine = createEngine({
     ventedLimits: () => appSettingsRepo.ventedLimits(),
+    defaultExcursionConvention: () => appSettingsRepo.defaultExcursionConvention(),
     envDefaults: () => appSettingsRepo.envDefaults(),
   });
   // The two live state objects, built once here and handed to everything that needs them.

@@ -54,6 +54,7 @@ import type {ChartId} from '@openisd/design/engine';
 import type {ChartColorKey} from '@openisd/design/chart';
 import PhoneDialogPage from './PhoneDialogPage.vue';
 import StorageHistory from './StorageHistory.vue';
+import ExcursionDefaultOption from './ExcursionDefaultOption.vue';
 import UIFixedField from './UIFixedField.vue';
 import MobilePaneDialog from '../shells/mobile/MobilePaneDialog.vue';
 import PhoneBand from '../shells/mobile/PhoneBand.vue';
@@ -107,7 +108,7 @@ async function onBackupFile(e: Event) {
 // (BUG_20261001 options-frequency-range-unvalidated-empty-inverted).
 const {
   tempK, humidityPct, pressurePa, defaultAir, envIsFactory, resetEnv,
-  differenceCuesShown, resetDifferenceCues,
+  differenceCuesShown, resetDifferenceCues, defaultExcursionConvention,
   minVolume_m3, maxVolume_m3, minTuning_hz, maxTuning_hz, error: limitsError, limitMarks, limitsAreFactory, resetLimits,
   setFreqRange,
   canApply, freqError, apply: applyAppSettings,
@@ -146,6 +147,7 @@ function restoreDefaults() {
   resetEnv();
   resetLimits();
   resetDifferenceCues();
+  defaultExcursionConvention.value = 'one-way';
   draft.chartColors = {};
   draft.unitTokens = {};
   draft.yRanges = {};
@@ -251,6 +253,7 @@ function limitShown(row: LimitRow, key: 'min' | 'max'): number {
           <input type="checkbox" v-model="differenceCuesShown" />
           <span>Show WinISD difference markers (≠W)</span>
         </label>
+        <ExcursionDefaultOption v-model="defaultExcursionConvention" />
         <PhoneBand :section="PhoneDialogHelp.OPTIONS_UNITS" />
         <div class="mob-cbtns mob-dbtns-one">
           <button type="button" @click="resetUnitsDraft">Reset to Metric (l, mm, …)</button>
@@ -377,6 +380,7 @@ function limitShown(row: LimitRow, key: 'min' | 'max'): number {
             </label>
           </fieldset>
 
+          <ExcursionDefaultOption v-model="defaultExcursionConvention" />
           <fieldset class="opt-group">
             <legend>Units</legend>
             <button class="opt-reset-btn" title="Reset every field's display unit back to its default (cm, L, g, Hz, K, Pa…) — undoes any unit clicking. The stored design is never affected." @click="resetUnitsDraft">

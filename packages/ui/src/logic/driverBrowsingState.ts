@@ -1,3 +1,4 @@
+import type {ExcursionDefault} from '@openisd/design/engine';
 import type {Perf} from './telemetry/perf.js';
 import type {FeatureUse} from './telemetry/featureUse.js';
 import type {DriverSearchEmptyEvent} from './telemetry/events.js';
@@ -67,7 +68,7 @@ function driverId(d: OpenISDDriverStandalone): string {
   return d.uuid();
 }
 
-function previewVMOf(d: OpenISDDriverStandalone): PreviewVM {
+function previewVMOf(d: OpenISDDriverStandalone, fallback: ExcursionDefault): PreviewVM {
   const links: Array<{ href: string; label: string }> = [];
   const ds = d.dataSource('manufacturer_datasheet');
   const pp = d.dataSource('manufacturer_product_page');
@@ -77,7 +78,7 @@ function previewVMOf(d: OpenISDDriverStandalone): PreviewVM {
   if (lp && lp !== pp) links.push({ href: lp, label: 'Listing page' });
   return {
     name: displayNameOf(d),
-    specs: previewSpecsOf(d),
+    specs: previewSpecsOf(d, fallback),
     links,
     ...previewTextOf(d),
   };
@@ -555,7 +556,7 @@ export function createDriverBrowsingState(deps: DriverBrowsingStateDeps): Driver
   // ---- preview ---------------------------------------------------------------------------
 
   const previewData = computed<PreviewVM | null>(() =>
-    previewDriver.value ? previewVMOf(previewDriver.value) : null);
+    previewDriver.value ? previewVMOf(previewDriver.value, deps.appState.defaultExcursionConvention()) : null);
 
   function pickDriver(d: OpenISDDriverStandalone | null): void {
     previewDriver.value = d;

@@ -21,7 +21,7 @@ import type {
     BoxType, ChartId, DriverError, DriverPrerequisite, MaxCurvesResult, MaxCurvesSolveResult, SweepIssue, SweepResult,
     VentedDesignLimits,
 } from '@openisd/design/engine';
-import {type Engine, type EnvDefaults} from '@openisd/design/engine';
+import {type Engine, type EnvDefaults, type ExcursionDefault} from '@openisd/design/engine';
 import {driverPrerequisiteMessage, sweepIssueMessage} from './sweepIssueMessage.js';
 import {settingsProblems, workingFrequencyRange} from './plotWindow.js';
 import {SweepScheduler} from './sweepScheduler.js';
@@ -160,6 +160,8 @@ export interface AppState {
   /** Show or hide every ≠W marker. A UI preference: no project recalls. */
   setDifferenceCuesShown(shown: boolean): void;
   /** The band designed vented boxes are judged against. */
+  defaultExcursionConvention(): ExcursionDefault;
+  setDefaultExcursionConvention(value: ExcursionDefault): void;
   ventedLimits(): VentedDesignLimits;
   /** Change the band, then recall every open project so its marks match the new one. */
   setVentedLimits(limits: VentedDesignLimits): void;
@@ -276,6 +278,18 @@ export function createAppState(deps: AppStateDeps): AppState {
     appSettingsTick.value++;
   }
 
+
+  function defaultExcursionConvention(): ExcursionDefault {
+    void appSettingsTick.value;
+    return appSettings.defaultExcursionConvention();
+  }
+
+  function setDefaultExcursionConvention(value: ExcursionDefault): void {
+    if (value === appSettings.defaultExcursionConvention()) return;
+    appSettings.setDefaultExcursionConvention(value);
+    appSettingsTick.value++;
+    for (const project of projects.value) project.appSettingsChanged();
+  }
 
   /** The band designed vented boxes are judged against. */
   function ventedLimits(): VentedDesignLimits {
@@ -947,6 +961,7 @@ export function createAppState(deps: AppStateDeps): AppState {
 
   return {
     reportFault: fault => deps.reportFault?.(fault),
+    defaultExcursionConvention, setDefaultExcursionConvention,
     differenceCuesShown, setDifferenceCuesShown, ventedLimits, setVentedLimits, envDefaults, setEnvDefaults,
     engine, appContext,
     openProjects, focusedProject, focusProject, removeProject, addProject, openProjectByIdentity,

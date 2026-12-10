@@ -11,7 +11,7 @@
  * repo stores m³ and hertz. This hook is that boundary.
  */
 import {computed, type ComputedRef, ref, type Ref} from 'vue';
-import type {AirValues, ChartId, EnvDefaults, EnvironmentEngine, VentedDesignLimits} from '@openisd/design/engine';
+import type {AirValues, ChartId, EnvDefaults, EnvironmentEngine, ExcursionDefault, VentedDesignLimits} from '@openisd/design/engine';
 import {NumberField, ventedLimitsFault, workingEnvDefaults} from '@openisd/design/fields';
 import {CHART_COLOR_ROWS, chartColorDefault, type ChartColorKey, type ChartColorRow} from '@openisd/design/chart';
 import {DEFAULT_ENV_DEFAULTS, DEFAULT_VENTED_DESIGN_LIMITS} from '@openisd/design/engine';
@@ -23,6 +23,8 @@ export interface OptionsModalDeps {
   setVentedLimits(limits: VentedDesignLimits): void;
   envDefaults(): EnvDefaults;
   setEnvDefaults(defaults: EnvDefaults): void;
+  defaultExcursionConvention(): ExcursionDefault;
+  setDefaultExcursionConvention(value: ExcursionDefault): void;
   differenceCuesShown(): boolean;
   setDifferenceCuesShown(shown: boolean): void;
   /** The air readout's calculator — the environment area, not the whole engine. */
@@ -79,6 +81,7 @@ export interface OptionsModalAPI {
   readonly pressurePa: Ref<number>;
   /** "Show WinISD difference markers (≠W)" being edited. Editing it writes nothing. */
   readonly differenceCuesShown: Ref<boolean>;
+  readonly defaultExcursionConvention: Ref<ExcursionDefault>;
   /** The Plot Window frequency-range draft (Start/End, Hz) and its setter — validated by
    *  the same OK that applies the settings. */
   readonly freqRangeDraft: Ref<{fmin: number | string; fmax: number | string}>;
@@ -119,6 +122,8 @@ function defaultSettings(): OptionsModalDeps {
     envDefaults: appState.envDefaults,
     setEnvDefaults: appState.setEnvDefaults,
     differenceCuesShown: appState.differenceCuesShown,
+    defaultExcursionConvention: appState.defaultExcursionConvention,
+    setDefaultExcursionConvention: appState.setDefaultExcursionConvention,
     setDifferenceCuesShown: appState.setDifferenceCuesShown,
     environment: appState.engine.environment,
   };
@@ -127,6 +132,7 @@ function defaultSettings(): OptionsModalDeps {
 export function useOptionsModal(deps?: OptionsModalDeps): OptionsModalAPI {
   const settings: OptionsModalDeps = deps ?? defaultSettings();
 
+  const defaultExcursionConvention = ref(settings.defaultExcursionConvention());
   const band = settings.ventedLimits();
   const minVolume_m3 = ref(band.minVb_m3);
   const maxVolume_m3 = ref(band.maxVb_m3);
@@ -221,12 +227,13 @@ export function useOptionsModal(deps?: OptionsModalDeps): OptionsModalAPI {
     settings.setDifferenceCuesShown(differenceCuesShown.value);
     settings.setEnvDefaults(editedEnv.value);
     settings.setVentedLimits(editedBand.value);
+    settings.setDefaultExcursionConvention(defaultExcursionConvention.value);
   }
 
   return {
     colorRows: CHART_COLOR_ROWS, colorDefault: chartColorDefault,
     minVolume_m3, maxVolume_m3, minTuning_hz, maxTuning_hz,
-    tempK, humidityPct, pressurePa, differenceCuesShown,
+    tempK, humidityPct, pressurePa, differenceCuesShown, defaultExcursionConvention,
     freqRangeDraft, setFreqRange, freqError,
     error, limitMarks, canApply, limitsAreFactory, envIsFactory, defaultAir,
     resetLimits, resetEnv, resetDifferenceCues, apply,

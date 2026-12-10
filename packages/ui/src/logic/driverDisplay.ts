@@ -4,6 +4,7 @@
  * `driver_type`, never a display string or a chip set, so this logic lives here rather than on
  * the driver itself: it is display and search logic, not domain logic.
  */
+import type {ExcursionDefault} from '@openisd/design/engine';
 import {driverInfoRows, type OpenISDDriver, type OpenISDDriverStandalone, type OpenISDPassiveRadiatorStandalone, type ProvenanceLetter, type Readable} from '@openisd/design';
 import type {BundledDriverIndexRow, BundledPassiveRadiatorIndexRow} from '@openisd/persistence';
 import {Chip, DriverSize, DriverType, SizeClass, type SizeUnit} from '@openisd/design/filter';
@@ -102,9 +103,9 @@ export function specSummaryOf(driver: OpenISDDriver): {
 
 /** The preview pane's spec table for one driver: every spec field it holds (`driverInfoRows`),
  *  then its type. */
-export function previewSpecsOf(driver: OpenISDDriver): PreviewSpec[] {
+export function previewSpecsOf(driver: OpenISDDriver, fallback?: ExcursionDefault): PreviewSpec[] {
   const rows: PreviewSpec[] = [];
-  for (const r of driverInfoRows(driver)) {
+  for (const r of driverInfoRows(driver, fallback)) {
     const detail = r.excursion;
     const row: PreviewSpec = {kind: PreviewSpecKind.Number, label: r.label, value: r.value, unit: r.unit,
       provenance: r.provenance, title: r.title};

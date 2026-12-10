@@ -13,7 +13,7 @@ import {describe, expect, it} from 'vitest';
 import assert from 'node:assert/strict';
 import {
   DEFAULT_ENV_DEFAULTS, DEFAULT_VENTED_DESIGN_LIMITS, createEngine, type EnvDefaults,
-  type VentedDesignLimits,
+  type ExcursionDefault, type VentedDesignLimits,
 } from '@openisd/design/engine';
 import {LIMIT_ROWS, type OptionsModalDeps, useOptionsModal} from '../../src/hooks/OptionsModal-hooks.js';
 import {parseChartId} from '@openisd/design/chart';
@@ -28,6 +28,7 @@ function fakeSettings(
   const envWrites: EnvDefaults[] = [];
   const cueWrites: boolean[] = [];
   let cues = cuesShown;
+  let excursionDefault: ExcursionDefault = 'one-way';
   const deps: OptionsModalDeps = {
     ventedLimits: () => band,
     setVentedLimits: (limits) => { band = limits; bandWrites.push(limits); },
@@ -35,10 +36,22 @@ function fakeSettings(
     setEnvDefaults: (defaults) => { env = defaults; envWrites.push(defaults); },
     differenceCuesShown: () => cues,
     setDifferenceCuesShown: (shown) => { cues = shown; cueWrites.push(shown); },
+    defaultExcursionConvention: () => excursionDefault,
+    setDefaultExcursionConvention: (value) => { excursionDefault = value; },
     environment: createEngine().environment,
   };
   return {...deps, bandWrites, envWrites, cueWrites};
 }
+
+it('applies the excursion default only when Options is accepted', () => {
+  const settings = fakeSettings();
+  const dialog = useOptionsModal(settings);
+  expect(dialog.defaultExcursionConvention.value).toBe('one-way');
+  dialog.defaultExcursionConvention.value = 'peak-to-peak';
+  expect(settings.defaultExcursionConvention()).toBe('one-way');
+  dialog.apply();
+  expect(useOptionsModal(settings).defaultExcursionConvention.value).toBe('peak-to-peak');
+});
 
 const ARCTIC: EnvDefaults = {tempK: 250, humidityPct: 80, pressurePa: 99000};
 
