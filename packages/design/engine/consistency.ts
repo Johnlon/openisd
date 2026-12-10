@@ -4,6 +4,7 @@ import type {VentedPlausibilityIssue} from './plausibility.js';
 import type {NonFiniteResultIssue} from '../calculatedResult.js';
 import {disagreementText, relativeGap} from '../fields/disagreementText.js';
 import {NumberField} from '../fields/field.js';
+import {missingVentAreaText} from '../fields/entryRefusal.js';
 
 /** One route to a derivable quantity: the formula, everything it needs, and whatever of that
  *  is still absent. `missing` is empty exactly when the route is usable. */
@@ -196,11 +197,12 @@ export function missingInputs<Q extends string>(target: Q, routes: readonly Solv
   const issue = missingDependencies(target, routes);
   const named = plainNames(target);
   const missing = [...new Set(routes.flatMap(r => r.missing))];
+  if (target === 'length_m' && missing.length === 1 && missing[0] === 'area_m2') {
+    return {...issue, text: missingVentAreaText};
+  }
   const names = missing.map(plainNames);
   const list = names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
-  const instruction = target === 'length_m' && missing.length === 1 && missing[0] === 'area_m2'
-    ? 'Enter or calculate' : 'Enter';
-  return {...issue, text: `${named.charAt(0).toUpperCase()}${named.slice(1)} can't be calculated yet. ${instruction} ${list}.`};
+  return {...issue, text: `${named.charAt(0).toUpperCase()}${named.slice(1)} can't be calculated yet. Enter ${list}.`};
 }
 
 /** Stated values that contradict the formula relating them — every field in the group is marked.
