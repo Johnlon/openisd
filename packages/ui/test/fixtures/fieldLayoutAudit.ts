@@ -51,23 +51,29 @@ export function measureFieldLayoutRules(root: Element, minStepperGapPx: number):
     if (gap < minStepperGapPx - 0.5) issues.push(`R10 ${field.closest('.ui-field')?.querySelector('label')?.textContent?.trim().slice(0, 16)} box to buttons gap is ${Math.round(gap)}px, needs ${minStepperGapPx}px`);
   }
 
-  // Groups: a group is the controls of one column that share a label edge.
+  // Groups: inline controls share a label edge; a dropdown below its label has its own alignment.
   // The rules cover number boxes, counts and dropdowns; the radiator's free-text name is none of these.
   const columnSelector = '.vent-col,.pr-controls > div,.driver-columns > div,.box-fields-col,.what-if-panel,[role=dialog],.mob-np-body,.modal-body,.mob-content,.mob-sheet-body';
   const fields = [...root.querySelectorAll<HTMLElement>('.ui-field input:not([type=checkbox]):not([type=radio]):not([type=file]):not(.np-pr-name),select')].filter(shown).map(control => {
     const row = control.closest('.ui-field,.field,.mob-crow,.vpf-row,.what-if-fld,.ui-pick-field');
     const label = row?.querySelector('label');
     const box = control.getBoundingClientRect();
+    const labelBox = label?.getBoundingClientRect();
+    const stacked = row?.classList.contains('mob-crow-stack') === true
+      && control instanceof HTMLSelectElement && labelBox !== undefined && box.top >= labelBox.bottom - 0.5;
+    if (stacked && labelBox !== undefined && Math.round(box.x) !== Math.round(labelBox.x)) {
+      issues.push('R3 stacked dropdown ' + name(control) + ' does not start at its label edge');
+    }
     const column = control.closest(columnSelector);
     return {
-      control, tag: control.tagName, label: (label?.textContent ?? '').trim().slice(0, 22), labelX: label === null || label === undefined ? -1 : Math.round(label.getBoundingClientRect().x),
+      stacked, control, tag: control.tagName, label: (label?.textContent ?? '').trim().slice(0, 22), labelX: label === null || label === undefined ? -1 : Math.round(label.getBoundingClientRect().x),
       column: column === null ? 'root' : `${column.className}`.slice(0, 20), x: Math.round(box.x), right: Math.round(box.right), width: Math.round(box.width), height: Math.round(box.height), y: Math.round(box.y),
     };
   });
   const groups = new Map<string, typeof fields>();
   for (const f of fields) {
     if (f.labelX < 0) continue;
-    const key = `${f.column}@${f.labelX}`;
+    const key = `${f.column}@${f.labelX}` + (f.stacked ? ' stacked' : '');
     groups.set(key, [...(groups.get(key) ?? []), f]);
   }
   const needsMore = (select: HTMLSelectElement, width: number) => {
