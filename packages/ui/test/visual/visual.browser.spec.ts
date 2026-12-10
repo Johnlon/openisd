@@ -1,5 +1,7 @@
+import {devices} from '@playwright/test';
+import {join} from 'node:path';
 import {expect, test} from '../fixtures.js';
-import {SCREENS} from './screens.js';
+import {SCREENS, VisualSkin} from './screens.js';
 import {chartFontReport, watchChartFonts} from '../fixtures/chartFonts.js';
 
 // Each screen is one launch of a new visitor's browser, so the feedback question never shows; the pictures that print the stored size
@@ -10,13 +12,38 @@ test.use({feedbackQuestionQuiet: false});
  * One screenshot per screen and skin, compared with its committed baseline. A difference fails the
  * test, named by the screen; the post-land run publishes the before/after pictures.
  */
+const captureDir = process.env.OPENISD_PIXEL9_CAPTURE_DIR;
+const pixel9 = devices['Pixel 9'];
+if (captureDir) {
+  const {userAgent, viewport, screen, deviceScaleFactor, isMobile, hasTouch} = pixel9;
+  test.use({userAgent, viewport, deviceScaleFactor, isMobile, hasTouch, contextOptions: {screen}});
+}
+
 for (const screen of SCREENS) {
+  if (captureDir && screen.skin !== VisualSkin.MOBILE) continue;
   test(`visual ${screen.skin.name} ${screen.name}`, async ({page, browserLog}) => {
     await watchChartFonts(page);
     await screen.open(page);
     // A fault view writes its own console error on purpose; any other one stays and fails the browser-log check.
     expect(browserLog.consoleErrors.filter(message => !screen.ownConsoleErrors.some(own => own.test(message))), `${screen.name}: console errors other than its own fault`).toEqual([]);
     browserLog.reset();
+    if (captureDir) {
+      expect(await page.evaluate(() => ({
+        screen: {width: window.screen.width, height: window.screen.height},
+        deviceScaleFactor: window.devicePixelRatio,
+        userAgent: navigator.userAgent,
+        touch: navigator.maxTouchPoints > 0,
+      }))).toEqual({
+        screen: pixel9.screen,
+        deviceScaleFactor: pixel9.deviceScaleFactor,
+        userAgent: pixel9.userAgent,
+        touch: pixel9.hasTouch,
+      });
+      expect(page.viewportSize()).toEqual(pixel9.viewport);
+      const mask = [page.getByTestId('app-version'), ...screen.mask.map(selector => page.locator(selector))];
+      await page.screenshot({path: join(captureDir, `mobile-${screen.name}.png`), mask, animations: 'disabled', caret: 'hide', scale: 'css'});
+      return;
+    }
     // The build stamp differs on every build and is always masked; a screen masks only the parts the machine decides. The font record goes with the
     // report: a chart's labels left in the fallback font turn the picture red (bug what-if-close-curve-not-restored).
     await expect(page).toHaveScreenshot(`${screen.skin.name}-${screen.name}.png`, {mask: [page.getByTestId('app-version'), ...screen.mask.map(selector => page.locator(selector))]}).finally(async () => {

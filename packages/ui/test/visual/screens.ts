@@ -1,5 +1,5 @@
 import {readFileSync} from 'node:fs';
-import type {Locator, Page} from '@playwright/test';
+import {devices, type Locator, type Page} from '@playwright/test';
 import {OPENISD_STORAGE_LAYOUT_KEY} from '../../../persistence/src/repos/storageKeys.js';
 import {PERSIST_RISK_ACKNOWLEDGED_KEY} from '../../../persistence/src/storage/browserStorage.js';
 import {STORAGE_LAYOUT} from '../../../persistence/src/storageLayout.js';
@@ -21,7 +21,9 @@ import {standInForReleaseSite} from '../fixtures/releaseSite.js';
 
 /** A skin and the window it is shot in. */
 export class VisualSkin {
-  static readonly MOBILE = new VisualSkin('mobile', {width: 390, height: 844});
+  static readonly MOBILE = new VisualSkin('mobile', process.env.OPENISD_PIXEL9_CAPTURE_DIR
+    ? devices['Pixel 9'].viewport
+    : {width: 390, height: 844});
   static readonly DESKTOP = new VisualSkin('desktop', {width: 1880, height: 1000});
   static readonly ALL: readonly VisualSkin[] = Object.freeze([VisualSkin.MOBILE, VisualSkin.DESKTOP]);
   private constructor(readonly name: string, readonly viewport: {width: number; height: number}) {}
@@ -46,7 +48,9 @@ export class VisualSkin {
   private async prepare(page: Page): Promise<void> {
     await page.clock.install({time: FIXTURE_DATE});
     await page.clock.resume();
-    await page.setViewportSize(this.viewport);
+    if (!(process.env.OPENISD_PIXEL9_CAPTURE_DIR && this === VisualSkin.MOBILE)) {
+      await page.setViewportSize(this.viewport);
+    }
     // The browser answers "how much does this site use, of how much it allows" from the disk it runs on: the screen is
     // taken with a fixed answer, as the Drive stand-in gives Google's.
     await page.addInitScript(() => {
