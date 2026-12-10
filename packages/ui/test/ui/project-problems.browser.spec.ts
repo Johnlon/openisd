@@ -329,7 +329,7 @@ for (const skin of skins) {
 }
 
 for (const skin of skins) {
-  test(`${skin.name}: a vent problem goes to the vent field`, async ({page}, testInfo) => {
+  test(`${skin.name}: a vent-area warning goes to its field`, async ({page}, testInfo) => {
     const raw: unknown = JSON.parse(readSampleProject().toString('utf8'));
     const session = openISDProjectSessionJsonSchema.parse(raw);
     session.saved.box.vented.vent.diameter_m = {state: 'E', value: 0};
@@ -338,7 +338,10 @@ for (const skin of skins) {
     await skin.open(page, path);
     await goToBarProblem(page, /enter or calculate vent area/i);
     await expect(problemBarText(page)).toHaveText('Can’t draw: Enter or calculate vent area.');
-    await expect(page.locator(skin.ventField)).toBeFocused();
+    const field = page.locator(skin.name === 'phone' ? '#mob-vent-vent-area_m2' : skin.ventField);
+    await expect(field).toBeFocused({timeout: 2000});
+    await expect(field).toBeInViewport({ratio: 1});
+    if (skin.name === 'phone') await expect(field).toHaveAttribute('readonly', '');
   });
 }
 

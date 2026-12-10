@@ -7,6 +7,7 @@ import {driverChartProblems} from '../logic/driverEditorProblems.js';
  */
 import {type Ref, computed, nextTick, onMounted, onUnmounted, provide, ref, shallowRef, watch} from 'vue';
 import {defaultProjectName, type OpenISDProject, type ProjectProblem} from '@openisd/design';
+import {missingVentAreaText} from '@openisd/design/fields';
 import {RADIATOR_REFUSAL_FIELD, mobileProblemField, radiatorFigureBoxId} from '../logic/problemDestination.js';
 import {useProblemBar, type ProblemBarApi} from './problemBar.js';
 import type {ChartRefusal, RefusalPlace, RefusalTarget} from '../logic/problemBar.js';
@@ -231,9 +232,17 @@ export function useMobileShell(): MobileShellApi {
     }));
     return withSettingsProblems(projectEntries, presentationState, appState, () => { presentationState.optionsOpen = true; });
   });
+  /** The warning about missing area points to that readout even when the solver reports a missing length. */
+  function mobileProblemTarget(problem: ProjectProblem) {
+    const target = problem.destinations[0];
+    if (target?.area === 'enclosure' && problem.text === missingVentAreaText && target.field.endsWith('.length_m')) {
+      return {...target, field: target.field.replace(/\.length_m$/, '.area_m2')};
+    }
+    return target;
+  }
   /** The id of the box on a tab that a problem is about; null when its box is in an editor, or it has none. */
   function problemBoxId(problem: ProjectProblem): string | null {
-    const target = problem.destinations[0];
+    const target = mobileProblemTarget(problem);
     if (!target) return null;
     if (target.area === 'driver' && !target.field.startsWith('project.')) return null;
     if (target.area === 'enclosure' && target.field.startsWith('radiator.')) return null;
@@ -241,7 +250,7 @@ export function useMobileShell(): MobileShellApi {
     // A loss figure's box is in the losses dialog, which shows its own mark.
     if (target.area === 'box' && target.field.startsWith('losses.')) return null;
     let focus = target;
-    if (target.area === 'enclosure' && target.field.endsWith('.area_m2')) {
+    if (target.area === 'enclosure' && target.field.endsWith('.area_m2') && problem.text !== missingVentAreaText) {
       const project = focusedProject();
       const port = project?.box.ventPortsOf(project.box.boxType.value).find(item => item.name === target.field.split('.')[0]);
       if (port) focus = {area: 'enclosure', field: `${port.name}.${port.vent.shape.value === 'slotted' ? 'width_m' : 'diameter_m'}`};
@@ -249,7 +258,7 @@ export function useMobileShell(): MobileShellApi {
     return mobileProblemField(focus);
   }
   function goToProjectProblem(problem: ProjectProblem): void {
-    const target = problem.destinations[0];
+    const target = mobileProblemTarget(problem);
     if (!target) return;
     pane.value = null;
     if (target.area === 'enclosure' && target.field.endsWith('.length_m')

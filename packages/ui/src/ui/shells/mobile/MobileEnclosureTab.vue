@@ -55,7 +55,7 @@ const radiatorChartInputs = ChartInputs.RADIATOR;
     </template>
     <UIField v-else class="mob-ui-field" :title="VENT_GEOMETRY_TIP" :input-id="`mob-vent-${section.name.toLowerCase()}-diameter_m`" :field="NumberField.VENT_D_CM" :cell="section.vent.diameter_m" stepper />
     <UIField class="mob-ui-field" :input-id="`mob-vent-${section.name.toLowerCase()}-length_m`" :field="NumberField.VENT_L_CM" :cell="section.vent.length_m" stepper />
-    <UIFixedField class="mob-ui-field" :field="NumberField.VENT_CROSSAREA_M2" :value="section.vent.totalArea_m2()" readonly plain />
+    <UIFixedField class="mob-ui-field" :input-id="`mob-vent-${section.name.toLowerCase()}-area_m2`" :field="NumberField.VENT_CROSSAREA_M2" :value="section.vent.totalArea_m2()" readonly plain />
     <UIFixedField class="mob-ui-field" :field="NumberField.VENT_1STPORTRESONANCE_HZ" :value="section.portPipeResonance_hz" readonly plain />
     <p v-if="tuningNoteShown && section.tuning && section.unreachable" class="mob-chint mob-chint-warn">{{ section.unreachableMsg }}</p>
   </section>
