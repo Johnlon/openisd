@@ -86,6 +86,10 @@ export default defineConfig({
           environment: 'node',
           include: UI_ARCHITECTURE,
           testTimeout: 0,
+          provide: {
+            // Capture the caller's value before Vitest loads .env.test for this project.
+            googleClientIdFromShell: process.env.VITE_GOOGLE_CLIENT_ID ?? null,
+          },
         },
       },
     ],

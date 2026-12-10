@@ -11,7 +11,14 @@
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, inject, it, vi } from 'vitest';
+import { loadEnv } from 'vite';
+
+declare module 'vitest' {
+  export interface ProvidedContext {
+    googleClientIdFromShell: string | null;
+  }
+}
 
 const REPO = join(__dirname, '..', '..', '..', '..');
 
@@ -28,8 +35,16 @@ describe('every build has cloud sync', () => {
     expect(config).toMatch(/BUILD_TEST_APP = `[^`]*vite build --mode test /);
   });
 
-  it('the repository holds no CI workflow, so no CI-only variable can set the client id', () => {
-    expect(existsSync(join(REPO, '.github', 'workflows'))).toBe(false);
+  it('the normal production build loads the committed Google client id', () => {
+    const envDir = join(REPO, 'packages', 'ui');
+    const committed = /^VITE_GOOGLE_CLIENT_ID=(.+)$/m.exec(readFileSync(join(envDir, '.env'), 'utf8'))?.[1];
+    expect(committed).toMatch(/^\d+-[a-z0-9]+\.apps\.googleusercontent\.com$/);
+    vi.stubEnv('VITE_GOOGLE_CLIENT_ID', inject('googleClientIdFromShell') ?? undefined);
+    try {
+      expect(loadEnv('production', envDir).VITE_GOOGLE_CLIENT_ID).toBe(committed);
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it('no file under .github sets the client id', () => {
