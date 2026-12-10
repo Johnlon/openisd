@@ -605,6 +605,11 @@ const numberBoxFocused = ref(false);
 function isNumberBox(t: EventTarget | null): boolean {
   return t instanceof HTMLInputElement && (t.dataset.numinput !== undefined || t.type === 'number');
 }
+function finishNumberEntry() {
+  const active = document.activeElement;
+  if (active instanceof HTMLElement && modalRootEl.value?.contains(active)) active.blur();
+}
+
 let keepBoxInView: ResizeObserver | null = null;
 function trackNumberFocus(e: FocusEvent, focused: boolean) {
   if (!isNumberBox(e.target)) return;
@@ -941,6 +946,8 @@ const {helpSection, showHelp, closeHelp} = useDriverEditorHelp();
       <div class="de-problem-bar"><ProblemBar :bar="problemBar" driver-list :phone="Boolean(skin)" :open-list="openProblemList" /></div>
       <p v-if="saveFailure" class="de-save-failure" role="alert">{{ saveFailure }}</p>
 
+      <button v-if="skin" type="button" class="de-keyboard-done" :class="[skin.button, skin.buttonPrimary]"
+              @pointerdown.prevent @click="finishNumberEntry">Done</button>
       <div class="de-footer">
         <div v-if="!skin" class="de-legend2">
           <span class="de-legend-item"><span class="de-sw value-e"></span>Entered</span>
@@ -1391,6 +1398,15 @@ input.value-n, .de-fld.value-n input, .de-modal select.value-n { color: var(--mu
 .de-phone .de-provenance-chk { flex: 1 1 0; min-width: 0; min-height: var(--mob-input-h); box-sizing: border-box; font-size: 12px; }
 .de-phone .de-provenance-chk input { width: 18px; height: 18px; }
 .de-phone .de-incomplete { overflow-wrap: anywhere; }
+.de-phone .de-keyboard-done {
+  display: var(--de-keyboard-done-display, none);
+  flex: none;
+  align-self: flex-end;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--mob-touch-min);
+  padding-inline: 16px;
+}
 .de-phone .de-footer { padding-left: 10px; padding-right: 10px; }
 .de-phone .de-legend2 { flex-wrap: wrap; gap: 4px 12px; }
 .de-phone .de-btns { min-width: 0; flex-direction: column; align-items: stretch; gap: 6px; }
