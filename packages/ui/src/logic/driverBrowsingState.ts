@@ -32,7 +32,6 @@ import {
     type SearchCriteria,
     searchSubjectOfDriver,
     searchSubjectOfIndexRow,
-    sizeOfIndexRow,
     statedRangeResult,
 } from './driverDisplay.js';
 import {driverFromFileText, type DriverSelection} from './driverSelection.js';
@@ -144,15 +143,13 @@ export interface DriverBrowsingState {
   /** The size chips that are on (`SizeClass.value`s). */
   selSizes: Ref<string[]>;
   toggleSize(size: string): void;
-  /** The unit the size heading, chips, rows and "Filters on" line read in. */
+  /** The unit the size heading, chips and "Filters on" line read in. */
   sizeUnit: ComputedRef<SizeUnit>;
   /** Switch between inches and millimetres; the chosen sizes stay chosen. */
   toggleSizeUnit(): void;
   SIZE_CLASSES: typeof SIZE_CLASSES;
   /** The size chips in the chosen unit, smallest first. */
   sizeChips: ComputedRef<readonly SizeChip[]>;
-  /** A row's size in the chosen unit (`DriverSize.label`), or null when it has none. */
-  sizeOf(row: BundledDriverIndexRow): string | null;
   displayLimit: Ref<number>;
   toggleType(id: string): void;
   toggleZ(z: string): void;
@@ -362,11 +359,6 @@ export function createDriverBrowsingState(deps: DriverBrowsingStateDeps): Driver
       title: `Filter to drivers of about ${unit.figure(c.inches)} ${unit.symbol}`,
     }));
   });
-  function sizeOf(row: BundledDriverIndexRow): string | null {
-    const size = sizeOfIndexRow(row);
-    return size === null ? null : size.label(sizeUnit.value);
-  }
-
   function clearParamFilters(): void {
     typeStates.value = {}; fsMin.value = ''; fsMax.value = '';
     rangeFrom.value = ''; rangeTo.value = ''; rangeKeepUnstated.value = true;
@@ -718,7 +710,7 @@ export function createDriverBrowsingState(deps: DriverBrowsingStateDeps): Driver
     DRIVER_TYPES, SIZE_CLASSES, DRIVER_TYPE_HELP_ROWS, DRIVER_SCOPES, DISPLAY_LIMIT,
     allDrivers, statusMsg, statusErr, initialized,
     filterQ, typeStates,
-    fsMin, fsMax, rangeFrom, rangeTo, rangeKeepUnstated, sdMin, sdMax, selZ, selSizes, toggleSize, sizeUnit, toggleSizeUnit, sizeChips, sizeOf, displayLimit,
+    fsMin, fsMax, rangeFrom, rangeTo, rangeKeepUnstated, sdMin, sdMax, selZ, selSizes, toggleSize, sizeUnit, toggleSizeUnit, sizeChips, displayLimit,
     toggleType, toggleZ, clearParamFilters, activeFilters, filtersOn, foldedFilterCount, clearAllFilters,
     // favourites — `clearParamFilters` deliberately leaves favoritesOnly alone: that button
     // says "clear all type and parameter filters", and Favorites is neither.

@@ -195,8 +195,6 @@ export const SHARED_BRANCH_MAP:BranchMap={
   'native-ui-583b3c9715d8f5ac':{kind:'partOf',view:'driver-search-filters'}, // components/DriverLibrary.vue:161
   'native-ui-89c80c9a2c0914a5':{kind:'partOf',view:'driver-search-filters'}, // components/DriverLibrary.vue:163
   'native-ui-79c9510949f3b89a':{kind:'partOf',view:'driver-search-filters'}, // components/DriverLibrary.vue:180
-  'conditional-branch-d6f8e9d0a7db19cf':{kind:'partOf',view:'driver-picker'}, // components/DriverLibrary.vue:274
-  'conditional-branch-c4d1f0dc602521ea':{kind:'partOf',view:'driver-picker'}, // components/DriverLibrary.vue:291
   'conditional-branch-9d4b25d60de34c5e':{kind:'partOf',view:'driver-search-filters'}, // components/DriverLibrary.vue:199
   'conditional-branch-23db530ed416aad7':{kind:'notAView',reason:'clear-filters button'}, // components/DriverLibrary.vue:202
   'conditional-branch-b8c2be713f2b1339':{kind:'notAView',reason:'clear-filters button'}, // components/DriverLibrary.vue:205

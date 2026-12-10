@@ -49,7 +49,7 @@ const {
   allDrivers, statusMsg, statusErr,
   filterQ, typeStates,
   fsMin, fsMax, rangeFrom, rangeTo, rangeKeepUnstated, sdMin, sdMax, selZ, selSizes, displayLimit,
-  toggleType, toggleSize, sizeUnit, toggleSizeUnit, sizeChips, sizeOf, toggleZ, clearParamFilters, activeFilters, filtersOn, foldedFilterCount, clearAllFilters,
+  toggleType, toggleSize, sizeUnit, toggleSizeUnit, sizeChips, toggleZ, clearParamFilters, activeFilters, filtersOn, foldedFilterCount, clearAllFilters,
   filteredDrivers, displayedDrivers, listTruncated, listedCount,
   filteredMyDrivers, displayNameOf, driverId, editMyDriver, editOverviewDriver, deleteMyDriver,
   favoritesAvailable, favoritesOnly, isFavorite, toggleFavorite, toggleFavoritesOnly,
@@ -382,7 +382,6 @@ onBeforeUnmount(() => firstRowWatch?.disconnect());
                   <span v-if="d.dq" class="dq-flag" title="Data quality issues detected — some core fields may be missing or have suspicious values (e.g. Fs=0). Open to review.">⚠</span>
                 </div>
                 <span class="dl-sub">
-                  <span v-if="sizeOf(d)" class="dsize">{{ sizeOf(d) }}</span>
                   <a v-if="d.datasheet" class="dpdf" :href="d.datasheet" target="_blank" rel="noopener"
                      title="Open manufacturer datasheet (PDF)" @click.stop>PDF</a>
                   <a v-if="d.productPage" class="dpdf" :href="d.productPage" target="_blank" rel="noopener"
@@ -402,7 +401,6 @@ onBeforeUnmount(() => firstRowWatch?.disconnect());
             </button>
             <span v-if="d.dq" class="dq-flag" title="Data quality issues detected — some core fields may be missing or have suspicious values (e.g. Fs=0). Open to review.">⚠</span>
             <span class="dmeta">
-              <span v-if="sizeOf(d)" class="dsize">{{ sizeOf(d) }}</span>
               <a v-if="d.datasheet" class="dpdf"
                  :href="d.datasheet" target="_blank" rel="noopener"
                  title="Open manufacturer datasheet (PDF)" @click.stop>PDF</a>
@@ -1010,7 +1008,6 @@ onBeforeUnmount(() => firstRowWatch?.disconnect());
   gap: 6px;
   flex-shrink: 0;
 }
-.driver-library .dsize { font-size: 10px; color: #555; white-space: nowrap; }
 .filters-block { display: contents; }
 .size-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 /* The size heading: its own line above the chips, underlined because it is a button (it switches the unit). */
@@ -1310,8 +1307,6 @@ onBeforeUnmount(() => firstRowWatch?.disconnect());
 .driver-library.dl-phone .filters-block { display: flex; flex-direction: column; flex: 0 1 auto; min-height: 0; overflow-y: auto; }
 .driver-library.dl-phone .size-row { flex: none; gap: 6px; padding: 6px 16px; }
 .driver-library.dl-phone .size-heading { font-size: 13px; min-height: 30px; }
-.driver-library.dl-phone .dsize { font-size: 12px; color: #666; white-space: normal; }
-.driver-library.dl-phone .dl-sub .dsize + .dpdf::before { content: ' · '; }
 .driver-library.dl-phone .type-chip, .driver-library.dl-phone .zchip { height: 30px; padding: 0 10px; border-radius: 15px; font-size: 13px; }
 .driver-library.dl-phone .param-row { display: flex; flex: none; flex-direction: column; align-items: stretch; gap: 0; }
 .driver-library.dl-phone .pgroup { display: flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 16px; }

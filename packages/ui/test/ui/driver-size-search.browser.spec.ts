@@ -1,27 +1,20 @@
 /**
  * Search by size: a size chip row filters the driver library by the maker's printed nominal size,
- * and, only where none is printed, by a class worked out from Sd. In both skins the approximate
- * figure is marked with ≈ and the library rows use short size labels.
+ * and, only where none is printed, by a class worked out from Sd. Result rows leave size to the filters.
  */
 import type {Page} from '@playwright/test';
 import {expect, openAMobileProject, openAProject, test} from '../fixtures.js';
 import {forceMobileSkin} from '../fixtures/mobileSkin.js';
 
-const DERIVED_5 = '≈ 5 in';
-
-/** The test catalogue holds three drivers in the 5 in class: two whose maker prints a size nearest 5 in (5.5 in and
- *  5 in) and one that prints none, found by the class worked out from Sd. An approximate figure carries ≈. */
-const SIZE_5_ROWS: readonly (readonly [string, string])[] = [
-  ['Dayton Audio E150HE-44', "5.5 in · ≈ 5 in"],
-  ['SB Acoustics SB15BAC30-8-COAX', "5 in · ≈ 5 in"],
-  ['Tang Band W5-1138SMF', DERIVED_5],
-];
+/** The 5 in filter matches two printed sizes and one driver classified by Sd. */
+const SIZE_5_ROWS = ['Dayton Audio E150HE-44', 'SB Acoustics SB15BAC30-8-COAX', 'Tang Band W5-1138SMF'];
 
 async function expectOnlySize5Listed(page: Page): Promise<void> {
   const rows = page.locator('.dlist .ditem:not(.my-ditem)');
   await expect(rows.first()).toBeVisible();
   await expect(rows).toHaveCount(SIZE_5_ROWS.length);
-  for (const [name, label] of SIZE_5_ROWS) await expect(rows.filter({hasText: name}).locator('.dsize'), name).toHaveText(label);
+  for (const name of SIZE_5_ROWS) await expect(rows.filter({hasText: name}), name).toHaveCount(1);
+  await expect(rows.locator('.dsize')).toHaveCount(0);
 }
 
 test('desktop: the 5 in size chip narrows the library to the drivers in that size class, printed or from Sd', async ({page}) => {
@@ -37,7 +30,7 @@ test('desktop: the 5 in size chip narrows the library to the drivers in that siz
   await expect(page.locator('.size-row .zchip.active')).toHaveCount(0);
 });
 
-test('phone: the 5 in size chip, inside Filters, narrows the library and the rows keep both sizes without explanatory labels', async ({page}) => {
+test('phone: the 5 in size chip, inside Filters, narrows the library without adding size text to results', async ({page}) => {
   await page.setViewportSize({width: 390, height: 844});
   await forceMobileSkin(page);
   await page.goto('/');
@@ -75,29 +68,28 @@ async function printNominalSizeOnUnprintedRow(page: Page): Promise<void> {
   }, {name: UNPRINTED, nominalSize_cm: 20.32});
 }
 
-/** The Tang Band row's size, among the rows listed. */
-function unprintedSize(page: Page) {
-  return page.locator('.dlist .ditem:not(.my-ditem)').filter({hasText: UNPRINTED}).locator('.dsize');
+/** The Tang Band result after its printed nominal size is set in the test catalogue. */
+function printedSizeResult(page: Page) {
+  return page.locator('.dlist .ditem:not(.my-ditem)').filter({hasText: UNPRINTED});
 }
 
-test('desktop: a printed nominal size is listed as printed and found by its own size chip', async ({page}) => {
+test('desktop: a printed nominal size is found by its own chip without displaying size in results', async ({page}) => {
   await printNominalSizeOnUnprintedRow(page);
   await page.goto('/');
   await openAProject(page);
   await page.locator('[title*="librar" i]').first().click();
   await page.locator('.size-row .zchip', {hasText: /^8$/}).click();
-  const printed = unprintedSize(page);
-  await expect(printed).toHaveText("8 in · ≈ 5 in");
-  await expect(printed).not.toHaveAttribute('title');
+  const printed = printedSizeResult(page);
+  await expect(printed).toBeVisible();
+  await expect(printed.locator('.dsize')).toHaveCount(0);
   await expect(page.locator('.size-row .zchip.active')).toHaveAttribute('title', 'Filter to drivers of about 8 in');
 });
 
-/** The size heading above the chips switches the unit and back: chips, rows and the "Filters on" line follow, and the
- *  chosen size stays chosen. */
+/** The heading switches the unit and back. The selected chip and its matching driver remain selected. */
 async function expectUnitSwitches(page: Page): Promise<void> {
   const heading = page.locator('.size-row .size-heading');
   const chosen = page.locator('.size-row .zchip.active');
-  const printed = unprintedSize(page);
+  const printed = printedSizeResult(page);
   await expect(heading).toHaveText('Size (inches)');
   const headingBox = await heading.boundingBox();
   const chipBox = await page.locator('.size-row .zchip').first().boundingBox();
@@ -111,13 +103,14 @@ async function expectUnitSwitches(page: Page): Promise<void> {
   await expect(page.locator('.size-row .zchip')).toHaveText(
     ['25.4', '38.1', '50.8', '63.5', '76.2', '88.9', '101.6', '127', '165.1', '203.2', '254', '304.8', '381', '457.2', '533.4']);
   await expect(chosen).toHaveText(['203.2']);
-  await expect(printed).toHaveText("203.2 mm · ≈ 127 mm");
-  for (const label of await page.locator('.dlist .ditem:not(.my-ditem) .dsize').allTextContents()) expect(label).not.toMatch(/ in /);
+  await expect(printed).toBeVisible();
+  await expect(printed.locator('.dsize')).toHaveCount(0);
 
   await heading.click();
   await expect(heading).toHaveText('Size (inches)');
   await expect(chosen).toHaveText(['8']);
-  await expect(printed).toHaveText("8 in · ≈ 5 in");
+  await expect(printed).toBeVisible();
+  await expect(printed.locator('.dsize')).toHaveCount(0);
 }
 
 test('desktop: the size heading switches between inches and millimetres, keeping the chosen size', async ({page}) => {
