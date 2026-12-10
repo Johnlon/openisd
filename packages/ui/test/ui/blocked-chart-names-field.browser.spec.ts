@@ -35,7 +35,9 @@ async function capture(page: Page, name: string): Promise<void> {
 async function fixLine(page: Page, shot: string): Promise<Locator> {
   const p = panel(page);
   await expect(p).toBeVisible();
-  await expect(p.getByRole('button', {name: /can't reach that tuning/})).toBeVisible();
+  await expect(p.getByText(/can't reach that tuning/)).toBeVisible();
+  await expect(p.locator('details')).toHaveCount(0);
+  await expect(p.getByRole('button', {name: 'Show field', exact: true})).toBeVisible();
   await goToBarProblem(page, /can't reach that tuning/);
   await expect(problemBar(page)).not.toContainText(/listed/);
   await capture(page, shot);
@@ -133,9 +135,11 @@ for (const [skin, , step] of blockedSteps) {
   test(`importing a driver with no figures shows how to restore SPL on ${skin}`, async ({page}) => {
     await importBlankDriver(page, skin, step);
     await expect(panel(page)).toBeVisible();
-    const chartAction = panel(page).getByRole('button', {name: /^Enter Fs or enter values it can be calculated from/});
-    await expect(chartAction).toBeVisible();
-    await expect(panel(page).getByRole('button')).toHaveCount(6);
+    const rows = panel(page).locator('summary');
+    await expect(rows).toHaveCount(6);
+    const resonance = rows.filter({hasText: 'Fs is missing'});
+    await expect(resonance).toBeVisible();
+    await expect(panel(page).getByRole('button', {name: 'Enter Fs', exact: true})).toHaveCount(0);
     const bar = problemBar(page);
     const sentence = problemBarText(page);
     await expect(sentence).toHaveText('Fs is blank: enter Fs or one of 5 other sets');
@@ -146,7 +150,8 @@ for (const [skin, , step] of blockedSteps) {
     await expect(bar).not.toContainText(/needs|directly entered or derived|cannot be calculated yet/);
     await capture(page, `blocktext-${skin}.after`);
 
-    await chartAction.click();
+    await resonance.click();
+    await panel(page).getByRole('button', {name: 'Enter Fs', exact: true}).click();
     const editor = page.locator('.de-modal');
     await expect(editor).toBeVisible();
     await expect(editor.locator('[data-de-tab="Parameters"]')).toBeVisible();

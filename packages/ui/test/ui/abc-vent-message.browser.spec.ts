@@ -28,7 +28,9 @@ async function saveShot(page: Page, skin: string): Promise<void> {
 async function checkChartShowsReason(page: Page, skin: string): Promise<void> {
   const refused = page.locator('.gblocked').first();
   await expect(refused).toBeVisible();
-  await expect(refused.getByRole('button', {name: UNREACHABLE})).toBeVisible();
+  await expect(refused.getByText(UNREACHABLE)).toBeVisible();
+  await expect(refused.locator('details')).toHaveCount(0);
+  await expect(refused.getByRole('button', {name: 'Show field', exact: true})).toBeVisible();
   await expect(problemBar(page)).toBeInViewport({ratio: 1});
   await goToBarSentence(page);
   if (shotDir !== undefined) await page.screenshot({path: `${shotDir}/${skin}-${shotName}-chart.png`});

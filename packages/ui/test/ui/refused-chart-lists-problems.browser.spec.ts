@@ -1,6 +1,6 @@
 /**
  * A chart that cannot be drawn lists every problem that stops it, in the middle of its own area: one row
- * per bottom-bar sentence, in the bar's order and words, each a button that goes where the bar goes.
+ * per bottom-bar sentence, in the bar's order and words, each with an action that goes where the bar goes.
  * A project file with an air pressure of 0 Pa, a humidity of 150 % and a sound velocity of 0 m/s has several.
  */
 import {writeFileSync} from 'node:fs';
@@ -64,7 +64,11 @@ function airBox(page: Page, shell: Shell, label: string): Locator {
 /** Clicks the row `sentence` and checks it went where the bar goes: its box, outlined in red and focused . */
 async function clickRowAndExpectBox(page: Page, shell: Shell, sentence: string): Promise<void> {
   await showGraph(page, shell);
-  await refused(page).getByRole('button', {name: sentence, exact: true}).click();
+  const area = refused(page);
+  const summary = area.locator('summary').filter({has: page.getByText(sentence, {exact: true})});
+  const row = area.locator('details').filter({has: page.locator('summary').filter({has: page.getByText(sentence, {exact: true})})});
+  if (await row.getAttribute('open') === null) await summary.click();
+  await row.getByRole('button', {name: 'Show field', exact: true}).click();
   const label = BOXES.find(([pattern]) => pattern.test(sentence))?.[1];
   if (label !== undefined) {
     const input = airBox(page, shell, label);
@@ -83,8 +87,9 @@ for (const shell of ['desktop', 'phone'] as const) {
     await expect(area).toBeVisible();
     await expect(area).not.toBeEmpty();
 
-    // One button per bar sentence, in the bar's order. The bar shows the first sentence and the total count.
-    const rows = area.getByRole('button');
+    // One collapsed row per bar sentence, in the bar's order. Each row opens its own field action.
+    const rows = area.locator('summary');
+    await expect(area.getByRole('button', {name: 'Show field', exact: true})).toHaveCount(0);
     const count = Number(await problemBar(page).getAttribute('data-count'));
     expect(count).toBeGreaterThanOrEqual(3);
     await expect(rows).toHaveCount(count);
@@ -126,7 +131,7 @@ test('desktop: a chart that cannot be drawn is an empty chart in the chart colou
   const panelColour = await area.evaluate(node => getComputedStyle(node.closest('.gpanel')!).backgroundColor);
   // The area paints nothing of its own, so the chart panel's colour shows through.
   expect(await background(area)).toBe('rgba(0, 0, 0, 0)');
-  const rows = area.locator('button.refused-row');
+  const rows = area.locator('summary.refused-row');
   expect(await rows.count()).toBeGreaterThanOrEqual(3);
   for (const row of await rows.all()) {
     expect(await background(row)).toBe('rgba(0, 0, 0, 0)');
@@ -135,6 +140,7 @@ test('desktop: a chart that cannot be drawn is an empty chart in the chart colou
   await expect(area).toContainText('Can’t draw this chart');
 
   await rows.first().click();
+  await area.getByRole('button', {name: 'Show field', exact: true}).click();
   await fillAndBlur(airBox(page, 'desktop', 'Air pressure'), '101325');
   await fillAndBlur(airBox(page, 'desktop', 'Relative humidity'), '50');
   await fillAndBlur(airBox(page, 'desktop', 'Sound velocity'), '343');

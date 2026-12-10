@@ -14,10 +14,18 @@ const fixture = (name: string): string => fileURLToPath(new URL(`../fixtures/loa
 
 const chartBlocked = (page: Page) => page.locator('.gblocked').first();
 
+async function openRadiatorFsProblem(page: Page): Promise<void> {
+  const title = /^Passive radiator Fs must be greater than 0$/;
+  const summary = page.locator('summary').filter({hasText: title});
+  const row = chartBlocked(page).locator('details').filter({has: summary});
+  await row.locator('summary').click();
+  await row.getByRole('button', {name: 'Show field', exact: true}).click();
+}
+
 /** The chart is refused: its area lists what stops it, one row per problem; the bar says it too. */
 async function expectChartRefused(page: Page, row: RegExp): Promise<void> {
   await expect(chartBlocked(page)).toBeVisible();
-  await expect(chartBlocked(page).getByRole('button', {name: row})).toBeVisible();
+  await expect(chartBlocked(page).getByText(row)).toBeVisible();
 }
 
 async function expectChartDrawn(page: Page): Promise<void> {
@@ -72,7 +80,7 @@ test.describe('loaded values no design can use', () => {
     await openAProject(page, fixture('p2_pr_count0.wpr'));
     await expectChartRefused(page, /^Num\. of PRs must be at least 1$/);
     // The count is listed once: no second row for the same box.
-    await expect(chartBlocked(page).getByRole('button', {name: /Num\. of PRs/})).toHaveCount(1);
+    await expect(chartBlocked(page).getByText(/Num\. of PRs/)).toHaveCount(1);
     await expect(chartBlocked(page)).not.toContainText('usual range');
     await expect(problemBarText(page)).toHaveText(/^Can.t draw: Num\. of PRs must be at least 1$/);
     await goToBarProblem(page, /Num\. of PRs must be at least 1/);
@@ -83,12 +91,12 @@ test.describe('loaded values no design can use', () => {
 
   test('passive-radiator Fs 0 refuses the chart and reports the exact correction', async ({page}) => {
     await openAProject(page, fixture('p3_pr_Fs0.wpr'));
-    const fsRow = chartBlocked(page).getByRole('button', {name: /^Passive radiator Fs must be greater than 0$/});
+    const fsRow = chartBlocked(page).getByText(/^Passive radiator Fs must be greater than 0$/);
     await expect(fsRow).toBeVisible();
     await expect(problemBarText(page)).toHaveText(/^Can.t draw: Passive radiator Fs must be greater than 0$/);
     await page.locator('.project-nav li', {hasText: 'Passive Radiator'}).click();
     const fs = page.locator('#og-pr-fs');
-    await fsRow.click();
+    await openRadiatorFsProblem(page);
     await expectProblemBox(fs);
     await expect(fs).toBeFocused();
   });
@@ -133,7 +141,7 @@ test.describe('loaded values no design can use, phone width', () => {
     await expect(problemBarText(page)).toHaveText(/^Can.t draw: Passive radiator Fs must be greater than 0$/);
     await expect(mobileFieldRow(page, 'Mms').locator('.ui-field-dq-btn').first()).toBeVisible();
     await page.locator('.mob-tab', {hasText: 'Graph'}).click();
-    await chartBlocked(page).getByRole('button', {name: /^Passive radiator Fs must be greater than 0/}).click();
+    await openRadiatorFsProblem(page);
     await expectProblemBox(page.locator('#pr-editor-fs'));
     await expect(page.locator('#pr-editor-fs')).toBeFocused();
   });

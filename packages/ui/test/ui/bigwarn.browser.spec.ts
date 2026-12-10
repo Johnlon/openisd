@@ -72,7 +72,9 @@ for (const layout of ['desktop', 'phone', 'phone-desktop'] as const) {
       const refused = page.locator('.gblocked').first();
       await expect(refused).toBeVisible();
       await expect(refused.getByRole('button')).toHaveCount(1);
-      await expect(refused.getByRole('button')).toHaveText(/^Vent length -1\.00 cm is below zero\./);
+      await expect(refused.getByRole('button', {name: 'Show field', exact: true})).toBeVisible();
+      await expect(refused.locator('.refused-row')).toHaveText(/^Vent length -1\.00 cm is below zero\./);
+      await expect(refused.locator('details')).toHaveCount(0);
       await expect(page.locator('.gwarn, .gmsg')).toHaveCount(0);
       await expect(bar).toBeInViewport({ratio: 1});
       await expect(problemBarText(page)).toContainText(/Vent length -1\.00 cm is below zero\./);

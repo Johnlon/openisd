@@ -22,7 +22,7 @@ test('desktop 1880 wide: a passive radiator with Fs 0 is one line in the chart a
   // The chart area lists each problem once.
   const area = page.locator('.gblocked').first();
   await expect(area).toBeVisible();
-  const areaLines = await area.getByRole('button').allInnerTexts();
+  const areaLines = await area.locator('.refused-row').allInnerTexts();
   expect(areaLines.filter(line => FS_LINE.test(line)), `the radiator's Fs fault is one line of: ${areaLines.join(' | ')}`).toHaveLength(1);
   expect(areaLines, 'the chart area has one line for each counted problem').toHaveLength(count);
 

@@ -30,12 +30,16 @@ test('a chart with no limit says so in its own area while the others draw', asyn
   await page.locator('.chart-select').click();
   await tick(page, 'Maximum SPL');
   await tick(page, 'Impedance');
+  await page.locator('.chart-select').click();
+  await expect(page.locator('.chart-item').first()).toBeHidden();
   await expect(page.locator('.chart-cell')).toHaveCount(3);
 
   const max = panel(page, 'Maximum SPL');
   const sentence = 'Maximum SPL has no limit yet. Enter a power rating (Pe) or an excursion limit (Xmax) in Driver > Edit.';
-  const row = max.locator('.gblocked').getByRole('button', {name: sentence, exact: true});
-  await expect(row).toBeVisible();
+  const blocked = max.locator('.gblocked');
+  const row = blocked.locator('.refused-row');
+  await expect(row).toHaveText(sentence);
+  await expect(blocked.locator('details')).toHaveCount(0);
   await expect(max.locator('.gblocked')).toContainText('Can’t draw this chart');
   await expect(max.locator('.gblocked button')).toHaveCount(1);
   await expect(row.locator('.refused-mark')).toHaveCSS('background-color', 'rgb(184, 121, 15)');
@@ -50,6 +54,6 @@ test('a chart with no limit says so in its own area while the others draw', asyn
   }
 
   // The row opens the driver editor.
-  await row.click();
+  await blocked.getByRole('button', {name: 'Open driver editor', exact: true}).click();
   await expect(page.locator('.de-modal')).toBeVisible();
 });

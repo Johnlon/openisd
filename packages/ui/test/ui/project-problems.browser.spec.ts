@@ -102,7 +102,10 @@ for (const skin of skins) {
     test('the problem bar and chart use the field label, value and unit', async ({page}, testInfo) => {
       await skin.showChart?.(page);
       const fix = ventLengthFix(skin.name);
-      const chartProblem = page.locator('.gblocked').first().getByRole('button');
+      const chart = page.locator('.gblocked').first();
+      const chartProblem = chart.locator('.refused-row');
+      await expect(chart.locator('details')).toHaveCount(0);
+      await expect(chart.getByRole('button', {name: 'Show field', exact: true})).toBeVisible();
       await expect(problemBarText(page)).toHaveText(`Can’t draw: ${negativeVentLengthText} ${fix}`);
       await expect(chartProblem).toHaveText(`${negativeVentLengthText} ${fix}`);
       await page.screenshot({path: testInfo.outputPath('chart.png'), animations: 'disabled'});
@@ -200,7 +203,7 @@ for (const skin of skins) {
     await skin.showChart?.(page);
     // The chart that cannot be drawn lists the reason in its own area as well as in the bar.
     await expect(page.locator('.gblocked').first()).toBeVisible();
-    await expect(page.locator('.gblocked').first().getByRole('button', {name: refusal, exact: true})).toBeVisible();
+    await expect(page.locator('.gblocked').first().getByText(refusal, {exact: true})).toBeVisible();
     await expect(problemBarText(page)).toContainText(/Vent length -1\.00 cm is below zero\./);
     const screenshot = testInfo.outputPath('negtyped.png');
     await page.screenshot({path: screenshot, fullPage: true});
