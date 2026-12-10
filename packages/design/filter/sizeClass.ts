@@ -3,8 +3,8 @@
  * class a driver falls in: the one nearest the nominal size its maker prints, or, only where none
  * is printed, one worked out from Sd.
  *
- * A size class worked out from Sd is a SEARCH KEY and nothing else (search only). It is calculated, never stored in a driver record and never shown as a datasheet
- * value or as the maker's nominal size: every place that shows one says "from Sd" (`DriverSize.label`).
+ * A size class worked out from Sd is a search key. It is calculated and never stored in a driver record.
+ * The library prefixes it with ≈ to distinguish it from a printed nominal size.
  *
  * Members are singletons: compare with `===`. `value` is the serialised form that crosses into the
  * reactive store and the index row; a member itself is never stored.
@@ -140,18 +140,11 @@ export class DriverSize {
     return sizeClass === null ? null : new DriverSize(sizeClass, printed === null ? null : printed_cm, fromSd);
   }
 
-  /** How the size reads in the list: the printed size, then the class from Sd, each saying which it is. */
+  /** How the size reads in the list: the printed figure, then the approximate figure. */
   label(unit: SizeUnit): string {
     const parts: string[] = [];
-    if (this.printed_cm !== null) parts.push(`${unit.figure(this.printed_cm / CM_PER_INCH)} ${unit.symbol} (maker's size)`);
-    if (this.fromSd !== null) parts.push(`≈ ${unit.figure(this.fromSd.inches)} ${unit.symbol} (from Sd)`);
+    if (this.printed_cm !== null) parts.push(`${unit.figure(this.printed_cm / CM_PER_INCH)} ${unit.symbol}`);
+    if (this.fromSd !== null) parts.push(`≈ ${unit.figure(this.fromSd.inches)} ${unit.symbol}`);
     return parts.join(' · ');
-  }
-
-  /** What the list says the label is. */
-  get title(): string {
-    if (this.printed_cm === null) return 'The maker prints no nominal size. This class is worked out from Sd, for searching.';
-    if (this.fromSd === null) return "The maker's printed nominal size.";
-    return "The maker's printed nominal size, then the size class worked out from Sd. Searching uses the maker's size.";
   }
 }

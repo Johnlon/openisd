@@ -117,12 +117,6 @@ export interface SizeChip {
   readonly title: string;
 }
 
-/** One row's size as the list shows it. */
-export interface SizeText {
-  readonly label: string;
-  readonly title: string;
-}
-
 // The type-help popup's rows: each driver type and the chips it answers to, from the DriverType enum.
 export const DRIVER_TYPE_HELP_ROWS = DriverType.helpRows();
 
@@ -158,7 +152,7 @@ export interface DriverBrowsingState {
   /** The size chips in the chosen unit, smallest first. */
   sizeChips: ComputedRef<readonly SizeChip[]>;
   /** A row's size in the chosen unit (`DriverSize.label`), or null when it has none. */
-  sizeOf(row: BundledDriverIndexRow): SizeText | null;
+  sizeOf(row: BundledDriverIndexRow): string | null;
   displayLimit: Ref<number>;
   toggleType(id: string): void;
   toggleZ(z: string): void;
@@ -365,12 +359,12 @@ export function createDriverBrowsingState(deps: DriverBrowsingStateDeps): Driver
     return SIZE_CLASSES.map(c => ({
       value: c.value,
       text: unit.figure(c.inches),
-      title: `Drivers of about ${unit.figure(c.inches)} ${unit.symbol}: the maker's printed nominal size, or worked out from Sd where none is printed`,
+      title: `Filter to drivers of about ${unit.figure(c.inches)} ${unit.symbol}`,
     }));
   });
-  function sizeOf(row: BundledDriverIndexRow): SizeText | null {
+  function sizeOf(row: BundledDriverIndexRow): string | null {
     const size = sizeOfIndexRow(row);
-    return size === null ? null : {label: size.label(sizeUnit.value), title: size.title};
+    return size === null ? null : size.label(sizeUnit.value);
   }
 
   function clearParamFilters(): void {

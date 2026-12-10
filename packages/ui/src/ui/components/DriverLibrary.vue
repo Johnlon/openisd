@@ -282,8 +282,7 @@ onBeforeUnmount(() => firstRowWatch?.disconnect());
           </span>
         </div>
 
-        <!-- Size: the maker's printed nominal size; a class worked out from Sd only where none is printed,
-             and the row then says "from Sd". The heading states the unit and switches it. -->
+        <!-- The size heading switches units for the filter and the displayed figures. -->
         <div class="size-row">
           <button type="button" class="size-heading" :class="{ active: selSizes.length }"
                   title="Switch the sizes between inches and millimetres"
@@ -383,7 +382,7 @@ onBeforeUnmount(() => firstRowWatch?.disconnect());
                   <span v-if="d.dq" class="dq-flag" title="Data quality issues detected — some core fields may be missing or have suspicious values (e.g. Fs=0). Open to review.">⚠</span>
                 </div>
                 <span class="dl-sub">
-                  <span v-if="sizeOf(d)" class="dsize" :title="sizeOf(d)?.title">{{ sizeOf(d)?.label }}</span>
+                  <span v-if="sizeOf(d)" class="dsize">{{ sizeOf(d) }}</span>
                   <a v-if="d.datasheet" class="dpdf" :href="d.datasheet" target="_blank" rel="noopener"
                      title="Open manufacturer datasheet (PDF)" @click.stop>PDF</a>
                   <a v-if="d.productPage" class="dpdf" :href="d.productPage" target="_blank" rel="noopener"
@@ -403,7 +402,7 @@ onBeforeUnmount(() => firstRowWatch?.disconnect());
             </button>
             <span v-if="d.dq" class="dq-flag" title="Data quality issues detected — some core fields may be missing or have suspicious values (e.g. Fs=0). Open to review.">⚠</span>
             <span class="dmeta">
-              <span v-if="sizeOf(d)" class="dsize" :title="sizeOf(d)?.title">{{ sizeOf(d)?.label }}</span>
+              <span v-if="sizeOf(d)" class="dsize">{{ sizeOf(d) }}</span>
               <a v-if="d.datasheet" class="dpdf"
                  :href="d.datasheet" target="_blank" rel="noopener"
                  title="Open manufacturer datasheet (PDF)" @click.stop>PDF</a>
