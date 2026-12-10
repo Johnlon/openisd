@@ -9,8 +9,8 @@ const skins = [
   {name: 'phone', width: 390, height: 844, shell: '.mobile-root'},
 ];
 
-test('390 × 844 phone wraps the whole passive-radiator problem above the controls', async ({page}) => {
-  await page.setViewportSize({width: 390, height: 844});
+test('360 × 732 phone fits the whole problem above one row of controls', async ({page}) => {
+  await page.setViewportSize({width: 360, height: 732});
   await page.goto('/');
   await page.locator('.mobile-root input[type=file]').setInputFiles(DELIBERATELY_OUT_OF_RANGE_XMAX_PROJECT);
 
@@ -26,6 +26,10 @@ test('390 × 844 phone wraps the whole passive-radiator problem above the contro
   const sentenceBox = await sentence.boundingBox();
   const controlsBox = await bar.locator('.problem-navigation').boundingBox();
   expect((sentenceBox?.y ?? Infinity) + (sentenceBox?.height ?? 0)).toBeLessThanOrEqual(controlsBox?.y ?? 0);
+  const go = await bar.getByRole('button', {name: 'Go to', exact: true}).boundingBox();
+  const all = await bar.getByRole('button', {name: 'All 1 problem', exact: true}).boundingBox();
+  expect(go?.y).toBe(controlsBox?.y);
+  expect(all?.y).toBe(controlsBox?.y);
 });
 
 for (const skin of skins) {

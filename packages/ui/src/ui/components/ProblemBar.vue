@@ -169,8 +169,9 @@ function openProblem(entry: BarEntry): void {
   .problem-bar:not(.problem-bar-list) .problem-bar-header { flex-wrap: wrap; }
   .problem-bar-text { flex-basis: 100%; }
 }
-@media (max-width: 359px) {
+@media (max-width: 400px) {
   .problem-bar-phone .problem-nav-word { display: none; }
+  .problem-bar-phone:not(.problem-bar-list) .problem-navigation button { font-size: 18px; }
 }
 .problem-bar-header .problem-bar-more { min-height: 28px; }
 .problem-bar-phone .problem-bar-header .problem-bar-more { min-height: 44px; }
