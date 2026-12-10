@@ -52,7 +52,7 @@ const {problems, heading} = useRefusedChart(props);
 }
 summary.refused-row { cursor: pointer; color: var(--acc); list-style: none; }
 summary.refused-row::-webkit-details-marker { display: none; }
-summary.refused-row::after { content: ''; flex: none; width: .45em; height: .45em; margin: .3em 4px 0 auto; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(-45deg); }
+summary.refused-row::after { content: ''; flex: none; width: .45em; height: .45em; margin: .3em 4px 0 0; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(-45deg); }
 details[open] > summary.refused-row::after { transform: rotate(45deg); }
 summary.refused-row:focus-visible, .refused-options button:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }
 .phone .refused-options button { min-height: 44px; }

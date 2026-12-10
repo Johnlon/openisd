@@ -139,6 +139,7 @@ for (const [skin, , step] of blockedSteps) {
     await expect(rows).toHaveCount(6);
     const resonance = rows.filter({hasText: 'Fs is missing'});
     await expect(resonance).toBeVisible();
+    expect(await resonance.evaluate(row => getComputedStyle(row, '::after').marginInlineStart)).toBe('0px');
     await expect(panel(page).getByRole('button', {name: 'Enter Fs', exact: true})).toHaveCount(0);
     const bar = problemBar(page);
     const sentence = problemBarText(page);
