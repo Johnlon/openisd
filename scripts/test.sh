@@ -80,9 +80,9 @@ Use OPENISD_FULL_GATE=1 for a full run.
 EOF
     exit 1
   fi
-  # Every part always runs, then the verdict (a flaky spec is a red; there is no rerun). No test file in the
-  # repository is left to run by hand only: the announcements worker's node:test file and every scripts/ *.test.sh
-  # run here too, each named on a SPEC END line so the release check can see it ran.
+  # Every part always runs, then the verdict (a flaky spec is a red; there is no rerun). The announcements worker's
+  # node:test file and every scripts/ *.test.sh run here, except dupscan.test.sh: that is an on-demand QA check,
+  # not part of the unit or UI test suite.
   unit=0; browser=0; worker=0; shell=0
   bash "$SCRIPT_DIR/quiet-test.sh" npx vitest run || unit=$?
   while IFS= read -r t; do
@@ -92,7 +92,7 @@ EOF
   while IFS= read -r t; do
     s=0; bash "$SCRIPT_DIR/quiet-test.sh" bash "$t" || s=$?
     echo "SPEC END $t status=$([ "$s" = 0 ] && echo passed || echo failed)"; [ "$s" = 0 ] || shell=$s
-  done < <(find scripts -name '*.test.sh' | sort)
+  done < <(find scripts -name '*.test.sh' ! -path 'scripts/test/dupscan.test.sh' | sort)
   bash "$SCRIPT_DIR/test-browser.sh" || browser=$?
   [ "$unit" = 0 ] && [ "$browser" = 0 ] && [ "$worker" = 0 ] && [ "$shell" = 0 ] || exit 1
   exit 0

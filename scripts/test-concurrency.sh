@@ -29,7 +29,7 @@ OPENISD_PORT_POOL_SIZE=90   # 4100-4189; never reaches 4000 (the live preview) o
 # that's a Node config, and duplicating two numbers is cheaper than a cross-language config load.
 OPENISD_MEM_PER_WORKER_GB="0.7"
 OPENISD_RESERVE_GB="2"
-OPENISD_MAX_WORKERS=2
+OPENISD_MAX_WORKERS=4
 
 reserve_test_slot() {
   local f pid w p mem_avail_gb reserved_gb nproc_val cpu_cap my_workers my_port i port_ok

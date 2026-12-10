@@ -28,7 +28,7 @@ function availableMemGB() {
 // being the straw that triggers the VM's OOM killer.
 const MEM_PER_WORKER_GB = 0.7;
 const RESERVE_GB = 2;
-const MAX_SAFE_WORKERS = 2;
+const MAX_SAFE_WORKERS = 4;
 
 function computeWorkerCount() {
   const cpuCapped = Math.min(MAX_SAFE_WORKERS, Math.ceil(os.cpus().length / 2));
