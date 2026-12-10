@@ -46,6 +46,7 @@ const {problems, heading} = useRefusedChart(props);
 .refused-routes { margin: 2px 0 0; padding-inline-start: 1.25em; list-style: disc; }
 .refused-reason { margin: 0; text-align: center; }
 .refused-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
+.phone .refused-list { width: fit-content; max-width: 100%; margin-inline: auto; }
 .refused-row {
   display: flex; align-items: flex-start; gap: 10px; width: 100%; box-sizing: border-box; margin: 0; padding: 5px 4px;
   border: 0; border-radius: 0; background: transparent; color: inherit; font: inherit; text-align: left;
