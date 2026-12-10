@@ -38,6 +38,7 @@ const {problems, heading} = useRefusedChart(props);
 .refused.phone { font-size: 16px; }
 /* margin:auto centres the column and still lets a long list scroll from its top. */
 .refused-box { margin: auto; box-sizing: border-box; width: 100%; max-width: 560px; padding: 6px 16px; }
+.refused:not(.phone) .refused-box { max-width: 420px; padding-inline: clamp(24px, 6%, 48px); }
 .refused-head { margin: 0 0 4px; font-size: 1.15em; font-weight: 700; text-align: center; }
 .refused-options { margin: 0 4px 8px 24px; }
 .refused-options button { cursor: pointer; border: 0; background: transparent; color: var(--acc); font: inherit; text-decoration: underline; padding: 0; }
