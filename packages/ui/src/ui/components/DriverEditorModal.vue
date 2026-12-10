@@ -288,6 +288,10 @@ const popupStyle = ref<Record<string, string>>({});
 // padding, so every row can be scrolled clear of the card and the tapped row is kept above it.
 const dockedCardHeight = ref(0);
 function updatePopupPosition() {
+  if (!inspectProvenance.value || inspectedField.value === null) {
+    dockedCardHeight.value = 0;
+    return;
+  }
   const el = modalRootEl.value;
   if (!el) return;
   const r = el.getBoundingClientRect();
