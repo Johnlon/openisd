@@ -291,11 +291,15 @@ export const SHARED_BRANCH_MAP:BranchMap={
   'surface-root-b7c451a71a22119e':{kind:'view',view:'shared/graph-context-menu'}, // components/GraphPanel.vue:386
   'conditional-branch-9ee92f1569113364':{kind:'partOf',view:'shared/graph-blocked-message'}, // components/GraphPanel.vue:383
   'conditional-branch-1be785fc8b447f49':{kind:'partOf',view:'shared/graph-blocked-message'}, // components/GraphPanel.vue:384
-  'conditional-branch-12751b7faa60532c':{kind:'partOf',view:'shared/graph-blocked-message'}, // components/RefusedChart.vue: chart heading
-  'conditional-branch-cb6aa2fb894b75c8':{kind:'partOf',view:'shared/graph-blocked-message'}, // components/RefusedChart.vue: empty reason
-  'conditional-branch-281f47c8b8ec10e5':{kind:'partOf',view:'shared/graph-blocked-message'}, // components/RefusedChart.vue:16
-  'conditional-branch-0180460f10cb335f':{kind:'partOf',view:'shared/graph-blocked-message'}, // components/RefusedChart.vue:20
-  'conditional-branch-4b7bb3ebb4167023':{kind:'partOf',view:'shared/graph-blocked-message'}, // components/RefusedChart.vue: and N more button
+  'conditional-branch-7bc642c000fce3b8':{kind:'partOf',view:'shared/graph-blocked-message'}, // RefusedChart.vue: missing driver heading
+  'conditional-branch-12751b7faa60532c':{kind:'partOf',view:'shared/graph-blocked-message'}, // RefusedChart.vue: other blockers heading
+  'conditional-branch-4815989ba387ea03':{kind:'partOf',view:'shared/graph-blocked-message'}, // RefusedChart.vue: driver editor instructions
+  'conditional-branch-281f47c8b8ec10e5':{kind:'partOf',view:'shared/graph-blocked-message'}, // RefusedChart.vue: list of blockers
+  'conditional-branch-0180460f10cb335f':{kind:'partOf',view:'shared/graph-blocked-message'}, // RefusedChart.vue: driver caution
+  'conditional-branch-285f6d7587876db3':{kind:'partOf',view:'shared/graph-blocked-message'}, // RefusedChart.vue: missing figure heading
+  'conditional-branch-199f7d4eba05faee':{kind:'partOf',view:'shared/graph-blocked-message'}, // RefusedChart.vue: invalid value message
+  'conditional-branch-de90fa0568023944':{kind:'partOf',view:'shared/graph-blocked-message'}, // RefusedChart.vue: missing figure instructions
+  'conditional-branch-cb6aa2fb894b75c8':{kind:'partOf',view:'shared/graph-blocked-message'}, // RefusedChart.vue: empty reason
   'native-ui-daaf434cc32ba8a6':{kind:'partOf',view:'shared/graph-context-menu'}, // components/GraphPanel.vue:390
   'native-ui-7a7f5ed32ddeff6e':{kind:'partOf',view:'shared/graph-context-menu'}, // components/GraphPanel.vue:392
   'native-ui-5ab141662b9b1c51':{kind:'partOf',view:'shared/graph-context-menu'}, // components/GraphPanel.vue:393

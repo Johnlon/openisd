@@ -29,8 +29,8 @@ export interface ProblemBarApi {
   readonly position: ComputedRef<number>;
   readonly quietBlanks: boolean;
   readonly chartEntries: ComputedRef<readonly BarEntry[]>;
-  /** The first driver-figure problem when blank or invalid driver figures stop the charts; the refused chart offers one button to it. */
-  readonly driverProblem: ComputedRef<BarEntry | null>;
+  /** The driver fields a person can fix to unblock the charts. */
+  readonly driverChartEntries: ComputedRef<readonly BarEntry[]>;
   readonly note: ComputedRef<BarNote | null>;
   readonly noteAreas: ComputedRef<ReadonlySet<ProjectProblemArea>>;
   readonly boxIds: ComputedRef<ReadonlySet<string>>;
@@ -97,10 +97,13 @@ export function useProblemBar(sources: ProblemBarSources): ProblemBarApi {
       sources.goToPlace, sources.refusalTarget, ventLengthToken.value);
     return problems.map(entry => ({...entry, text: withoutDriverDirections(entry.text)}));
   });
-  // The refused chart names the circuit figures from the sweep. The main line lists figures the user can enter.
+  // The chart has separate rows for the driver fields that can put it right.
   const chartEntries = computed(() => driverProblems.value.length === 0 ? entries.value : problemBarEntries(sources.problems.value,
     refusals.value.filter(refusal => refusal.place !== 'DriverEditor'), sources.goToPlace, sources.refusalTarget, ventLengthToken.value));
-  const driverProblem = computed(() => driverProblems.value.length === 0 ? null : entries.value.find(entry => entry.boxId?.startsWith('de-in-')) ?? null);
+  const driverChartEntries = computed(() => {
+    const actions = new Set(driverProblems.value.map(problem => problem.go));
+    return entries.value.filter(entry => actions.has(entry.go));
+  });
   const index = ref(0);
   const visited = ref<string | null>(null);
   const selectedBox = ref<string | null>(null);
@@ -183,7 +186,7 @@ ${cssId(lit.value)} { animation: ${BOX_LIT_ANIMATION}; }
   });
 
   const api: ProblemBarApi = {
-    entries, shown, selectedBox, chartEntries, driverProblem,
+    entries, shown, selectedBox, chartEntries, driverChartEntries,
     position: computed(() => index.value + 1), quietBlanks: sources.quietBlanks === true,
     more: computed(() => Math.max(0, entries.value.length - 1)),
     note: computed(() => entries.value.length > 0 ? null

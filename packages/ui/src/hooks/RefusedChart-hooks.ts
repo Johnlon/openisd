@@ -1,8 +1,4 @@
-/**
- * `RefusedChart.vue`'s hook: the rows a chart that cannot be drawn lists. They are the bottom bar's own
- * entries (so the two never disagree), each a button that does what the bar's click does. Without a bar around,
- * or with no sentence in it, `sentences` are listed as plain rows.
- */
+import {NumberField} from '@openisd/design/fields';
 import {computed} from 'vue';
 import {useProblemBarApi} from './problemBar.js';
 import {refusedChartRows, type BarEntry, type RefusedRow} from '../logic/problemBar.js';
@@ -10,26 +6,68 @@ import {refusedChartRows, type BarEntry, type RefusedRow} from '../logic/problem
 export interface RefusedChartProps {
   sentences?: readonly string[];
   reason?: string;
-  /** A caution that leaves the chart without a curve: one amber row that opens the driver editor, like the bar's driver-figure sentence. */
+  /** A caution that leaves the chart without a curve and opens the driver editor. */
   caution?: string;
   phone?: boolean;
 }
 
-/**
- * How many driver problems the chart area lists before "and N more". Each blank figure lists its ways to put it right
- * one per line (up to seven lines, in two columns beside a desktop chart), and the 800 x 600 chart area, about 367 px high, holds one.
- */
-export const REFUSED_CHART_PROBLEMS = 1;
+const driverFigureNames: Readonly<Record<string, string>> = {
+  Fs_hz: 'Free-air resonance (Fs)',
+  Vas_m3: 'Equivalent air volume (Vas)',
+  Re_ohm: 'DC voice coil resistance (Re)',
+  Sd_m2: 'Effective cone area (Sd)',
+  Dd_m: 'Effective cone diameter (Dd)',
+  Qes: 'Electrical quality factor (Qes)',
+  Qms: 'Mechanical quality factor (Qms)',
+  Qts: 'Total quality factor (Qts)',
+  SPL_dB: '1 W sensitivity (SPL)',
+  USPL_dB: 'Voltage sensitivity (USPL)',
+  Mms_kg: 'Moving mass (Mms)',
+  Cms_m_per_N: 'Suspension compliance (Cms)',
+  Rms_kg_per_s: 'Suspension losses (Rms)',
+  no: 'Driver efficiency (η0)',
+};
+
+function driverFigureName(key: string): string {
+  const field = NumberField.named(key);
+  return driverFigureNames[key] ?? field?.description.split('\n', 1)[0] ?? key;
+}
+
+function inSentence(name: string): string {
+  // Lower only the initial letter of a phrase, so the field symbols still match the editor.
+  return name.length > 1 && /^[A-Z][a-z]/.test(name) ? name[0].toLowerCase() + name.slice(1) : name;
+}
+
+function driverRow(entry: BarEntry) {
+  if (!entry.missing || entry.boxId === null) return {entry, title: entry.text, detail: ''};
+  const name = driverFigureName(entry.boxId.slice('de-in-'.length));
+  const value = inSentence(name.replace(/ \([^()]+\)$/, ''));
+  // The editor retains the full set of calculation routes. In the chart, give one short route in readable field names.
+  const inputs = entry.guidance?.routes[0]?.fields.map(field => inSentence(driverFigureName(field))) ?? [];
+  const last = inputs.at(-1);
+  const values = inputs.length > 1 ? inputs.slice(0, -1).join(', ') + ' and ' + last : last;
+  const instruction = 'Enter the ' + value + ' from the datasheet.';
+  const alternative = values === undefined ? '' : ' OpenISD can also calculate it from ' + values + '.';
+  return {entry, title: name + ' is missing.', detail: instruction + alternative};
+}
 
 export function useRefusedChart(props: RefusedChartProps) {
   const bar = useProblemBarApi();
   const rows = computed<RefusedRow[]>(() => bar === null || props.caution ? [] : refusedChartRows(bar.chartEntries.value));
-  const driverProblem = computed(() => props.caution ? null : bar?.driverProblem.value ?? null);
-  const driverEntries = computed<BarEntry[]>(() => driverProblem.value === null || bar === null ? [] : bar.entries.value.filter(entry => entry.boxId?.startsWith('de-in-')));
-  const driverShown = computed(() => driverEntries.value.slice(0, REFUSED_CHART_PROBLEMS));
-  const driverMore = computed(() => driverEntries.value.length - driverShown.value.length);
-  const plain = computed<readonly string[]>(() => rows.value.length > 0 || props.caution || driverProblem.value !== null ? [] : props.sentences ?? []);
+  const driverRows = computed(() => props.caution ? [] : (bar?.driverChartEntries.value ?? []).map(driverRow));
+  const driverIntro = computed(() => {
+    const missing = driverRows.value.filter(row => row.entry.missing).length;
+    if (missing === 0) return '';
+    return missing === 1 ? '1 missing driver value. Select it to open the Driver Editor.'
+      : missing + ' missing driver values. Select one to open the Driver Editor.';
+  });
+  const plain = computed<readonly string[]>(() => rows.value.length > 0 || props.caution || driverRows.value.length > 0 ? [] : props.sentences ?? []);
   const cautionRow = computed(() => props.caution ?? '');
-  const listed = computed(() => rows.value.length + plain.value.length > 0 || cautionRow.value !== '' || driverProblem.value !== null);
-  return {rows, plain, listed, cautionRow, driverProblem, driverShown, driverMore, openEntry: (entry: BarEntry): void => { bar?.open(entry); }, viewProblems: (): void => { if (driverProblem.value !== null) bar?.open(driverProblem.value); }, openCaution: (): void => { bar?.goToPlace('DriverEditor'); }, open: (row: RefusedRow): void => { bar?.open(row.entry); }};
+  const listed = computed(() => rows.value.length + plain.value.length + driverRows.value.length > 0 || cautionRow.value !== '');
+  return {
+    rows, plain, listed, cautionRow, driverRows, driverIntro,
+    openEntry: (entry: BarEntry): void => { bar?.open(entry); },
+    openCaution: (): void => { bar?.goToPlace('DriverEditor'); },
+    open: (row: RefusedRow): void => { bar?.open(row.entry); },
+  };
 }

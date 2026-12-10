@@ -156,9 +156,8 @@ test('a chart that cannot be drawn for a driver with no figures points to its pr
   // The chart that cannot be drawn offers each driver problem as a button in its own area; the bottom bar names the first one.
   const blocked = page.locator('.gblocked').first();
   await expect(blocked).toBeVisible();
-  await expect(blocked.getByRole('button', {name: /^Fs is blank/})).toBeVisible();
-  await expect(blocked.getByRole('button')).toHaveCount(2);
-  await expect(blocked.getByRole('button', {name: 'and 5 more', exact: true})).toBeVisible();
+  await expect(blocked.getByRole('button', {name: /^Free-air resonance \(Fs\) is missing/})).toBeVisible();
+  await expect(blocked.getByRole('button')).toHaveCount(6);
   const chartMessage = page.locator('.problem-bar .problem-bar-text');
   await expect(chartMessage).toBeVisible();
   await expect(chartMessage).toHaveText('Fs is blank: enter Fs or one of 5 other sets');
