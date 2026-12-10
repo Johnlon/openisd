@@ -273,6 +273,11 @@ onUnmounted(() => {
   min-width: 0 !important;
   border-radius: 0 !important;
 }
+/* The editor overlays the mobile shell. Give its rows the height of the keyboard-reduced
+   viewport while a numeric input is focused. Android can dismiss the keyboard without blurring the input. */
+.app-root-mobile :deep(.mobile-root.mob-keyboard-up ~ .overlay .de-phone:has(input[data-numinput]:focus, input[type="number"]:focus) > :is(h2, .de-tabs, .mob-key-strip, .de-toolbar, .de-footer)) {
+  display: none;
+}
 /* Bug (the driver editor buttons are tiny): the tabs, the close cross and
    the footer buttons are at least 44 px tall on a phone, 44 wide. */
 .app-root-mobile :deep(.de-tab) { min-height: 44px; }

@@ -119,6 +119,7 @@ export interface MobileShellApi {
   /** How far the browser has panned the page (the keyboard): the shell is moved down by it. */
   viewportTopPx: import('vue').Ref<number>;
   /** A box in a Graph sheet has focus with the keyboard up: the page gives the rows the height. */
+  keyboardUp: Readonly<Ref<boolean>>;
   sheetTyping: import('vue').ComputedRef<boolean>;
   /** Set by the Graph page: its Tune or What-if sheet is open. */
   graphSheetOpen: import('vue').Ref<boolean>;
@@ -769,7 +770,7 @@ export function useMobileShell(): MobileShellApi {
     saveProject, saveAllProjects, anyUnsaved, updateBannerVisible, reloadForUpdate, dismissUpdateBanner, revertProject, browseDrivers, optionsOpen, openOptions, about, aboutLabel, bannerVersion, goToProject,
     contentEl, canScrollUp, canScrollDown, updateScrollEdges, username, appVersion: appVersion.label,
     flashMessage: logging.message, dismissFlash: () => logging.flash(''),
-    goToAdvanced, pane, closePane, viewportHeightPx, viewportTopPx, sheetTyping, graphSheetOpen, bannersHeld, pinSpacePx, onContentScroll,
+    goToAdvanced, pane, closePane, viewportHeightPx, viewportTopPx, keyboardUp, sheetTyping, graphSheetOpen, bannersHeld, pinSpacePx, onContentScroll,
     projectsPaneOpen, openProjectsPane, closeProjectsPane,
     projectRows, shownProjects, projectsFooter, searchOffered, projectQuery, projectOrder, projectScope, projectOrders, storeLabel: projectRepo.storeLabel, chooseProject,
     openProjectRows, selectOpenProject, closeOpenProject,
