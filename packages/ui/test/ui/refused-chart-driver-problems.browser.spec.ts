@@ -4,7 +4,7 @@
  */
 import {expect, openAMobileProject, openAProject, openDriverEditor, test} from '../fixtures.js';
 import {owdrText} from '../fixtures/seedMyDrivers.js';
-import type {Page} from '@playwright/test';
+import type {Locator, Page} from '@playwright/test';
 import {forceMobileSkin} from '../fixtures/mobileSkin.js';
 import {clearWithKeyboard} from '../fixtures/numField.js';
 import {PIXEL_9} from '../fixtures/phoneSizes.js';
@@ -56,6 +56,14 @@ const routesByField = {
   Sd: ['Dd', 'Vas & Cms', 'Vd & Xmax'],
 };
 
+async function expectActionBesideProblem(problem: Locator, action: Locator) {
+  const title = (await problem.boundingBox())!;
+  const button = (await action.boundingBox())!;
+  expect(button.x).toBeGreaterThanOrEqual(title.x + title.width);
+  expect(button.y).toBeLessThan(title.y + title.height);
+  expect(button.y + button.height).toBeGreaterThan(title.y);
+}
+
 for (const {name, phone, viewport} of viewports) {
   test(name + ' chart shows all problem names and lets the user independently open details', async ({page}) => {
     await swapInBlankDriver(page, phone, viewport);
@@ -77,6 +85,7 @@ for (const {name, phone, viewport} of viewports) {
     const enterFs = area.getByRole('button', {name: 'Enter Fs', exact: true});
     await resonance.press('Tab');
     await expect(enterFs).toBeFocused();
+    await expectActionBesideProblem(resonance, enterFs);
 
     const electrical = summaries.filter({hasText: 'Qes is missing'});
     await electrical.press('Space');
@@ -138,7 +147,9 @@ for (const {name, phone, viewport} of viewports) {
     await expect(area.locator('details')).toHaveCount(0);
     await expect(area.getByText('Fs is missing', {exact: true})).toBeVisible();
     for (const route of routesByField.Fs) await expect(area.getByText(route, {exact: true})).toBeVisible();
-    await area.getByRole('button', {name: 'Enter Fs', exact: true}).click();
+    const enterFs = area.getByRole('button', {name: 'Enter Fs', exact: true});
+    await expectActionBesideProblem(area.locator('.refused-row'), enterFs);
+    await enterFs.click();
     await expect(fs).toBeFocused();
   });
 }
