@@ -14,9 +14,20 @@ test.use({feedbackQuestionQuiet: false});
  */
 const captureDir = process.env.OPENISD_PIXEL9_CAPTURE_DIR;
 const pixel9 = devices['Pixel 9'];
+// Playwright supplies screen dimensions at runtime but omits them from DeviceDescriptor's type.
+function pixel9ScreenSize() {
+  const size = 'screen' in pixel9 ? pixel9.screen : undefined;
+  if (typeof size !== 'object' || size === null
+    || !('width' in size) || typeof size.width !== 'number'
+    || !('height' in size) || typeof size.height !== 'number') {
+    throw new Error('Playwright Pixel 9 descriptor has no screen dimensions');
+  }
+  return {width: size.width, height: size.height};
+}
+const pixel9Screen = captureDir ? pixel9ScreenSize() : undefined;
 if (captureDir) {
-  const {userAgent, viewport, screen, deviceScaleFactor, isMobile, hasTouch} = pixel9;
-  test.use({userAgent, viewport, deviceScaleFactor, isMobile, hasTouch, contextOptions: {screen}});
+  const {userAgent, viewport, deviceScaleFactor, isMobile, hasTouch} = pixel9;
+  test.use({userAgent, viewport, deviceScaleFactor, isMobile, hasTouch, contextOptions: {screen: pixel9Screen}});
 }
 
 for (const screen of SCREENS) {
@@ -34,7 +45,7 @@ for (const screen of SCREENS) {
         userAgent: navigator.userAgent,
         touch: navigator.maxTouchPoints > 0,
       }))).toEqual({
-        screen: pixel9.screen,
+        screen: pixel9Screen,
         deviceScaleFactor: pixel9.deviceScaleFactor,
         userAgent: pixel9.userAgent,
         touch: pixel9.hasTouch,
