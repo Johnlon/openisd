@@ -341,7 +341,7 @@ for (const skin of skins) {
     const field = page.locator(skin.name === 'phone' ? '#mob-vent-vent-area_m2' : skin.ventField);
     await expect(field).toBeFocused({timeout: 2000});
     await expect(field).toBeInViewport({ratio: 1});
-    if (skin.name === 'phone') await expect(field).toHaveAttribute('readonly', '');
+    await expect(field).toHaveJSProperty('readOnly', skin.name === 'phone');
   });
 }
 
