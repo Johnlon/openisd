@@ -158,7 +158,7 @@ test('Pixel 9 driver Parameters end at the last field after the keyboard or insp
   expect((await measureLastParameter(scroll)).gap).toBeLessThanOrEqual(12);
 });
 
-test('Pixel 9 driver Parameters Done keeps edits and dismisses numeric focus', async ({page}) => {
+test('Pixel 9 driver Parameters Done stays on the field row and keeps edits', async ({page}, testInfo) => {
   await forceMobileSkin(page);
   await page.goto('/');
   await openAMobileProject(page);
@@ -199,7 +199,12 @@ test('Pixel 9 driver Parameters Done keeps edits and dismisses numeric focus', a
   await peak.fill('120');
   await expect(peak).toBeFocused();
   await expect(peak).toHaveValue('120');
-  await expect(done).toBeInViewport({ratio: 1});
+  await page.screenshot({path: testInfo.outputPath('done-row.png')});
+  await expect(done).toBeInViewport({ratio: 1, timeout: 2000});
+  const fieldBounds = (await peak.boundingBox())!;
+  const doneBounds = (await done.boundingBox())!;
+  expect(Math.abs(doneBounds.y + doneBounds.height / 2 - fieldBounds.y - fieldBounds.height / 2)).toBeLessThanOrEqual(2);
+  expect(doneBounds.x).toBeGreaterThanOrEqual(fieldBounds.x + fieldBounds.width);
   await done.tap();
   await expect(peak).not.toBeFocused();
   await expect(parameters).toBeInViewport({ratio: 1});
