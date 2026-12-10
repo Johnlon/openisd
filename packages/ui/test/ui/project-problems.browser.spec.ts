@@ -337,6 +337,7 @@ for (const skin of skins) {
     writeFileSync(path, JSON.stringify(session));
     await skin.open(page, path);
     await goToBarProblem(page, /vent length can.t be calculated yet/i);
+    await expect(problemBarText(page)).toContainText("Vent length can't be calculated yet. Enter or calculate vent area.");
     await expect(page.locator(skin.ventField)).toBeFocused();
   });
 }

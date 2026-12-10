@@ -195,9 +195,12 @@ export function missingDependencies<Q extends string>(
 export function missingInputs<Q extends string>(target: Q, routes: readonly SolveRoute<Q>[]): CalculationIssue<Q> {
   const issue = missingDependencies(target, routes);
   const named = plainNames(target);
-  const names = [...new Set(routes.flatMap(r => r.missing))].map(plainNames);
+  const missing = [...new Set(routes.flatMap(r => r.missing))];
+  const names = missing.map(plainNames);
   const list = names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
-  return {...issue, text: `${named.charAt(0).toUpperCase()}${named.slice(1)} can't be calculated yet. Enter ${list}.`};
+  const instruction = target === 'length_m' && missing.length === 1 && missing[0] === 'area_m2'
+    ? 'Enter or calculate' : 'Enter';
+  return {...issue, text: `${named.charAt(0).toUpperCase()}${named.slice(1)} can't be calculated yet. ${instruction} ${list}.`};
 }
 
 /** Stated values that contradict the formula relating them — every field in the group is marked.
