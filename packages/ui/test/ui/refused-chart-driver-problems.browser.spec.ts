@@ -128,6 +128,10 @@ for (const {name, phone, viewport} of viewports) {
     await page.getByLabel('Auto calculate unknowns').uncheck();
     await clearWithKeyboard(fs);
     await fs.blur();
+    // With calculation off, the driver retains its existing calculated mechanical figures.
+    // Recalculate the fixture to remove those figures and leave only Fs missing from the chart.
+    await page.getByLabel('Auto calculate unknowns').check();
+    await expect(fs).toHaveValue('');
     await showBlockedChart(page, phone);
 
     const area = page.locator('.gblocked').first();

@@ -321,3 +321,73 @@ test('an entered zero for Fs stays in the draft and is flagged', async ({ page }
   await expect(fs).not.toHaveClass(/inp-bad/);
   await expect(okBtn(page)).toBeEnabled();               // still saveable
 });
+
+async function openDriverWithCalculableFs(page: import('@playwright/test').Page): Promise<void> {
+  await openAProject(page, SAMPLE_PROJECT_OWPR);
+  await openParameters(page);
+  // Mms and Cms are independently entered. They can still calculate Fs after the entered Fs is cleared.
+  for (const source of ['Mms', 'Cms']) {
+    await expect(field(page, source)).toHaveClass(/value-e/);
+    await expect(field(page, source)).toHaveValue(/^\d+(?:\.\d+)?$/);
+  }
+}
+
+test('a project driver keeps Fs blank after OK and project Save when automatic calculation is off', async ({page}) => {
+  await openDriverWithCalculableFs(page);
+  const editor = page.locator('.de-modal');
+  const fs = field(page, 'Fs');
+  await editor.getByRole('checkbox', {name: 'Auto calculate unknowns'}).uncheck();
+  await expect(fs).not.toHaveValue('');
+  await clearWithKeyboard(fs);
+  await fs.blur();
+  await expect(fs).toHaveValue('');
+  await okBtn(page).click();
+  await expect(editor).toBeHidden();
+
+  await openParameters(page);
+  await expect.soft(fs, 'Fs after OK and reopening the editor').toHaveValue('', {timeout: 3000});
+  await editor.getByRole('button', {name: 'Cancel', exact: true}).click();
+  await page.locator('.tb-btn[title^="Save - "]').click();
+  await page.reload();
+  await openParameters(page);
+  await expect(fs, 'Fs in the saved project after reload').toHaveValue('', {timeout: 3000});
+  const autoCalculate = editor.getByRole('checkbox', {name: 'Auto calculate unknowns'});
+  await expect(autoCalculate).not.toBeChecked();
+  await autoCalculate.check();
+  await expect(fs).toHaveValue(/^\d+(?:\.\d+)?$/);
+  await expect(fs).toHaveClass(/value-c/);
+});
+
+test('a driver copied to My Drivers keeps Fs blank with automatic calculation off', async ({page}) => {
+  await openDriverWithCalculableFs(page);
+  const editor = page.locator('.de-modal');
+  const fs = field(page, 'Fs');
+  await editor.getByRole('checkbox', {name: 'Auto calculate unknowns'}).uncheck();
+  await expect(fs).not.toHaveValue('');
+  await clearWithKeyboard(fs);
+  await fs.blur();
+  await expect(fs).toHaveValue('');
+  await copyBtn(page).click();
+  const save = page.getByRole('dialog', {name: 'Save to My Drivers'});
+  await expect(save).toBeVisible();
+  await save.locator('.save-model-input').fill('Saved without Fs');
+  await save.getByRole('button', {name: 'Save to My Drivers', exact: true}).click();
+  await expect(save).toBeHidden();
+  await editor.getByRole('button', {name: 'Cancel', exact: true}).click();
+  await page.getByRole('button', {name: 'Manage Drivers', exact: true}).click();
+  const saved = page.locator('.my-ditem').filter({hasText: 'Saved without Fs'});
+  await saved.getByTitle('Edit this saved driver — changes the My Drivers entry, not the project').click();
+  await editorTab(page, 'Parameters');
+  await expect(fs, 'Fs in the saved library driver').toHaveValue('', {timeout: 3000});
+  await expect(editor.getByRole('checkbox', {name: 'Auto calculate unknowns'})).not.toBeChecked();
+});
+
+test('clearing Fs calculates it when automatic calculation is enabled', async ({page}) => {
+  await openDriverWithCalculableFs(page);
+  const fs = field(page, 'Fs');
+  await page.locator('.de-modal').getByRole('checkbox', {name: 'Auto calculate unknowns'}).check();
+  await clearWithKeyboard(fs);
+  await fs.blur();
+  await expect(fs).toHaveValue(/^\d+(?:\.\d+)?$/);
+  await expect(fs).toHaveClass(/value-c/);
+});

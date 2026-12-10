@@ -565,6 +565,8 @@ export const openISDDeviceJsonSchema = z.strictObject({
     comment: textField.optional(),
     added: textField.optional(),
     specs: specsJsonSchema,
+    // App-authored driver preference. Absent on catalogue records and on drivers that calculate.
+    autoCalculate: z.literal(false).optional(),
     // A curve is a `CurveEntry` — value and origin — and its payload names where the
     // data is. `local_path` is absent when the datasheet only PLOTS the curve and nothing
     // extracted the numbers (`CurvePayload`, model_driver.py:1079).

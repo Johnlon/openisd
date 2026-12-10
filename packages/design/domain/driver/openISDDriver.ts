@@ -165,7 +165,7 @@ export abstract class OpenISDDriver extends OpenISDDevice {
     /** T11/S2-7c: resolve this driver's spec — write every derivable quantity back
      *  into the record as a `'C'` entry, cache the issues, and return them. */
     resolve(): readonly DriverIssue[] {
-        if (!this.#autoCalculate) return this.issues();
+        if (!this.autoCalculate) return this.issues();
         return this.specs.resolve(this.context.air());
     }
 
@@ -452,17 +452,18 @@ export abstract class OpenISDDriver extends OpenISDDevice {
      *  "edit a bundle entry" and "fork this entry" possible without any of them reaching into the
      *  storage this window points at. Always STANDALONE — a copy belongs to nothing until
      *  something adopts it (via `OpenISDDriverEmbedded.update()`, or a repo save). */
-    /** ON: every write derives. OFF: a write still lands, but `resolve()` stops deriving and every field stays frozen at what it reads. */
-    #autoCalculate = true;
-
+    /** An absent preference keeps calculation on, including for older driver records. */
     get autoCalculate(): boolean {
-        return this.#autoCalculate;
+        return this.record.value.autoCalculate !== false;
     }
 
-    /** Flipping ON resolves immediately, catching up on every write made while OFF in one pass. Flipping OFF makes no write of its own. */
+    /** The record write resolves with the new preference already applied. */
     setAutoCalculate(enabled: boolean): void {
-        this.#autoCalculate = enabled;
-        if (enabled) this.resolve();
+        if (enabled === this.autoCalculate) return;
+        const next = {...this.record.value};
+        if (enabled) delete next.autoCalculate;
+        else next.autoCalculate = false;
+        this.record.set(next);
     }
 
     /** The id a copy of this driver (`detach()`) carries: a standalone driver keeps its own, a driver in a project gets a new one. */
