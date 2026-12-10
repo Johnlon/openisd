@@ -2,10 +2,27 @@ import type {Page} from '@playwright/test';
 import {expect, test} from '../fixtures.js';
 import {openTargets, startWalk, WalkSkin} from '../fixtures/viewOpen.js';
 
-const LONG_NAME = 'Dayton Audio E150HE-44 5-1/2" DVC MMAG Extended Range Subwoofer 4 Ohms per Coil';
+const CATALOGUE_NAME = 'Dayton Audio E150HE-44 5-1/2" DVC MMAG Extended Range Subwoofer 4 Ohms per Coil';
+const LONG_NAME = CATALOGUE_NAME + " with a dual voice coil and a long manufacturer model description";
 const PREVIOUS_MODEL = 'Dayton Audio CX120-8';
 
 async function openDriverList(page: Page, viewId: string): Promise<void> {
+  // The shorter result rows can now fit the original label. Use a longer catalogue label to exercise actual clipping.
+  await page.addInitScript(({catalogueName, longName}) => {
+    const load = window.fetch.bind(window);
+    window.fetch = async (input, init) => {
+      const response = await load(input, init);
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      if (!new URL(url, location.href).pathname.endsWith('/catalogue.json') || !response.ok) return response;
+      const catalogue: unknown = await response.clone().json();
+      if (typeof catalogue !== 'object' || catalogue === null) throw new Error('The served catalogue is not an object');
+      const rows: unknown = Reflect.get(catalogue, 'driverRows');
+      if (!Array.isArray(rows)) throw new Error('The served catalogue has no driver rows');
+      const driverRows = rows.map((row: unknown) => typeof row === 'object' && row !== null && Reflect.get(row, 'name') === catalogueName
+        ? {...row, name: longName} : row);
+      return new Response(JSON.stringify({...catalogue, driverRows}), {status: response.status, statusText: response.statusText, headers: response.headers});
+    };
+  }, {catalogueName: CATALOGUE_NAME, longName: LONG_NAME});
   const target = openTargets().find(({view, skin}) => skin === WalkSkin.Desktop && view.id === viewId);
   if (target === undefined) throw new Error(`No desktop opening step for ${viewId}`);
   await startWalk(page, WalkSkin.Desktop);
