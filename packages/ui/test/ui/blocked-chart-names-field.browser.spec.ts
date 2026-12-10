@@ -157,7 +157,7 @@ for (const [skin, , step] of blockedSteps) {
     await expect(editor.locator('[data-de-tab="Parameters"]')).toBeVisible();
     await expect(editor.locator('#de-in-Fs_hz')).toBeFocused();
     const dialogBar = editor.locator('.problem-bar');
-    await expect(dialogBar.getByRole('button', {name: '1 of 6', exact: true})).toBeVisible();
+    await expect(dialogBar.getByRole('status', {name: '1 of 6', exact: true})).toBeVisible();
     await expect(dialogBar.getByRole('button', {name: /^resonance \(Fs\) is not set/})).toHaveText(
       listItemText(page, 'resonance (Fs) is not set. Enter one of:\nFs\nMms and Cms\nEBP and Qes\nη0, Qes and Vas\nRme, Qes and Mms\nQes, BL, Mms and Re'), {useInnerText: true});
     for (const key of ['Fs_hz', 'Qes', 'Qms', 'Vas_m3', 'Re_ohm', 'Sd_m2', 'BL_Tm', 'Cms_m_per_N', 'Mms_kg', 'Rms_kg_per_s']) {
@@ -168,8 +168,10 @@ for (const [skin, , step] of blockedSteps) {
     }
     const next = dialogBar.getByRole('button', {name: 'Next ›', exact: true});
     for (let index = 0; index < 5; index++) await next.click();
+    await expect(editor.locator('#de-in-Sd_m2')).not.toBeFocused();
+    await dialogBar.getByRole('button', {name: 'Go to', exact: true}).click();
     await expect(editor.locator('#de-in-Sd_m2')).toBeFocused();
-    await expect(dialogBar.getByRole('button', {name: '6 of 6', exact: true})).toBeVisible();
+    await expect(dialogBar.getByRole('status', {name: '6 of 6', exact: true})).toBeVisible();
     await expect(dialogBar.getByRole('button', {name: /^cone area \(Sd\) is not set/})).toHaveText(
       listItemText(page, 'cone area (Sd) is not set. Enter one of:\nSd\nDd\nVas and Cms\nVd and Xmax'), {useInnerText: true});
   });

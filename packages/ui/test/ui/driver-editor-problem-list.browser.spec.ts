@@ -86,7 +86,7 @@ for (const {name, openProject, checkDisagreements, showList, borderColor} of cas
     ], {useInnerText: true});
     const previous = editor.getByRole('button', {name: '‹ Previous'});
     const next = editor.getByRole('button', {name: 'Next ›'});
-    await expect(editor.getByRole('button', {name: '1 of 6'})).toBeVisible();
+    await expect(editor.getByRole('status', {name: '1 of 6'})).toBeVisible();
     await expect(rows.first()).toHaveCSS('list-style-type', 'disc');
     const previousBox = await previous.boundingBox();
     const nextBox = await next.boundingBox();
@@ -115,9 +115,9 @@ for (const {name, openProject, checkDisagreements, showList, borderColor} of cas
   test(`${name} driver editor lists missing figures and marks the entered zero`, async ({page}) => {
     await openProject(page, driverWithoutVasProject('problem-list-missing-vas'));
     const mainBar = page.locator('.problem-bar');
-    await expect(mainBar.getByRole('button', {name: '1 of 1'})).toBeVisible();
+    await expect(mainBar.getByRole('status', {name: '1 of 1'})).toBeVisible();
     await expect(mainBar.getByRole('button', {name: '‹ Previous'})).toBeVisible();
-    await mainBar.getByRole('button', {name: 'Next ›'}).click();
+    await mainBar.getByRole('button', {name: 'Go to', exact: true}).click();
 
     const editor = page.locator('.de-modal');
     const vas = editor.locator('#de-in-Vas_m3');
@@ -136,10 +136,14 @@ for (const {name, openProject, checkDisagreements, showList, borderColor} of cas
     const marker = editor.locator('[data-field-key="Fs_hz"]').getByRole('button', {name: 'Why this value is flagged'});
     await expect(marker).toHaveCount(0);
     await expect(editor.locator('.driver-problem-list li').first()).toContainText(/^Fs must be greater than 0$/);
-    await expect(editor.getByRole('button', {name: '1 of 2', exact: true})).toBeVisible();
+    await expect(editor.getByRole('status', {name: '1 of 2', exact: true})).toBeVisible();
     await editor.getByRole('button', {name: 'Next ›', exact: true}).click();
+    await expect(vas).not.toBeFocused();
+    await editor.getByRole('button', {name: 'Go to', exact: true}).click();
     await expect(vas).toBeFocused();
     await editor.getByRole('button', {name: '‹ Previous', exact: true}).click();
+    await expect(fs).not.toBeFocused();
+    await editor.getByRole('button', {name: 'Go to', exact: true}).click();
     await expect(fs).toBeFocused();
     await editor.getByRole('button', {name: 'OK', exact: true}).click();
     await page.getByRole('button', {name: /^(?:✎ )?Edit$/}).click();

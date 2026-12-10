@@ -10,7 +10,7 @@ const aboveKeyboard = {width: PIXEL_9.width, height: 300};
 
 test.use({hasTouch: true, viewport: PIXEL_9});
 
-test('phone problem Next gives the field pane the screen while the keyboard is open', async ({page}, testInfo) => {
+test('phone problem Go to gives the field pane the screen while the keyboard is open', async ({page}, testInfo) => {
   const source = openISDProjectSessionJsonSchema.parse(JSON.parse(readSampleProject().toString('utf8')));
   source.saved.box.vented.vent.diameter_m = {state: 'E', value: 0};
   const path = testInfo.outputPath('zero-vent-diameter.owpr');
@@ -25,6 +25,8 @@ test('phone problem Next gives the field pane the screen while the keyboard is o
   await expect(bar).toHaveAttribute('data-count', '3');
   await next.tap();
   await next.tap();
+  await expect(diameter).not.toBeFocused();
+  await bar.getByRole('button', {name: 'Go to', exact: true}).tap();
   await expect(diameter).toBeFocused({timeout: 3000});
   await page.setViewportSize(aboveKeyboard);
   await expect(page.locator('.mobile-root')).toHaveClass(/mob-keyboard-up/);

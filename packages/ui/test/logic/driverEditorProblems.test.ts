@@ -58,12 +58,18 @@ describe('the dialog bar over driverEditorProblems', () => {
     expect(bar.more.value).toBe(2);
   });
 
-  it('goes to the first error on a click and to the next on a second click', () => {
+  it('browses without jumping and opens just the selected field on request', () => {
     const visited: string[] = [];
     const bar = barOver([MMS], [VAS], visited);
-    bar.activate();
-    bar.activate();
-    expect(visited).toEqual(['Mms_kg', 'Vas_m3']);
+    bar.move(1);
+    expect(bar.shown.value?.text).toBe(VAS.text);
+    bar.move(-1);
+    expect(bar.shown.value?.text).toBe(MMS.text);
+    expect(visited).toEqual([]);
+    const selected = bar.shown.value;
+    if (selected === null) throw new Error('Expected a selected problem');
+    bar.open(selected);
+    expect(visited).toEqual(['Mms_kg']);
   });
 
   it('outlines only the boxes of the sentences it holds', () => {

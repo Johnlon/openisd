@@ -22,14 +22,14 @@ export async function expectNoProblemBar(page: Page): Promise<void> {
   await expect(page.getByText(/\b\d+ (problems?|errors?|notes?|cautions?)\b/)).toHaveCount(0);
 }
 
-/** Goes to the box for the matching problem using the displayed sentence or Next. */
+/** Goes to the box for the matching problem using the dedicated Go to button. */
 export async function goToBarProblem(page: Page, sentence: RegExp): Promise<void> {
   const bar = problemBar(page);
   await expect(bar).toBeVisible();
   const count = Number(await bar.getAttribute('data-count'));
   for (let step = 0; step < count; step++) {
     if (sentence.test(await problemBarText(page).innerText())) {
-      if (step === 0) await bar.locator('.problem-bar-primary').click();
+      await bar.getByRole('button', {name: 'Go to', exact: true}).click();
       return;
     }
     if (step + 1 < count) await bar.getByRole('button', {name: 'Next ›', exact: true}).click();

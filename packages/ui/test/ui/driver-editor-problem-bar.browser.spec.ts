@@ -64,7 +64,7 @@ for (const viewport of ['desktop', 'phone'] as const) {
       await showList(page, viewport);
       await expect(rows(page)).toHaveCount(1);
       await expect(rows(page).first()).toHaveText(listItemText(page, vasList), {useInnerText: true});
-      await expect(dialogBar(page).getByRole('button', {name: '1 of 1'})).toBeVisible();
+      await expect(dialogBar(page).getByRole('status', {name: '1 of 1'})).toBeVisible();
 
       for (const key of ['Vas_m3', 'Mms_kg', 'Cms_m_per_N', 'Rms_kg_per_s', 'BL_Tm', 'Fs_hz', 'Qes', 'Qms', 'Re_ohm', 'Sd_m2']) {
         await expectPlainBox(page, key);
@@ -92,25 +92,29 @@ for (const viewport of ['desktop', 'phone'] as const) {
       }
     });
 
-    test('a blank figure the charts need comes before an entered zero in a figure they do not use, and Previous and Next go to each box', async ({page}) => {
+    test('a blank figure the charts need comes before an entered zero in a figure they do not use, and Go to opens the problem selected with Previous and Next', async ({page}) => {
       await openEditor(page, viewport, driverWithoutVasProject('driver-without-vas-mms-zero', {mmsZero: true}));
       await showList(page, viewport);
       await expect(rows(page)).toHaveCount(2);
       await expect(rows(page).first()).toHaveText(listItemText(page, vasList), {useInnerText: true});
       await expect(rows(page).last()).toHaveText(/^Mms must be greater than 0$/);
-      await expect(dialogBar(page).getByRole('button', {name: '1 of 2'})).toBeVisible();
+      await expect(dialogBar(page).getByRole('status', {name: '1 of 2'})).toBeVisible();
       await expectRedBox(page, 'Mms_kg');
       await expectPlainBox(page, 'Vas_m3');
       await expectPlainBox(page, 'Cms_m_per_N');
 
-      await dialogBar(page).getByRole('button', {name: '1 of 2'}).click();
+      await dialogBar(page).getByRole('button', {name: 'Go to', exact: true}).click();
       await expect(box(page, 'Vas_m3')).toBeFocused();
       await dialogBar(page).getByRole('button', {name: 'Next ›'}).click();
-      await expect(dialogBar(page).getByRole('button', {name: '2 of 2'})).toBeVisible();
+      await expect(dialogBar(page).getByRole('status', {name: '2 of 2'})).toBeVisible();
+      await expect(box(page, 'Mms_kg')).not.toBeFocused();
+      await dialogBar(page).getByRole('button', {name: 'Go to', exact: true}).click();
       await expect(box(page, 'Mms_kg')).toBeFocused();
       await dialogBar(page).getByRole('button', {name: '‹ Previous'}).click();
+      await dialogBar(page).getByRole('button', {name: 'Go to', exact: true}).click();
       await expect(box(page, 'Vas_m3')).toBeFocused();
       await dialogBar(page).getByRole('button', {name: '‹ Previous'}).click();
+      await dialogBar(page).getByRole('button', {name: 'Go to', exact: true}).click();
       await expect(box(page, 'Mms_kg')).toBeFocused();
     });
   });

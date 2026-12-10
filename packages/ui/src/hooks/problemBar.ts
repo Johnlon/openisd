@@ -44,7 +44,6 @@ export interface ProblemBarApi {
   /** Goes where a refusal that names this place is put right (what a click on such a sentence does). */
   goToPlace(place: RefusalPlace): void;
   /** A second press on the same sentence steps to the next problem. */
-  activate(): void;
 }
 
 export interface ProblemBarSources {
@@ -105,7 +104,6 @@ export function useProblemBar(sources: ProblemBarSources): ProblemBarApi {
     return entries.value.filter(entry => actions.has(entry.go));
   });
   const index = ref(0);
-  const visited = ref<string | null>(null);
   const selectedBox = ref<string | null>(null);
   const lit = ref<string | null>(null);
   let litTimer: ReturnType<typeof setTimeout> | undefined;
@@ -115,25 +113,17 @@ export function useProblemBar(sources: ProblemBarSources): ProblemBarApi {
     if (flashFrame !== undefined) cancelAnimationFrame(flashFrame);
     if (litTimer !== undefined) clearTimeout(litTimer);
   }
-  watch(() => entries.value.map(entry => entry.text).join('\n'), () => { index.value = 0; visited.value = null; });
+  watch(() => entries.value.map(entry => entry.text).join('\n'), () => { index.value = 0; });
   const shown = computed(() => entries.value[Math.min(index.value, entries.value.length - 1)] ?? null);
   const boxIds = computed(() => problemBoxIds(entries.value));
   provide(PROBLEM_BOXES, boxIds);
   const radiatorCautions = computed(() => sources.problems.value.filter(problem => problem.kind === 'radiator-excursion').map(problem => problem.text));
   provide(RADIATOR_CAUTIONS, radiatorCautions);
 
-  function activate(): void {
-    if (shown.value === null) return;
-    if (visited.value === shown.value.text && entries.value.length > 1) move(1);
-    else open(shown.value);
-    visited.value = shown.value?.text ?? null;
-  }
-
   function move(offset: number): void {
     const count = entries.value.length;
     if (count === 0) return;
-    const entry = entries.value[(index.value + offset + count) % count];
-    if (entry !== undefined) open(entry);
+    index.value = (index.value + offset + count) % count;
   }
 
   function open(entry: BarEntry): void {
@@ -192,7 +182,7 @@ ${cssId(lit.value)} { animation: ${BOX_LIT_ANIMATION}; }
     note: computed(() => entries.value.length > 0 ? null
       : problemBarNote(sources.problems.value, sources.openCharts.value, sources.issues.value, sources.hasCurves.value, sources.hasMaxCurves.value, sources.onPhone)),
     noteAreas: computed(() => noteAreas(sources.problems.value)),
-    boxIds, boxCss, radiatorCautions, activate, open, move, goToPlace: place => sources.goToPlace(place),
+    boxIds, boxCss, radiatorCautions, open, move, goToPlace: place => sources.goToPlace(place),
   };
   provide(PROBLEM_BAR, api);
   return api;

@@ -91,10 +91,10 @@ for (const viewport of ['phone'] as const) {
     test('items that stop the charts come before one that does not, and each has a true heading', async ({page}) => {
       await openEditor(page, viewport, blankDriverProject('strip-reason-bl-first'));
       await fillAndCommit(page.locator('#de-in-BL_Tm'), '0.05');
-      await expect(strip(page).getByRole('button', {name: '1 of 7', exact: true})).toBeVisible();
+      await expect(strip(page).getByRole('status', {name: '1 of 7', exact: true})).toBeVisible();
       await expect(heading(page)).toHaveText(fsBlank, {useInnerText: true});
       await strip(page).getByRole('button', {name: '‹ Previous', exact: true}).click();
-      await expect(strip(page).getByRole('button', {name: '7 of 7', exact: true})).toBeVisible();
+      await expect(strip(page).getByRole('status', {name: '7 of 7', exact: true})).toBeVisible();
       await expect(heading(page)).toHaveText(blOutOfRange, {useInnerText: true});
       await expectWholeAndClear(page);
     });

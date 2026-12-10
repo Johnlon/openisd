@@ -79,7 +79,7 @@ for (const layout of ['desktop', 'phone', 'phone-desktop'] as const) {
       await expect(bar).toBeInViewport({ratio: 1});
       await expect(problemBarText(page)).toContainText(/Vent length -1\.00 cm is below zero\./);
       await screenshot(page, testInfo, `${layout}-single`);
-      await bar.locator('.problem-bar-primary').click();
+      await bar.getByRole('button', {name: 'Go to', exact: true}).click();
       await expect(field).toBeFocused();
       await expect(field).toHaveValue(/^-1(?:\.0+)?$/);
       await expectProblemBox(field);
@@ -105,7 +105,7 @@ for (const layout of ['desktop', 'phone', 'phone-desktop'] as const) {
       await expect(noteDot(driverTab(page))).toHaveCount(1);
       await screenshot(page, testInfo, `${layout}-chart`);
       await expect(page.getByTitle("Show this chart's data as a table, to copy or download as CSV")).toBeVisible();
-      await bar.locator('.problem-bar-primary').click();
+      await bar.getByRole('button', {name: 'Go to', exact: true}).click();
       await expect(page.getByRole('dialog', {name: 'Project problems'})).toHaveCount(0);
       await expect(lengthField(page)).toBeFocused();
     });
@@ -159,7 +159,7 @@ test('desktop: the error bar cannot be dismissed, says a new error is waiting, a
   // The list button opens details, and no control shrinks or closes the bar.
   await expect(bar.getByRole('button', {name: 'All 1 problem', exact: true})).toBeVisible();
   await expect(page.getByRole('button', {name: /shrink|dismiss|close/i}).and(page.locator('.problem-bar *'))).toHaveCount(0);
-  await bar.locator('.problem-bar-primary').click();
+  await bar.getByRole('button', {name: 'Go to', exact: true}).click();
   await expect(bar).toBeVisible();
   await expect(page.locator('#og-vent-length')).toBeFocused();
 
@@ -189,7 +189,7 @@ test('reduced motion lights the box the bar goes to without animating it', async
   const field = page.locator('#og-vent-length');
   await expect(field).toHaveValue('-1.00');
   await page.locator('.project-nav li', {hasText: /^Box$/}).click();
-  await problemBar(page).locator('.problem-bar-primary').click();
+  await problemBar(page).getByRole('button', {name: 'Go to', exact: true}).click();
   await expect(field).toBeFocused();
   await expect(field).toHaveCSS('animation-name', 'none');
   await expect(field).toHaveCSS('outline-color', PROBLEM_RED);

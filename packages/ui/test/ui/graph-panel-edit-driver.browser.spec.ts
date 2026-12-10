@@ -39,7 +39,7 @@ for (const [skin, , step] of blockedSteps) {
       await expect(problemBarText(page)).toHaveText('Fs is blank: enter Fs or one of 5 other sets');
       await expect(bar).toBeInViewport({ratio: 1});
       await expect.poll(() => bar.evaluate(el => [el.scrollWidth - el.clientWidth, el.scrollHeight - el.clientHeight])).toEqual([0, 0]);
-      await bar.getByRole('button', {name: /^Fs is blank/}).click();
+      await bar.getByRole('button', {name: 'Go to', exact: true}).click();
 
       const editor = page.locator('.de-modal');
       await expect(editor).toBeVisible();

@@ -82,7 +82,7 @@ for (const skin of skins) {
     await expect(page.locator('#pr-editor-xmax')).toBeFocused();
     await page.locator('.prd-panel').getByRole('button', {name: 'Close', exact: true}).click();
 
-    await problemBar(page).getByRole('button', {name: xmax, exact: true}).click();
+    await problemBar(page).getByRole('button', {name: 'Go to', exact: true}).click();
     await expect(page.locator('#pr-editor-xmax')).toBeFocused();
   });
 }
@@ -172,8 +172,8 @@ for (const skin of skins) {
     await expect(problems.getByRole('button', {name: 'Go to Vent length'})).toBeVisible();
     await problems.getByRole('button', {name: 'Close', exact: true}).click();
 
-    // The sentence goes to the field, which is outlined red and has a marker.
-    await bar.locator('.problem-bar-primary').click();
+    // Go to opens the field, which is outlined red and has a marker.
+    await bar.getByRole('button', {name: 'Go to', exact: true}).click();
     await expect(page.locator(skin.ventField)).toBeFocused();
     const field = page.locator(skin.ventField);
     await expectProblemBox(field);
@@ -274,13 +274,13 @@ for (const skin of skins) {
 for (const skin of skins) {
   test(`${skin.name}: an air caution is a dot by Advanced and a mark on its box, and goes when put right`, async ({page}) => {
     await skin.open(page, OLD_BASKET_PROJECT_OWPR);
-    // The bar holds the basket error and one note: the bundled driver's datasheet states no Xmax convention.
+    // The basket error is the only bar entry. The app default supplies the unstated Xmax convention.
     const bar = problemBar(page);
     await expect(bar).toContainText(/Basket Diameter/);
-    await expect(bar).toHaveAttribute('data-count', '2');
+    await expect(bar).toHaveAttribute('data-count', '1');
     await skin.editAir(page);
     // A caution never reaches the bar: its count is unchanged and it says nothing about the air.
-    await expect(bar).toHaveAttribute('data-count', '2');
+    await expect(bar).toHaveAttribute('data-count', '1');
     await expect(bar).not.toContainText(/temperature/i);
     await skin.openAdvancedMenu(page);
     await expect(noteDot(skin.advancedName(page))).toHaveCount(1);
@@ -356,7 +356,7 @@ test('phone: the bar remains available in Advanced and leaves it for the problem
   await expect(bar).toHaveCount(1);
   await expect(bar).toBeInViewport({ratio: 1});
   await expect(problemBarText(page)).toContainText(/Vent length -1\.00 cm is below zero\./);
-  await bar.locator('.problem-bar-primary').click();
+  await bar.getByRole('button', {name: 'Go to', exact: true}).click();
   await expect(page.getByRole('dialog', {name: 'Advanced'})).toHaveCount(0);
   await expect(page.locator('#mob-vent-vent-length_m')).toBeFocused();
 });
