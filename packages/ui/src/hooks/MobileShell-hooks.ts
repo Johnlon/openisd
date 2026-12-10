@@ -18,6 +18,7 @@ import {useFeatureUse, useRecentActions} from './telemetryContext.js';
 import type {ActionName} from '../logic/telemetry/errorContext.js';
 import {inputFrom} from '../logic/domEvents.js';
 import {keyboardIsUp, shellHeightPx, visibleViewportTopPx, type UprightWidthPx} from '../logic/visibleViewport.js';
+import {ENTER_CLOSES_KEYBOARD} from '../logic/enterClosesKeyboard.js';
 import {STEPPER_PIN, StepperPin} from '../logic/stepperPin.js';
 import {injectSplashModal} from './SplashModal-hooks.js';
 import {createAppUpdateUi} from './appUpdateUi.js';
@@ -125,6 +126,8 @@ export interface MobileShellApi {
   /** A box in a Graph sheet has focus with the keyboard up: the page gives the rows the height. */
   keyboardUp: Readonly<Ref<boolean>>;
   sheetTyping: import('vue').ComputedRef<boolean>;
+  fieldTyping: import('vue').ComputedRef<boolean>;
+  finishFieldEditing: () => void;
   /** Set by the Graph page: its Tune or What-if sheet is open. */
   graphSheetOpen: import('vue').Ref<boolean>;
   /** A Graph sheet is open: the banner strip (messages, new version, cloud sync) waits until it closes (QO427). */
@@ -617,6 +620,8 @@ export function useMobileShell(): MobileShellApi {
   let tallestAtWidth = 0;
   const keyboardUp = ref(false);
   const sheetBoxFocused = ref(false);
+  const mainFieldFocused = ref(false);
+  const fieldTyping = computed(() => keyboardUp.value && mainFieldFocused.value && destination.value !== 'graph' && pane.value === null);
   const sheetTyping = computed(() => keyboardUp.value && sheetBoxFocused.value);
   const graphSheetOpen = ref(false);
   const bannersHeld = computed(() => destination.value === 'graph' && graphSheetOpen.value);
@@ -625,8 +630,27 @@ export function useMobileShell(): MobileShellApi {
   function inSheetBox(t: EventTarget | null): boolean {
     return (t instanceof HTMLInputElement || (t instanceof HTMLElement && t.classList.contains('num-stepper-btn'))) && t.closest('.mob-sheet') !== null;
   }
-  function onFocusIn(e: FocusEvent): void { sheetBoxFocused.value = inSheetBox(e.target); }
-  function onFocusOut(e: FocusEvent): void { sheetBoxFocused.value = inSheetBox(e.relatedTarget); }
+  function inMainField(target: EventTarget | null): boolean {
+    if (!(target instanceof HTMLElement) || !contentEl.value?.contains(target)) return false;
+    return target.matches('input[type=text]:not([readonly]):not([inputmode=none]), input[type=number]:not([readonly]), textarea:not([readonly]), .num-stepper-btn');
+  }
+  function updateFocusedField(target: EventTarget | null): void {
+    sheetBoxFocused.value = inSheetBox(target);
+    mainFieldFocused.value = inMainField(target);
+  }
+  function onFocusIn(e: FocusEvent): void { updateFocusedField(e.target); }
+  function onFocusOut(e: FocusEvent): void { updateFocusedField(e.relatedTarget); }
+  function finishFieldEditing(): void {
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && inMainField(active)) active.blur();
+  }
+  function keepFocusedFieldInView(): void {
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && inMainField(active)) active.scrollIntoView({block: 'nearest'});
+  }
+  watch(fieldTyping, typing => {
+    if (typing) void nextTick(keepFocusedFieldInView);
+  });
   function updateViewportHeight(): void {
     rememberUprightWidth();
     viewportHeightPx.value = shellHeightPx(window, uprightWidth);
@@ -643,8 +667,7 @@ export function useMobileShell(): MobileShellApi {
     updateViewportHeight();
     void nextTick().then(() => {
       if (destination.value !== 'graph') {
-        const el = document.activeElement;
-        if (el instanceof HTMLInputElement && contentEl.value?.contains(el)) el.scrollIntoView({block: 'nearest'});
+        keepFocusedFieldInView();
         stepperPin.hold();
       } else if (contentEl.value !== null) {
         contentEl.value.scrollTop = 0;
@@ -656,7 +679,7 @@ export function useMobileShell(): MobileShellApi {
   // on the next frame.
   function remeasureSoon(): void { updateViewportHeight(); requestAnimationFrame(updateViewportHeight); }
   onMounted(() => {
-    window.addEventListener('resize', updateViewportHeight);
+    window.addEventListener('resize', onVisibleResize);
     document.addEventListener('focusin', onFocusIn);
     document.addEventListener('focusout', onFocusOut);
     window.visualViewport?.addEventListener('resize', onVisibleResize);
@@ -667,7 +690,7 @@ export function useMobileShell(): MobileShellApi {
     updateViewportHeight();
   });
   onUnmounted(() => {
-    window.removeEventListener('resize', updateViewportHeight);
+    window.removeEventListener('resize', onVisibleResize);
     document.removeEventListener('focusin', onFocusIn);
     document.removeEventListener('focusout', onFocusOut);
     window.visualViewport?.removeEventListener('resize', onVisibleResize);
@@ -701,6 +724,7 @@ export function useMobileShell(): MobileShellApi {
     nextFrame: run => { requestAnimationFrame(run); },
   });
   provide(STEPPER_PIN, stepperPin);
+  provide(ENTER_CLOSES_KEYBOARD, true);
   const canScrollUp = ref(false);
   const canScrollDown = ref(false);
   function updateScrollEdges(): void {
@@ -798,7 +822,7 @@ export function useMobileShell(): MobileShellApi {
     saveProject, saveAllProjects, anyUnsaved, updateBannerVisible, reloadForUpdate, dismissUpdateBanner, revertProject, browseDrivers, optionsOpen, openOptions, about, aboutLabel, bannerVersion, goToProject,
     contentEl, canScrollUp, canScrollDown, updateScrollEdges, username, appVersion: appVersion.label,
     flashMessage: logging.message, dismissFlash: () => logging.flash(''),
-    goToAdvanced, pane, closePane, viewportHeightPx, viewportTopPx, keyboardUp, sheetTyping, graphSheetOpen, bannersHeld, pinSpacePx, onContentScroll,
+    goToAdvanced, pane, closePane, viewportHeightPx, viewportTopPx, keyboardUp, sheetTyping, fieldTyping, finishFieldEditing, graphSheetOpen, bannersHeld, pinSpacePx, onContentScroll,
     projectsPaneOpen, openProjectsPane, closeProjectsPane,
     projectRows, shownProjects, projectsFooter, searchOffered, projectQuery, projectOrder, projectScope, projectOrders, storeLabel: projectRepo.storeLabel, chooseProject,
     openProjectRows, selectOpenProject, closeOpenProject,

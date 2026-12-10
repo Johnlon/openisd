@@ -41,7 +41,7 @@ const {
   menuOpen, toggleMenu, closeMenu, exportProjectsArchive, openFromDisk, isModified, saveProject, saveAllProjects, anyUnsaved,
   flashMessage, dismissFlash, updateBannerVisible, reloadForUpdate, dismissUpdateBanner, dismissReconnect, revertProject, projectTitle,
   renameDraft, openRenameProject, closeRenameProject, applyProjectName,
-  browseDrivers, optionsOpen, openOptions, about, aboutLabel, goToProject, goToAdvanced, pane, closePane, viewportHeightPx, viewportTopPx, keyboardUp, sheetTyping, graphSheetOpen, bannersHeld, pinSpacePx, onContentScroll,
+  browseDrivers, optionsOpen, openOptions, about, aboutLabel, goToProject, goToAdvanced, pane, closePane, viewportHeightPx, viewportTopPx, keyboardUp, sheetTyping, fieldTyping, finishFieldEditing, graphSheetOpen, bannersHeld, pinSpacePx, onContentScroll,
   contentEl, canScrollUp, canScrollDown,
   problemBar, noteDestinations, chartView,
   username, appVersion, bannerVersion, projectsPaneOpen, openProjectsPane, closeProjectsPane, projectRows, openProjectRows, selectOpenProject, closeOpenProject, shownProjects, projectsFooter, searchOffered, projectQuery, projectOrder, projectScope, projectOrders, storeLabel, chooseProject,
@@ -67,7 +67,7 @@ const diagnostics = injectDiagnosticsModal();
     <!-- No top bar over the Graph destination — it's deliberately full-screen (see
          MobileChartView.vue); the hamburger stays reachable from the other three tabs,
          and with no project open. -->
-    <div v-if="!projectOpen || destination !== 'graph'" class="mob-topbar" :class="{ 'mob-shadow-below': canScrollUp }" :style="headerVars">
+    <div v-if="!projectOpen || destination !== 'graph'" v-show="!fieldTyping" class="mob-topbar" :class="{ 'mob-shadow-below': canScrollUp }" :style="headerVars">
       <button type="button" class="mob-hamburger" title="Menu" aria-label="Menu" @click.stop="toggleMenu">
         <span></span><span></span><span></span>
       </button>
@@ -89,7 +89,7 @@ const diagnostics = injectDiagnosticsModal();
       <MobileSaveButton v-if="projectOpen" />
     </div>
 
-    <MobileKeyStrip v-if="projectOpen && destination !== 'graph'" />
+    <MobileKeyStrip v-if="projectOpen && destination !== 'graph'" v-show="!fieldTyping" />
 
     <div v-if="!projectOpen" class="mob-empty">
       <div class="mob-empty-brand">
@@ -123,7 +123,7 @@ const diagnostics = injectDiagnosticsModal();
         <template #above-footer><ProblemBar :bar="problemBar" list-problems phone /></template>
       </MobilePaneDialog>
       <!-- A Graph sheet is open: the banners wait until it closes (QO427). -->
-      <template v-if="!bannersHeld">
+      <template v-if="!bannersHeld && !fieldTyping">
       <div v-if="flashMessage" class="mob-update-banner mob-flash-banner" data-testid="flash-strip">
         <span :key="flashMessage" class="flash-message" role="status" tabindex="0">{{ flashMessage }}</span>
         <button type="button" class="flash-dismiss" aria-label="Dismiss message" title="Dismiss message" @click="dismissFlash"></button>
@@ -149,10 +149,13 @@ const diagnostics = injectDiagnosticsModal();
       </div>
       </template>
       <!-- Problem navigation stays directly above the tab bar. -->
-      <ProblemBar v-if="pane === null && problemBar.shown.value" :bar="problemBar" list-problems phone />
-      <component :is="problemBar.note.value.go ? 'button' : 'div'" v-else-if="pane === null && problemBar.note.value && !sheetTyping" class="mob-bar-note"
+      <ProblemBar v-if="pane === null && problemBar.shown.value && !fieldTyping" :bar="problemBar" list-problems phone />
+      <component :is="problemBar.note.value.go ? 'button' : 'div'" v-else-if="pane === null && problemBar.note.value && !sheetTyping && !fieldTyping" class="mob-bar-note"
                  :type="problemBar.note.value.go ? 'button' : undefined" @click="problemBar.note.value.go?.()">{{ problemBar.note.value.text }}</component>
-      <MobileTabBar v-show="!sheetTyping" v-model="destination" :shadow-above="canScrollDown" :noted="noteDestinations" />
+      <MobileTabBar v-show="!sheetTyping && !fieldTyping" v-model="destination" :shadow-above="canScrollDown" :noted="noteDestinations" />
+      <footer v-if="fieldTyping" class="mob-field-edit-footer">
+        <button type="button" class="mob-btn mob-btn-primary" @pointerdown.prevent @click="finishFieldEditing">Done</button>
+      </footer>
 
     </template>
 
@@ -343,6 +346,15 @@ button.mob-bar-note { min-height: 44px; text-decoration: underline; cursor: poin
 /* ...and the height that bar frees goes to the chart, not to more rows: the sheet's cap
    shrinks by the bar, and the chart's least height above grows by it (ChartPageSizes). */
 .mobile-root.mob-sheet-typing :deep(.mob-sheet) { max-height: calc(var(--gp-sheet-max) - var(--gp-sheet-foot-h)); }
+.mob-field-edit-footer {
+  flex: none;
+  display: flex;
+  justify-content: flex-end;
+  padding: 4px 10px;
+  border-top: 1px solid var(--line);
+  background: var(--panel);
+}
+.mob-field-edit-footer button { min-width: 88px; min-height: 44px; }
 .mob-content {
   flex: 1;
   /* display:flex here too (not just flex:1) so a full-screen child (the Graph destination) can
