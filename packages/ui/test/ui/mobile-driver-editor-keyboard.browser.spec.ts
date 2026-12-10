@@ -203,8 +203,12 @@ test('Pixel 9 driver Parameters Done stays on the field row and keeps edits', as
   await expect(done).toBeInViewport({ratio: 1, timeout: 2000});
   const fieldBounds = (await peak.boundingBox())!;
   const doneBounds = (await done.boundingBox())!;
+  const arrows = editor.locator('[data-field-key="power_peak_W"] .num-stepper');
+  await expect(arrows).toBeInViewport({ratio: 1, timeout: 2000});
+  const arrowsBounds = (await arrows.boundingBox())!;
   expect(Math.abs(doneBounds.y + doneBounds.height / 2 - fieldBounds.y - fieldBounds.height / 2)).toBeLessThanOrEqual(2);
-  expect(doneBounds.x).toBeGreaterThanOrEqual(fieldBounds.x + fieldBounds.width);
+  expect(arrowsBounds.x).toBeGreaterThanOrEqual(fieldBounds.x + fieldBounds.width);
+  expect(doneBounds.x).toBeGreaterThanOrEqual(arrowsBounds.x + arrowsBounds.width);
   await done.tap();
   await expect(peak).not.toBeFocused();
   await expect(parameters).toBeInViewport({ratio: 1});

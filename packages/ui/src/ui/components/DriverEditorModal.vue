@@ -1408,14 +1408,14 @@ input.value-n, .de-fld.value-n input, .de-modal select.value-n { color: var(--mu
 .de-phone .de-incomplete { overflow-wrap: anywhere; }
 .de-phone .de-keyboard-done {
   display: var(--de-keyboard-done-display, none);
-  grid-area: 1 / 3;
+  grid-area: 1 / 4;
   align-self: center;
   justify-self: end;
   align-items: center;
   justify-content: center;
   min-height: var(--mob-touch-min);
   min-width: var(--mob-touch-min);
-  margin-inline-start: 6px;
+  padding-inline: 6px;
 }
 .de-phone .de-footer { padding-left: 10px; padding-right: 10px; }
 .de-phone .de-legend2 { flex-wrap: wrap; gap: 4px 12px; }

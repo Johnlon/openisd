@@ -277,7 +277,7 @@ onUnmounted(() => {
    viewport while a numeric input is focused. Android can dismiss the keyboard without blurring the input. */
 .app-root-mobile :deep(.mobile-root.mob-keyboard-up ~ .overlay .de-phone:has(input[data-numinput]:focus, input[type="number"]:focus, .de-keyboard-done:focus)) {
   --de-keyboard-done-display: inline-flex;
-  & .ui-field-value:has(> .de-keyboard-done) > .num-stepper { display: none; }
+  & .ui-field:has(.de-keyboard-done) { --joined-model: 56px; }
   & > :is(h2, .de-tabs, .mob-key-strip, .de-toolbar, .de-footer) { display: none; }
 }
 /* Bug (the driver editor buttons are tiny): the tabs, the close cross and
