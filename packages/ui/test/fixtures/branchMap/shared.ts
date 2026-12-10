@@ -236,6 +236,8 @@ export const SHARED_BRANCH_MAP:BranchMap={
   'conditional-branch-62e1d7c580ec8bbf':{kind:'partOf',view:'driver-summary-manage'}, // components/DriverLibrary.vue:352
   'conditional-branch-f824840f4a5ef434':{kind:'partOf',view:'driver-summary-manage'}, // components/DriverLibrary.vue:355
   'conditional-branch-367664b4caaf0d8f':{kind:'partOf',view:'driver-summary-manage'}, // components/DriverLibrary.vue:358
+  'conditional-branch-67003198865f841f':{kind:'partOf',view:'driver-summary-manage'}, // DriverLibrary.vue: saved driver name on phone
+  'conditional-branch-aaf288c020069e7a':{kind:'partOf',view:'driver-summary-manage'}, // DriverLibrary.vue: saved driver name button on desktop
   'conditional-branch-a3afe16c73662592':{kind:'partOf',view:'driver-summary-manage'}, // components/DriverLibrary.vue:361
   'conditional-branch-fcab156f7a2cf83c':{kind:'partOf',view:'driver-summary-manage'}, // components/DriverLibrary.vue:364
   'conditional-branch-7de28d149d227620':{kind:'partOf',view:'driver-summary-manage'}, // components/DriverLibrary.vue:367
@@ -249,6 +251,7 @@ export const SHARED_BRANCH_MAP:BranchMap={
   'native-ui-686501278cd5ab84':{kind:'partOf',view:'driver-picker'}, // components/DriverLibrary.vue:388
   'native-ui-7f124be4b9cb4c89':{kind:'partOf',view:'driver-picker'}, // components/DriverLibrary.vue:389
   'native-ui-bc540b95486d61c1':{kind:'partOf',view:'driver-picker'}, // components/DriverLibrary.vue:390
+  'conditional-branch-64b861d95e9a16d2':{kind:'partOf',view:'desktop/driver/library/overview'}, // DriverLibrary.vue: full driver name on hover or focus
   'conditional-branch-f5a696d2ce3d1a5a':{kind:'view',view:'equations'}, // components/EquationInspectorModal.vue:19
   'native-ui-a38c700e855c9483':{kind:'notAView',reason:'close button of the equation inspector'}, // components/EquationInspectorModal.vue:22
   'conditional-branch-4f8204b44e85e0e7':{kind:'partOf',view:'equations'}, // components/EquationInspectorModal.vue:26

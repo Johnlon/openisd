@@ -66,8 +66,8 @@ export const PHONE_BRANCH_MAP:BranchMap={
   'conditional-branch-8b07b49310d89c3d':{kind:'view',view:'wizard-sealed-3'}, // MobileNewProject.vue:198
   'conditional-branch-04e32cc2e2adb6d4':{kind:'notAView',reason:'EBP badge value shown or hidden in a row'}, // MobileNewProject.vue:209
   'conditional-branch-11b96be5c2ebb236':{kind:'notAView',reason:'layout wrapper: the alignment step shared by sealed and vented; each box type has its own branch below'}, // MobileNewProject.vue:210
-  'conditional-branch-e3b8b8b194146302':{kind:'partOf',view:'wizard-sealed-4'}, // MobileNewProject.vue:214
-  'conditional-branch-c597ff13effa422e':{kind:'partOf',view:'wizard-vented-4'}, // MobileNewProject.vue:217
+  'conditional-branch-1ea36dc343d4b01d':{kind:'partOf',view:'wizard-sealed-4'}, // MobileNewProject.vue:214
+  'conditional-branch-b346356f0a209e5c':{kind:'partOf',view:'wizard-vented-4'}, // MobileNewProject.vue:217
   'conditional-branch-a943d2d196f0ffc9':{kind:'view',view:'wizard-sealed-4'}, // MobileNewProject.vue:221
   'conditional-branch-47caff8ef84cc79b':{kind:'view',view:'wizard-vented-4'}, // MobileNewProject.vue:228
   'conditional-branch-012fdc01742c9450':{kind:'view',view:'phone/wizard-vented-volume-warning'}, // MobileNewProject.vue:242
