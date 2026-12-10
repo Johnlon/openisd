@@ -18,6 +18,7 @@ import ExportMenu from '../../components/ExportMenu.vue';
 import ToolbarIcon from '../../components/ToolbarIcon.vue';
 import MobilePaneDialog from './MobilePaneDialog.vue';
 import MobileProjectsPane from './MobileProjectsPane.vue';
+import ProjectNameDialog from '../../components/ProjectNameDialog.vue';
 import OptionsModal from '../../components/OptionsModal.vue';
 import CloudSyncBadge from '../../components/CloudSyncBadge.vue';
 import CloudSyncDialog from '../../components/CloudSyncDialog.vue';
@@ -39,6 +40,7 @@ const {
   projectOpen, destination, fileInput, openImportedFile, openNewProject, switchToDesktop, useAutomaticSkin, skinIsAutomatic,
   menuOpen, toggleMenu, closeMenu, exportProjectsArchive, openFromDisk, isModified, saveProject, saveAllProjects, anyUnsaved,
   flashMessage, dismissFlash, updateBannerVisible, reloadForUpdate, dismissUpdateBanner, dismissReconnect, revertProject, projectTitle,
+  renameDraft, openRenameProject, closeRenameProject, applyProjectName,
   browseDrivers, optionsOpen, openOptions, about, aboutLabel, goToProject, goToAdvanced, pane, closePane, viewportHeightPx, viewportTopPx, keyboardUp, sheetTyping, graphSheetOpen, bannersHeld, pinSpacePx, onContentScroll,
   contentEl, canScrollUp, canScrollDown,
   problemBar, noteDestinations, chartView,
@@ -74,7 +76,7 @@ const diagnostics = injectDiagnosticsModal();
         <span>OpenISD</span>
         <span v-if="bannerVersion" class="mob-banner-version" data-testid="banner-version">{{ bannerVersion }}</span>
       </div>
-      <button v-if="projectTitle" type="button" class="mob-project-title" :title="projectTitle" @click="openProjectsPane"><span class="mob-project-title-text">{{ projectTitle }}</span></button>
+      <button v-if="projectTitle" type="button" class="mob-project-title" :title="projectTitle" aria-haspopup="dialog" @click="openRenameProject"><span class="mob-project-title-text">{{ projectTitle }}</span></button>
       <CloudSyncBadge
         v-if="cloudEnabled"
         class="mob-header-sync"
@@ -272,6 +274,16 @@ const diagnostics = injectDiagnosticsModal();
       :open-new-project="openNewProject"
       :open-from-disk="openFromDisk"
       @close="closeProjectsPane"
+    />
+
+    <ProjectNameDialog
+      v-if="renameDraft"
+      :name="renameDraft.name"
+      :suggestion="renameDraft.suggestion"
+      :style="{ '--rename-viewport-height': viewportHeightPx ? viewportHeightPx + 'px' : undefined,
+                '--rename-viewport-top': viewportTopPx + 'px' }"
+      @rename="applyProjectName"
+      @cancel="closeRenameProject"
     />
 
     <OptionsModal v-if="optionsOpen" class="mob-options" @close="optionsOpen = false" />

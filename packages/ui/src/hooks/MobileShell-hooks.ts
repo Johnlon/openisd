@@ -5,8 +5,8 @@ import {driverChartProblems} from '../logic/driverEditorProblems.js';
  * destination, plus the manual skin switch and the no-project empty state. One hook, one
  * component (`.claude/rules/ui.md`); every ref/computed/write lives here.
  */
-import {type Ref, computed, nextTick, onMounted, onUnmounted, provide, ref, watch} from 'vue';
-import {type OpenISDProject, type ProjectProblem} from '@openisd/design';
+import {type Ref, computed, nextTick, onMounted, onUnmounted, provide, ref, shallowRef, watch} from 'vue';
+import {defaultProjectName, type OpenISDProject, type ProjectProblem} from '@openisd/design';
 import {RADIATOR_REFUSAL_FIELD, mobileProblemField, radiatorFigureBoxId} from '../logic/problemDestination.js';
 import {useProblemBar, type ProblemBarApi} from './problemBar.js';
 import type {ChartRefusal, RefusalPlace, RefusalTarget} from '../logic/problemBar.js';
@@ -75,6 +75,10 @@ export interface MobileShellApi {
   projectOpen: import('vue').ComputedRef<boolean>;
   /** The focused project's title for the top bar; '' with no project open. */
   projectTitle: import('vue').ComputedRef<string>;
+  renameDraft: Readonly<Ref<{name: string; suggestion: string} | null>>;
+  openRenameProject: () => void;
+  closeRenameProject: () => void;
+  applyProjectName: (name: string) => void;
   destination: import('vue').Ref<MobileDestination>;
   fileInput: import('vue').Ref<HTMLInputElement | null>;
   openImportedFile: (e: Event) => void;
@@ -169,7 +173,7 @@ export interface MobileShellApi {
   closeProjectRow: (row: ProjectListRow) => Promise<void>;
   duplicateProjectRow: (row: ProjectListRow) => void;
   exportProjectRow: (row: ProjectListRow) => Promise<void>;
-  /** Makes the row's project active and opens the Project pane, whose Name field renames it. */
+  /** Opens the rename popup for the project selected in the Projects pane. */
   renameProjectRow: (row: ProjectListRow) => void;
   /** A conflict copy: the Cloud sync pane, which lists the conflicts. */
   resolveProjectRow: (row: ProjectListRow) => void;
@@ -493,10 +497,34 @@ export function useMobileShell(): MobileShellApi {
     appState.duplicateFocusedProject(appState.copyProjectName(taken));
   }
 
+  const renameTarget = shallowRef<OpenISDProject | null>(null);
+  const renameDraft = computed(() => {
+    const target = renameTarget.value;
+    if (target === null) return null;
+    return {
+      name: target.title(),
+      suggestion: defaultProjectName(target.driver.model.value, target.box.boxType.value),
+    };
+  });
+
+  function openRenameProject(): void {
+    renameTarget.value = focusedProject() ?? null;
+  }
+
+  function closeRenameProject(): void {
+    renameTarget.value = null;
+  }
+
+  function applyProjectName(name: string): void {
+    const target = renameTarget.value;
+    if (target && openProjects().includes(target) && target.name.value !== name) target.name.set(name);
+    closeRenameProject();
+  }
+
   function renameProjectRow(row: ProjectListRow): void {
     if (!focusRow(row)) return;
     projectsPaneOpen.value = false;
-    goToProject();
+    openRenameProject();
   }
 
   function resolveProjectRow(_row: ProjectListRow): void {
@@ -765,7 +793,7 @@ export function useMobileShell(): MobileShellApi {
 
   return {
     projectProblems, problemBar, noteDestinations, chartView,
-    projectOpen, projectTitle, destination, fileInput, openImportedFile, openNewProject, switchToDesktop, useAutomaticSkin, skinIsAutomatic,
+    projectOpen, projectTitle, renameDraft, openRenameProject, closeRenameProject, applyProjectName, destination, fileInput, openImportedFile, openNewProject, switchToDesktop, useAutomaticSkin, skinIsAutomatic,
     menuOpen, toggleMenu, closeMenu, exportProjectsArchive: () => designIO.exportProjectsArchive(), openFromDisk, isModified,
     saveProject, saveAllProjects, anyUnsaved, updateBannerVisible, reloadForUpdate, dismissUpdateBanner, revertProject, browseDrivers, optionsOpen, openOptions, about, aboutLabel, bannerVersion, goToProject,
     contentEl, canScrollUp, canScrollDown, updateScrollEdges, username, appVersion: appVersion.label,
