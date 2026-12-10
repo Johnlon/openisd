@@ -770,7 +770,7 @@ export function useOriginalShell(options?: { sealedReadouts?: typeof createSeale
   // Delegated to the unit-tested `createPassiveRadiatorActions` above.
   const { prBrowseOpen, loadPREntry, loadBundledPassiveRadiatorEntry, prEditor, startEditPR, defineNewPREntry, prInfoOpen, prInfo, openPRInfo } =
     createPassiveRadiatorActions({ project, myPassiveRadiators, bundledPassiveRadiators, radiatorPicks: useRadiatorPicks(), engine,
-      files: appPassiveRadiatorFiles(useApp()) });
+      defaultExcursionConvention: appState.defaultExcursionConvention, files: appPassiveRadiatorFiles(useApp()) });
   function startEdit() {
     featureUse.feature('driver_editor');
     editProjectDriver();

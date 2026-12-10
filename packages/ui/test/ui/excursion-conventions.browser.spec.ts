@@ -163,21 +163,39 @@ async function captureBaselineEditor(page: Page, editor: Locator, phone: boolean
   });
 }
 
-async function checkChoice(select: Locator) {
+async function checkChoice(select: Locator, captureDefault?: (field: Locator) => Promise<void>) {
   await expect(select).toBeVisible();
-  await expect(select.locator('option')).toHaveText(['', 'Peak-to-peak', 'One-way']);
+  await expect(select.locator('option')).toHaveText(['Default', 'Peak-to-peak', 'One-way']);
   const control = select.locator('..');
   const arrow = control.locator('.excursion-select-arrow');
   await expect(arrow).toBeVisible();
   await expect(arrow).toHaveCSS('border-bottom-style', 'solid');
   await select.focus();
   await select.press('Home');
-  await expectSelectedLabel(select, '', '');
-  await expect(control.locator('../..').locator('.excursion-select-warning')).toBeVisible();
+  await expectSelectedLabel(select, '', 'Default');
+  await expect(control.locator('.excursion-inferred-label')).toHaveText('One-way');
+  await expect(select).toHaveAttribute('title', /app default/);
+  await checkProvenanceColour(control.locator('.excursion-inferred-label'), '--acc');
+  await captureDefault?.(control.locator('../..'));
   await select.press('End');
   await expectSelectedLabel(select, 'one-way', 'One-way');
+  await expect(control.locator('.excursion-inferred-label')).toHaveCount(0);
+  await checkProvenanceColour(select, '--good');
   await select.press('ArrowUp');
   await expectSelectedLabel(select, 'peak-to-peak', 'Peak-to-peak');
+}
+
+async function checkProvenanceColour(field: Locator, colour: '--acc' | '--good') {
+  const colourPair = await field.evaluate((field, token) => {
+    const comparison = document.createElement('span');
+    comparison.style.color = `var(${token})`;
+    field.appendChild(comparison);
+    const actual = getComputedStyle(field).color;
+    const expected = getComputedStyle(comparison).color;
+    comparison.remove();
+    return [actual, expected];
+  }, colour);
+  expect(colourPair[0]).toBe(colourPair[1]);
 }
 
 async function expectSelectedLabel(select: Locator, value: string, label: string) {
@@ -276,7 +294,7 @@ for (const phone of [false, true]) for (const radiator of [false, true]) {
     const xmax = editor.locator(radiator ? '#pr-editor-xmax' : '#de-in-Xmax_m');
     const xmaxType = typeSelect(editor, 'Xmax type');
     const printed = await xmax.inputValue();
-    await checkChoice(xmaxType);
+    await checkChoice(xmaxType, field => capture(page, field, `${name}-editor-default.png`));
     await expect(xmax).toHaveValue(printed);
 
     await checkEditorLayout(editor, phone, radiator);
@@ -295,15 +313,24 @@ for (const phone of [false, true]) for (const radiator of [false, true]) {
     await page.locator(radiator ? '.pri-close' : '.wb-modal .x').click();
 
     editor = await openEditor(page, phone, radiator);
-    for (const [choice, wording] of [['one-way', 'One-way'], ['', '']]) {
+    const cases = [
+      {choice: 'one-way', wording: 'One-way', effective: 'One-way', inferred: [], warnings: 0, colour: '--good', picture: 'one-way'},
+      {choice: '', wording: 'Default', effective: 'One-way', inferred: ['One-way'], warnings: 0, colour: '--acc', picture: 'default'},
+    ] as const;
+    for (const {choice, wording, effective, inferred, warnings, colour, picture} of cases) {
       await xmaxType.selectOption(choice);
       await expectSelectedLabel(xmaxType, choice, wording);
       await editor.getByRole('button', {name: 'OK', exact: true}).click();
       await openInfo(page, phone, radiator);
-      await expect(infoConvention(info, radiator, 'Xmax')).toHaveText(wording);
+      await expect(infoConvention(info, radiator, 'Xmax')).toHaveText(effective);
+      const row = info.locator(radiator ? '[data-figure-label="Xmax type"]' : '[data-spec-label="Xmax type"]');
+      await capture(page, row, `${name}-info-${picture}.png`);
       await page.locator(radiator ? '.pri-close' : '.wb-modal .x').click();
       editor = await openEditor(page, phone, radiator);
       await expectSelectedLabel(xmaxType, choice, wording);
+      await expect(xmaxType.locator('..').locator('.excursion-inferred-label')).toHaveText([...inferred]);
+      await checkProvenanceColour(xmaxType, colour);
+      await expect(xmaxType.locator('../../..').locator('.excursion-select-warning')).toHaveCount(warnings);
       await expect(xmax).toHaveValue(printed);
     }
   });

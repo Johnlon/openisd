@@ -2,6 +2,7 @@
 // The passive radiator's Info (QO946.c117: the same select, info, edit setup and workflow as the driver; c119 the Type row):
 // read-only, laid out as the driver's Info: its name, its figures, then who made it and where it came from.
 import type {PassiveRadiatorInfo} from '../../hooks/passiveRadiatorActions.js';
+import {provenanceClassOf} from '../../logic/driverCells.js';
 import {useEscToClose} from '../../logic/useEscToClose.js';
 
 defineProps<{ info: PassiveRadiatorInfo; phone?: boolean }>();
@@ -26,7 +27,8 @@ useEscToClose(() => true, () => emit('close'));
               <b class="pri-v">{{ info.excursion.calculated.value }}</b><span class="pri-u">{{ info.excursion.calculated.unit }}</span>
             </div>
             <div class="pri-cell pri-excursion-type" data-figure-label="Xmax type">
-              <span class="pri-l">Xmax type</span><b class="pri-t">{{ info.excursion.type }}</b>
+              <span class="pri-l">Xmax type</span>
+              <b class="pri-t" :class="provenanceClassOf(info.excursion.provenance)" :title="info.excursion.note || undefined">{{ info.excursion.type }}</b>
             </div>
           </div>
           <div class="pri-cell pri-type"><span class="pri-l">Type</span><b class="pri-t">{{ info.type }}</b></div>
@@ -56,6 +58,9 @@ useEscToClose(() => true, () => emit('close'));
 .pri-u { color: #666; }
 .pri-type { grid-column: span 2; grid-template-columns: 70px auto; }
 .pri-t { font-size: 11px; white-space: nowrap; }
+.pri-t.value-e { color: var(--good); }
+.pri-t.value-c { color: var(--acc); }
+.pri-t.value-n { color: var(--mut); }
 .pri-links { display: flex; gap: 10px; margin-bottom: 14px; }
 .pri-links a { color: #1565c0; }
 .pri-line { display: grid; grid-template-columns: 94px 1fr; padding: 3px 0; }

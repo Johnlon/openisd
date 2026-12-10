@@ -17,7 +17,9 @@ import {inputFrom, inputValue} from '../../logic/domEvents.js';
 import {provideCellScope} from './cellScope.js';
 import {PHONE_DRIVER_EDITOR_SKIN} from './driverEditorSkin.js';
 import {useModalClose} from '../../logic/modalClose.js';
+import {useApp} from '../../logic/app.js';
 
+const {appState} = useApp();
 const props = defineProps<{ editor: PassiveRadiatorEditorView; cells: PassiveRadiatorStepCells; phone?: boolean; initialField?: string | null }>();
 const {title, name, savedNote, autoCalculate, inspect, provenance, identity, setIdentity, ok, cancel, reset, saveToMyPRs,
   xmaxConvention, setXmaxConvention, setAutoCalculate, setInspect, inspectField, exportFile, importText} = props.editor;
@@ -109,7 +111,7 @@ const radiatorChartInputs = ChartInputs.RADIATOR;
                  :class="{'prd-inspected': provenance?.key === r.key, 'prd-feeds': provenance?.inputs.includes(r.key)}"
                  @click.capture="inspectField(r.key)" @focusin="inspectField(r.key)">
               <UIField :class="phone ? 'mob-ui-field' : undefined" stepper :input-id="r.id" :field="r.field" :cell="cells[r.key]" :deviation="r.deviation" :chart-inputs="radiatorChartInputs" />
-              <ExcursionTypeSelect v-if="r.key === 'Xmax_m'" class="prd-type" :class="phone ? 'mob-ui-field' : undefined" v-bind="excursionTypeView('Xmax', xmaxConvention)"
+              <ExcursionTypeSelect v-if="r.key === 'Xmax_m'" class="prd-type" :class="phone ? 'mob-ui-field' : undefined" v-bind="excursionTypeView('Xmax', xmaxConvention, cells.Xmax_m, appState.defaultExcursionConvention())"
                 input-id="pr-editor-xmax-convention" @change="setXmaxType" />
             </div>
           </div>

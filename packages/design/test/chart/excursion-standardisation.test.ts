@@ -98,6 +98,22 @@ describe('Xmax in a loaded project', () => {
     assert.deepEqual(peakToPeak.maxCurves(grid).values, max);
   });
 
+  it('omits the convention when the override is cleared and follows Options after reload', () => {
+    const appEngine = engineWithExcursionDefault(() => 'peak-to-peak');
+    const project = loadProject(0.015, {state: 'E', value: 'one-way'}, appEngine);
+    assert.equal(project.driver.specs.excursionLimit('Xmax').value, 0.015);
+    project.driver.specs.setExcursionConvention('Xmax', null);
+    project.save();
+
+    const raw = projectFixture.parse(JSON.parse(project.toOwprText()));
+    const woofer = raw.saved.driverEmbedding.device.specs.woofer;
+    assert.ok(!Object.hasOwn(woofer, 'Xmax_convention'));
+    const reopened = OpenISDProject.fromOwprText(project.toOwprText(), appEngine);
+    assert.ok(!Array.isArray(reopened), JSON.stringify(reopened));
+    assert.equal(reopened.driver.specs.Xmax_m.value, 0.015);
+    assert.equal(reopened.driver.specs.excursionLimit('Xmax').value, 0.0075);
+  });
+
   it('draws a migrated old file at its original one-way limit', () => {
     const legacy = loadProject(0.00925);
     const oneWay = loadProject(0.00925, {state: 'E', value: 'one-way'});

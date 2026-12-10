@@ -7,10 +7,11 @@
 import {ref} from 'vue';
 import {isoDay, NumberField} from '@openisd/design/fields';
 import type {ComputedRef} from 'vue';
-import type {OpenISDProject} from '@openisd/design';
+import type {OpenISDProject, ProvenanceLetter} from '@openisd/design';
+import type {ExcursionDefault} from '@openisd/design/engine';
 import type {BundledPassiveRadiatorRepo, MyPassiveRadiatorRepo} from '@openisd/persistence';
 import type {RadiatorPicks} from '../logic/telemetry/radiatorPick.js';
-import {OpenISDPassiveRadiatorStandalone, excursionType, excursionTypeNote, excursionTypeShown} from '@openisd/design';
+import {OpenISDPassiveRadiatorStandalone, excursionTypeForDisplay} from '@openisd/design';
 import {createPassiveRadiatorEditor, type PassiveRadiatorFiles, type RadiatorEngineAreas, resolveInAppAir} from './passiveRadiatorEditor.js';
 
 /** One figure in the radiator's Info view. */
@@ -30,6 +31,8 @@ export interface PassiveRadiatorInfo {
     readonly printed: PassiveRadiatorInfoFigure;
     readonly calculated: PassiveRadiatorInfoFigure | null;
     readonly type: string;
+    readonly provenance: ProvenanceLetter;
+    readonly note: string;
     readonly warning: string;
   };
   readonly lines: readonly PassiveRadiatorInfoLine[];
@@ -43,11 +46,14 @@ export interface PassiveRadiatorActionsDeps {
   radiatorPicks: RadiatorPicks;
   /** Where the editor's calculated figures come from. */
   engine: RadiatorEngineAreas;
+  defaultExcursionConvention?: () => ExcursionDefault;
   /** The editor's Export and Import. */
   files?: PassiveRadiatorFiles;
 }
 
-export function createPassiveRadiatorActions({ project, myPassiveRadiators, bundledPassiveRadiators, radiatorPicks, engine, files }: PassiveRadiatorActionsDeps) {
+export function createPassiveRadiatorActions({
+  project, myPassiveRadiators, bundledPassiveRadiators, radiatorPicks, engine, defaultExcursionConvention, files,
+}: PassiveRadiatorActionsDeps) {
   const prBrowseOpen = ref(false);
   function loadPREntry(uuid: string) {
     const entry = myPassiveRadiators.list().find(e => e.uuid === uuid);
@@ -88,8 +94,8 @@ export function createPassiveRadiatorActions({ project, myPassiveRadiators, bund
     const fig = (field: NumberField, v: number | null): PassiveRadiatorInfoFigure =>
       ({ label: field.label, value: v === null ? '—' : field.format(v), unit: field.unitLabel() });
     const entry = sp.excursionConvention('Xmax');
-    const type = excursionType(entry);
     const printed = sp.Xmax_m.value;
+    const type = excursionTypeForDisplay('Xmax', entry, printed !== null, defaultExcursionConvention?.(), sp.Xmax_m.calculated);
     const oneWay = type.value === 'peak-to-peak' ? sp.excursionLimit('Xmax', engine.pr).value : null;
     return {
       title: [r.brand.value, r.model.value].filter(t => t !== '').join(' ') || 'Unnamed passive radiator',
@@ -109,8 +115,10 @@ export function createPassiveRadiatorActions({ project, myPassiveRadiators, bund
         calculated: oneWay !== null
           ? {...fig(NumberField.PR_XMAX_MM, oneWay), label: 'Xmax one-way (calculated)'}
           : null,
-        type: excursionTypeShown(entry),
-        warning: type.value === '' ? excursionTypeNote('Xmax', entry) : '',
+        type: type.label,
+        provenance: type.provenance,
+        note: type.note,
+        warning: type.value === '' && printed !== null ? type.note : '',
       },
       lines: [
         { label: 'Brand', value: r.brand.value }, { label: 'Model', value: r.model.value },

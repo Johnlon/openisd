@@ -28,7 +28,7 @@ export interface PassiveRadiatorKeyFigures {
 }
 
 export function useMobileEnclosureTab() {
-  const {boxTypeIsSimulatable, focusedProject, projectChanged} = useApp().appState;
+  const {boxTypeIsSimulatable, defaultExcursionConvention, focusedProject, projectChanged} = useApp().appState;
   const project = useFocusedProject();
   const { engine, myPassiveRadiators, bundledPassiveRadiators, presentation } = useApp();
 
@@ -40,7 +40,7 @@ export function useMobileEnclosureTab() {
     createSealedReadouts({ project, selectedBox, projectChanged });
   const { prBrowseOpen, loadPREntry, loadBundledPassiveRadiatorEntry, prEditor, startEditPR, defineNewPREntry, prInfoOpen, prInfo, openPRInfo } =
     createPassiveRadiatorActions({ project, myPassiveRadiators, bundledPassiveRadiators, radiatorPicks: useRadiatorPicks(), engine,
-      files: appPassiveRadiatorFiles(useApp()) });
+      defaultExcursionConvention, files: appPassiveRadiatorFiles(useApp()) });
   watch(prEditor.cells, cells => { if (cells === null) presentation.radiatorProblemField = null; });
 
   /** The radiator's Key figures: its own Fs, Mms, Sd, Xmax and its displacement Vd, which
