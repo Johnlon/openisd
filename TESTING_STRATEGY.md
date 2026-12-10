@@ -181,8 +181,8 @@ tests are named after the module or domain object (`ventGroup.test.ts`, `project
 
 Browser tests run once. To run a specific test, pass its path to `npm test --`.
 
-Guards: Playwright workers are memory-capped; `maxFailures` stops a collapsed run early; the
-no-skips reporter turns a skip into a failure; the json reporter records durations on every run.
+Guards: Playwright workers are memory-capped; the no-skips reporter turns a skip into a failure;
+the json reporter records durations on every run.
 
 ## Timeouts and hangs
 

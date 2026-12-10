@@ -126,15 +126,6 @@ export default defineConfig({
   // every OS — so drop the {platform} segment and keep one snapshot set for all platforms.
   snapshotPathTemplate: '{testDir}/{testFileDir}/{testFileName}-snapshots/{arg}{ext}',
   retries: 0,
-  // STOP a collapsed run rather than let it manufacture a total. `reuseExistingServer` means a
-  // vite that dies mid-run is never restarted, so every remaining test fails identically on
-  // ERR_CONNECTION_REFUSED — once turning one server death into "210 failed", an hour spent
-  // producing a number that measured nothing about the code.
-    //
-  // Set well ABOVE any plausible real red so it never truncates a genuine result: the suite's
-  // worst honest run to date was 161. This bites only when the run has stopped measuring the
-  // code at all.
-  maxFailures: 180,
   // Runs tests within a single file in parallel.
   fullyParallel: true,
   // Scale workers based on cores (up to 8) to speed up local runs, further capped by available
