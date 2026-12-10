@@ -157,3 +157,58 @@ test('Pixel 9 driver Parameters end at the last field after the keyboard or insp
   await expect.poll(() => measureLastParameter(scroll)).toMatchObject({padding: 0, scrollPadding: 0});
   expect((await measureLastParameter(scroll)).gap).toBeLessThanOrEqual(12);
 });
+
+test('Pixel 9 driver Parameters Done keeps edits and dismisses numeric focus', async ({page}) => {
+  await forceMobileSkin(page);
+  await page.goto('/');
+  await openAMobileProject(page);
+  await page.getByTestId('flash-strip').waitFor({state: 'hidden'});
+  await page.locator('.mob-tab').getByText('Driver', {exact: true}).tap();
+  await page.getByRole('button', {name: 'Edit', exact: true}).tap();
+  const editor = page.locator('.de-phone');
+  const parameters = editor.getByRole('button', {name: 'Parameters', exact: true});
+  const done = editor.getByRole('button', {name: 'Done', exact: true});
+  const footer = editor.locator('.de-footer');
+  const qts = editor.locator('[data-field-key="Qts"] input');
+  const peak = editor.locator('[data-field-key="power_peak_W"] input');
+
+  await parameters.tap();
+  await editor.getByRole('checkbox', {name: 'Auto calculate unknowns'}).uncheck();
+  await expect(done).toBeHidden();
+  await qts.tap();
+  await page.setViewportSize({width: pixel9.viewport.width, height: KEYPAD_HEIGHT});
+  await qts.fill('0.42');
+  await expect(qts).toBeFocused();
+  await expect(footer).toBeHidden();
+
+  const scroll = editor.locator('.de-scroll');
+  const bounds = (await scroll.boundingBox())!;
+  const x = bounds.x + bounds.width / 2;
+  const y = bounds.y + bounds.height - 25;
+  const initialScroll = await scroll.evaluate(area => area.scrollTop);
+  const touch = await page.context().newCDPSession(page);
+  await touch.send('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: [{x, y}]});
+  for (let step = 1; step <= 8; step++) {
+    await touch.send('Input.dispatchTouchEvent', {type: 'touchMove', touchPoints: [{x, y: y - 15 * step}]});
+  }
+  await touch.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []});
+  await expect.poll(() => scroll.evaluate(area => area.scrollTop)).toBeGreaterThan(initialScroll);
+  await expect(qts).toBeFocused();
+  await peak.scrollIntoViewIfNeeded();
+  await peak.tap();
+  await peak.fill('120');
+  await expect(peak).toBeFocused();
+  await expect(peak).toHaveValue('120');
+  await expect(done).toBeInViewport({ratio: 1});
+  await done.tap();
+  await expect(peak).not.toBeFocused();
+  await expect(parameters).toBeInViewport({ratio: 1});
+  await expect(footer).toBeInViewport({ratio: 1});
+  await page.setViewportSize(pixel9.viewport);
+  await expect(editor).toBeVisible();
+  await expect(parameters).toBeInViewport({ratio: 1});
+  await expect(footer).toBeInViewport({ratio: 1});
+  await expect(done).toBeHidden();
+  await expect(qts).toHaveValue('0.42');
+  await expect(peak).toHaveValue('120.00');
+});
