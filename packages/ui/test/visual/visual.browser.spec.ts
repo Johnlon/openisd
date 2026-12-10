@@ -1,7 +1,7 @@
-import {devices} from '@playwright/test';
+import {devices, type Page} from '@playwright/test';
 import {join} from 'node:path';
-import {expect, test} from '../fixtures.js';
-import {SCREENS, VisualSkin} from './screens.js';
+import {expect, test, type BrowserLog} from '../fixtures.js';
+import {SCREENS, VisualSkin, type Screen} from './screens.js';
 import {chartFontReport, watchChartFonts} from '../fixtures/chartFonts.js';
 
 // Each screen is one launch of a new visitor's browser, so the feedback question never shows; the pictures that print the stored size
@@ -24,21 +24,23 @@ function pixel9ScreenSize() {
   }
   return {width: size.width, height: size.height};
 }
-const pixel9Screen = captureDir ? pixel9ScreenSize() : undefined;
-if (captureDir) {
-  const {userAgent, viewport, deviceScaleFactor, isMobile, hasTouch} = pixel9;
-  test.use({userAgent, viewport, deviceScaleFactor, isMobile, hasTouch, contextOptions: {screen: pixel9Screen}});
+async function openScreen(page: Page, browserLog: BrowserLog, screen: Screen) {
+  await watchChartFonts(page);
+  await screen.open(page);
+  // A fault view writes its own console error on purpose. Any other console error fails the test.
+  expect(browserLog.consoleErrors.filter(message => !screen.ownConsoleErrors.some(own => own.test(message))), screen.name + ': console errors other than its own fault').toEqual([]);
+  browserLog.reset();
+  return [page.getByTestId('app-version'), ...screen.mask.map(selector => page.locator(selector))];
 }
 
-for (const screen of SCREENS) {
-  if (captureDir && screen.skin !== VisualSkin.MOBILE) continue;
-  test(`visual ${screen.skin.name} ${screen.name}`, async ({page, browserLog}) => {
-    await watchChartFonts(page);
-    await screen.open(page);
-    // A fault view writes its own console error on purpose; any other one stays and fails the browser-log check.
-    expect(browserLog.consoleErrors.filter(message => !screen.ownConsoleErrors.some(own => own.test(message))), `${screen.name}: console errors other than its own fault`).toEqual([]);
-    browserLog.reset();
-    if (captureDir) {
+if (captureDir) {
+  const pixel9Screen = pixel9ScreenSize();
+  const {userAgent, viewport, deviceScaleFactor, isMobile, hasTouch} = pixel9;
+  test.use({userAgent, viewport, deviceScaleFactor, isMobile, hasTouch, contextOptions: {screen: pixel9Screen}});
+
+  for (const screen of SCREENS.filter(screen => screen.skin === VisualSkin.MOBILE)) {
+    test('visual mobile ' + screen.name, async ({ page, browserLog }) => {
+      const mask = await openScreen(page, browserLog, screen);
       expect(await page.evaluate(() => ({
         screen: {width: window.screen.width, height: window.screen.height},
         deviceScaleFactor: window.devicePixelRatio,
@@ -51,14 +53,17 @@ for (const screen of SCREENS) {
         touch: pixel9.hasTouch,
       });
       expect(page.viewportSize()).toEqual(pixel9.viewport);
-      const mask = [page.getByTestId('app-version'), ...screen.mask.map(selector => page.locator(selector))];
       await page.screenshot({path: join(captureDir, `mobile-${screen.name}.png`), mask, animations: 'disabled', caret: 'hide', scale: 'css'});
-      return;
-    }
-    // The build stamp differs on every build and is always masked; a screen masks only the parts the machine decides. The font record goes with the
-    // report: a chart's labels left in the fallback font turn the picture red (bug what-if-close-curve-not-restored).
-    await expect(page).toHaveScreenshot(`${screen.skin.name}-${screen.name}.png`, {mask: [page.getByTestId('app-version'), ...screen.mask.map(selector => page.locator(selector))]}).finally(async () => {
-      await test.info().attach('chart fonts', {body: await chartFontReport(page), contentType: 'text/plain'});
     });
-  });
+  }
+} else {
+  for (const screen of SCREENS) {
+    test('visual ' + screen.skin.name + ' ' + screen.name, async ({ page, browserLog }) => {
+      const mask = await openScreen(page, browserLog, screen);
+      // Mask the build stamp and any changing parts the screen defines. Attach the font record to explain chart-label differences.
+      await expect(page).toHaveScreenshot(screen.skin.name + '-' + screen.name + '.png', {mask}).finally(async () => {
+        await test.info().attach('chart fonts', {body: await chartFontReport(page), contentType: 'text/plain'});
+      });
+    });
+  }
 }
