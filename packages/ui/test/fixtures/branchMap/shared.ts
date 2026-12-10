@@ -295,8 +295,6 @@ export const SHARED_BRANCH_MAP:BranchMap={
   'conditional-branch-1be785fc8b447f49':{kind:'partOf',view:'shared/graph-blocked-message'}, // components/GraphPanel.vue:384
   'conditional-branch-eddcc2f7a062c491':{kind:'partOf',view:'shared/graph-blocked-message'}, // RefusedChart.vue: problem heading
   'conditional-branch-ea96b514be8e6732':{kind:'partOf',view:'shared/graph-blocked-message'}, // RefusedChart.vue: list of blockers
-  'conditional-branch-6b3569e68bc7b1e1':{kind:'partOf',view:'shared/graph-blocked-message'}, // Single direct repair action
-  'conditional-branch-a5027cdeec6f91b2':{kind:'partOf',view:'shared/graph-blocked-message'}, // Problem with details
   'conditional-branch-efb8a75ac706cc29':{kind:'partOf',view:'shared/graph-blocked-message'}, // RefusedChart.vue: repair action
   'conditional-branch-c5cc311ea17cc7d8':{kind:'partOf',view:'shared/graph-blocked-message'}, // RefusedChart.vue: calculation alternatives
   'conditional-branch-cb6aa2fb894b75c8':{kind:'partOf',view:'shared/graph-blocked-message'}, // RefusedChart.vue: empty reason

@@ -11,11 +11,7 @@ const {problems, heading} = useRefusedChart(props);
       <p v-if="problems.length" class="refused-head">{{ heading }}</p>
       <ul v-if="problems.length" class="refused-list">
         <li v-for="problem in problems" :key="problem.title">
-          <button v-if="problems.length === 1 && !problem.missing && problem.open" type="button" class="refused-row" @click="problem.open()">
-            <span class="refused-mark" :class="{'refused-mark-caution': problem.caution}" aria-hidden="true"></span>
-            <span class="refused-text">{{ problem.title }}</span>
-          </button>
-          <component v-else :is="problems.length > 1 && problem.action ? 'details' : 'div'">
+          <component :is="problems.length > 1 && problem.action ? 'details' : 'div'">
             <component :is="problems.length > 1 && problem.action ? 'summary' : 'p'" class="refused-row">
               <span class="refused-mark" :class="{'refused-mark-caution': problem.caution}" aria-hidden="true"></span>
               <span class="refused-text" :title="problem.fieldName">{{ problem.title }}</span>
@@ -53,11 +49,11 @@ const {problems, heading} = useRefusedChart(props);
   display: flex; align-items: flex-start; gap: 10px; width: 100%; box-sizing: border-box; margin: 0; padding: 5px 4px;
   border: 0; border-radius: 0; background: transparent; color: inherit; font: inherit; text-align: left;
 }
-button.refused-row, summary.refused-row { cursor: pointer; color: var(--acc); list-style: none; }
+summary.refused-row { cursor: pointer; color: var(--acc); list-style: none; }
 summary.refused-row::-webkit-details-marker { display: none; }
 summary.refused-row::after { content: ''; flex: none; width: .45em; height: .45em; margin: .3em 4px 0 auto; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(-45deg); }
 details[open] > summary.refused-row::after { transform: rotate(45deg); }
-button.refused-row:focus-visible, summary.refused-row:focus-visible, .refused-options button:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }
+summary.refused-row:focus-visible, .refused-options button:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }
 .phone .refused-options button { min-height: 44px; }
 .phone .refused-row { min-height: 44px; padding-block: 12px; }
 .refused-mark { flex: none; width: 10px; height: 10px; margin-top: 0.35em; border-radius: 50%; background: #b3261e; }
