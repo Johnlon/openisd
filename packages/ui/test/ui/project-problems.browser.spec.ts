@@ -337,7 +337,7 @@ for (const skin of skins) {
     writeFileSync(path, JSON.stringify(session));
     await skin.open(page, path);
     await goToBarProblem(page, /enter or calculate vent area/i);
-    await expect(problemBarText(page)).toHaveText('Enter or calculate vent area.');
+    await expect(problemBarText(page)).toHaveText('Can’t draw: Enter or calculate vent area.');
     await expect(page.locator(skin.ventField)).toBeFocused();
   });
 }
