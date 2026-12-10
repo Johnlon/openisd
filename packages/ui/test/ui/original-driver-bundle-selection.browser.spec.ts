@@ -182,6 +182,14 @@ function expectEverySourceField(
     const cell = actual[key];
     expect(entryState(cell), `${model}.${key} changed its Entered/Calculated/Not available state`)
       .toBe(expectedState(source));
+    if (source.state === 'N' && source.readings !== undefined) {
+      expect(isRecord(cell) ? cell.readings : undefined,
+        `${model}.${key} lost its published readings while selecting the device`).toEqual(source.readings);
+    }
+    if (key === 'Xmax_convention' || key === 'Xlim_convention') {
+      expect(entryValue(cell), `${model}.${key} changed its excursion convention`).toBe(source.value);
+      continue;
+    }
     const retainedEnteredValue = source.state !== 'E' || expectedState(source) === 'C'
       || Object.is(entryValue(cell), source.value);
     expect(retainedEnteredValue, `${model}.${key} changed its bundled entered value`).toBe(true);
@@ -203,10 +211,6 @@ function expectEverySourceField(
         expect(calculatedValue, `${model}.${key} does not match a fresh calculation from the bundled input values${diagnostic}`)
           .toBeCloseTo(fresh, 12);
       }
-    }
-    if (source.state === 'N' && source.readings !== undefined) {
-      expect(isRecord(cell) ? cell.readings : undefined,
-        `${model}.${key} lost its published readings while selecting the device`).toEqual(source.readings);
     }
   }
 }
