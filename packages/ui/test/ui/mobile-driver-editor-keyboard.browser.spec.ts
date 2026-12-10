@@ -101,3 +101,59 @@ for (const mode of viewportModes) {
     await expect(editor.locator('.de-more-menu')).toBeVisible();
   });
 }
+
+
+async function measureLastParameter(scroll: Locator) {
+  return scroll.evaluate(area => {
+    const body = area.querySelector<HTMLElement>('.de-body')!;
+    const last = [...body.querySelectorAll('.de-params .de-fld')].at(-1)!;
+    return {
+      padding: Number.parseFloat(getComputedStyle(body).paddingBottom),
+      scrollPadding: Number.parseFloat(getComputedStyle(body).scrollPaddingBottom) || 0,
+      gap: Math.round(area.getBoundingClientRect().bottom - last.getBoundingClientRect().bottom),
+      lastField: last.getAttribute('data-field-key'),
+      scrollTop: area.scrollTop,
+      scrollHeight: area.scrollHeight,
+      scrollViewport: area.clientHeight,
+    };
+  });
+}
+
+test('Pixel 9 driver Parameters end at the last field after the keyboard or inspector closes', async ({page}) => {
+  await forceMobileSkin(page);
+  await page.goto('/');
+  await openAMobileProject(page);
+  await page.getByTestId('flash-strip').waitFor({state: 'hidden'});
+  await page.locator('.mob-tab').getByText('Driver', {exact: true}).tap();
+  await page.getByRole('button', {name: 'Edit', exact: true}).tap();
+  const editor = page.locator('.de-phone');
+  const scroll = editor.locator('.de-scroll');
+  const inspect = editor.getByRole('checkbox', {name: 'Inspect Provenance'});
+  const fs = editor.locator('[data-field-key="Fs_hz"] input');
+  await editor.getByRole('button', {name: 'Parameters', exact: true}).tap();
+  await editor.getByRole('checkbox', {name: 'Auto calculate unknowns'}).uncheck();
+  await fs.fill('');
+  await fs.blur();
+  await expect(editor.locator('.de-problem-bar')).toContainText('Fs');
+  await expect(inspect).not.toBeChecked();
+
+  await fs.tap();
+  await page.setViewportSize({width: pixel9.viewport.width, height: KEYPAD_HEIGHT});
+  await fs.blur();
+  await page.setViewportSize(pixel9.viewport);
+  await scroll.evaluate(area => { area.scrollTop = area.scrollHeight; });
+  await expect.poll(() => measureLastParameter(scroll)).toMatchObject({padding: 0, scrollPadding: 0, lastField: 'power_peak_W'});
+  expect((await measureLastParameter(scroll)).gap).toBeLessThanOrEqual(12);
+
+  // The inspector needs the extra scroll room while its card overlays the parameters.
+  await inspect.tap();
+  const card = editor.locator('.eq-inspector-card');
+  await expect(card).toBeVisible();
+  await expect.poll(async () => (await measureLastParameter(scroll)).padding).toBeGreaterThan(0);
+  await card.getByTitle('Close Equation Inspector').tap();
+  await expect(card).toBeHidden();
+  await expect(inspect).not.toBeChecked();
+  await scroll.evaluate(area => { area.scrollTop = area.scrollHeight; });
+  await expect.poll(() => measureLastParameter(scroll)).toMatchObject({padding: 0, scrollPadding: 0});
+  expect((await measureLastParameter(scroll)).gap).toBeLessThanOrEqual(12);
+});
