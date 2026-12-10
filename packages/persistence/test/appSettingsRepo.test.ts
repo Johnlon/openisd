@@ -21,6 +21,40 @@ const EDITED: VentedDesignLimits = Object.freeze({
 });
 
 describe('createAppSettingsRepo', () => {
+  describe('default excursion convention', () => {
+    it('uses one-way when the record is missing or predates this option', () => {
+      assert.equal(appSettingsRepoOn(createMemoryStorage()).defaultExcursionConvention(), 'one-way');
+      const storage = createMemoryStorage({[APP_SETTINGS_KEY]: JSON.stringify({vented: EDITED})});
+      assert.equal(appSettingsRepoOn(storage).defaultExcursionConvention(), 'one-way');
+    });
+
+    it('round-trips all three choices, preserves them on other settings writes and resets to one-way', () => {
+      const storage = createMemoryStorage();
+      const repo = appSettingsRepoOn(storage);
+      for (const value of ['not-stated', 'one-way', 'peak-to-peak'] as const) {
+        repo.setDefaultExcursionConvention(value);
+        repo.setVentedLimits(EDITED);
+        const reloaded = appSettingsRepoOn(storage);
+        assert.equal(reloaded.defaultExcursionConvention(), value);
+        assert.deepEqual(reloaded.ventedLimits(), EDITED);
+      }
+      assert.equal(repo.reset(), true);
+      assert.equal(repo.defaultExcursionConvention(), 'one-way');
+    });
+
+    it('reports and preserves a malformed stored member before replacing it', () => {
+      const text = JSON.stringify({vented: EDITED, defaultExcursionConvention: 'unknown'});
+      const faults: StoredDataFault[] = [];
+      const storage = createMemoryStorage({[APP_SETTINGS_KEY]: text});
+      const repo = appSettingsRepoOn(storage, fault => faults.push(fault));
+      assert.equal(repo.defaultExcursionConvention(), 'one-way');
+      assert.equal(faults.length, 1);
+      repo.setDefaultExcursionConvention('not-stated');
+      assert.equal(backupOn(storage).readPreRepairCopy('appSettings'), text);
+      assert.deepEqual(repo.ventedLimits(), EDITED);
+    });
+  });
+
   it('answers the factory band when nothing is stored', () => {
     const repo = appSettingsRepoOn(createMemoryStorage());
     assert.deepEqual(repo.ventedLimits(), DEFAULT_VENTED_DESIGN_LIMITS);

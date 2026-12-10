@@ -15,7 +15,7 @@ import type {
 import {absentCell, calculatedCell, DualWriteFieldImpl, enteredCell, entryField} from '../cell.js';
 import type {DriverDeviceJson, DriverSpecsSection, ExcursionConvention, ExcursionConventionEntryJson, SpecEntryJson, WiringEntryJson} from '../openisdSchema.js';
 import type {ExcursionFigure} from '../excursionConventionDisplay.js';
-import {excursionConventionOf, setExcursionConventionOf} from '../excursionConventionEntry.js';
+import {excursionConventionForCalculation, excursionConventionOf, setExcursionConventionOf} from '../excursionConventionEntry.js';
 import {calculatedWiring, enteredWiring, VoiceCoilWiring} from '../voiceCoilWiring.js';
 import {inferMeasuredWiring, titleNamesSeveralCoils} from './wiringInference.js';
 import type {DriverContext} from './driverContext.js';
@@ -459,20 +459,20 @@ export class OpenIsdDriverSpec {
 
     excursionLimit(field: ExcursionFigure) {
         const cell = this[`${field}_m`];
-        const convention = this.excursionConvention(field);
-        return this.#driver.excursionLimit(cell.value, convention, cell.entered || convention !== undefined ? field : undefined);
+        const convention = excursionConventionForCalculation(this.excursionConvention(field), cell.calculated);
+        return this.#driver.excursionLimit(cell.value, convention, field);
     }
 
     excursionPrecision(field: ExcursionFigure): number | null {
-        return this.#driver.excursionLimit(this[`${field}_m`].precision, this.excursionConvention(field)).value;
+        const cell = this[`${field}_m`];
+        return this.#driver.excursionLimit(cell.precision, excursionConventionForCalculation(this.excursionConvention(field), cell.calculated)).value;
     }
 
     /** The solve sees one-way values and precision. Writes still go to the original cell. */
     #solverXmax(): SolverField {
         const cell = this.Xmax_m;
-        const convention = this.#section.value.Xmax_convention;
         return {
-            value: this.#driver.excursionLimit(cell.value, convention).value,
+            value: this.excursionLimit('Xmax').value,
             precision: this.excursionPrecision('Xmax'),
             entered: cell.entered,
             calculated: cell.calculated,

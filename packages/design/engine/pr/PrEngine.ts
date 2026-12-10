@@ -6,7 +6,8 @@
  */
 import type {Air, AirWorkingName} from '../air.js';
 import {airCompliance} from '../air.js';
-import {standardizedOneWayExcursion} from '../excursionConvention.js';
+import {excursionLimitWithSettings, type ExcursionLimit} from '../excursionConvention.js';
+import type {AppSettings} from '../appSettings.js';
 import type {ConsistencyCheck, RouteFormulas, RouteGroup, RouteQuantity} from '../driver/routes/index.js';
 import {RADIATOR_ROUTE_FORMULAS} from '../driver/routes/index.js';
 import type {DriverWorkingSet} from '../solvers/driverQuantities.js';
@@ -53,7 +54,7 @@ export type PrSpecIssue = CalculationIssue<RouteQuantity>;
 
 /** `air` where taken is the PROJECT's own resolved `{ rho, c }` — see `vent/VentEngine.ts`. */
 export interface PrEngine {
-  readonly excursionLimit: typeof standardizedOneWayExcursion;
+  readonly excursionLimit: ExcursionLimit;
   /** Check per-radiator excursion and test larger counts using their own simulated responses. */
   assessExcursion(count: number, xmax_m: number, maxCount: number,
     sweep: (count: number) => PrExcursionCurve | null): PrExcursionAssessment | null;
@@ -116,7 +117,7 @@ const PLACEHOLDER_RADIATOR_XMAX_MULTIPLE = 2;
 const PR_GEOMETRY: readonly (keyof PrSolverParams)[] = Object.freeze(['Vb_m3', 'prMmd_kg', 'prSd_m2', 'prCms_m_per_N']);
 
 export class PrEngineImpl implements PrEngine {
-  readonly excursionLimit = standardizedOneWayExcursion;
+  readonly excursionLimit: ExcursionLimit;
 
   assessExcursion(count: number, xmax_m: number, maxCount: number,
     sweep: (count: number) => PrExcursionCurve | null): PrExcursionAssessment | null {
@@ -204,7 +205,10 @@ export class PrEngineImpl implements PrEngine {
   constructor(
     private readonly routes: RouteGroup,
     private readonly consistency: ConsistencyCheck,
-  ) {}
+    settings?: AppSettings,
+  ) {
+    this.excursionLimit = excursionLimitWithSettings(settings);
+  }
 
   tuning(p: PrParams, air: Air): number {
     const Cab  = airCompliance(p.Vb, air.rho(), air.c());

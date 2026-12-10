@@ -1,15 +1,14 @@
 /** REPO: domain access to the application settings the user set. Takes a storage, returns
  *  domain values. */
 import {DEFAULT_VENTED_DESIGN_LIMITS, DEFAULT_ENV_DEFAULTS} from '@openisd/design/engine';
-import type {AppSettings, EnvDefaults, VentedDesignLimits} from '@openisd/design/engine';
+import type {AppSettings, EnvDefaults, ExcursionDefault, VentedDesignLimits} from '@openisd/design/engine';
 import type {KeyValueStorage} from '../storage/keyValueStorage.js';
 import type {StorageBackup} from './storageBackup.js';
 import {OPENISD_APP_SETTINGS_KEY, OPENISD_FAVOURITE_DRIVERS_KEY, OPENISD_FAVOURITE_PASSIVE_RADIATORS_KEY} from './storageKeys.js';
 import {createStoredDataFault, type StoredDataFault} from './storedDataFault.js';
 
-// What the user configured for the application itself — today, the band that decides which
-// designed values get a DQ mark, and the environment defaults a project falls back to when it
-// has none of its own. Browser-local, so it follows the person and never a project file. THE
+// What the user configured for the application itself. Browser-local, so it follows the person
+// and never a project file. The
 // one place that knows this setting's storage key and its stored shape; the same object is
 // what the composition root hands `createEngine(...)`.
 //
@@ -32,6 +31,8 @@ export interface AppSettingsRepo extends AppSettings, SingletonDocRepo {
   readonly kind: 'settings';
   setVentedLimits(limits: VentedDesignLimits): void;
   setEnvDefaults(defaults: EnvDefaults): void;
+  defaultExcursionConvention(): ExcursionDefault;
+  setDefaultExcursionConvention(value: ExcursionDefault): void;
   /** The WinISD difference markers (≠W) show (Options → General). Shown unless the user hid them. */
   differenceCuesShown(): boolean;
   setDifferenceCuesShown(shown: boolean): void;
@@ -52,6 +53,7 @@ interface StoredAppSettings {
   readonly vented: VentedDesignLimits;
   readonly env?: EnvDefaults;
   readonly differenceCues?: boolean;
+  readonly defaultExcursionConvention?: ExcursionDefault;
 }
 
 function isFiniteNumber(v: unknown): v is number {
@@ -86,20 +88,25 @@ interface ParsedAppSettings {
   readonly vented: VentedDesignLimits | null;
   readonly env: EnvDefaults | null;
   readonly differenceCues: boolean | null;
+  readonly defaultExcursionConvention: ExcursionDefault | null;
   readonly clean: boolean;
 }
 
 function parseStored(text: string | null): ParsedAppSettings {
-  if (text === null) return {vented: null, env: null, differenceCues: null, clean: true};
+  const empty = {vented: null, env: null, differenceCues: null, defaultExcursionConvention: null};
+  if (text === null) return {...empty, clean: true};
   let parsed: unknown;
-  try { parsed = JSON.parse(text); } catch { return {vented: null, env: null, differenceCues: null, clean: false}; }
-  if (typeof parsed !== 'object' || parsed === null) return {vented: null, env: null, differenceCues: null, clean: false};
+  try { parsed = JSON.parse(text); } catch { return {...empty, clean: false}; }
+  if (typeof parsed !== 'object' || parsed === null) return {...empty, clean: false};
   const vented = 'vented' in parsed ? parseVented(parsed.vented) : null;
   const env = 'env' in parsed ? parseEnv(parsed.env) : null;
   const differenceCues = 'differenceCues' in parsed && typeof parsed.differenceCues === 'boolean' ? parsed.differenceCues : null;
+  const excursion = 'defaultExcursionConvention' in parsed ? parsed.defaultExcursionConvention : null;
+  const defaultExcursionConvention = excursion === 'not-stated' || excursion === 'one-way' || excursion === 'peak-to-peak' ? excursion : null;
   const clean = ('vented' in parsed) === (vented !== null) && ('env' in parsed) === (env !== null)
-    && ('differenceCues' in parsed) === (differenceCues !== null);
-  return {vented, env, differenceCues, clean};
+    && ('differenceCues' in parsed) === (differenceCues !== null)
+    && ('defaultExcursionConvention' in parsed) === (defaultExcursionConvention !== null);
+  return {vented, env, differenceCues, defaultExcursionConvention, clean};
 }
 
 /** The record to store: the parsed members, an absent one left out (the band always written). */
@@ -108,6 +115,7 @@ function recordOf(p: ParsedAppSettings): StoredAppSettings {
     vented: p.vented ?? DEFAULT_VENTED_DESIGN_LIMITS,
     ...(p.env === null ? {} : {env: p.env}),
     ...(p.differenceCues === null ? {} : {differenceCues: p.differenceCues}),
+    ...(p.defaultExcursionConvention === null ? {} : {defaultExcursionConvention: p.defaultExcursionConvention}),
   };
 }
 
@@ -195,6 +203,12 @@ export function createAppSettingsRepo(
     },
     setEnvDefaults(defaults: EnvDefaults): void {
       write(current => recordOf({...current, env: defaults}));
+    },
+    defaultExcursionConvention(): ExcursionDefault {
+      return readStored().defaultExcursionConvention ?? 'one-way';
+    },
+    setDefaultExcursionConvention(value: ExcursionDefault): void {
+      write(current => recordOf({...current, defaultExcursionConvention: value}));
     },
     differenceCuesShown(): boolean {
       return readStored().differenceCues ?? true;

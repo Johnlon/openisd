@@ -2,7 +2,8 @@ import { NumberField } from '../../fields/field.js';
 import type { ProvenanceLetter } from '../cell.js';
 import { DRIVER_SPEC_FIELD_NAMES, type NumericDriverSpecFieldName } from './driverSpecFieldName.js';
 import type { OpenISDDriver } from './openISDDriver.js';
-import { excursionType, excursionTypeNote, excursionTypeShown, type ExcursionFigure } from '../excursionConventionDisplay.js';
+import type { ExcursionDefault } from '../../engine/index.js';
+import { excursionTypeForDisplay, type ExcursionFigure } from '../excursionConventionDisplay.js';
 
 interface DriverExcursionInfo {
     readonly name: ExcursionFigure;
@@ -50,15 +51,15 @@ function summaryValue(field: NumberField, value: number, precision: number | nul
     return digits.length > NumberField.MIN_SIGNIFICANT ? SUMMARY_NUMBER.format(field.toDisplay(value)) : shown;
 }
 
-function excursionInfo(driver: OpenISDDriver, name: ExcursionFigure, field: NumberField): DriverExcursionInfo {
-    const entry = driver.specs.excursionConvention(name);
-    const type = excursionType(entry);
+function excursionInfo(driver: OpenISDDriver, name: ExcursionFigure, field: NumberField, fallback?: ExcursionDefault): DriverExcursionInfo {
+    const cell = driver.specs[`${name}_m`];
+    const type = excursionTypeForDisplay(name, driver.specs.excursionConvention(name), true, fallback, cell.calculated);
     const oneWay = type.value === 'peak-to-peak' ? driver.specs.excursionLimit(name).value : null;
     return {
         name,
-        type: excursionTypeShown(entry),
-        provenance: entry?.state === 'E' || entry?.state === 'C' ? entry.state : 'N',
-        warning: type.value === '' ? excursionTypeNote(name, entry) : '',
+        type: type.label,
+        provenance: type.provenance,
+        warning: type.note,
         oneWay: oneWay === null ? null : summaryValue(field, oneWay, driver.specs.excursionPrecision(name)),
     };
 }
@@ -78,7 +79,7 @@ const ORDER: readonly NumericDriverSpecFieldName[] = Object.freeze([
 
 /** Every numeric spec field `driver` holds, stated or calculated, formatted for display. A field
  *  with no value, or a value of 0 (a loaded 0 is an empty box), is left out. */
-export function driverInfoRows(driver: OpenISDDriver): DriverInfoRow[] {
+export function driverInfoRows(driver: OpenISDDriver, fallback?: ExcursionDefault): DriverInfoRow[] {
     const rows: DriverInfoRow[] = [];
     for (const key of ORDER) {
         const cell = driver.specField(key);
@@ -98,7 +99,7 @@ export function driverInfoRows(driver: OpenISDDriver): DriverInfoRow[] {
             unit: display.unitLabel(),
             provenance: cell.provenance,
             excursion: key === 'Xmax_m' || key === 'Xlim_m'
-                ? excursionInfo(driver, key === 'Xmax_m' ? 'Xmax' : 'Xlim', display)
+                ? excursionInfo(driver, key === 'Xmax_m' ? 'Xmax' : 'Xlim', display, fallback)
                 : undefined,
         });
     }

@@ -3,11 +3,15 @@ import type {VentedDesignLimits} from './plausibility.js';
 import {DEFAULT_T_REF_K, DEFAULT_RH_REF_PCT, DEFAULT_P_REF_PA} from './air.js';
 
 import type {EnvDefaults} from '../fields/numericSettings.js';
+import type {ExcursionConvention} from '../domain/openisdSchema.js';
 export type {EnvDefaults} from '../fields/numericSettings.js';
+
+export type ExcursionDefault = 'not-stated' | ExcursionConvention;
 
 export interface AppSettings {
   ventedLimits(): VentedDesignLimits;
   envDefaults(): EnvDefaults;
+  defaultExcursionConvention?(): ExcursionDefault;
 }
 
 /** The factory plausibility band's top volume: 100 L. It is the band's own value, not the Vb box's

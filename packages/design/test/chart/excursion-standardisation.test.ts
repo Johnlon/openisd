@@ -11,7 +11,8 @@ import {ProjectBuilder} from '../../domain/openisdTransforms.js';
 import {driverFromSpec, radiatorFromSpec} from '../fixtures/recordBuilders.js';
 import {OpenISDProject} from '../../domain/project/openISDProject.js';
 import {WinIsdProjectConverter} from '../../domain/winIsdProjectConverter.js';
-import {createEngine} from '../../engine/index.js';
+import {driverInfoRows} from '../../domain/driver/driverInfoRows.js';
+import {createEngine, DEFAULT_ENV_DEFAULTS, DEFAULT_VENTED_DESIGN_LIMITS, type ExcursionDefault} from '../../engine/index.js';
 import {standardizedOneWayExcursion} from '../../engine/excursionConvention.js';
 
 describe('standardised one-way excursion', () => {
@@ -32,6 +33,13 @@ describe('standardised one-way excursion', () => {
 });
 
 const engine = createEngine();
+function engineWithExcursionDefault(defaultExcursionConvention: () => ExcursionDefault) {
+  return createEngine({
+    ventedLimits: () => DEFAULT_VENTED_DESIGN_LIMITS,
+    envDefaults: () => DEFAULT_ENV_DEFAULTS,
+    defaultExcursionConvention,
+  });
+}
 const grid: Required<FrequencyGrid> = {fmin: 10, fmax: 2000, N: 200};
 const savedProject = readFileSync(new URL('../fixtures/air-migration/saved-by-t375-sample_project_vented.owpr', import.meta.url), 'utf8');
 const projectLayer = z.looseObject({
@@ -41,7 +49,7 @@ const projectLayer = z.looseObject({
 });
 const projectFixture = z.looseObject({saved: projectLayer});
 
-function loadProject(printed: number, convention?: ExcursionConventionEntryJson) {
+function loadProject(printed: number, convention?: ExcursionConventionEntryJson, projectEngine = engine) {
   const oldFile: unknown = JSON.parse(savedProject);
   const upgraded = upgradeToCurrent(oldFile);
   assert.ok('value' in upgraded);
@@ -51,7 +59,7 @@ function loadProject(printed: number, convention?: ExcursionConventionEntryJson)
   woofer.Xmax_convention = convention;
   delete woofer.Vd_m3;
   delete woofer.Pe_W;
-  const project = OpenISDProject.fromOwprText(JSON.stringify(file), engine);
+  const project = OpenISDProject.fromOwprText(JSON.stringify(file), projectEngine);
   assert.ok(!Array.isArray(project), JSON.stringify(project));
   return project;
 }
@@ -108,6 +116,43 @@ describe('Xmax in a loaded project', () => {
       {text: 'Driver Xmax convention is unknown.', severity: 'note', destinations: [{area: 'driver', field: 'Xmax_m'}]},
     ]);
   });
+
+  it('recomputes the project and its curves when the default changes without storing an override', () => {
+    let fallback: ExcursionDefault = 'one-way';
+    const appEngine = engineWithExcursionDefault(() => fallback);
+    const project = loadProject(0.015, {state: 'N'}, appEngine);
+    const oneWayVd = project.driver.specs.Vd_m3.value;
+    assert.ok(oneWayVd !== null && oneWayVd > 0);
+    assert.deepEqual([...new Set(excursionChart(project).line.ys)], [15]);
+    assert.ok(!project.problems().some(problem => problem.text.includes('Xmax convention')));
+
+    fallback = 'peak-to-peak';
+    project.appSettingsChanged();
+    const reference = loadProject(0.0075, {state: 'E', value: 'one-way'}, appEngine);
+    const legacy = loadProject(0.0075, undefined, appEngine);
+    assert.equal(project.driver.specs.Vd_m3.value, oneWayVd / 2);
+    assert.equal(project.driver.specs.SPLmaxLF_dB.value, reference.driver.specs.SPLmaxLF_dB.value);
+    assert.deepEqual(excursionChart(project), excursionChart(reference));
+    assert.deepEqual(excursionChart(project), excursionChart(legacy));
+    assert.deepEqual(project.maxCurves(grid).values, reference.maxCurves(grid).values);
+    assert.deepEqual(driverInfoRows(project.driver, fallback).find(row => row.key === 'Xmax_m')?.excursion,
+      {name: 'Xmax', type: 'Peak-to-peak', provenance: 'C', warning: 'Xmax uses the app default.', oneWay: '7.50'});
+    assert.equal(project.driver.specs.Xmax_m.value, 0.015);
+    assert.deepEqual(project.driver.specs.excursionConvention('Xmax'), {state: 'N'});
+
+    fallback = 'not-stated';
+    project.appSettingsChanged();
+    assert.deepEqual([...new Set(excursionChart(project).line.ys)], [15]);
+    assert.ok(project.problems().some(problem => problem.text === 'Driver Xmax convention is unknown.'));
+  });
+
+  it('keeps Xmax derived from the coil and gap at its full one-way value', () => {
+    const appEngine = engineWithExcursionDefault(() => 'peak-to-peak');
+    const driver = driverFromSpec(appEngine, {Hc_m: 0.012, Hg_m: 0.004, Sd_m2: 0.02});
+    assert.equal(driver.specs.Xmax_m.calculated, true);
+    assert.equal(driver.specs.excursionLimit('Xmax').value, 0.004);
+    assert.equal(driver.specs.solverParams().Xmax_m.value, 0.004);
+  });
 });
 
 it('upgrades both version 6 project layers with only the version and legacy markers changed', () => {
@@ -125,6 +170,18 @@ it('upgrades both version 6 project layers with only the version and legacy mark
 });
 
 describe('the picked passive radiator limit', () => {
+  it('uses the fallback for unstated radiator limits and keeps calculated starting travel one-way', () => {
+    const appEngine = engineWithExcursionDefault(() => 'peak-to-peak');
+    const radiator = radiatorFromSpec(appEngine, {Sd_m2: 0.01, Xmax_m: 0.016, Xlim_m: 0.02});
+    radiator.spec.setExcursionConvention('Xmax', null);
+    radiator.spec.setExcursionConvention('Xlim', null);
+    assert.equal(radiator.spec.excursionLimit('Xmax', appEngine.pr).value, 0.008);
+    assert.equal(radiator.spec.excursionLimit('Xlim', appEngine.pr).value, 0.01);
+    assert.equal(radiator.spec.displacement(appEngine.pr), 0.01 * 0.008);
+    radiator.spec.setStartingXmax(0.016);
+    assert.equal(radiator.spec.displacement(appEngine.pr), 0.01 * 0.016);
+  });
+
   it('copies the printed Xlim and uses its one-way value for displacement, the chart and advice', () => {
     const base = radiatorFromSpec(engine, {Fs_hz: 30, Qms: 3.33, Vas_m3: 0.00481, Sd_m2: 0.0095, Xlim_m: 0.016});
     const record = base.clonePassiveRadiator();

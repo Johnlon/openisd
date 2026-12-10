@@ -2,7 +2,7 @@ import type { Calculatable, Calculated, Clearable, Entered, Precise, Readable, S
 import type { Air, IssueEngine, PrEngine, PrSpecIssue, PrSpecPrecision, PrSpecValues } from '../../engine/index.js';
 import type { ExcursionConvention, ExcursionConventionEntryJson, PassiveRadiatorSpecsSection, RadiatorDeviceJson } from '../openisdSchema.js';
 import type { ExcursionFigure } from '../excursionConventionDisplay.js';
-import { excursionConventionOf, setExcursionConventionOf } from '../excursionConventionEntry.js';
+import { excursionConventionForCalculation, excursionConventionOf, setExcursionConventionOf } from '../excursionConventionEntry.js';
 import { prSpec } from '../box/prSpec.js';
 import { radiatorSection } from '../box/radiatorSection.js';
 
@@ -80,7 +80,8 @@ export class OpenIsdPassiveRadiatorSpec {
     }
 
     excursionLimit(field: ExcursionFigure, pr: PrEngine) {
-        return pr.excursionLimit(this[`${field}_m`].value, this.#section.value[`${field}_convention`], field);
+        const cell = this[`${field}_m`];
+        return pr.excursionLimit(cell.value, excursionConventionForCalculation(this.excursionConvention(field), cell.calculated), field);
     }
 
     /** The printed excursion figure a picked radiator shows in its Xmax box. */

@@ -15,6 +15,14 @@ export function excursionConventionOf<S extends ConventionSection>(section: Simp
     return section.value[conventionKey(figure)];
 }
 
+/** A calculated excursion already expresses travel in one direction. */
+export function excursionConventionForCalculation(
+    stored: ExcursionConventionEntryJson | undefined, calculated: boolean,
+): ExcursionConventionEntryJson | undefined {
+    if (calculated && (stored === undefined || stored.state === 'N')) return {state: 'C', value: 'one-way'};
+    return stored;
+}
+
 /** Store how `figure` was measured as entered; null removes it. */
 export function setExcursionConventionOf<S extends ConventionSection>(section: SimpleField<S>, figure: ExcursionFigure, value: ExcursionConvention | null): void {
     const key = conventionKey(figure);

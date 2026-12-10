@@ -30,7 +30,7 @@ export type { CalculationIssue, SolveRoute, DqIssue, TargetUnreachableIssue, Out
 // VALUE for the same reason the air reference constants do: the Settings tab has to show the
 // user what their setting starts at, and what Reset puts back.
 export { DEFAULT_VENTED_DESIGN_LIMITS, DEFAULT_ENV_DEFAULTS } from './appSettings.js';
-export type { AppSettings, EnvDefaults } from './appSettings.js';
+export type { AppSettings, EnvDefaults, ExcursionDefault } from './appSettings.js';
 export type { VentedDesignLimits, VentedDesignQuantity, VentedPlausibilityIssue } from './plausibility.js';
 export type { SweepOutputName, CalculationPrerequisite } from './consistency.js';
 export type {
