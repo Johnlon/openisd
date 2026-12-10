@@ -44,7 +44,7 @@ for (const [skin, , step] of SHARED_STEPS.filter(([, id]) => id === 'shared/grap
 
     await step.open(page);
     const panel = page.locator('.gblocked').first();
-    await expect(panel.getByRole('button', {name: /^Free-air resonance \(Fs\) is missing/})).toBeVisible();
+    await expect(panel.getByRole('button', {name: /^Enter Fs or enter values it can be calculated from/})).toBeVisible();
     await expect.poll(() => paintedPixels(page), 'the blocked chart is empty under its message').toBe(0);
 
     // Each red mark is level with the first line of its sentence, not halfway down a long one.

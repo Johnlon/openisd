@@ -133,7 +133,7 @@ for (const [skin, , step] of blockedSteps) {
   test(`importing a driver with no figures shows how to restore SPL on ${skin}`, async ({page}) => {
     await importBlankDriver(page, skin, step);
     await expect(panel(page)).toBeVisible();
-    const chartAction = panel(page).getByRole('button', {name: /^Free-air resonance \(Fs\) is missing/});
+    const chartAction = panel(page).getByRole('button', {name: /^Enter Fs or enter values it can be calculated from/});
     await expect(chartAction).toBeVisible();
     await expect(panel(page).getByRole('button')).toHaveCount(6);
     const bar = problemBar(page);

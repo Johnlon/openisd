@@ -8,9 +8,9 @@ const { rows, plain, listed, cautionRow, driverRows, driverIntro, openEntry, ope
 <template>
   <div class="refused" :class="{ phone }" aria-live="polite">
     <div class="refused-box">
-      <p v-if="driverIntro" class="refused-head">This chart needs more driver information.</p>
+      <p v-if="driverIntro" class="refused-head">{{ driverIntro }}</p>
       <p v-else-if="listed" class="refused-head">Can’t draw this chart</p>
-      <p v-if="driverIntro" class="refused-intro">{{ driverIntro }}</p>
+      <p v-if="driverIntro" class="refused-intro">Select a field to enter a value.</p>
       <ul v-if="listed" class="refused-list">
         <li v-for="row in rows" :key="row.text">
           <button type="button" class="refused-row" @click="open(row)"><span class="refused-mark" aria-hidden="true"></span><span class="refused-text">{{ row.text }}</span></button>
@@ -22,9 +22,10 @@ const { rows, plain, listed, cautionRow, driverRows, driverIntro, openEntry, ope
           <button type="button" class="refused-row" @click="openEntry(row.entry)">
             <span class="refused-mark" aria-hidden="true"></span>
             <span class="refused-text">
-              <strong v-if="row.detail" class="refused-title">{{ row.title }}</strong>
-              <span v-else>{{ row.title }}</span>
-              <span v-if="row.detail">{{ row.detail }}</span>
+              <span class="refused-title" :title="row.fieldName || undefined">{{ row.title }}</span>
+              <span v-if="row.routes.length" class="refused-routes" role="list" aria-label="Values to calculate it from">
+                <span v-for="route in row.routes" :key="route" role="listitem">{{ route }}</span>
+              </span>
             </span>
           </button>
         </li>
@@ -43,6 +44,8 @@ const { rows, plain, listed, cautionRow, driverRows, driverIntro, openEntry, ope
 .refused-head { margin: 0 0 4px; font-size: 1.15em; font-weight: 700; text-align: center; }
 .refused-intro { margin: 0 0 6px; text-align: center; }
 .refused-title { display: block; }
+.refused-routes { display: block; padding-inline-start: 1em; }
+.refused-routes > span { display: list-item; list-style: disc; }
 .refused-reason { margin: 0; text-align: center; }
 .refused-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
 .refused-row {

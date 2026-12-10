@@ -33,22 +33,21 @@ function driverFigureName(key: string): string {
   return driverFigureNames[key] ?? field?.description.split('\n', 1)[0] ?? key;
 }
 
-function inSentence(name: string): string {
-  // Lower only the initial letter of a phrase, so the field symbols still match the editor.
-  return name.length > 1 && /^[A-Z][a-z]/.test(name) ? name[0].toLowerCase() + name.slice(1) : name;
+function fieldSymbol(key: string): string {
+  if (key === 'no') return 'η0';
+  if (key === 'SPLref_dB') return 'calculated reference SPL';
+  return NumberField.named(key)?.label ?? key;
 }
 
 function driverRow(entry: BarEntry) {
-  if (!entry.missing || entry.boxId === null) return {entry, title: entry.text, detail: ''};
-  const name = driverFigureName(entry.boxId.slice('de-in-'.length));
-  const value = inSentence(name.replace(/ \([^()]+\)$/, ''));
-  // The editor retains the full set of calculation routes. In the chart, give one short route in readable field names.
-  const inputs = entry.guidance?.routes[0]?.fields.map(field => inSentence(driverFigureName(field))) ?? [];
-  const last = inputs.at(-1);
-  const values = inputs.length > 1 ? inputs.slice(0, -1).join(', ') + ' and ' + last : last;
-  const instruction = 'Enter the ' + value + ' from the datasheet.';
-  const alternative = values === undefined ? '' : ' OpenISD can also calculate it from ' + values + '.';
-  return {entry, title: name + ' is missing.', detail: instruction + alternative};
+  if (!entry.missing || entry.boxId === null) return {entry, title: entry.text, fieldName: '', routes: []};
+  const key = entry.boxId.slice('de-in-'.length);
+  const routes = [...new Set((entry.guidance?.routes ?? []).map(({fields}) => {
+    const symbols = fields.map(fieldSymbol);
+    return symbols.length < 2 ? symbols.join('') : symbols.slice(0, -1).join(', ') + ' & ' + symbols.at(-1);
+  }).filter(Boolean))];
+  const title = 'Enter ' + fieldSymbol(key) + (routes.length === 0 ? '' : ' or enter values it can be calculated from');
+  return {entry, title, fieldName: driverFigureName(key), routes};
 }
 
 export function useRefusedChart(props: RefusedChartProps) {
@@ -58,8 +57,7 @@ export function useRefusedChart(props: RefusedChartProps) {
   const driverIntro = computed(() => {
     const missing = driverRows.value.filter(row => row.entry.missing).length;
     if (missing === 0) return '';
-    return missing === 1 ? '1 missing driver value. Select it to open the Driver Editor.'
-      : missing + ' missing driver values. Select one to open the Driver Editor.';
+    return missing === 1 ? '1 missing driver value' : missing + ' missing driver values';
   });
   const plain = computed<readonly string[]>(() => rows.value.length > 0 || props.caution || driverRows.value.length > 0 ? [] : props.sentences ?? []);
   const cautionRow = computed(() => props.caution ?? '');
