@@ -1,5 +1,4 @@
 import {writeFileSync} from 'node:fs';
-import {join} from 'node:path';
 import {openISDProjectSessionJsonSchema} from '../../../design/domain/openisdSchema.js';
 import {expect, openAMobileProject, test} from '../fixtures.js';
 import {forceMobileSkin} from '../fixtures/mobileSkin.js';
@@ -19,22 +18,16 @@ test('phone problem Next gives the field pane the screen while the keyboard is o
   await forceMobileSkin(page);
   await page.goto('/');
   await openAMobileProject(page, path);
-  const notice = page.getByRole('button', {name: 'Dismiss message'});
-  if (await notice.isVisible()) await notice.tap();
 
   const bar = problemBar(page);
   const diameter = page.locator('#mob-vent-vent-diameter_m');
   const next = bar.getByRole('button', {name: 'Next ›', exact: true});
-  const count = Number(await bar.getAttribute('data-count'));
-  for (let step = 0; step < count; step++) {
-    await next.tap();
-    if (await diameter.evaluate(input => input === document.activeElement)) break;
-  }
+  await expect(bar).toHaveAttribute('data-count', '3');
+  await next.tap();
+  await next.tap();
   await expect(diameter).toBeFocused({timeout: 3000});
   await page.setViewportSize(aboveKeyboard);
   await expect(page.locator('.mobile-root')).toHaveClass(/mob-keyboard-up/);
-  const capture = process.env.OPENISD_FIELD_EDIT_SCREENSHOT;
-  if (capture !== undefined) await page.screenshot({path: join(capture, 'field-editing.png')});
 
   await expect(bar).toBeHidden();
   await expect(page.locator('.mob-topbar')).toBeHidden();
