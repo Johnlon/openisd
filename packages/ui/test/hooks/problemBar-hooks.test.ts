@@ -32,8 +32,8 @@ const RefusedChart = defineComponent({
   props: {sentences: {type: Array<string>, default: undefined}, reason: {type: String, default: ''}},
   setup(props) {
     const chart = useRefusedChart(props);
-    return () => chart.listed.value
-      ? h('ul', [...chart.rows.value.map(row => h('li', [h('button', {onClick: () => chart.open(row)}, row.text)])), ...chart.plain.value.map(text => h('li', text))])
+    return () => chart.problems.value.length
+      ? h('ul', chart.problems.value.map(row => h('li', row.open ? [h('button', {onClick: row.open}, row.title)] : row.title)))
       : h('p', props.reason);
   },
 });

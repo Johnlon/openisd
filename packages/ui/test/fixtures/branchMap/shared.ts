@@ -149,6 +149,7 @@ export const SHARED_BRANCH_MAP:BranchMap={
   'surface-root-eb28b7ecda38e68d':{kind:'partOf',view:'equations'}, // components/DriverEditorModal.vue:900
   'conditional-branch-d5a7560ed8af1d7c':{kind:'partOf',view:'driver-dq'}, // components/DriverEditorModal.vue:987
   'conditional-branch-232a9cdefd48dd15':{kind:'partOf',view:'driver-dq'}, // components/DriverEditorModal.vue:991
+  'conditional-branch-746288d4cbeded6d':{kind:'partOf',view:'editor-parameters'}, // Driver editor Done button during phone number entry
   'conditional-branch-7d07571234e1d490':{kind:'notAView',reason:'toolbar or button row of the driver editor'}, // components/DriverEditorModal.vue:920
   'native-ui-287bca5fd7cdf9be':{kind:'notAView',reason:'toolbar or button row of the driver editor'}, // components/DriverEditorModal.vue:921
   'native-ui-a671fee4b511eb21':{kind:'notAView',reason:'toolbar or button row of the driver editor'}, // components/DriverEditorModal.vue:925
@@ -292,12 +293,12 @@ export const SHARED_BRANCH_MAP:BranchMap={
   'surface-root-b7c451a71a22119e':{kind:'view',view:'shared/graph-context-menu'}, // components/GraphPanel.vue:386
   'conditional-branch-9ee92f1569113364':{kind:'partOf',view:'shared/graph-blocked-message'}, // components/GraphPanel.vue:383
   'conditional-branch-1be785fc8b447f49':{kind:'partOf',view:'shared/graph-blocked-message'}, // components/GraphPanel.vue:384
-  'conditional-branch-7bc642c000fce3b8':{kind:'partOf',view:'shared/graph-blocked-message'}, // RefusedChart.vue: missing driver heading
-  'conditional-branch-12751b7faa60532c':{kind:'partOf',view:'shared/graph-blocked-message'}, // RefusedChart.vue: other blockers heading
-  'conditional-branch-4815989ba387ea03':{kind:'partOf',view:'shared/graph-blocked-message'}, // RefusedChart.vue: driver editor instructions
-  'conditional-branch-281f47c8b8ec10e5':{kind:'partOf',view:'shared/graph-blocked-message'}, // RefusedChart.vue: list of blockers
-  'conditional-branch-0180460f10cb335f':{kind:'partOf',view:'shared/graph-blocked-message'}, // RefusedChart.vue: driver caution
-  'conditional-branch-4e8cfc12774415ec':{kind:'partOf',view:'shared/graph-blocked-message'}, // RefusedChart.vue: calculation alternatives
+  'conditional-branch-eddcc2f7a062c491':{kind:'partOf',view:'shared/graph-blocked-message'}, // RefusedChart.vue: problem heading
+  'conditional-branch-ea96b514be8e6732':{kind:'partOf',view:'shared/graph-blocked-message'}, // RefusedChart.vue: list of blockers
+  'conditional-branch-6b3569e68bc7b1e1':{kind:'partOf',view:'shared/graph-blocked-message'}, // Single direct repair action
+  'conditional-branch-a5027cdeec6f91b2':{kind:'partOf',view:'shared/graph-blocked-message'}, // Problem with details
+  'conditional-branch-efb8a75ac706cc29':{kind:'partOf',view:'shared/graph-blocked-message'}, // RefusedChart.vue: repair action
+  'conditional-branch-c5cc311ea17cc7d8':{kind:'partOf',view:'shared/graph-blocked-message'}, // RefusedChart.vue: calculation alternatives
   'conditional-branch-cb6aa2fb894b75c8':{kind:'partOf',view:'shared/graph-blocked-message'}, // RefusedChart.vue: empty reason
   'native-ui-daaf434cc32ba8a6':{kind:'partOf',view:'shared/graph-context-menu'}, // components/GraphPanel.vue:390
   'native-ui-7a7f5ed32ddeff6e':{kind:'partOf',view:'shared/graph-context-menu'}, // components/GraphPanel.vue:392

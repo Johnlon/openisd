@@ -1,7 +1,7 @@
 import {NumberField} from '@openisd/design/fields';
 import {computed} from 'vue';
 import {useProblemBarApi} from './problemBar.js';
-import {refusedChartRows, type BarEntry, type RefusedRow} from '../logic/problemBar.js';
+import {refusedChartRows, type BarEntry} from '../logic/problemBar.js';
 
 export interface RefusedChartProps {
   sentences?: readonly string[];
@@ -39,33 +39,46 @@ function fieldSymbol(key: string): string {
   return NumberField.named(key)?.label ?? key;
 }
 
-function driverRow(entry: BarEntry) {
-  if (!entry.missing || entry.boxId === null) return {entry, title: entry.text, fieldName: '', routes: []};
+interface ChartProblem {
+  title: string;
+  fieldName?: string;
+  action?: string;
+  open?: () => void;
+  routes?: readonly string[];
+  missing?: boolean;
+  caution?: boolean;
+}
+
+function driverRow(entry: BarEntry, open: () => void): ChartProblem {
+  if (!entry.missing || entry.boxId === null) return {title: entry.text, action: 'Show field', open};
   const key = entry.boxId.slice('de-in-'.length);
+  const symbol = fieldSymbol(key);
   const routes = [...new Set((entry.guidance?.routes ?? []).map(({fields}) => {
     const symbols = fields.map(fieldSymbol);
     return symbols.length < 2 ? symbols.join('') : symbols.slice(0, -1).join(', ') + ' & ' + symbols.at(-1);
   }).filter(Boolean))];
-  const title = 'Enter ' + fieldSymbol(key) + (routes.length === 0 ? '' : ' or enter values it can be calculated from');
-  return {entry, title, fieldName: driverFigureName(key), routes};
+  return {title: symbol + ' is missing', action: 'Enter ' + symbol, fieldName: driverFigureName(key), missing: true, routes, open};
 }
 
 export function useRefusedChart(props: RefusedChartProps) {
   const bar = useProblemBarApi();
-  const rows = computed<RefusedRow[]>(() => bar === null || props.caution ? [] : refusedChartRows(bar.chartEntries.value));
-  const driverRows = computed(() => props.caution ? [] : (bar?.driverChartEntries.value ?? []).map(driverRow));
-  const driverIntro = computed(() => {
-    const missing = driverRows.value.filter(row => row.entry.missing).length;
-    if (missing === 0) return '';
-    return missing === 1 ? '1 missing driver value' : missing + ' missing driver values';
+  const problems = computed<ChartProblem[]>(() => {
+    if (props.caution) return [{title: props.caution, caution: true, action: 'Open driver editor', open: () => bar?.goToPlace('DriverEditor')}];
+    if (bar) {
+      const rows = [
+        ...refusedChartRows(bar.chartEntries.value).map(row => ({
+          title: row.text, action: 'Show field', open: () => bar.open(row.entry),
+        })),
+        ...bar.driverChartEntries.value.map(entry => driverRow(entry, () => bar.open(entry))),
+      ];
+      if (rows.length) return rows;
+    }
+    return (props.sentences ?? []).map(title => ({title}));
   });
-  const plain = computed<readonly string[]>(() => rows.value.length > 0 || props.caution || driverRows.value.length > 0 ? [] : props.sentences ?? []);
-  const cautionRow = computed(() => props.caution ?? '');
-  const listed = computed(() => rows.value.length + plain.value.length + driverRows.value.length > 0 || cautionRow.value !== '');
-  return {
-    rows, plain, listed, cautionRow, driverRows, driverIntro,
-    openEntry: (entry: BarEntry): void => { bar?.open(entry); },
-    openCaution: (): void => { bar?.goToPlace('DriverEditor'); },
-    open: (row: RefusedRow): void => { bar?.open(row.entry); },
-  };
+  const heading = computed(() => {
+    const rows = problems.value;
+    if (rows.length && rows.every(row => row.missing)) return rows.length === 1 ? '1 missing driver value' : rows.length + ' missing driver values';
+    return 'Can’t draw this chart';
+  });
+  return {problems, heading};
 }
