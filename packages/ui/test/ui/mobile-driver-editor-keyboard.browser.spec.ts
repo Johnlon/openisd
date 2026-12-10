@@ -158,7 +158,7 @@ test('Pixel 9 driver Parameters end at the last field after the keyboard or insp
   expect((await measureLastParameter(scroll)).gap).toBeLessThanOrEqual(12);
 });
 
-test('Pixel 9 driver Parameters Done stays on the field row and keeps edits', async ({page}, testInfo) => {
+test('Pixel 9 driver Parameters Done shares the disagreement row and keeps edits', async ({page}, testInfo) => {
   await forceMobileSkin(page);
   await page.goto('/');
   await openAMobileProject(page);
@@ -203,12 +203,15 @@ test('Pixel 9 driver Parameters Done stays on the field row and keeps edits', as
   await expect(done).toBeInViewport({ratio: 1, timeout: 2000});
   const fieldBounds = (await peak.boundingBox())!;
   const doneBounds = (await done.boundingBox())!;
+  const disagreements = editor.getByRole('button', {name: /values disagree/});
+  const disagreementBounds = (await disagreements.boundingBox())!;
   const arrows = editor.locator('[data-field-key="power_peak_W"] .num-stepper');
   await expect(arrows).toBeInViewport({ratio: 1, timeout: 2000});
   const arrowsBounds = (await arrows.boundingBox())!;
-  expect(Math.abs(doneBounds.y + doneBounds.height / 2 - fieldBounds.y - fieldBounds.height / 2)).toBeLessThanOrEqual(2);
   expect(arrowsBounds.x).toBeGreaterThanOrEqual(fieldBounds.x + fieldBounds.width);
-  expect(doneBounds.x).toBeGreaterThanOrEqual(arrowsBounds.x + arrowsBounds.width);
+  expect(doneBounds.y).toBeGreaterThanOrEqual(fieldBounds.y + fieldBounds.height);
+  expect(doneBounds.x).toBeGreaterThanOrEqual(disagreementBounds.x + disagreementBounds.width);
+  expect(Math.abs(doneBounds.y + doneBounds.height / 2 - disagreementBounds.y - disagreementBounds.height / 2)).toBeLessThanOrEqual(2);
   await done.tap();
   await expect(peak).not.toBeFocused();
   await expect(parameters).toBeInViewport({ratio: 1});

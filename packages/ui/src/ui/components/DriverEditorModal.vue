@@ -602,7 +602,6 @@ presentationState.editDriverShowDisagreements = false;
 // While a number box has focus (the keypad is up) the list folds to the heading so it cannot cover the box;
 // `disagreeOpen` is untouched, so the list returns as it was when focus leaves the boxes.
 const numberBoxFocused = ref(false);
-const numberEntryRow = ref<HTMLElement | null>(null);
 function isNumberBox(t: EventTarget | null): boolean {
   return t instanceof HTMLInputElement && (t.dataset.numinput !== undefined || t.type === 'number');
 }
@@ -621,7 +620,6 @@ function trackNumberFocus(e: FocusEvent, focused: boolean) {
   keepBoxInView?.disconnect();
   keepBoxInView = null;
   const box = e.target;
-  numberEntryRow.value = focused && box instanceof HTMLElement ? box.closest('.ui-field-value') : null;
   const area = modalRootEl.value?.querySelector('.de-scroll');
   if (!focused || !(box instanceof HTMLElement) || !area) return;
   // Keep the whole row visible when the keyboard or the bars below resize the scrolling pane.
@@ -929,11 +927,15 @@ const {helpSection, showHelp, closeHelp} = useDriverEditorHelp();
         @close="closeProvenance"
       />
 
-      <div v-if="skin && inconsistentInputReasons.length" class="de-dq-bar">
-        <button type="button" class="de-dq-head" :aria-expanded="disagreeListShown" @click="toggleDisagree">
-          {{ PhoneEditorText.disagreeHeading(inconsistentInputReasons.length) }}<span aria-hidden="true">{{ disagreeListShown ? '▾' : '▸' }}</span>
-        </button>
-        <ul v-if="disagreeListShown" class="de-dq-list">
+      <div v-if="skin" class="de-dq-bar" :class="{'de-dq-bar-clear': !inconsistentInputReasons.length}">
+        <div class="de-dq-controls">
+          <button v-if="inconsistentInputReasons.length" type="button" class="de-dq-head" :aria-expanded="disagreeListShown" @click="toggleDisagree">
+            {{ PhoneEditorText.disagreeHeading(inconsistentInputReasons.length) }}<span aria-hidden="true">{{ disagreeListShown ? '▾' : '▸' }}</span>
+          </button>
+          <button type="button" class="de-keyboard-done" :class="[skin.button, skin.buttonPrimary]"
+                  @pointerdown.prevent @click="finishNumberEntry">Done</button>
+        </div>
+        <ul v-if="inconsistentInputReasons.length && disagreeListShown" class="de-dq-list">
           <li v-for="r in inconsistentInputReasons" :key="r.subject + r.text"><strong>{{ r.subject }}</strong> {{ r.text }}</li>
         </ul>
       </div>
@@ -952,10 +954,6 @@ const {helpSection, showHelp, closeHelp} = useDriverEditorHelp();
       <div class="de-problem-bar"><ProblemBar :bar="problemBar" driver-list :phone="Boolean(skin)" :open-list="openProblemList" /></div>
       <p v-if="saveFailure" class="de-save-failure" role="alert">{{ saveFailure }}</p>
 
-      <Teleport v-if="skin && numberEntryRow" :to="numberEntryRow">
-        <button type="button" class="de-keyboard-done" :class="[skin.button, skin.buttonPrimary]"
-                @pointerdown.prevent @click="finishNumberEntry">Done</button>
-      </Teleport>
       <div class="de-footer">
         <div v-if="!skin" class="de-legend2">
           <span class="de-legend-item"><span class="de-sw value-e"></span>Entered</span>
@@ -1408,14 +1406,13 @@ input.value-n, .de-fld.value-n input, .de-modal select.value-n { color: var(--mu
 .de-phone .de-incomplete { overflow-wrap: anywhere; }
 .de-phone .de-keyboard-done {
   display: var(--de-keyboard-done-display, none);
-  grid-area: 1 / 4;
-  align-self: center;
-  justify-self: end;
+  flex: none;
   align-items: center;
   justify-content: center;
   min-height: var(--mob-touch-min);
   min-width: var(--mob-touch-min);
-  padding-inline: 6px;
+  margin-inline-end: 4px;
+  padding-inline: 12px;
 }
 .de-phone .de-footer { padding-left: 10px; padding-right: 10px; }
 .de-phone .de-legend2 { flex-wrap: wrap; gap: 4px 12px; }
@@ -1497,7 +1494,9 @@ input.value-n, .de-fld.value-n input, .de-modal select.value-n { color: var(--mu
 
 /* ── Phone: the "N values disagree" bar, between the body and the checkboxes ── */
 .de-dq-bar { flex: none; border-top: 1px solid #e3b4b4; background: #fbeaea; color: #a02020; font-size: 13px; }
-.de-dq-head { display: flex; align-items: center; width: 100%; min-height: var(--mob-touch-min); padding: 0 16px; font: inherit; font-weight: 600; border: none; background: none; color: inherit; text-align: left; cursor: pointer; }
+.de-dq-bar-clear { display: var(--de-keyboard-done-display, none); border: 0; background: none; }
+.de-dq-controls { display: flex; align-items: center; justify-content: flex-end; width: 100%; }
+.de-dq-head { display: flex; flex: 1; min-width: 0; gap: 8px; align-items: center; min-height: var(--mob-touch-min); padding: 0 16px; font: inherit; font-weight: 600; border: none; background: none; color: inherit; text-align: left; cursor: pointer; }
 .de-dq-head span { margin-left: auto; font-size: 16px; }
 .de-dq-list { margin: 0; padding: 0 16px 6px; list-style: none; max-height: calc(var(--mob-row-min) * 3); overflow-y: auto; }
 .de-dq-list li { padding: 2px 0; color: #5a1a1a; overflow-wrap: anywhere; }
