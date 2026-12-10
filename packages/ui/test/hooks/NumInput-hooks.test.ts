@@ -211,7 +211,7 @@ describe('useNumInput', () => {
     props.modelValue = -5;
     await nextTick();
     expect(Number(api.display.value)).toBe(-5);
-    expect(api.problem.value).toContain('must be at least');
+    expect(api.problem.value).toContain('must be between');
     app.unmount();
   });
 
@@ -329,7 +329,7 @@ describe('useNumInput', () => {
     await nextTick();
     if (commit === 'Enter') api.onKeydown(keyEvent('keydown', 'Enter', input));
     else api.onBlur(focusEvent('blur'));
-    expect(api.problem.value).toMatch(/length.*must be at least/i);
+    expect(api.problem.value).toMatch(/length.*must be between/i);
     expect(Number(api.display.value)).toBe(-1);
     expect(emissions.filter(event => event.event === 'update:modelValue').every(event => event.args[0] === -0.01)).toBe(true);
     app.unmount();

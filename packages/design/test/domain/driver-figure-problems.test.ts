@@ -65,7 +65,7 @@ describe('driverFigureErrors', () => {
 });
 
 describe('Basket Diameter outside its entry limits (TASK-2219)', () => {
-  const basketAboveMaximum = 'Basket Diameter must be at least 10 and at most 1000 mm';
+  const basketAboveMaximum = 'Basket Diameter must be between 10 and 1000 mm';
 
   it('reports 2380 mm, above the 1000 mm hard maximum, as the entry error, not the normal-range caution', () => {
     const driver = driverFromSpec(engine, {...FULL, Basket_m: 2.38});

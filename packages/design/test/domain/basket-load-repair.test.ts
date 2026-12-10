@@ -16,7 +16,7 @@ function expectAboveMaximum(driver: Pick<OpenISDDriver, 'specs'>): void {
   expect(driver.specs.Basket_m.dq).not.toContainEqual(expect.objectContaining({kind: 'outside-normal-band'}));
   const errors = driverFigureErrors(driver).filter(error => error.field === 'Basket_m');
   expect(errors).toHaveLength(1);
-  expect(errors[0]?.text).toContain('Basket Diameter must be at least 10 and at most 1000 mm');
+  expect(errors[0]?.text).toContain('Basket Diameter must be between 10 and 1000 mm');
 }
 
 function driverWith(driver: DriverDeviceJson, basket: SpecEntryJson): DriverDeviceJson {

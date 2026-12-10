@@ -18,6 +18,6 @@ describe('entryRefusal', () => {
   });
 
   it('a field with a ceiling still names it', () => {
-    expect(entryRefusal(boundsOf(NumberField.PR_QMS), {kind: 'number', si: 1000})).toMatch(/and at most 100\b/);
+    expect(entryRefusal(boundsOf(NumberField.PR_QMS), {kind: 'number', si: 1000})).toMatch(/between .* and 100\b/);
   });
 });

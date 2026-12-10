@@ -171,7 +171,7 @@ describe('the driver count, series resistance, box tunings, port lengths, losses
     // The entry note for the out-of-range value is listed as well as the chart note.
     expect(rs.sweep(DEFAULT_GRID).issues.map(i => i.text)).toEqual([
       'Series resistance is -2 Ω. The dashed curve is for 0 Ω. Change it to 0 or more.',
-      'Series resistance must be at least 0 and at most 1000 Ω',
+      'Series resistance must be between 0 and 1000 Ω',
     ]);
     const n = opened(owprWith('sealed', r => ({...r, driverEmbedding: {...r.driverEmbedding, nDrivers: 0}}))).project;
     expect(n.nDrivers.value).toBe(0);

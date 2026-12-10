@@ -50,12 +50,13 @@ function zeroIn(b: EntryBounds): string {
 /** A shown limit without trailing zeros on a whole number: "100.00" reads "100", "0.10" stays. */
 const tidy = (shown: string): string => shown.replace(/\.0+$/, '');
 
-/** "greater than 0 and at most 500 mm", "at least 0 and at most 100 mH", "greater than 0": the limits stated once, the unit once at the end. */
+/** State the limits once, with the unit at the end. */
 function allowedRange(b: EntryBounds): string {
   const u = b.unit === '' ? '' : ` ${b.unit}`;
   const lo = lowerBound(b);
   // A ceiling of the largest double is a field saying it has none (Qes): no number is named.
   const max = b.max === Number.MAX_VALUE ? undefined : b.max;
+  if (lo.inclusive && max !== undefined) return `between ${tidy(b.show(lo.value))} and ${tidy(b.show(max))}${u}`;
   const floor = lo.inclusive ? `at least ${tidy(b.show(lo.value))}` : `greater than ${zeroIn(b)}`;
   return `${floor}${max === undefined ? '' : ` and at most ${tidy(b.show(max))}`}${u}`;
 }

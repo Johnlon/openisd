@@ -6,7 +6,7 @@ import {dialogProblemBar, PROBLEM_RED} from '../fixtures/problemBar.js';
 import {ensureSampleProject, OLD_BASKET_PROJECT_OWPR} from '../fixtures/sampleProject.js';
 
 /** A basket diameter above the 1000 mm hard maximum is refused with the field's one-line rule. */
-const BASKET_ABOVE_MAXIMUM = 'Basket Diameter must be at least 10 and at most 1000 mm';
+const BASKET_ABOVE_MAXIMUM = 'Basket Diameter must be between 10 and 1000 mm';
 
 async function openDimensions(page: Page): Promise<void> {
   await openDriverEditor(page);

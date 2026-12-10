@@ -103,7 +103,7 @@ test('a driver file with invalid power loads and exports blank power and still d
   const basket = driverEditorField(page, 'Basket Diameter').getByRole('textbox');
   await expect(basket).toHaveValue('2380.00');
   await basket.focus();
-  await expect(page.locator('.de-modal .driver-problem-list li').first()).toHaveText('Basket Diameter must be at least 10 and at most 1000 mm');
+  await expect(page.locator('.de-modal .driver-problem-list li').first()).toHaveText('Basket Diameter must be between 10 and 1000 mm');
   await page.locator('.de-footer').getByRole('button', {name: 'Cancel', exact: true}).click();
 
   const savedWoofer = at(parsed(await exportFile(page, 'Export OpenISD Driver (.owdr)')), 'specs', 'woofer');
