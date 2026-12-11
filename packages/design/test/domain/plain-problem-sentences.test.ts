@@ -111,6 +111,6 @@ describe('a value that cannot be calculated yet', () => {
 
   it('asks for port dimensions when vent area is the missing input for length', () => {
     const issue = engine.issues.missingInputs('length_m', [{formula: 'Helmholtz', required: ['area_m2'], missing: ['area_m2']}]);
-    expect(issue.text).toBe('Set the vent diameter, or the width and height for a slotted vent.');
+    expect(issue.text).toBe('Set the vent dimensions.');
   });
 });

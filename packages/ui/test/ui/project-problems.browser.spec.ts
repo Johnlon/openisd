@@ -101,8 +101,8 @@ test('phone: missing slotted vent area asks for the dimensions', async ({page}, 
   await forceMobileSkin(page);
   await page.goto('/');
   await openAMobileProject(page, path);
-  await goToBarProblem(page, /set the vent diameter/i);
-  await expect(problemBarText(page)).toHaveText('Can’t draw: Set the vent diameter, or the width and height for a slotted vent.');
+  await goToBarProblem(page, /set the vent dimensions/i);
+  await expect(problemBarText(page)).toHaveText('Can’t draw: Set the vent dimensions.');
   const area = page.locator('#mob-vent-vent-area_m2');
   await expect(area).toBeFocused();
   await expect(area).toHaveJSProperty('readOnly', true);
@@ -357,8 +357,8 @@ for (const skin of skins) {
     const path = testInfo.outputPath('zero-vent-diameter.owpr');
     writeFileSync(path, JSON.stringify(session));
     await skin.open(page, path);
-    await goToBarProblem(page, /set the vent diameter/i);
-    await expect(problemBarText(page)).toHaveText('Can’t draw: Set the vent diameter, or the width and height for a slotted vent.');
+    await goToBarProblem(page, /set the vent dimensions/i);
+    await expect(problemBarText(page)).toHaveText('Can’t draw: Set the vent dimensions.');
     const field = page.locator(skin.name === 'phone' ? '#mob-vent-vent-area_m2' : skin.ventField);
     await expect(field).toBeFocused({timeout: 2000});
     await expect(field).toBeInViewport({ratio: 1});
