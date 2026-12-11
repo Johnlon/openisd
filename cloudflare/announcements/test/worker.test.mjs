@@ -70,6 +70,7 @@ test('the latest announcement includes the approved catalogue counts and six oth
   assert.equal(counts.reduce((total, count) => total + count, 0), 923);
   assert.match(summary, /Volt adds 6 more drivers/);
   assert.equal(body.length, 6);
+  assert.doesNotMatch(body.join(" "), /\*\*/);
   assert.match(body[0], /one-way travel/);
   assert.match(body[5], /driver editor controls/);
 });
