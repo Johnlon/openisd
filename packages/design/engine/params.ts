@@ -24,6 +24,7 @@ import type {BoxType, EnclosureParams, SweepParams} from './types.js';
 import type {CalculationIssue} from './consistency.js';
 import {invalidValue, negativeValue, requiredValue} from './consistency.js';
 import {NumberField} from '../fields/field.js';
+import {missingVentAreaText} from '../fields/entryRefusal.js';
 
 export type BoxParamsQuantityName = keyof EnclosureParams;
 export type BoxParamsIssue = CalculationIssue<BoxParamsQuantityName>;
@@ -48,6 +49,7 @@ interface RequiredParam {
 /** The sentence the person reads for one enclosure parameter that is blank or not above 0: its label, its value as
  *  the box shows it, and what to do. Why the circuit needs it is not part of the sentence. */
 export function requiredParamSentence(p: RequiredParam, value: number | undefined): string {
+  if (p.field === 'Sp') return missingVentAreaText;
   if (value === undefined) return requiredValue(p.label, 'none').text;
   const shown = `${p.box.toDisplay(value)} ${p.box.unitLabel()}`.trim();
   return invalidValue(value, {label: p.label, shown}).text;

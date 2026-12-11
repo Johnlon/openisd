@@ -109,8 +109,8 @@ describe('a value that cannot be calculated yet', () => {
     expect(issue.text).toBe("Tuning can't be calculated yet. Enter box volume (Vb).");
   });
 
-  it('offers entry or calculation when vent area is the missing input for length', () => {
+  it('asks for port dimensions when vent area is the missing input for length', () => {
     const issue = engine.issues.missingInputs('length_m', [{formula: 'Helmholtz', required: ['area_m2'], missing: ['area_m2']}]);
-    expect(issue.text).toBe('Enter or calculate vent area.');
+    expect(issue.text).toBe('Set the vent diameter, or the width and height for a slotted vent.');
   });
 });

@@ -28,6 +28,7 @@ const PLACES: ReadonlyMap<string, Place> = new Map<string, Place>([
   ['Vf', {field: NumberField.BOX_VF_L, place: 'Box'}],
   ['length_m', {field: NumberField.VENT_L_CM, place: 'Box'}],
   ['area_m2', {field: NumberField.VENT_CROSSAREA_M2, place: 'Box'}],
+  ['Sp', {field: NumberField.VENT_CROSSAREA_M2, place: 'Box'}],
   ['count', {field: NumberField.VENT_COUNT, place: 'Box'}],
   ['tuning_goal_hz', {field: NumberField.BOX_FB_HZ, place: 'Box'}],
   ['Fb', {field: NumberField.BOX_FB_HZ, place: 'Box'}],

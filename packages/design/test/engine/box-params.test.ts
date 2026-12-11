@@ -94,6 +94,8 @@ describe('Engine.solveBoxParams', () => {
     it('a vented box with no vent area is rejected, naming Sp', () => {
       assert.deepEqual(targets(engine.simulation.solveBoxParams('vented', { ...P_VENTED, Sp: 0 }).issues), ['Sp'],
         'the port mass Map = ρ·Leff/Sp is infinite at Sp = 0');
+      const [blank] = engine.simulation.solveBoxParams('vented', { ...P_VENTED, Sp: undefined }).issues;
+      assert.equal(blank.text, 'Set the vent diameter, or the width and height for a slotted vent.');
     });
 
     it('a 4th-order bandpass with no front chamber is rejected, naming Vf', () => {

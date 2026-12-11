@@ -197,12 +197,15 @@ export function missingInputs<Q extends string>(target: Q, routes: readonly Solv
   const issue = missingDependencies(target, routes);
   const named = plainNames(target);
   const missing = [...new Set(routes.flatMap(r => r.missing))];
-  if (target === 'length_m' && missing.length === 1 && missing[0] === 'area_m2') {
+  if (missing.length === 1 && missing[0] === 'area_m2') {
     return {...issue, text: missingVentAreaText};
   }
-  const names = missing.map(plainNames);
+  const needsVentDimensions = missing.includes('area_m2');
+  const names = missing.filter(key => key !== 'area_m2').map(plainNames);
   const list = names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
-  return {...issue, text: `${named.charAt(0).toUpperCase()}${named.slice(1)} can't be calculated yet. Enter ${list}.`};
+  const enter = list === '' ? '' : ` Enter ${list}.`;
+  const dimensions = needsVentDimensions ? ` ${missingVentAreaText}` : '';
+  return {...issue, text: `${named.charAt(0).toUpperCase()}${named.slice(1)} can't be calculated yet.${enter}${dimensions}`};
 }
 
 /** Stated values that contradict the formula relating them — every field in the group is marked.

@@ -232,11 +232,11 @@ export function useMobileShell(): MobileShellApi {
     }));
     return withSettingsProblems(projectEntries, presentationState, appState, () => { presentationState.optionsOpen = true; });
   });
-  /** The warning about missing area points to that readout even when the solver reports a missing length. */
+  /** Missing area points to the readout even when it blocks a length or tuning calculation. */
   function mobileProblemTarget(problem: ProjectProblem) {
     const target = problem.destinations[0];
-    if (target?.area === 'enclosure' && problem.text === missingVentAreaText && target.field.endsWith('.length_m')) {
-      return {...target, field: target.field.replace(/\.length_m$/, '.area_m2')};
+    if (target?.area === 'enclosure' && problem.text === missingVentAreaText) {
+      return {...target, field: target.field.replace(/\.(?:length_m|tuning)$/, '.area_m2')};
     }
     return target;
   }
@@ -313,6 +313,14 @@ export function useMobileShell(): MobileShellApi {
   const chartSelection = new ChartSelection(focusedProject, projectChanged, engine.box);
   /** A radiator whose figures cannot be used: the radiator editor, at the first refused figure. */
   function refusalTarget(refusal: ChartRefusal): RefusalTarget | null {
+    if (refusal.field === 'Sp' && refusal.message === missingVentAreaText) {
+      const port = focusedProject()?.box.boxType.value === 'vented' ? 'Vent' : 'Front';
+      const boxId = mobileProblemField({area: 'enclosure', field: `${port}.area_m2`});
+      return {boxId, go: () => {
+        goToRefusalPlace('Box');
+        if (boxId !== null) void nextTick(() => document.getElementById(boxId)?.focus());
+      }};
+    }
     if (refusal.field !== RADIATOR_REFUSAL_FIELD) return null;
     const figure = focusedProject()?.box.passiveRadiator.radiator.spec.invalidFigures[0];
     return {boxId: figure === undefined ? null : radiatorFigureBoxId(figure.key, true), go: () => {

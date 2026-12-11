@@ -87,6 +87,27 @@ for (const skin of skins) {
   });
 }
 
+test('phone: missing slotted vent area asks for the dimensions', async ({page}, testInfo) => {
+  const session = openISDProjectSessionJsonSchema.parse(JSON.parse(readSampleProject().toString('utf8')));
+  const vent = session.saved.box.vented.vent;
+  vent.shape = 'slotted';
+  delete vent.height_m;
+  delete vent.area_m2;
+  vent.length_m = {state: 'E', value: 0.2};
+  delete session.saved.box.vented.chamber.tuning_goal_hz;
+  const path = testInfo.outputPath('missing-slot-height.owpr');
+  writeFileSync(path, JSON.stringify(session));
+  await page.setViewportSize({width: 390, height: 844});
+  await forceMobileSkin(page);
+  await page.goto('/');
+  await openAMobileProject(page, path);
+  await goToBarProblem(page, /set the vent diameter/i);
+  await expect(problemBarText(page)).toHaveText('Can’t draw: Set the vent diameter, or the width and height for a slotted vent.');
+  const area = page.locator('#mob-vent-vent-area_m2');
+  await expect(area).toBeFocused();
+  await expect(area).toHaveJSProperty('readOnly', true);
+});
+
 for (const skin of skins) {
   test.describe(`${skin.name}: imported negative vent length`, () => {
     test.beforeEach(async ({page}, testInfo) => {
@@ -336,8 +357,8 @@ for (const skin of skins) {
     const path = testInfo.outputPath('zero-vent-diameter.owpr');
     writeFileSync(path, JSON.stringify(session));
     await skin.open(page, path);
-    await goToBarProblem(page, /enter or calculate vent area/i);
-    await expect(problemBarText(page)).toHaveText('Can’t draw: Enter or calculate vent area.');
+    await goToBarProblem(page, /set the vent diameter/i);
+    await expect(problemBarText(page)).toHaveText('Can’t draw: Set the vent diameter, or the width and height for a slotted vent.');
     const field = page.locator(skin.name === 'phone' ? '#mob-vent-vent-area_m2' : skin.ventField);
     await expect(field).toBeFocused({timeout: 2000});
     await expect(field).toBeInViewport({ratio: 1});

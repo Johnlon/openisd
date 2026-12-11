@@ -1,7 +1,7 @@
 /** Numeric entry rules and refusal messages in the field's current unit. */
 import {NumberField, type ValueFloor} from './field.js';
 
-export const missingVentAreaText = 'Enter or calculate vent area.';
+export const missingVentAreaText = 'Set the vent diameter, or the width and height for a slotted vent.';
 
 export function negativeVentLengthText(length_m: number, unitToken?: string): string {
   const field = NumberField.VENT_L_CM;
