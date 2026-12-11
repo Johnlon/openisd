@@ -60,12 +60,18 @@ test('the review page exposes the short refresh link for its own app host', asyn
   assert.match(productionHtml, /href="https:\/\/production-worker\.example\/refresh">Update OpenISD on this device/);
 });
 
-test('the latest announcement leads with the three new headlines', () => {
-  assert.equal(ANNOUNCEMENTS[0].id, 'openisd-7.0.963');
-  assert.equal(ANNOUNCEMENTS[0].version, '7.0.963');
-  assert.equal(ANNOUNCEMENTS[0].title, '831 new drivers, 8 new makers');
-  assert.equal(ANNOUNCEMENTS[0].summary, 'Excursion conventions: Xmax and Xlim keep the printed number and say which convention it follows.');
-  assert.deepEqual(ANNOUNCEMENTS[0].body, ['One clear problem list.']);
+test('the latest announcement includes the approved catalogue counts and six other changes', () => {
+  const { id, version, title, summary, body } = ANNOUNCEMENTS[0];
+  assert.equal(id, 'openisd-7.0.963');
+  assert.equal(version, '7.0.963');
+  assert.equal(title, '929 more drivers and 11 new driver makers');
+  const counts = [...summary.matchAll(/\((\d+)\)/g)].map(match => Number(match[1]));
+  assert.equal(counts.length, 11);
+  assert.equal(counts.reduce((total, count) => total + count, 0), 923);
+  assert.match(summary, /Volt adds 6 more drivers/);
+  assert.equal(body.length, 6);
+  assert.match(body[0], /one-way travel/);
+  assert.match(body[5], /driver editor controls/);
 });
 
 test('the feed leaves out 7.0.962, a bug-fix release with no announcement of its own', async () => {
