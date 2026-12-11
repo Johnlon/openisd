@@ -132,11 +132,21 @@ export function storagePopup(input: StoragePopupInput): StoragePopup {
   if (!risky) return {kind: 'none'};
   const condition = `${input.outcome}:${input.browser}`;
   if (input.acknowledgedRisk === condition || input.acknowledgedRisk === BANNER_DISMISSED_BEFORE_POPUP) return {kind: 'none'};
+  const protection = input.outcome === 'refused'
+    ? 'The browser rejected the request to protect storage from low disk space cleanup.'
+    : "The browser cannot protect this site's storage from low disk space cleanup.";
+  const localRemaining = LOCAL_STORE_LIMIT_BYTES - input.use.localBytes;
+  // The site's browser-wide allowance can be smaller than the localStorage limit.
+  const siteRemaining = input.estimate !== null && input.estimate.quota > 0
+    ? input.estimate.quota - input.estimate.usage
+    : localRemaining;
+  const available = formatByteSize(Math.max(0, Math.min(localRemaining, siteRemaining)));
   return {
     kind: 'risk',
     condition,
-    title: 'Your projects may not be kept',
-    message: `${persistenceMessage}, so it could clear your OpenISD projects if your disk gets nearly full. ${DRIVE_FIRST} Otherwise export your projects.`,
+    title: 'Browser storage protection',
+    message: `${protection} Turn on Google Drive sync or back up your projects regularly to avoid data loss if disk space runs low. `
+      + `Estimated space available for OpenISD projects: ${available}.`,
   };
 }
 

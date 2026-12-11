@@ -39,8 +39,9 @@ describe('showStoragePopup', () => {
     const s = setup({outcome: 'refused', localBytes: mb});
     await s.run();
     expect(s.asked).toHaveLength(1);
-    expect(s.asked[0]?.title).toBe('Your projects may not be kept');
-    expect(s.asked[0]?.message).toContain('Firefox has not granted persistent storage for this site');
+    expect(s.asked[0]?.title).toBe('Browser storage protection');
+    expect(s.asked[0]?.message).toContain('The browser rejected the request to protect storage from low disk space cleanup.');
+    expect(s.asked[0]?.message).toContain('Estimated space available for OpenISD projects: 4.0 MB.');
     expect(s.asked[0]?.confirmLabel).toBe('Close');
     expect(s.asked[0]?.cancelLabel).toBeUndefined();
     expect(s.persistence.acknowledgedRisk()).toBe('refused:Firefox');
