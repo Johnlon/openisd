@@ -112,18 +112,31 @@ describe('the storage popup', () => {
       kind: 'risk',
       condition: 'refused:Firefox',
       title: 'Browser storage protection',
-      message: "The browser rejected the request to protect storage from low disk space cleanup. Turn on Google Drive sync or back up your projects regularly to avoid data loss if disk space runs low. Estimated space available for OpenISD projects: 3.6 MB.",
+      message: "The browser rejected the request to protect storage from low disk space cleanup. Turn on Google Drive sync or back up your projects regularly to avoid data loss if disk space runs low. Estimated room for about 184 more projects at 20.0 KB each (3.6 MB available).",
     });
     expect(storagePopup({...quiet, outcome: 'unsupported', browser: 'Safari'})).toMatchObject({
       kind: 'risk',
       condition: 'unsupported:Safari',
-      message: "The browser cannot protect this site's storage from low disk space cleanup. Turn on Google Drive sync or back up your projects regularly to avoid data loss if disk space runs low. Estimated space available for OpenISD projects: 3.6 MB.",
+      message: "The browser cannot protect this site's storage from low disk space cleanup. Turn on Google Drive sync or back up your projects regularly to avoid data loss if disk space runs low. Estimated room for about 184 more projects at 20.0 KB each (3.6 MB available).",
     });
   });
 
   it('uses the smaller of the project space and the browser site allowance', () => {
     const popup = storagePopup({...quiet, outcome: 'refused', estimate: {usage: mb, quota: 4 * mb}});
-    expect(popup).toMatchObject({kind: 'risk', message: expect.stringContaining('Estimated space available for OpenISD projects: 3.0 MB.')});
+    expect(popup).toMatchObject({kind: 'risk', message: expect.stringContaining('Estimated room for about 153 more projects at 20.0 KB each (3.0 MB available).')});
+  });
+
+  it('estimates the number of additional projects from the size of saved projects', () => {
+    const popup = storagePopup({
+      ...quiet,
+      outcome: 'refused',
+      use: {...twelve, averageProjectBytes: 64 * 1024},
+      estimate: {usage: mb, quota: 4 * mb},
+    });
+    expect(popup).toMatchObject({
+      kind: 'risk',
+      message: expect.stringContaining('Estimated room for about 48 more projects at 64.0 KB each, based on your saved projects (3.0 MB available).'),
+    });
   });
 
   it('stays quiet once this condition was closed, and shows again when the condition changes', () => {

@@ -41,7 +41,7 @@ describe('showStoragePopup', () => {
     expect(s.asked).toHaveLength(1);
     expect(s.asked[0]?.title).toBe('Browser storage protection');
     expect(s.asked[0]?.message).toContain('The browser rejected the request to protect storage from low disk space cleanup.');
-    expect(s.asked[0]?.message).toContain('Estimated space available for OpenISD projects: 4.0 MB.');
+    expect(s.asked[0]?.message).toContain('Estimated room for about 204 more projects at 20.0 KB each (4.0 MB available).');
     expect(s.asked[0]?.confirmLabel).toBe('Close');
     expect(s.asked[0]?.cancelLabel).toBeUndefined();
     expect(s.persistence.acknowledgedRisk()).toBe('refused:Firefox');

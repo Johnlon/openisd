@@ -22,6 +22,8 @@ export const STORAGE_FULL_FROM = 0.8;
 export interface StoredUse {
   readonly projectCount: number;
   readonly localBytes: number;
+  /** Mean size of this browser's readable saved projects, when there are any. */
+  readonly averageProjectBytes?: number;
 }
 
 /** "12 projects, 1.4 MB of 5 MB used": every storage notice and warning carries it. */
@@ -112,6 +114,9 @@ const BANNER_DISMISSED_BEFORE_POPUP = '1';
 
 const DRIVE_FIRST = 'Best: turn on Google Drive sync, so your projects live in Drive.';
 
+/** An illustrative size when there are no saved projects to measure. */
+const EXAMPLE_PROJECT_BYTES = 20 * 1024;
+
 /** The popup for what the app observed: nearly full wins (and also names the browser when it cannot
  *  guarantee persistence); else the risk, once per condition; else none. */
 export function storagePopup(input: StoragePopupInput): StoragePopup {
@@ -140,13 +145,17 @@ export function storagePopup(input: StoragePopupInput): StoragePopup {
   const siteRemaining = input.estimate !== null && input.estimate.quota > 0
     ? input.estimate.quota - input.estimate.usage
     : localRemaining;
-  const available = formatByteSize(Math.max(0, Math.min(localRemaining, siteRemaining)));
+  const available = Math.max(0, Math.min(localRemaining, siteRemaining));
+  const projectBytes = input.use.averageProjectBytes ?? EXAMPLE_PROJECT_BYTES;
+  const projectCount = Math.floor(available / projectBytes);
+  const capacity = projectCount === 0 ? 'less than one more project' : `about ${formatCountOf(projectCount, 'more project')}`;
+  const sample = input.use.averageProjectBytes === undefined ? '' : ', based on your saved projects';
   return {
     kind: 'risk',
     condition,
     title: 'Browser storage protection',
     message: `${protection} Turn on Google Drive sync or back up your projects regularly to avoid data loss if disk space runs low. `
-      + `Estimated space available for OpenISD projects: ${available}.`,
+      + `Estimated room for ${capacity} at ${formatByteSize(projectBytes)} each${sample} (${formatByteSize(available)} available).`,
   };
 }
 
