@@ -45,7 +45,8 @@ test('vented Tune: tap on area opens port fields, edit writes to the project', a
   const port = page.getByRole('dialog', {name: 'Port'});
   await expect(port).toBeVisible();
   await expect(area).not.toBeFocused();
-  for (const label of ['Number of Vents', 'Shape', 'End Correction', 'Vent diameter', 'Vent length']) {
+  await expect(port.locator('.vpf-label')).toHaveText(['Number of Vents', 'End Correction', 'Shape']);
+  for (const label of ['Number of Vents', 'End Correction', 'Shape', 'Vent diameter', 'Vent length']) {
     await expect(port.getByText(label, {exact: true}).first()).toBeVisible();
   }
 

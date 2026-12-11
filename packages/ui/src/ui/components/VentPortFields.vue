@@ -24,17 +24,17 @@ const VENT_COUNT_OPTIONS = NumberField.VENT_COUNT.countOptions();
     </select>
   </div>
   <div class="vpf-row">
-    <label class="vpf-label">Shape</label>
-    <select class="vpf-select" :value="port.shape"
-            @change="e => { const shape = selectedOption(e, VENT_SHAPE_OPTIONS); if (shape !== null) port.setShape(shape); }">
-      <option v-for="o in VENT_SHAPE_OPTIONS" :key="o.value" :value="o.value">{{ o.label }}</option>
-    </select>
-  </div>
-  <div class="vpf-row">
     <label class="vpf-label">End Correction</label>
     <select class="vpf-select" :value="port.endCorrection"
             @change="e => { const k = selectedOption(e, END_CORRECTION_OPTIONS); if (k !== null) port.setEndCorrection(k); }">
       <option v-for="o in endCorrectionChoices(port.endCorrection)" :key="o.value" :value="o.value">{{ o.label }} ({{ o.value }})</option>
+    </select>
+  </div>
+  <div class="vpf-row">
+    <label class="vpf-label">Shape</label>
+    <select class="vpf-select" :value="port.shape"
+            @change="e => { const shape = selectedOption(e, VENT_SHAPE_OPTIONS); if (shape !== null) port.setShape(shape); }">
+      <option v-for="o in VENT_SHAPE_OPTIONS" :key="o.value" :value="o.value">{{ o.label }}</option>
     </select>
   </div>
   <template v-if="port.shape === 'slotted'">

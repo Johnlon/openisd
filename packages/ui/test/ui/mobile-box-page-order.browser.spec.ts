@@ -15,7 +15,7 @@ type BoxOption = 'sealed' | 'vented' | 'box-passive-radiator' | 'bandpass4' | 'b
 
 const LOSSES = 'Box losses (Qa, Ql, Qp)…';
 const ALIGN = 'Choose alignment…';
-const VENT_ROWS = ['Number of Vents', 'Shape', 'End Correction', 'Vent diameter', 'Vent length', 'Cross area', '1st port resonance'];
+const VENT_ROWS = ['Number of Vents', 'End Correction', 'Shape', 'Vent diameter', 'Vent length', 'Cross area', '1st port resonance'];
 
 const EXPECTED: readonly {readonly option: BoxOption; readonly sections: readonly (readonly string[])[]}[] = [
   {option: 'sealed', sections: [['Box', 'Box type'], ['Rear chamber', 'Vb', 'Fsc', 'Qtc', ALIGN, LOSSES]]},
