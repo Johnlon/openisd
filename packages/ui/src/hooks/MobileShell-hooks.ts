@@ -232,13 +232,20 @@ export function useMobileShell(): MobileShellApi {
     }));
     return withSettingsProblems(projectEntries, presentationState, appState, () => { presentationState.optionsOpen = true; });
   });
-  /** Missing area points to the readout even when it blocks a length or tuning calculation. */
+  /** Route missing-area warnings consistently, even when they came from the length or tuning calculation. */
   function mobileProblemTarget(problem: ProjectProblem) {
     const target = problem.destinations[0];
     if (target?.area === 'enclosure' && problem.text === missingVentAreaText) {
       return {...target, field: target.field.replace(/\.(?:length_m|tuning)$/, '.area_m2')};
     }
     return target;
+  }
+  function ventDimensionBoxId(portName: string): string | null {
+    const project = focusedProject();
+    const port = project?.box.ventPortsOf(project.box.boxType.value).find(item => item.name === portName);
+    if (port === undefined) return null;
+    const dimension = port.vent.shape.value === 'slotted' ? 'width_m' : 'diameter_m';
+    return mobileProblemField({area: 'enclosure', field: `${port.name}.${dimension}`});
   }
   /** The id of the box on a tab that a problem is about; null when its box is in an editor, or it has none. */
   function problemBoxId(problem: ProjectProblem): string | null {
@@ -249,13 +256,10 @@ export function useMobileShell(): MobileShellApi {
     if (target.area === 'filters') return null;
     // A loss figure's box is in the losses dialog, which shows its own mark.
     if (target.area === 'box' && target.field.startsWith('losses.')) return null;
-    let focus = target;
-    if (target.area === 'enclosure' && target.field.endsWith('.area_m2') && problem.text !== missingVentAreaText) {
-      const project = focusedProject();
-      const port = project?.box.ventPortsOf(project.box.boxType.value).find(item => item.name === target.field.split('.')[0]);
-      if (port) focus = {area: 'enclosure', field: `${port.name}.${port.vent.shape.value === 'slotted' ? 'width_m' : 'diameter_m'}`};
+    if (target.area === 'enclosure' && target.field.endsWith('.area_m2')) {
+      return ventDimensionBoxId(target.field.split('.')[0] ?? '');
     }
-    return mobileProblemField(focus);
+    return mobileProblemField(target);
   }
   function goToProjectProblem(problem: ProjectProblem): void {
     const target = mobileProblemTarget(problem);
@@ -311,11 +315,11 @@ export function useMobileShell(): MobileShellApi {
     }
   }
   const chartSelection = new ChartSelection(focusedProject, projectChanged, engine.box);
-  /** A radiator whose figures cannot be used: the radiator editor, at the first refused figure. */
+  /** Where to put right a chart refusal that has no project field destination. */
   function refusalTarget(refusal: ChartRefusal): RefusalTarget | null {
     if (refusal.field === 'Sp' && refusal.message === missingVentAreaText) {
       const port = focusedProject()?.box.boxType.value === 'vented' ? 'Vent' : 'Front';
-      const boxId = mobileProblemField({area: 'enclosure', field: `${port}.area_m2`});
+      const boxId = ventDimensionBoxId(port);
       return {boxId, go: () => {
         goToRefusalPlace('Box');
         if (boxId !== null) void nextTick(() => document.getElementById(boxId)?.focus());
