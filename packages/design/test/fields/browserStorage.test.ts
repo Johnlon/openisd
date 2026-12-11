@@ -123,7 +123,8 @@ describe('the storage popup', () => {
 
   it('uses the smaller of the project space and the browser site allowance', () => {
     const popup = storagePopup({...quiet, outcome: 'refused', estimate: {usage: mb, quota: 4 * mb}});
-    expect(popup).toMatchObject({kind: 'risk', message: expect.stringContaining('Estimated room for about 153 more projects at 20.0 KB each (3.0 MB available).')});
+    expect(popup.kind).toBe('risk');
+    expect(popup.kind === 'risk' ? popup.message : '').toContain('Estimated room for about 153 more projects at 20.0 KB each (3.0 MB available).');
   });
 
   it('estimates the number of additional projects from the size of saved projects', () => {
@@ -133,10 +134,8 @@ describe('the storage popup', () => {
       use: {...twelve, averageProjectBytes: 64 * 1024},
       estimate: {usage: mb, quota: 4 * mb},
     });
-    expect(popup).toMatchObject({
-      kind: 'risk',
-      message: expect.stringContaining('Estimated room for about 48 more projects at 64.0 KB each, based on your saved projects (3.0 MB available).'),
-    });
+    expect(popup.kind).toBe('risk');
+    expect(popup.kind === 'risk' ? popup.message : '').toContain('Estimated room for about 48 more projects at 64.0 KB each, based on your saved projects (3.0 MB available).');
   });
 
   it('stays quiet once this condition was closed, and shows again when the condition changes', () => {
