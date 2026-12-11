@@ -29,6 +29,19 @@ test.describe('MobileVentedTab', () => {
     await expect(mobileFieldRow(page, '1st port resonance')).toBeVisible();
   });
 
+  test('End Correction and Shape fill the space beside their labels', async ({ appPage: page }) => {
+    const options = page.locator('.mob-crow').filter({has: page.getByText(/^(End Correction|Shape)$/)}).locator('select');
+    await expect(options).toHaveCount(2);
+    for (const select of await options.all()) {
+      const gap = await select.evaluate(control => {
+        const row = control.parentElement!;
+        return row.getBoundingClientRect().right - parseFloat(getComputedStyle(row).paddingRight)
+          - control.getBoundingClientRect().right;
+      });
+      expect(Math.abs(gap)).toBeLessThanOrEqual(1);
+    }
+  });
+
   test('editing the vent diameter writes through to the field', async ({ appPage: page }) => {
     const diameterInput = mobileFieldRow(page, 'Vent diameter').locator('input');
     await diameterInput.fill('6');

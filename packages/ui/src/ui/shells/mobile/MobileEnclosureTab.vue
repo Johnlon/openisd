@@ -37,14 +37,14 @@ const radiatorChartInputs = ChartInputs.RADIATOR;
     <UIFixedField class="mob-ui-field" :input-id="`mob-vent-${section.name.toLowerCase()}-count`" :field="NumberField.VENT_COUNT" :label="'Number of Vents'" :value="section.vent.count.value" @update:value="n => section.vent.count.set(n)" />
     <div class="mob-crow">
       <label class="mob-crow-label">End Correction</label>
-      <select class="mob-cselect" :value="section.vent.endCorrection_m.value"
+      <select class="mob-cselect mob-cselect-wide" :value="section.vent.endCorrection_m.value"
               @change="e => { const k = selectedOption(e, END_CORRECTION_OPTIONS); if (k !== null) section.vent.endCorrection_m.set(k); }">
         <option v-for="o in endCorrectionChoices(section.vent.endCorrection_m.value)" :key="o.value" :value="o.value">{{ o.label }} ({{ o.value }})</option>
       </select>
     </div>
     <div class="mob-crow">
       <label class="mob-crow-label">Shape</label>
-      <select class="mob-cselect" :value="section.vent.shape.value"
+      <select class="mob-cselect mob-cselect-wide" :value="section.vent.shape.value"
               @change="e => { const shape = selectedOption(e, VENT_SHAPE_OPTIONS); if (shape !== null) section.vent.shape.set(shape); }">
         <option v-for="o in VENT_SHAPE_OPTIONS" :key="o.value" :value="o.value">{{ o.label }}</option>
       </select>
