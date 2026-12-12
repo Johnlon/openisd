@@ -7,9 +7,6 @@
  */
 import {measureFieldContent} from '../fixtures/fieldVisualContract.js';
 import {setFocusedBoxType} from '../fixtures.js';
-import {readFileSync} from 'node:fs';
-import {dirname, join} from 'node:path';
-import {fileURLToPath} from 'node:url';
 import type {Locator, Page} from '@playwright/test';
 import {expect, openAMobileProject, test} from '../fixtures.js';
 import {forceMobileSkin, tapMobileMenuItem} from '../fixtures/mobileSkin.js';
@@ -22,10 +19,11 @@ const HEADER_PX = 48;
 const TAB_PX = 40;
 const FOOTER_BUTTON_PX = 44;
 const TOL = 0.5;
-const BUILD_INFO = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'public', 'build-info.json');
 
-function runningStamp(): string {
-  const parsed: unknown = JSON.parse(readFileSync(BUILD_INFO, 'utf8'));
+async function runningStamp(page: Page): Promise<string> {
+  const response = await page.request.get('/build-info.json');
+  expect(response.ok(), 'the app serves its build information').toBe(true);
+  const parsed: unknown = await response.json();
   if (typeof parsed !== 'object' || parsed === null || !('version' in parsed) || typeof parsed.version !== 'string') {
     throw new Error(`build-info.json has no string "version": ${JSON.stringify(parsed)}`);
   }
@@ -275,7 +273,7 @@ test('Options: a bad frequency range shows its reason under the tabs, and OK sav
 for (const size of PHONE_SIZES) {
   test.describe(`B11 About at ${size.width}×${size.height}`, () => {
     test('the version, its day and the change log lead the page, ahead of the first heading', async ({page}) => {
-      const stamp = runningStamp();
+      const stamp = await runningStamp(page);
       await page.route('**/v/index.json', route => route.fulfill({json: [
         {stamp, kind: 'release', tag: `v${stamp}`, version: '7.0.952', url: 'https://example.test/r', published: stamp, subject: 'x', latest: true},
       ]}));
