@@ -222,7 +222,11 @@ test.describe('Options dialog', () => {
         expect(siBefore).toBeCloseTo(0.075, 6);
 
         await page.locator('.tb-btn[title="Options"]').click();
-        await expect(page.locator('.opt-modal')).toBeVisible();
+        const options = page.locator('.opt-modal');
+        await expect(options).toBeVisible();
+        await expect(options.getByRole('button', { name: /Reset to Metric/ })).toHaveCount(0);
+        await options.getByRole('button', { name: 'Units & conventions' }).click();
+        await expect(options.getByLabel('Default excursion convention')).toBeInViewport({ratio: 1});
         await page.getByRole('button', { name: 'Reset to Metric (l, mm, …)' }).click();
         await expect(unit).toHaveText('g');             // reverted at once, before OK
         await page.locator('.opt-modal').getByRole('button', { name: 'Cancel' }).click();
@@ -232,6 +236,7 @@ test.describe('Options dialog', () => {
         expect(await readMaddSi()).toBeCloseTo(siBefore, 6);
 
         await page.locator('.tb-btn[title="Options"]').click();
+        await options.getByRole('button', { name: 'Units & conventions' }).click();
         await page.getByRole('button', { name: 'Reset to Metric (l, mm, …)' }).click();
         await page.locator('[data-testid="settings-apply"]').click();
         await expect(unit).toHaveText('g');

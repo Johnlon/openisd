@@ -79,7 +79,9 @@ function optionsAuditMode(skin: SizeSkin, mode: AuditMode): AuditMode {
 async function checkDesktopOptionsReset(page: Page, skin: SizeSkin): Promise<void> {
   if (skin !== 'desktop') return;
   const dialog = page.locator('.opt-modal');
+  await dialog.getByRole('button', {name: 'Units & conventions'}).click();
   const pane = dialog.locator('.opt-body');
+  await expect(pane.getByLabel('Default excursion convention')).toBeInViewport({ratio: 1});
   const reset = pane.getByRole('button', {name: /^Reset to Metric/});
   await reset.scrollIntoViewIfNeeded();
   await expect(reset).toBeInViewport({ratio: 1});

@@ -13,6 +13,9 @@
 //                      repo; unticked hides every ≠W cue (default: show).
 //   Vented design limits — the band a designed vented box is judged plausible against. Same
 //                      hook, same app settings repo. OpenISD's own, no WinISD counterpart.
+//
+// Units & conventions tab on desktop:
+//   Excursion      — app default applied when a driver uses the Default convention.
 //   Units           — WinISD's own "Reset to Metric (l, mm, …)" button: a one-click GLOBAL
 //                      unit-system reset, distinct from the per-field unit-cycling behaviour
 //                      (docs/research/WINISD_PARITY.md §14). presentationState.resetUnitTokens() clears presentationState.ui.unitTokens, so
@@ -115,7 +118,7 @@ const {
   colorRows, colorDefault,
 } = useOptionsModal();
 
-type Tab = 'General' | 'Plot Window' | 'Your data';
+type Tab = 'General' | 'Units & conventions' | 'Plot Window' | 'Your data';
 const limitsMoreOpen = ref(false);
 const tab = reactive<{ v: Tab }>({ v: 'General' });
 
@@ -322,6 +325,7 @@ function limitShown(row: LimitRow, key: 'min' | 'max'): number {
 
       <div class="opt-tabs">
         <button class="opt-tab" :class="{ on: tab.v === 'General' }" @click="tab.v = 'General'">General</button>
+        <button class="opt-tab" :class="{ on: tab.v === 'Units & conventions' }" @click="tab.v = 'Units & conventions'">Units &amp; conventions</button>
         <button class="opt-tab" :class="{ on: tab.v === 'Plot Window' }" @click="tab.v = 'Plot Window'">Plot Window</button>
         <button class="opt-tab" :class="{ on: tab.v === 'Your data' }" @click="tab.v = 'Your data'">Your data</button>
       </div>
@@ -379,7 +383,9 @@ function limitShown(row: LimitRow, key: 'min' | 'max'): number {
               Show WinISD difference markers (≠W)
             </label>
           </fieldset>
+        </template>
 
+        <template v-else-if="tab.v === 'Units & conventions'">
           <ExcursionDefaultOption v-model="defaultExcursionConvention" />
           <fieldset class="opt-group">
             <legend>Units</legend>
@@ -500,6 +506,8 @@ function limitShown(row: LimitRow, key: 'min' | 'max'): number {
 /* A phone-width window (the desktop skin at 374 px): the dialog takes the window and its padding shrinks so the 318 px field rows and the Reset button stay inside it. */
 @media (max-width: 420px) {
   .opt-modal { width: calc(100vw - 8px); }
+  .opt-tabs { padding-inline: 8px; }
+  .opt-tab { padding-inline: 6px; }
   .opt-body { padding: 12px 8px; }
   .opt-group { padding: 10px 6px; min-width: 0; }
 }
