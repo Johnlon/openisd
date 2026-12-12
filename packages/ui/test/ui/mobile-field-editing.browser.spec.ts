@@ -22,8 +22,7 @@ test('phone problem Go to gives the field pane the screen while the keyboard is 
   const bar = problemBar(page);
   const diameter = page.locator('#mob-vent-vent-diameter_m');
   const next = bar.getByRole('button', {name: 'Next ›', exact: true});
-  await expect(bar).toHaveAttribute('data-count', '3');
-  await next.tap();
+  await expect(bar).toHaveAttribute('data-count', '2');
   await next.tap();
   await expect(bar.locator('.problem-bar-text')).toHaveText('Vent diameter must be between 0.10 and 200 cm');
   await expect(diameter).not.toBeFocused();

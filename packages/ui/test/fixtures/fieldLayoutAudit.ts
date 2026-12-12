@@ -64,16 +64,21 @@ export function measureFieldLayoutRules(root: Element, minStepperGapPx: number):
     if (stacked && labelBox !== undefined && Math.round(box.x) !== Math.round(labelBox.x)) {
       issues.push('R3 stacked dropdown ' + name(control) + ' does not start at its label edge');
     }
+    const wide = control.matches('select.mob-cselect-wide') && row !== null;
+    if (wide) {
+      const rowRight = row.getBoundingClientRect().right - parseFloat(view.getComputedStyle(row).paddingRight);
+      if (Math.abs(box.right - rowRight) > 1) issues.push(`R4 wide dropdown ${name(control)} must extend to the row's right inset`);
+    }
     const column = control.closest(columnSelector);
     return {
-      stacked, control, tag: control.tagName, label: (label?.textContent ?? '').trim().slice(0, 22), labelX: label === null || label === undefined ? -1 : Math.round(label.getBoundingClientRect().x),
+      stacked, wide, control, tag: control.tagName, label: (label?.textContent ?? '').trim().slice(0, 22), labelX: label === null || label === undefined ? -1 : Math.round(label.getBoundingClientRect().x),
       column: column === null ? 'root' : `${column.className}`.slice(0, 20), x: Math.round(box.x), right: Math.round(box.right), width: Math.round(box.width), height: Math.round(box.height), y: Math.round(box.y),
     };
   });
   const groups = new Map<string, typeof fields>();
   for (const f of fields) {
     if (f.labelX < 0) continue;
-    const key = `${f.column}@${f.labelX}` + (f.stacked ? ' stacked' : '');
+    const key = `${f.column}@${f.labelX}` + (f.stacked ? ' stacked' : '') + (f.wide ? ' full-width dropdowns' : '');
     groups.set(key, [...(groups.get(key) ?? []), f]);
   }
   const needsMore = (select: HTMLSelectElement, width: number) => {

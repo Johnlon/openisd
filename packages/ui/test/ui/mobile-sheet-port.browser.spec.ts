@@ -160,7 +160,7 @@ test('port editor: round-to-slot keeps equivalent area and slot edits recalculat
   const area = cell(page, 'Port area').locator('input');
   await area.tap();
   const port = page.getByRole('dialog', {name: 'Port'});
-  const shape = port.locator('select').nth(1);
+  const shape = port.locator('.vpf-row').filter({has: page.locator('label').filter({hasText: /^Shape$/})}).locator('select');
   const beforeArea = Number(await area.inputValue());
   await shape.selectOption('slotted');
 

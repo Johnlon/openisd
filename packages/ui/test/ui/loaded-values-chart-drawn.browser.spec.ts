@@ -17,7 +17,7 @@ const chartBlocked = (page: Page) => page.locator('.gblocked').first();
 async function openRadiatorFsProblem(page: Page): Promise<void> {
   const title = /^Passive radiator Fs must be greater than 0$/;
   const summary = page.locator('summary').filter({hasText: title});
-  const row = chartBlocked(page).locator('details').filter({has: summary});
+  const row = chartBlocked(page).locator('li').filter({has: summary});
   await row.locator('summary').click();
   await row.getByRole('button', {name: 'Show field', exact: true}).click();
 }

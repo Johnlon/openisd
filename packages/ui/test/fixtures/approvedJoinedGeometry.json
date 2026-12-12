@@ -566,7 +566,7 @@
         }
       },
       {
-        "field": "vent_L_cm",
+        "field": "vent_CrossArea_m2",
         "specimen": null,
         "valueWidth": 126,
         "rowHeight": 40,
@@ -579,7 +579,7 @@
         }
       },
       {
-        "field": "vent_CrossArea_m2",
+        "field": "vent_L_cm",
         "specimen": null,
         "valueWidth": 126,
         "rowHeight": 40,
@@ -833,7 +833,7 @@
         }
       },
       {
-        "field": "vent_L_cm",
+        "field": "vent_CrossArea_m2",
         "specimen": null,
         "valueWidth": 126,
         "rowHeight": 40,
@@ -846,7 +846,7 @@
         }
       },
       {
-        "field": "vent_CrossArea_m2",
+        "field": "vent_L_cm",
         "specimen": null,
         "valueWidth": 126,
         "rowHeight": 40,
@@ -947,7 +947,7 @@
         }
       },
       {
-        "field": "vent_L_cm",
+        "field": "vent_CrossArea_m2",
         "specimen": null,
         "valueWidth": 126,
         "rowHeight": 40,
@@ -960,7 +960,7 @@
         }
       },
       {
-        "field": "vent_CrossArea_m2",
+        "field": "vent_L_cm",
         "specimen": null,
         "valueWidth": 126,
         "rowHeight": 40,
@@ -1020,7 +1020,7 @@
         }
       },
       {
-        "field": "vent_L_cm",
+        "field": "vent_CrossArea_m2",
         "specimen": null,
         "valueWidth": 126,
         "rowHeight": 40,
@@ -1033,7 +1033,7 @@
         }
       },
       {
-        "field": "vent_CrossArea_m2",
+        "field": "vent_L_cm",
         "specimen": null,
         "valueWidth": 126,
         "rowHeight": 40,
@@ -1134,7 +1134,7 @@
         }
       },
       {
-        "field": "vent_L_cm",
+        "field": "vent_CrossArea_m2",
         "specimen": null,
         "valueWidth": 126,
         "rowHeight": 40,
@@ -1147,7 +1147,7 @@
         }
       },
       {
-        "field": "vent_CrossArea_m2",
+        "field": "vent_L_cm",
         "specimen": null,
         "valueWidth": 126,
         "rowHeight": 40,
@@ -1207,7 +1207,7 @@
         }
       },
       {
-        "field": "vent_L_cm",
+        "field": "vent_CrossArea_m2",
         "specimen": null,
         "valueWidth": 126,
         "rowHeight": 40,
@@ -1220,7 +1220,7 @@
         }
       },
       {
-        "field": "vent_CrossArea_m2",
+        "field": "vent_L_cm",
         "specimen": null,
         "valueWidth": 126,
         "rowHeight": 40,
@@ -1267,7 +1267,7 @@
         }
       },
       {
-        "field": "vent_L_cm",
+        "field": "vent_CrossArea_m2",
         "specimen": null,
         "valueWidth": 126,
         "rowHeight": 40,
@@ -1280,7 +1280,7 @@
         }
       },
       {
-        "field": "vent_CrossArea_m2",
+        "field": "vent_L_cm",
         "specimen": null,
         "valueWidth": 126,
         "rowHeight": 40,
