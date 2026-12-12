@@ -73,6 +73,10 @@ useEscToClose(() => true, () => emit('close'));
 .pri-phone .pri-body { padding: 14px 16px; }
 .pri-phone .pri-grid { grid-template-columns: 1fr 1fr; }
 .pri-phone .pri-cell { grid-template-columns: 60px 1fr 40px; }
+.pri-phone .pri-excursion { grid-column: 1; width: auto; }
+.pri-phone .pri-grid .pri-excursion .pri-cell { grid-template-columns: 60px minmax(0, 1fr) 40px; }
+.pri-phone .pri-grid .pri-excursion .pri-excursion-type { grid-template-columns: max-content minmax(0, 1fr) 40px; }
+.pri-phone .pri-excursion .pri-t { padding-right: 6px; text-align: right; white-space: normal; overflow-wrap: anywhere; }
 .pri-phone .pri-line { grid-template-columns: 96px 1fr; }
 .pri-phone .pri-foot { padding: 12px 16px 16px; }
 .pri-phone .pri-close { flex: 1; height: 44px; font-size: 14px; }

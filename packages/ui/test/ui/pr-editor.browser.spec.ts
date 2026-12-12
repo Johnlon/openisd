@@ -11,6 +11,7 @@ import {expect, openAMobileProject, openAProject, test} from '../fixtures.js';
 import type {Locator, Page} from '@playwright/test';
 import {forceMobileSkin} from '../fixtures/mobileSkin.js';
 import {clearWithKeyboard} from '../fixtures/numField.js';
+import {PIXEL_9} from '../fixtures/phoneSizes.js';
 
 declare global {
   interface Window {
@@ -264,6 +265,7 @@ function suite(skin: 'desktop' | 'phone') {
   });
 
   test('Info shows the radiator, affirmed as a passive radiator, read only', async ({appPage: page}) => {
+    if (skin === 'phone') await page.setViewportSize({width: PIXEL_9.width, height: PIXEL_9.height});
     await page.locator(skin === 'desktop' ? '#og-pr-info' : '#mob-pr-info').click();
     const info = page.getByRole('dialog', {name: new RegExp(LOADED)});
     await expect(info).toBeVisible();
@@ -271,6 +273,16 @@ function suite(skin: 'desktop' | 'phone') {
     await expect(info).toContainText('Vas');
     await expect(info).toContainText('Xmax');
     await expect(info.locator('input')).toHaveCount(0);
+    if (skin === 'phone') {
+      const rightEdges = await info.locator(
+        '.pri-grid > .pri-cell:first-child .pri-v, [data-figure-label="Xmax"] .pri-v, [data-figure-label="Xmax type"] .pri-t',
+      ).evaluateAll(values => values.map(value => {
+        const text = document.createRange();
+        text.selectNodeContents(value);
+        return Math.round(text.getBoundingClientRect().right);
+      }));
+      expect(rightEdges).toEqual([rightEdges[0], rightEdges[0], rightEdges[0]]);
+    }
     await info.locator('.pri-close').click();
     await expect(info).toHaveCount(0);
   });
