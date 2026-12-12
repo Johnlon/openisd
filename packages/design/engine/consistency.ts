@@ -200,7 +200,7 @@ export function missingInputs<Q extends string>(target: Q, routes: readonly Solv
   if (missing.length === 1 && missing[0] === 'area_m2') {
     return {...issue, text: missingVentAreaText};
   }
-  const needsVentDimensions = missing.includes('area_m2');
+  const needsVentDimensions = missing.some(key => key === 'area_m2');
   const names = missing.filter(key => key !== 'area_m2').map(plainNames);
   const list = names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
   const enter = list === '' ? '' : ` Enter ${list}.`;
