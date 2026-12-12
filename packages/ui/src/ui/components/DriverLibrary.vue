@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import {onBeforeUnmount, onMounted, reactive, ref, watch} from 'vue';
+import {computed, onBeforeUnmount, onMounted, reactive, ref, watch} from 'vue';
 import {useApp} from '../../logic/app.js';
 import {DriverFileFormat} from '../../fileFormat.js';
 import {NUMBER_TEXT, NumberField, PhoneDriverListText, PhoneHelp, PhoneRowSizes, pastedEdit, typedEdit} from '@openisd/design/fields';
@@ -24,7 +24,7 @@ const znomUnit = NumberField.ZNOM_OHM.unitLabel();
 // project's existing summary with Close and no selection/editor actions. 'pick' hides the summary's
 // Edit and Clone driver buttons, and suppresses the summary's own Cancel/Use footer
 // (the host wizard draws its own Back/Next/Cancel navigation).
-import {PreviewSpecKind} from '../../logic/driverDisplay.js';
+import {PreviewSpecKind, type PreviewSpec} from '../../logic/driverDisplay.js';
 import {provenanceClassOf} from '../../logic/driverCells.js';
 import {DriverListMode} from '../../logic/driverListMode.js';
 
@@ -61,6 +61,16 @@ const {
 } = driverBrowsing;
 
 const emit = defineEmits<{ chosen: [] }>();
+
+const previewSpecGroups = computed(() => {
+  const groups: PreviewSpec[][] = [];
+  for (const spec of previewData.value?.specs ?? []) {
+    const previous = groups.at(-1);
+    if (spec.excursionDetail && previous) previous.push(spec);
+    else groups.push([spec]);
+  }
+  return groups;
+});
 
 async function usePreviewDriver() {
   const driver = previewDriver.value;
@@ -454,13 +464,15 @@ onBeforeUnmount(() => firstRowWatch?.disconnect());
           <p v-if="statusErr" class="status err" role="alert">{{ statusMsg }}</p>
           <div class="prev-body">
             <div class="prev-specs">
-              <div v-for="s in previewData.specs" :key="s.label" :data-spec-label="s.label"
-                   :class="[s.excursionDetail ? 'spec-detail' : 'spec-row', s.provenance === null ? undefined : provenanceClassOf(s.provenance)]" :title="s.warning || s.title || undefined">
-                <span class="spec-lbl">{{ s.label }}<span v-if="s.warning" class="spec-warning" role="img" :aria-label="s.warning"></span></span>
-                <span class="spec-val" :class="{ 'has-unit-slot': s.kind === PreviewSpecKind.Number, 'spec-text': s.kind === PreviewSpecKind.Text }">
-                  <b>{{ s.value }}</b>
-                  <span v-if="s.kind === PreviewSpecKind.Number" class="spec-unit" :aria-hidden="!s.unit">{{ s.unit }}</span>
-                </span>
+              <div v-for="group in previewSpecGroups" :key="group[0].label" class="spec-group">
+                <div v-for="s in group" :key="s.label" :data-spec-label="s.label"
+                     :class="[s.excursionDetail ? 'spec-detail' : 'spec-row', s.provenance === null ? undefined : provenanceClassOf(s.provenance)]" :title="s.warning || s.title || undefined">
+                  <span class="spec-lbl">{{ s.label }}<span v-if="s.warning" class="spec-warning" role="img" :aria-label="s.warning"></span></span>
+                  <span class="spec-val" :class="{ 'has-unit-slot': s.kind === PreviewSpecKind.Number, 'spec-text': s.kind === PreviewSpecKind.Text }">
+                    <b>{{ s.value }}</b>
+                    <span v-if="s.kind === PreviewSpecKind.Number" class="spec-unit" :aria-hidden="!s.unit">{{ s.unit }}</span>
+                  </span>
+                </div>
               </div>
             </div>
             <div v-if="previewData.links.length" class="prev-links">
@@ -760,9 +772,8 @@ onBeforeUnmount(() => firstRowWatch?.disconnect());
 }
 .driver-library.dl-phone .spec-row, .driver-library.dl-phone .spec-detail { column-gap: 4px; padding-inline: 2px; }
 .driver-library .spec-detail { grid-column: span 2; }
-@media (max-width: 340px) {
-  .driver-library.dl-phone .spec-detail { grid-column: 1 / -1; }
-}
+.driver-library .spec-group { display: contents; }
+.driver-library.dl-phone .spec-group:has(> .spec-detail) { display: block; min-width: 0; }
 .driver-library .spec-warning::after { content: ' ⚠'; }
 .driver-library.dl-phone .spec-row:has(> .has-unit-slot),
 .driver-library.dl-phone .spec-detail:has(> .has-unit-slot) {
@@ -795,6 +806,18 @@ onBeforeUnmount(() => firstRowWatch?.disconnect());
   font-variant-numeric: tabular-nums;
 }
 .driver-library .spec-val.spec-text, .driver-library .spec-val.spec-text b {text-align:left;}
+.driver-library.dl-phone .spec-detail:has(> .spec-text) {
+  grid-template-columns: max-content minmax(0, 1fr);
+}
+.driver-library.dl-phone .spec-detail .spec-val.spec-text {
+  grid-template-columns: minmax(0, 1fr) 4.2em;
+  column-gap: 5px;
+}
+.driver-library.dl-phone .spec-detail .spec-val.spec-text b {
+  text-align: right;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 /* Stated values green, calculated blue: the app's Entered/Calculated key. */
 .driver-library .spec-row.value-e .spec-val b, .driver-library .spec-detail.value-e .spec-val b { color: var(--good); }
 .driver-library .spec-row.value-c .spec-val b, .driver-library .spec-detail.value-c .spec-val b { color: var(--acc); }

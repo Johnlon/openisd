@@ -42,10 +42,10 @@ async function openInfo(page: Page, phone: boolean, radiator: boolean) {
   return info;
 }
 
-async function capture(page: Page, target: Locator, filename: string) {
+async function capture(page: Page, target: Locator, filename: string, outline = true) {
   const directory = process.env.OPENISD_EXCURSION_PICTURES;
   if (!directory) return;
-  await target.evaluateAll(elements => {
+  await target.evaluateAll((elements, outline) => {
     const scroller = elements[0]?.closest<HTMLElement>('.de-scroll, .prd-scroll, .prev-body, .pri-body');
     if (scroller) {
       const frame = scroller.getBoundingClientRect();
@@ -56,6 +56,7 @@ async function capture(page: Page, target: Locator, filename: string) {
         scroller.scrollTop += (firstTop + lastBottom - frame.top - frame.bottom) / 2;
       }
     }
+    if (!outline) return;
     for (const element of elements) {
       const box = element.getBoundingClientRect();
       const scroller = element.closest('.de-scroll, .prd-scroll, .prev-body, .pri-body')?.getBoundingClientRect();
@@ -72,7 +73,7 @@ async function capture(page: Page, target: Locator, filename: string) {
       });
       document.body.append(mark);
     }
-  });
+  }, outline);
   try {
     await page.screenshot({path: join(directory, filename), animations: 'disabled'});
   } finally {
@@ -253,7 +254,7 @@ async function checkSavedXlim(editor: Locator, radiator: boolean) {
   if (!radiator) await expectSelectedLabel(typeSelect(editor, 'Xlim type'), 'one-way', 'One-way');
 }
 
-async function checkAndCaptureInfo(page: Page, info: Locator, radiator: boolean, name: string, printed: string) {
+async function checkAndCaptureInfo(page: Page, info: Locator, phone: boolean, radiator: boolean, name: string, printed: string) {
   const label = (name: string) => info.locator(radiator ? `[data-figure-label="${name}"]` : `[data-spec-label="${name}"]`);
   const value = (name: string) => label(name).locator(radiator ? '.pri-v' : '.spec-val b');
   const displayedPrinted = Number(await value('Xmax').innerText());
@@ -261,6 +262,21 @@ async function checkAndCaptureInfo(page: Page, info: Locator, radiator: boolean,
   const displayedCalculated = Number(await value('Xmax one-way (calculated)').innerText());
   expect(displayedCalculated).toBeCloseTo(displayedPrinted / 2, 2);
   const excursionRows = label('Xmax').or(label('Xmax type')).or(label('Xmax one-way (calculated)'));
+  if (!radiator) {
+    await capture(page, excursionRows.or(label('Xlim')).or(label('Xlim type')), `${name}-info-baseline.png`, false);
+  }
+  if (phone && !radiator) {
+    const groups = [excursionRows, label('Xlim').or(label('Xlim type'))];
+    for (const group of groups) {
+      const edges = await group.locator('.spec-val b').evaluateAll(values => values.map(value => {
+        const range = document.createRange();
+        range.selectNodeContents(value);
+        return Math.round(range.getBoundingClientRect().right);
+      }));
+      expect(edges).toHaveLength(group === excursionRows ? 3 : 2);
+      expect(new Set(edges).size).toBe(1);
+    }
+  }
   await capture(page, radiator ? excursionRows : excursionRows.or(label('Xlim')).or(label('Xlim type')), `${name}-info-after.png`);
 }
 
@@ -309,7 +325,7 @@ for (const phone of [false, true]) for (const radiator of [false, true]) {
     const info = await openInfo(page, phone, radiator);
     await expect(infoConvention(info, radiator, 'Xmax')).toHaveText('Peak-to-peak');
     await checkInfoXlim(info, radiator);
-    await checkAndCaptureInfo(page, info, radiator, name, printed);
+    await checkAndCaptureInfo(page, info, phone, radiator, name, printed);
     await page.locator(radiator ? '.pri-close' : '.wb-modal .x').click();
 
     editor = await openEditor(page, phone, radiator);

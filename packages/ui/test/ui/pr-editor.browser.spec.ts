@@ -265,7 +265,6 @@ function suite(skin: 'desktop' | 'phone') {
   });
 
   test('Info shows the radiator, affirmed as a passive radiator, read only', async ({appPage: page}) => {
-    if (skin === 'phone') await page.setViewportSize({width: PIXEL_9.width, height: PIXEL_9.height});
     await page.locator(skin === 'desktop' ? '#og-pr-info' : '#mob-pr-info').click();
     const info = page.getByRole('dialog', {name: new RegExp(LOADED)});
     await expect(info).toBeVisible();
@@ -273,18 +272,23 @@ function suite(skin: 'desktop' | 'phone') {
     await expect(info).toContainText('Vas');
     await expect(info).toContainText('Xmax');
     await expect(info.locator('input')).toHaveCount(0);
-    if (skin === 'phone') {
-      const rightEdges = await info.locator(
-        '.pri-grid > .pri-cell:first-child .pri-v, [data-figure-label="Xmax"] .pri-v, [data-figure-label="Xmax type"] .pri-t',
-      ).evaluateAll(values => values.map(value => {
-        const text = document.createRange();
-        text.selectNodeContents(value);
-        return Math.round(text.getBoundingClientRect().right);
-      }));
-      expect(rightEdges).toEqual([rightEdges[0], rightEdges[0], rightEdges[0]]);
-    }
     await info.locator('.pri-close').click();
     await expect(info).toHaveCount(0);
+  });
+
+  if (skin === 'phone') test('Info aligns Xmax and its convention with the left value column on a Pixel 9', async ({appPage: page}) => {
+    await page.setViewportSize({width: PIXEL_9.width, height: PIXEL_9.height});
+    await page.locator('#mob-pr-info').click();
+    const info = page.getByRole('dialog', {name: new RegExp(LOADED)});
+    await expect(info).toBeVisible();
+    const rightEdges = await info.locator(
+      '.pri-grid > .pri-cell:first-child .pri-v, [data-figure-label="Xmax"] .pri-v, [data-figure-label="Xmax type"] .pri-t',
+    ).evaluateAll(values => values.map(value => {
+      const text = document.createRange();
+      text.selectNodeContents(value);
+      return Math.round(text.getBoundingClientRect().right);
+    }));
+    expect(rightEdges).toEqual([rightEdges[0], rightEdges[0], rightEdges[0]]);
   });
 }
 
