@@ -345,12 +345,12 @@ test('a project driver keeps Fs blank after OK and project Save when automatic c
   await expect(editor).toBeHidden();
 
   await openParameters(page);
-  await expect.soft(fs, 'Fs after OK and reopening the editor').toHaveValue('', {timeout: 3000});
+  await expect.soft(fs, 'Fs after OK and reopening the editor').toHaveValue('');
   await editor.getByRole('button', {name: 'Cancel', exact: true}).click();
   await page.locator('.tb-btn[title^="Save - "]').click();
   await page.reload();
   await openParameters(page);
-  await expect(fs, 'Fs in the saved project after reload').toHaveValue('', {timeout: 3000});
+  await expect(fs, 'Fs in the saved project after reload').toHaveValue('');
   const autoCalculate = editor.getByRole('checkbox', {name: 'Auto calculate unknowns'});
   await expect(autoCalculate).not.toBeChecked();
   await autoCalculate.check();
@@ -378,7 +378,7 @@ test('a driver copied to My Drivers keeps Fs blank with automatic calculation of
   const saved = page.locator('.my-ditem').filter({hasText: 'Saved without Fs'});
   await saved.getByTitle('Edit this saved driver — changes the My Drivers entry, not the project').click();
   await editorTab(page, 'Parameters');
-  await expect(fs, 'Fs in the saved library driver').toHaveValue('', {timeout: 3000});
+  await expect(fs, 'Fs in the saved library driver').toHaveValue('');
   await expect(editor.getByRole('checkbox', {name: 'Auto calculate unknowns'})).not.toBeChecked();
 });
 

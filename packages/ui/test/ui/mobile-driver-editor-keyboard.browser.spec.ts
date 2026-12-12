@@ -1,6 +1,7 @@
 import { devices, type Locator, type Page } from '@playwright/test';
 import { expect, openAMobileProject, test } from '../fixtures.js';
 import { forceMobileSkin } from '../fixtures/mobileSkin.js';
+import { clearWithKeyboard } from '../fixtures/numField.js';
 
 const pixel9 = devices['Pixel 9'];
 // Model the visible area above the keypad without displaying a native keyboard.
@@ -132,7 +133,7 @@ test('Pixel 9 driver Parameters end at the last field after the keyboard or insp
   const fs = editor.locator('[data-field-key="Fs_hz"] input');
   await editor.getByRole('button', {name: 'Parameters', exact: true}).tap();
   await editor.getByRole('checkbox', {name: 'Auto calculate unknowns'}).uncheck();
-  await fs.fill('');
+  await clearWithKeyboard(fs);
   await fs.blur();
   await expect(editor.locator('.de-problem-bar')).toContainText('Fs');
   await expect(inspect).not.toBeChecked();
@@ -200,13 +201,13 @@ test('Pixel 9 driver Parameters Done shares the disagreement row and keeps edits
   await expect(peak).toBeFocused();
   await expect(peak).toHaveValue('120');
   await page.screenshot({path: testInfo.outputPath('done-row.png')});
-  await expect(done).toBeInViewport({ratio: 1, timeout: 2000});
+  await expect(done).toBeInViewport({ratio: 1});
   const fieldBounds = (await peak.boundingBox())!;
   const doneBounds = (await done.boundingBox())!;
   const disagreements = editor.getByRole('button', {name: /values disagree/});
   const disagreementBounds = (await disagreements.boundingBox())!;
   const arrows = editor.locator('[data-field-key="power_peak_W"] .num-stepper');
-  await expect(arrows).toBeInViewport({ratio: 1, timeout: 2000});
+  await expect(arrows).toBeInViewport({ratio: 1});
   const arrowsBounds = (await arrows.boundingBox())!;
   expect(arrowsBounds.x).toBeGreaterThanOrEqual(fieldBounds.x + fieldBounds.width);
   expect(doneBounds.y).toBeGreaterThanOrEqual(fieldBounds.y + fieldBounds.height);

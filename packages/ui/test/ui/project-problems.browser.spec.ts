@@ -104,7 +104,7 @@ test('phone: missing slotted vent area asks for the dimensions', async ({page}, 
   await goToBarProblem(page, /set the vent dimensions/i);
   await expect(problemBarText(page)).toHaveText('Can’t draw: Set the vent dimensions.');
   const width = page.locator('#mob-vent-vent-width_m');
-  await expect(width).toBeFocused({timeout: 2000});
+  await expect(width).toBeFocused();
   await expect(width).toBeInViewport({ratio: 1});
   await expect(width).toBeEditable();
 });
@@ -361,7 +361,7 @@ for (const skin of skins) {
     await goToBarProblem(page, /set the vent dimensions/i);
     await expect(problemBarText(page)).toHaveText('Can’t draw: Set the vent dimensions.');
     const field = page.locator(skin.name === 'phone' ? '#mob-vent-vent-diameter_m' : skin.ventField);
-    await expect(field).toBeFocused({timeout: 2000});
+    await expect(field).toBeFocused();
     await expect(field).toBeInViewport({ratio: 1});
     await expect(field).toBeEditable();
   });

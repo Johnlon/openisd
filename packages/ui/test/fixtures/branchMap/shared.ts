@@ -147,9 +147,10 @@ export const SHARED_BRANCH_MAP:BranchMap={
   'conditional-branch-36998c990724113c':{kind:'view',view:'shared/driver-editor-incomplete-warning'}, // components/DriverEditorModal.vue:875
   'conditional-branch-ac7c251470b91f7c':{kind:'partOf',view:'shared/driver-editor-incomplete-warning'}, // components/DriverEditorModal.vue:965
   'surface-root-eb28b7ecda38e68d':{kind:'partOf',view:'equations'}, // components/DriverEditorModal.vue:900
-  'conditional-branch-d5a7560ed8af1d7c':{kind:'partOf',view:'driver-dq'}, // components/DriverEditorModal.vue:987
-  'conditional-branch-232a9cdefd48dd15':{kind:'partOf',view:'driver-dq'}, // components/DriverEditorModal.vue:991
-  'conditional-branch-746288d4cbeded6d':{kind:'partOf',view:'editor-parameters'}, // Driver editor Done button during phone number entry
+  'conditional-branch-ca078b4cf2a8981b':{kind:'partOf',view:'driver-dq'}, // components/DriverEditorModal.vue:987
+  'conditional-branch-e70a4a294a2a9db2':{kind:'partOf',view:'driver-dq'}, // components/DriverEditorModal.vue:991
+  'conditional-branch-5e5729198c5d00b1':{kind:'partOf',view:'driver-dq'}, // Driver editor disagreement strip
+  'conditional-branch-b3028c1ffed6090c':{kind:'partOf',view:'editor-parameters'}, // Inferred excursion convention
   'conditional-branch-7d07571234e1d490':{kind:'notAView',reason:'toolbar or button row of the driver editor'}, // components/DriverEditorModal.vue:920
   'native-ui-287bca5fd7cdf9be':{kind:'notAView',reason:'toolbar or button row of the driver editor'}, // components/DriverEditorModal.vue:921
   'native-ui-a671fee4b511eb21':{kind:'notAView',reason:'toolbar or button row of the driver editor'}, // components/DriverEditorModal.vue:925
@@ -228,7 +229,7 @@ export const SHARED_BRANCH_MAP:BranchMap={
   'conditional-branch-bdaa9783417038cc':{kind:'partOf',view:'driver-summary-manage'}, // components/DriverLibrary.vue:316
   'conditional-branch-2ac8b8c3a55a64f2':{kind:'partOf',view:'driver-summary-manage'}, // components/DriverLibrary.vue:321
   'conditional-branch-4c613a4790f75c71':{kind:'partOf',view:'driver-summary-manage'}, // components/DriverLibrary.vue:323
-  'conditional-branch-9e1198b513882b5d':{kind:'partOf',view:'driver-summary-manage'}, // components/DriverLibrary.vue:423
+  'conditional-branch-b7384f254eed3305':{kind:'partOf',view:'driver-summary-manage'}, // components/DriverLibrary.vue:423
   'conditional-branch-6bf00e0f5b4c5b98':{kind:'partOf',view:'driver-summary-manage'}, // components/DriverLibrary.vue:336
   'conditional-branch-058698c354c66914':{kind:'partOf',view:'driver-summary-manage'}, // components/DriverLibrary.vue:341
   'conditional-branch-e1d89dc720a47589':{kind:'partOf',view:'driver-summary-manage'}, // components/DriverLibrary.vue:343
@@ -295,8 +296,8 @@ export const SHARED_BRANCH_MAP:BranchMap={
   'conditional-branch-1be785fc8b447f49':{kind:'partOf',view:'shared/graph-blocked-message'}, // components/GraphPanel.vue:384
   'conditional-branch-eddcc2f7a062c491':{kind:'partOf',view:'shared/graph-blocked-message'}, // RefusedChart.vue: problem heading
   'conditional-branch-ea96b514be8e6732':{kind:'partOf',view:'shared/graph-blocked-message'}, // RefusedChart.vue: list of blockers
-  'conditional-branch-efb8a75ac706cc29':{kind:'partOf',view:'shared/graph-blocked-message'}, // RefusedChart.vue: repair action
-  'conditional-branch-c5cc311ea17cc7d8':{kind:'partOf',view:'shared/graph-blocked-message'}, // RefusedChart.vue: calculation alternatives
+  'conditional-branch-dad9c9dabeaaa46b':{kind:'partOf',view:'shared/graph-blocked-message'}, // RefusedChart.vue: repair action
+  'conditional-branch-f552004192bd3681':{kind:'partOf',view:'shared/graph-blocked-message'}, // RefusedChart.vue: calculation alternatives
   'conditional-branch-cb6aa2fb894b75c8':{kind:'partOf',view:'shared/graph-blocked-message'}, // RefusedChart.vue: empty reason
   'native-ui-daaf434cc32ba8a6':{kind:'partOf',view:'shared/graph-context-menu'}, // components/GraphPanel.vue:390
   'native-ui-7a7f5ed32ddeff6e':{kind:'partOf',view:'shared/graph-context-menu'}, // components/GraphPanel.vue:392
@@ -486,7 +487,7 @@ export const SHARED_BRANCH_MAP:BranchMap={
   'conditional-branch-da2cf44446df1003':{kind:'view',view:'shared/graph-blocked-message'}, // components/GraphPanel.vue: grey empty chart area
   'conditional-branch-d0a2d754555f4e23':{kind:'view',view:'shared/problem-bar'}, // components/ProblemBar.vue: problem display
   'conditional-branch-0b19470a7a3c91b4':{kind:'partOf',view:'shared/problem-bar'}, // components/ProblemBar.vue: editor heading
-  'conditional-branch-16347cb60f1dbf7c':{kind:'partOf',view:'shared/problem-bar'}, // components/ProblemBar.vue: main window line
+  'conditional-branch-5e3596d999c6d3bd':{kind:'partOf',view:'shared/problem-bar'}, // components/ProblemBar.vue: main window line
   'conditional-branch-abfe2bbf84884c12':{kind:'partOf',view:'shared/problem-bar'}, // components/ProblemBar.vue: all problems button
   'conditional-branch-fe4b13912e838cc7':{kind:'partOf',view:'shared/problem-bar'}, // components/ProblemBar.vue: phone Show and Hide
   'conditional-branch-3214392fdaa9720f':{kind:'partOf',view:'shared/problem-bar'}, // components/ProblemBar.vue: editor list
@@ -495,8 +496,8 @@ export const SHARED_BRANCH_MAP:BranchMap={
   'conditional-branch-1944367d64de3b43':{kind:'partOf',view:'shared/problem-bar'}, // components/ProblemSentence.vue: space before the side-by-side ways
   'conditional-branch-7b15050b5719f81b':{kind:'partOf',view:'shared/problem-bar'}, // components/ProblemBar.vue: editor strip short sentence
   'conditional-branch-3a2d7b51c26515af':{kind:'partOf',view:'shared/problem-bar'}, // components/ProblemBar.vue: editor strip sentence from the entry
-  'conditional-branch-9e8140f95d5c1288':{kind:'partOf',view:'shared/problem-bar'}, // components/ProblemBar.vue: phone position as n/total
-  'conditional-branch-ba085523c3e7d18f':{kind:'partOf',view:'shared/problem-bar'}, // components/ProblemBar.vue: desktop position as n of total
+  'conditional-branch-5251600f532c8a82':{kind:'partOf',view:'shared/problem-bar'}, // components/ProblemBar.vue: phone position as n/total
+  'conditional-branch-b1043e41d2955e07':{kind:'partOf',view:'shared/problem-bar'}, // components/ProblemBar.vue: desktop position as n of total
   'conditional-branch-8a283f9e82f99d71':{kind:'partOf',view:'field-dq'}, // components/UIFieldBody.vue: field mark
   'conditional-branch-b6e2144d357e42f3':{kind:'partOf',view:'field-dq'}, // components/UIFieldBody.vue: field note
   'conditional-branch-f6f54d8cb70a1248':{kind:'partOf',view:'shared/problem-bar'}, // components/ProblemBar.vue: project problems dialog
@@ -505,7 +506,7 @@ export const SHARED_BRANCH_MAP:BranchMap={
   'conditional-branch-4b602b2794eb5192':{kind:'partOf',view:'shared/problem-bar'}, // components/ProblemSentence.vue: choices list
   'conditional-branch-fb5c40251acd84f9':{kind:'partOf',view:'shared/problem-bar'}, // components/ProblemSentence.vue: choices list, plain sentence
   'conditional-branch-2ffcb6aee1844f4e':{kind:'partOf',view:'shared/problem-bar'}, // components/ProblemSentence.vue: sentence parts
-  'conditional-branch-ba5e1bcd67b3ae6d':{kind:'partOf',view:'driver-summary-manage'}, // components/DriverLibrary.vue:426
+  'conditional-branch-58eb4f3e1a00f504':{kind:'partOf',view:'driver-summary-manage'}, // components/DriverLibrary.vue:426
   'conditional-branch-e4c2a9b8311f38e7':{kind:'partOf',view:'editor-parameters'}, // components/ExcursionTypeSelect.vue:25
   'conditional-branch-ecab8c44a2a41dce':{kind:'partOf',view:'pr-edit'}, // components/PREditorDialog.vue:112
   'conditional-branch-725a8dc03836774f':{kind:'partOf',view:'pr-info'}, // components/PRInfoDialog.vue:21

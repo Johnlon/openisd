@@ -377,6 +377,7 @@ class Root(Strict):
     comment: RootUuid = None
     added: RootUuid = None
     specs: Specs
+    autoCalculate: Annotated[Literal[False], BeforeValidator(TypeAdapter(bool, config=ConfigDict(strict=True)).validate_python)] = None
     curves: dict[str, RootCurves] = None
     schemaVersion: Number = None
 

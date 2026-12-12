@@ -126,7 +126,7 @@ for (const {name, phone, viewport} of viewports) {
       return {buttonTop: bounds.top, buttonBottom: bounds.bottom,
         chartTop: chartBounds?.top, chartBottom: chartBounds?.bottom, scrollTop: chart?.scrollTop};
     });
-    await expect(coneArea, JSON.stringify(geometry)).toBeInViewport({ratio: 1, timeout: 3000});
+    await expect(coneArea, JSON.stringify(geometry)).toBeInViewport({ratio: 1});
     await coneArea.click();
     await expect(page.locator('.de-modal #de-in-Sd_m2')).toBeFocused();
   });

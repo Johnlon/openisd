@@ -1,6 +1,8 @@
 import type {BranchMap} from './types.js';
 /** Phone-skin scanned branches (shells/mobile) mapped to the view each one is, or sits inside. */
 export const PHONE_BRANCH_MAP:BranchMap={
+  'conditional-branch-dcc92cf10f1c0c59':{kind:'notAView',reason:'the Done control shown while editing a value on the phone'},
+  'conditional-branch-3986d68a87fa9254':{kind:'view',view:'phone/rename-project'},
   'conditional-branch-06b6b9967d02f3db':{kind:'notAView',reason:'version label in the phone header'},
   'conditional-branch-db6071f90df19925':{kind:'view',view:'phone/difference-cue'}, // PassFields.vue:26
   'conditional-branch-8e5646f9b8f740f2':{kind:'view',view:'phone/response-model-pending-notice'}, // MobileBoxTab.vue:49
@@ -128,13 +130,13 @@ export const PHONE_BRANCH_MAP:BranchMap={
   'surface-root-3fff8b1fa35d21e3':{kind:'notAView',reason:'Close button'}, // MobileSheet.vue:49
   'native-ui-f73795696e179ae2':{kind:'view',view:'native-files'}, // MobileShell.vue:58
   'surface-root-bfb67e63f7eaf546':{kind:'notAView',reason:'amber dot beside a menu item whose page holds notes'}, // MobileShell.vue:218
-  'conditional-branch-cb0350d63ed298af':{kind:'notAView',reason:'top bar chrome, hidden over the Graph page'}, // MobileShell.vue:63
-  'conditional-branch-4fc6853003e16cf2':{kind:'notAView',reason:'wrapper that holds the banners back while a Graph sheet is open; the banners are their own views'}, // MobileShell.vue:116
+  'conditional-branch-2e06cbc4ca2397bc':{kind:'notAView',reason:'top bar chrome, hidden over the Graph page'}, // MobileShell.vue:63
+  'conditional-branch-badf0ba44991fde4':{kind:'notAView',reason:'wrapper that holds the banners back while a Graph sheet is open; the banners are their own views'}, // MobileShell.vue:116
   'native-ui-054db9b28ba37edc':{kind:'notAView',reason:'hamburger button, a trigger for the app menu'}, // MobileShell.vue:64
   'conditional-branch-6b8e5efbbcdd19fe':{kind:'notAView',reason:'project title text'}, // MobileShell.vue:71
   'conditional-branch-e7959648efc88009':{kind:'notAView',reason:'sync indicator in the header'}, // MobileShell.vue:72
   'conditional-branch-00dfcd8995a0bca6':{kind:'notAView',reason:'Save button'}, // MobileShell.vue:81
-  'conditional-branch-fe933d179aec15aa':{kind:'notAView',reason:'key strip chrome'}, // MobileShell.vue:84
+  'conditional-branch-fa991e310ccaa8f1':{kind:'notAView',reason:'key strip chrome'}, // MobileShell.vue:84
   'conditional-branch-3d2e2311d91bd6bb':{kind:'view',view:'empty'}, // MobileShell.vue:86
   'conditional-branch-29140a9d9b0a8e39':{kind:'notAView',reason:'skin link'}, // MobileShell.vue:97
   'conditional-branch-733caeff2bf5db5a':{kind:'notAView',reason:'wrapper of the open-project pages'}, // MobileShell.vue:100
@@ -152,7 +154,7 @@ export const PHONE_BRANCH_MAP:BranchMap={
   'conditional-branch-87288b8933138f90':{kind:'view',view:'phone/cloud-reconnect-strip'}, // MobileShell.vue:123
   'conditional-branch-6fe61d2be8cac907':{kind:'view',view:'phone/cloud-conflict-notice'}, // MobileShell.vue:128
   'conditional-branch-35b05b46e88c1090':{kind:'view',view:'phone/cloud-hint'}, // MobileShell.vue:132
-  'conditional-branch-cbb818c2036c6c93':{kind:'notAView',reason:'tab bar chrome'}, // MobileShell.vue:137
+  'conditional-branch-d76eb90730c31713':{kind:'notAView',reason:'tab bar chrome'}, // MobileShell.vue:137
   'conditional-branch-25062a83676537d0':{kind:'view',view:'menu-manage-drivers'}, // MobileShell.vue:142
   'conditional-branch-76cad433425166e9':{kind:'view',view:'cloud'}, // MobileShell.vue:145
   'surface-root-2ef0fa4dc3d7c83c':{kind:'view',view:'menu'}, // MobileShell.vue:158
@@ -207,7 +209,7 @@ export const PHONE_BRANCH_MAP:BranchMap={
   'conditional-branch-86ff1a4fcc05d7e1':{kind:'view',view:'pr-info'}, // MobileEnclosureTab.vue PRInfoDialog
   'conditional-branch-2f6466aeb10b235a':{kind:'view',view:'pr-edit'}, // MobileEnclosureTab.vue PREditorDialog
   'conditional-branch-6c675ce194ec8875':{kind:'partOf',view:'box-box-passive-radiator'}, // MobileEnclosureTab.vue 2x rule line
-  'conditional-branch-bc41ad811e785c9c':{kind:'view',view:'shared/problem-bar'}, // MobileShell.vue: the red bar above the tab bar
-  'conditional-branch-a3ee17366e86d1a5':{kind:'notAView',reason:'one quiet line above the tab bar for a note that has no box'}, // MobileShell.vue
+  'conditional-branch-69f846296c94fef7':{kind:'view',view:'shared/problem-bar'}, // MobileShell.vue: the red bar above the tab bar
+  'conditional-branch-6917b0051378af04':{kind:'notAView',reason:'one quiet line above the tab bar for a note that has no box'}, // MobileShell.vue
   'conditional-branch-b39da6f363abfe53':{kind:'notAView',reason:'amber dot by a tab name that holds notes'}, // MobileTabBar.vue
 };

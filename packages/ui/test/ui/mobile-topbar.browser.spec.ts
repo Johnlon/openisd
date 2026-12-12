@@ -49,7 +49,7 @@ test('tapping the project title opens a rename popup with the default driver-bas
 
   const popup = page.getByRole('dialog', {name: 'Rename project'});
   const name = popup.getByRole('textbox', {name: 'Project name'});
-  await expect(popup).toBeVisible({timeout: 3000});
+  await expect(popup).toBeVisible();
   await expect(name).toHaveValue(original);
   await popup.getByRole('button', {name: 'Suggest', exact: true}).click();
   await expect(name).toHaveValue('W5-1138SMF vented');

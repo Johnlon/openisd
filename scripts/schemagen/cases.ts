@@ -132,6 +132,9 @@ export function edgeCases(): Case[] {
         ...['uuid', 'manufacturer', 'brand', 'model', 'sku', 'driver_type', 'data_sources', 'specs']
             .map((k): [string, (string | number)[], unknown] => [`missing ${k}`, [k], DELETE]),
         ['unknown top key', ['bogus'], 1],
+        ['disable automatic calculation', ['autoCalculate'], false],
+        ['reject automatic calculation true', ['autoCalculate'], true],
+        ['reject numeric automatic calculation flag', ['autoCalculate'], 0],
         ['unknown key in woofer', [...woofer, 'Bogus_x'], {state: 'E', value: 1}],
         ['unknown key in entry', [...fsEntry, 'bogus'], 1],
         ['unknown key in reading', [...reading, 'bogus'], 1],

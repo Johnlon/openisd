@@ -181,6 +181,10 @@ export const SCREENS = [
     } },
   // phone
   { key: 'menu', label: 'Menu open', vp: [PHONE], covers: ['MobileShell'], act: openPhoneMenu },
+  { key: 'rename-project', label: 'Rename project', vp: [PHONE], covers: ['ProjectNameDialog'], act: async (p) => {
+    await p.locator('.mob-project-title').click(T);
+    await p.getByRole('dialog', { name: 'Rename project' }).waitFor(T);
+  } },
   { key: 'tab-driver', label: 'Driver tab', vp: [PHONE], covers: ['MobileDriverTab', 'MobileKeyStrip', 'PhoneBand', 'PhoneClassicPage'], act: (p) => clickBtn(p, 'Driver') },
   { key: 'tab-signal', label: 'Signal tab', vp: [PHONE], covers: ['MobileSignalTab'], act: (p) => clickBtn(p, 'Signal') },
   { key: 'tab-filters', label: 'Filters tab', vp: [PHONE], covers: ['MobileFiltersTab', 'OriginalFilters', 'PhoneButton'], act: (p) => clickBtn(p, 'Filters') },

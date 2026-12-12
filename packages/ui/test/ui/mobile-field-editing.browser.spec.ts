@@ -28,7 +28,7 @@ test('phone problem Go to gives the field pane the screen while the keyboard is 
   await expect(bar.locator('.problem-bar-text')).toHaveText('Vent diameter must be between 0.10 and 200 cm');
   await expect(diameter).not.toBeFocused();
   await bar.getByRole('button', {name: 'Go to', exact: true}).tap();
-  await expect(diameter).toBeFocused({timeout: 3000});
+  await expect(diameter).toBeFocused();
   await page.setViewportSize(aboveKeyboard);
   await expect(page.locator('.mobile-root')).toHaveClass(/mob-keyboard-up/);
 

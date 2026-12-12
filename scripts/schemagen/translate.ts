@@ -33,6 +33,7 @@ export type PyType =
     | { readonly kind: 'bool' }
     | { readonly kind: 'unknown' }
     | { readonly kind: 'literal'; readonly value: string }
+    | { readonly kind: 'boolean-literal'; readonly value: boolean }
     | { readonly kind: 'enum'; readonly values: readonly string[] }
     | { readonly kind: 'nullable'; readonly inner: PyType }
     | { readonly kind: 'array'; readonly item: PyType; readonly min: number | null }
@@ -174,6 +175,8 @@ export class ZodTranslator {
     }
 
     #literal(expr: Expression, env: Env): PyType {
+        if (expr.getKind() === SyntaxKind.TrueKeyword) return {kind: 'boolean-literal', value: true};
+        if (expr.getKind() === SyntaxKind.FalseKeyword) return {kind: 'boolean-literal', value: false};
         if (Node.isIdentifier(expr) && expr.getText() === 'Infinity') return {kind: 'infinity', sign: 1};
         if (Node.isPrefixUnaryExpression(expr) && expr.getOperatorToken() === SyntaxKind.MinusToken) {
             const operand = expr.getOperand();
@@ -528,6 +531,8 @@ export class PythonEmitter {
             case 'bool': return 'bool';
             case 'unknown': return 'object';
             case 'literal': return `Literal[${py(t.value)}]`;
+            case 'boolean-literal':
+                return `Annotated[Literal[${t.value ? 'True' : 'False'}], BeforeValidator(TypeAdapter(bool, config=ConfigDict(strict=True)).validate_python)]`;
             case 'enum': return `Literal[${t.values.map(py).join(', ')}]`;
             case 'nullable': return `${this.#annotation(t.inner, hint)} | None`;
             case 'array': {
