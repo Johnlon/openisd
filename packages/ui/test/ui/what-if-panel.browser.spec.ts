@@ -73,16 +73,16 @@ test.describe('What-if panel', () => {
     const screenshot = testInfo.outputPath('negtyped.png');
     await page.screenshot({path: screenshot, fullPage: true});
     await testInfo.attach('negtyped.png', {path: screenshot, contentType: 'image/png'});
-    await goToBarProblem(page, /Vent length -1\.00 cm is below zero\./);
-    await expect(page.locator('#og-vent-length')).toBeFocused();
-    await expect(page.locator('#og-vent-length')).toHaveValue(/^-1(?:\.0+)?$/);
-    await expectProblemBox(page.locator('#og-vent-length'));
     // Put right in What-if only: the bar goes while What-if is open, and the project keeps its -1 cm after.
     await length.fill('10');
     await length.press('Tab');
     await expect(problemBar(page)).toHaveCount(0);
     await panel.getByRole('button', {name: 'Close', exact: true}).click();
     await expect(problemBarText(page)).toContainText(/Vent length -1\.00 cm is below zero\./);
+    await goToBarProblem(page, /Vent length -1\.00 cm is below zero\./);
+    await expect(page.locator('#og-vent-length')).toBeFocused();
+    await expect(page.locator('#og-vent-length')).toHaveValue(/^-1(?:\.0+)?$/);
+    await expectProblemBox(page.locator('#og-vent-length'));
     expect(await focusedIsModified(page)).toBe(false);
   });
 

@@ -46,17 +46,27 @@ for (const screen of project_screens) {
     const labels = page.locator('[role="button"][title^="Click to change units"]');
     await waitForLabelsWhereExpected(screen.name, labels);
     const reference = await referenceUnitPaint(page,screen.skin.name,screen.name);
-    await expect(page.locator('.unit-label:visible')).toHaveCount(reference.units.length);
+    const referenceUnits = [...reference.units];
+    if (screen.skin.name === 'mobile') {
+      // The phone Box tab deliberately moved Cross area above Vent length.
+      const ventLength = referenceUnits.findIndex(unit => unit.field === NumberField.VENT_L_CM.value);
+      const crossArea = referenceUnits.findIndex(unit => unit.field === NumberField.VENT_CROSSAREA_M2.value);
+      if (ventLength >= 0 && crossArea > ventLength) {
+        const [area] = referenceUnits.splice(crossArea, 1);
+        referenceUnits.splice(ventLength, 0, area!);
+      }
+    }
+    await expect(page.locator('.unit-label:visible')).toHaveCount(referenceUnits.length);
     const visibleUnits=await page.locator('.unit-label:visible').all();
     for (const [index,unit] of visibleUnits.entries()) {
       const id = await unit.evaluate(element => element.closest('.ui-field')?.getAttribute('data-field') ?? '');
       expect(expected[id], 'unit must belong to a registered numeric field').toBeDefined();
       const spec = requireUnitOwner(expected[id]);
-      expect(reference.units[index]?.field).toBe(id);
-      expect(reference.units[index]?.symbol).toBe(spec.text);
-      expect(reference.units[index]?.toggle).toBe(spec.toggle);
+      expect(referenceUnits[index]?.field).toBe(id);
+      expect(referenceUnits[index]?.symbol).toBe(spec.text);
+      expect(referenceUnits[index]?.toggle).toBe(spec.toggle);
       const inWideChipGroup = await unit.evaluate(element => element.closest('.driver-advanced-fields, .adv-air-fields') !== null);
-      const expectedPaint = approvedUnitPaint(reference.units[index]?.paint, id, screen.skin.name, inWideChipGroup);
+      const expectedPaint = approvedUnitPaint(referenceUnits[index]?.paint, id, screen.skin.name, inWideChipGroup);
       expect(await unit.evaluate(measureUnitPaint)).toEqual(expectedPaint);
     }
 

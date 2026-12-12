@@ -65,9 +65,11 @@ function airBox(page: Page, shell: Shell, label: string): Locator {
 async function clickRowAndExpectBox(page: Page, shell: Shell, sentence: string): Promise<void> {
   await showGraph(page, shell);
   const area = refused(page);
-  const summary = area.locator('summary').filter({has: page.getByText(sentence, {exact: true})});
-  const row = area.locator('details').filter({has: page.locator('summary').filter({has: page.getByText(sentence, {exact: true})})});
-  if (await row.getAttribute('open') === null) await summary.click();
+  const row = area.locator('li').filter({
+    has: page.locator('summary').filter({has: page.getByText(sentence, {exact: true})}),
+  });
+  const summary = row.locator('summary');
+  if (await row.locator('details').getAttribute('open') === null) await summary.click();
   await row.getByRole('button', {name: 'Show field', exact: true}).click();
   const label = BOXES.find(([pattern]) => pattern.test(sentence))?.[1];
   if (label !== undefined) {
