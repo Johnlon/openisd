@@ -335,6 +335,7 @@ export const SHARED_BRANCH_MAP:BranchMap={
   'conditional-branch-b0282a2e20d8c425':{kind:'view',view:'shared/options-error'}, // components/OptionsModal.vue:369
   'native-ui-5735e82f776d644d':{kind:'notAView',reason:'reset or input control inside an Options tab'}, // components/OptionsModal.vue:371
   'native-ui-8dec593cf288dc29':{kind:'notAView',reason:'reset or input control inside an Options tab'}, // components/OptionsModal.vue:377
+  'conditional-branch-55b6d4116392eeed':{kind:'view',view:'desktop/settings/options/units-and-conventions'},
   'native-ui-c7ac3fce55f5a47e':{kind:'notAView',reason:'reset or input control inside an Options tab'}, // components/OptionsModal.vue:385
   'conditional-branch-582d9cd9696e1028':{kind:'view',view:'options-your-data'}, // components/OptionsModal.vue:391
   'native-ui-f3c0834971826d76':{kind:'partOf',view:'options-your-data'}, // components/OptionsModal.vue:400
