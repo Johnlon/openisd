@@ -71,6 +71,23 @@ const OPEN_OPTIONS: Readonly<Record<SizeSkin, (page: Page) => Promise<void>>> = 
   },
 };
 
+function optionsAuditMode(skin: SizeSkin, mode: AuditMode): AuditMode {
+  if (skin === 'desktop' && mode.kind === 'must-fit') return {...mode, verticalPane: '.opt-modal .opt-body'};
+  return mode;
+}
+
+async function checkDesktopOptionsReset(page: Page, skin: SizeSkin): Promise<void> {
+  if (skin !== 'desktop') return;
+  const dialog = page.locator('.opt-modal');
+  const pane = dialog.locator('.opt-body');
+  const reset = pane.getByRole('button', {name: /^Reset to Metric/});
+  await reset.scrollIntoViewIfNeeded();
+  await expect(reset).toBeInViewport({ratio: 1});
+  await reset.click();
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('button', {name: 'OK', exact: true})).toBeInViewport({ratio: 1});
+}
+
 /** How a user opens the Driver Editor in each skin. */
 const OPEN_DRIVER_EDITOR: Readonly<Record<SizeSkin, (page: Page) => Promise<void>>> = {
   desktop: openDriverEditor,
@@ -114,7 +131,8 @@ for (const {group, sizes} of GROUPS) {
       test(`${group} ${skin} ${size.name}: Options dialog`, async ({page}) => {
         await start(page, 'vented');
         await OPEN_OPTIONS[skin](page);
-        expect(await audit(page, 'Options', mode)).toEqual([]);
+        expect(await audit(page, 'Options', optionsAuditMode(skin, mode))).toEqual([]);
+        await checkDesktopOptionsReset(page, skin);
       });
 
       test(`${group} ${skin} ${size.name}: Driver Editor`, async ({page}) => {

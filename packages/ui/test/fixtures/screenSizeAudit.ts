@@ -4,7 +4,7 @@
  * Pass it to `locator.evaluate` / `page.evaluate` with an AuditMode. Pure DOM reads, no app state.
  */
 export type AuditMode =
-  | {readonly kind: 'must-fit'; readonly vertical: boolean}
+  | {readonly kind: 'must-fit'; readonly vertical: boolean; readonly verticalPane?: string}
   | {readonly kind: 'may-scroll'};
 
 
@@ -74,7 +74,13 @@ export function auditScreen(mode: AuditMode): string[] {
     const r = painted(el);
     if (mode.kind === 'must-fit') {
       if (r.left < -1 || r.right > vw + 1) faults.push(`control off screen sideways: ${name(el)} x ${Math.round(r.left)}..${Math.round(r.right)} of ${vw}`);
-      if (mode.vertical && (r.top < -1 || r.bottom > vh + 1)) faults.push(`control off screen vertically: ${name(el)} y ${Math.round(r.top)}..${Math.round(r.bottom)} of ${vh}`);
+      const pane = mode.verticalPane ? el.closest(mode.verticalPane) : null;
+      const inScrollablePane = pane !== null && isScroller(getComputedStyle(pane), 'y')
+        && pane.getBoundingClientRect().top >= -1 && pane.getBoundingClientRect().bottom <= vh + 1
+        && r.top + pane.scrollTop >= pane.getBoundingClientRect().top - 1
+        && r.bottom + pane.scrollTop <= pane.getBoundingClientRect().top + pane.scrollHeight + 1
+        && r.height <= pane.clientHeight;
+      if (mode.vertical && !inScrollablePane && (r.top < -1 || r.bottom > vh + 1)) faults.push(`control off screen vertically: ${name(el)} y ${Math.round(r.top)}..${Math.round(r.bottom)} of ${vh}`);
     }
     // Unreachable: cut by an overflow:hidden ancestor (a scroller can bring it into view; hidden cannot).
     let xOpen = false; let yOpen = false;
