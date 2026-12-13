@@ -17,7 +17,7 @@ const {shown, mine, options, onSelect, loading, selectLoading, isobarikDeviation
       <input type="radio" name="driver-placement" :value="option.value" :checked="loading === option.value" @change="selectLoading(option.value)">
       {{ option.label }}
     </label>
-    <WinisdDeviationCue v-if="isobarikDeviationShown" :deviation="WinisdDeviation.ISOBARIK_WIRING" />
+    <WinisdDeviationCue v-if="isobarikDeviationShown" class="isobarik-deviation" :deviation="WinisdDeviation.ISOBARIK_WIRING" />
   </div>
   <template v-if="shown && phone">
     <div class="mob-crow">
@@ -37,3 +37,7 @@ const {shown, mine, options, onSelect, loading, selectLoading, isobarikDeviation
     </div>
   </template>
 </template>
+
+<style scoped>
+.isobarik-deviation { margin-inline-start: 6px; }
+</style>

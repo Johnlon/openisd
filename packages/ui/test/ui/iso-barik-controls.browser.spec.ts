@@ -51,8 +51,13 @@ for (const phone of [false, true]) {
     const count = page.locator(phone ? '#mob-n-drivers' : '#og-ndrivers');
     await expect(count).toHaveValue('1');
     await capture(page, `after-${skin}-driver-standard.png`);
-    await page.getByRole('radio', {name: 'Iso-Barik', exact: true}).check();
+    const isobarik = page.getByRole('radio', {name: 'Iso-Barik', exact: true});
+    await isobarik.check();
     await capture(page, `after-${skin}-driver-pairs.png`);
+    const labelRight = await isobarik.evaluate(input => input.closest('label')!.getBoundingClientRect().right);
+    const badge = page.getByRole('button', {name: /Differs from WinISD:.*Iso-Barik/});
+    const badgeLeft = await badge.evaluate(button => button.getBoundingClientRect().left);
+    expect(badgeLeft - labelRight).toBeGreaterThanOrEqual(6);
     await expect(count.locator('option').first()).toHaveText('1 pair');
     await expect(count.locator('option').nth(1)).toHaveText('2 pairs');
     await expect(count.locator('option').nth(2)).toHaveText('3 pairs');
