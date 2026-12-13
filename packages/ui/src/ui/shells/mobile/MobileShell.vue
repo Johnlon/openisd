@@ -44,7 +44,7 @@ const {
   browseDrivers, optionsOpen, openOptions, about, aboutLabel, goToProject, goToAdvanced, pane, closePane, viewportHeightPx, viewportTopPx, keyboardUp, sheetTyping, fieldTyping, finishFieldEditing, graphSheetOpen, bannersHeld, pinSpacePx, onContentScroll,
   contentEl, canScrollUp, canScrollDown,
   problemBar, noteDestinations, chartView,
-  username, appVersion, bannerVersion, projectsPaneOpen, openProjectsPane, closeProjectsPane, projectRows, openProjectRows, selectOpenProject, closeOpenProject, shownProjects, projectsFooter, searchOffered, projectQuery, projectOrder, projectScope, projectOrders, storeLabel, chooseProject,
+  username, appVersion, projectsPaneOpen, openProjectsPane, closeProjectsPane, projectRows, openProjectRows, selectOpenProject, closeOpenProject, shownProjects, projectsFooter, searchOffered, projectQuery, projectOrder, projectScope, projectOrders, storeLabel, chooseProject,
   setProjectTraceVisible, cycleProjectColour, closeProjectRow, duplicateProjectRow, exportProjectRow, renameProjectRow, resolveProjectRow,
   binRows, binTotal, binOpen, binLabel, moveToBin, restoreFromBin, deleteForever, emptyBin,
   cloudEnabled, cloudSyncDisplay, handleSyncTap, onSyncPointerDown, onSyncPointerUp, onSyncPointerCancel,
@@ -74,7 +74,6 @@ const diagnostics = injectDiagnosticsModal();
       <div class="mob-brand">
         <img src="/icon.svg" alt="" aria-hidden="true">
         <span>OpenISD</span>
-        <span v-if="bannerVersion" class="mob-banner-version" data-testid="banner-version">{{ bannerVersion }}</span>
       </div>
       <button v-if="projectTitle" type="button" class="mob-project-title" :title="projectTitle" aria-haspopup="dialog" @click="openRenameProject"><span class="mob-project-title-text">{{ projectTitle }}</span></button>
       <CloudSyncBadge
@@ -406,7 +405,6 @@ button.mob-bar-note { min-height: 44px; text-decoration: underline; cursor: poin
 }
 .mob-brand { display: flex; align-items: center; gap: 8px; margin-left: 4px; min-width: 0; white-space: nowrap; font-weight: 600; font-size: 17px; }
 .mob-brand img { width: 24px; height: 24px; display: block; }
-.mob-banner-version { flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; font-size: 10px; line-height: 1; font-weight: 400; color: var(--mut); font-variant-numeric: tabular-nums; }
 /* The focused project's name: takes the rest of the bar and wraps to three lines (ellipsis only past three). */
 .mob-project-title {
   all: unset;
