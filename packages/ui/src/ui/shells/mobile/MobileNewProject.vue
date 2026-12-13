@@ -109,7 +109,7 @@ const helpOpen = ref(false);
 useEscToClose(() => helpOpen.value, () => { helpOpen.value = false; });
 const ebpText = computed(() => ReadoutFormat.EBP.text(ebp.value, '--'));
 const ebpBadge = computed(() => PhoneWizardText.ebpBadge(ebpSuitability.value));
-const {infoCard, openPlacementInfo, openEbpInfo, closeInfo} = createWizardInfo(ebpText);
+const {infoCard, openPlacementInfo, openEbpInfo, openVentedAlignmentInfo, closeInfo} = createWizardInfo(ebpText);
 const boxLabel = computed(() => BOX_OPTIONS.find(o => o.value === boxType.value)?.label ?? '');
 /** The banner's second line: the driver's figures, its EBP, or the box and driver count, by step. */
 const bannerSub = computed(() => {
@@ -208,7 +208,10 @@ function handleCreate() {
 
         <!-- Step 4: Sealed or Vented Alignment -->
         <template v-else-if="isBoxDetailsStep && (isSealed || isVented)">
-          <div class="mob-band"><span class="mob-band-title">{{ PhoneWizardText.BAND_ALIGNMENT }}</span></div>
+          <div class="mob-band">
+            <span class="mob-band-title">{{ PhoneWizardText.BAND_ALIGNMENT }}</span>
+            <WizardInfoButton v-if="isVented" label="About vented alignment" @click="openVentedAlignmentInfo" />
+          </div>
           <div class="mob-crow mob-crow-stack">
             <label class="mob-crow-label" :for="isSealed ? 'np-alignment' : 'np-vented-alignment'">{{ PhoneWizardText.ALIGNMENT_LABEL }}</label>
             <select v-if="isSealed" id="np-alignment" class="mob-cselect mob-cselect-wide" :value="targetQtc" @change="e => { const q = selectedOption(e, SEALED_ALIGNMENT_OPTIONS); if (q !== null) selectSealedAlignment(q); }">

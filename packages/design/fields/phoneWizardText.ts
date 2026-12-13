@@ -96,6 +96,16 @@ export class PhoneWizardText {
     note: 'Iso-Barik is not modelled yet in OpenISD.',
   };
 
+  static readonly VENTED_ALIGNMENT_INFO: WizardInfoCard = {
+    title: 'Vented alignment',
+    paragraphs: [
+      'The preset suggests a starting box volume and tuning. You can edit both.',
+      'QB3, C4/SC4, EBS3 and EBS6 match WinISD’s curve fits. These approximate published tables at a fixed box leakage (Ql = 7). A direct calculation can use your box’s losses.',
+      'BB4/SBB4 already uses a direct formula with your box’s leakage. The charts use the final volume, tuning and losses.',
+    ],
+    note: null,
+  };
+
   /** The ⓘ popup on the EBP row, with the chosen driver's value. */
   static ebpInfo(ebpText: string): WizardInfoCard {
     return {
