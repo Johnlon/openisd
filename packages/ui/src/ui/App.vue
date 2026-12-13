@@ -148,7 +148,7 @@ onMounted(async () => {
   }));
   void announcements.load();
   viewStateRepo.save(currentViewSnapshot());
-  projectRepo.saveOpenProjects(openProjects(), focusedProject(), hiddenTraces(openProjects()));
+  projectRepo.saveOpenProjects(openProjects(), focusedProject(), hiddenTraces(openProjects()), appState.sharedProjects());
   stopSessionSync = startSessionSync({ projectRepo, viewStateRepo, appState });
   stopStoringNewProjects = startStoringNewProjects({ projectRepo, appState, onFailed: () => void designIO.reportStorageFull() });
   window.addEventListener('hashchange', handleHashChange);

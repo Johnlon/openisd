@@ -560,7 +560,7 @@ export function useMobileShell(): MobileShellApi {
     await designIO.saveProjectAs();
   }
 
-  const anyUnsaved = computed(() => openProjects().some(p => projectHasUnsavedChanges(p)));
+  const anyUnsaved = designIO.anyProjectNeedsSave;
 
 
   const updateUi = createAppUpdateUi(appUpdate, confirmPort.port);

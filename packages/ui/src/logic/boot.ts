@@ -76,7 +76,7 @@ function restoreSession(deps: BootDeps): SessionRestore {
   }
   // Every entry refused: the record could not say what was open, so it says nothing.
   if (session.projects.length === 0) return session.refused.length > 0 ? 'none' : 'empty';
-  deps.appState.restoreProjects(session.projects, session.focusedIndex, session.traceHidden);
+  deps.appState.restoreProjects(session.projects, session.focusedIndex, session.traceHidden, session.shared);
   return 'restored';
 }
 

@@ -21,9 +21,9 @@ export interface SessionSyncDeps {
 /** Start saving and adopting. Returns the call that stops both. Call it after the boot has
  *  restored the session, never before — a save armed during the boot overwrites what it reads. */
 export function startSessionSync(deps: SessionSyncDeps): () => void {
-  const {hiddenTraces, traceVisibilityRevision, applyViewSnapshot, currentViewSnapshot, focusedProject, openProjects, projectChanged, restoreProjects} = deps.appState;
+  const {hiddenTraces, sharedProjects, traceVisibilityRevision, applyViewSnapshot, currentViewSnapshot, focusedProject, openProjects, projectChanged, restoreProjects} = deps.appState;
   let adopting = false;
-  const saveProjects = () => { if (!adopting) deps.projectRepo.saveOpenProjects(openProjects(), focusedProject(), hiddenTraces(openProjects())); };
+  const saveProjects = () => { if (!adopting) deps.projectRepo.saveOpenProjects(openProjects(), focusedProject(), hiddenTraces(openProjects()), sharedProjects()); };
   const saveView = () => { if (!adopting) deps.viewStateRepo.save(currentViewSnapshot()); };
 
   /** Apply another tab's write, holding saves off until the watchers it sets off have run. */
@@ -42,6 +42,7 @@ export function startSessionSync(deps: SessionSyncDeps): () => void {
     watch(projectChanged, saveProjects);
     watch(() => [openProjects().length, focusedProject()?.uuid() ?? null], saveProjects);
     watch(traceVisibilityRevision, saveProjects);
+    watch(() => sharedProjects().size, saveProjects);
     watch(currentViewSnapshot, saveView, {deep: true});
   });
 
@@ -50,7 +51,7 @@ export function startSessionSync(deps: SessionSyncDeps): () => void {
     // A record another tab wrote that will not read is that tab's to report; this tab keeps
     // what it has rather than dropping its projects for an unreadable record.
     if (session === null || Array.isArray(session)) return;
-    restoreProjects(session.projects, session.focusedIndex, session.traceHidden);
+    restoreProjects(session.projects, session.focusedIndex, session.traceHidden, session.shared);
   }));
   const stopView = deps.viewStateRepo.watch(() => void adopt(() => {
     const view = deps.viewStateRepo.load();

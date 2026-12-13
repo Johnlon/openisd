@@ -34,7 +34,7 @@ import type {ConfirmPort} from './confirmPort.js';
  * renames the project to match, and opening a file names the project after the file it came
  * from — the name stored inside the file never contradicts the name on disk.
  */
-import {watch} from 'vue';
+import {computed, ref, watch, type ComputedRef} from 'vue';
 import type {AppState} from './appState.js';
 import type {PresentationState} from './presentationState.js';
 import {
@@ -72,8 +72,9 @@ export interface DesignIO {
   reportStorageFull(): Promise<void>;
   saveProject(): Promise<boolean>;
   saveProjectRecord(project: OpenISDProject): Promise<boolean>;
-  /** Save every open project that has unsaved edits to browser storage, the unfocused ones
-   *  too. Resolves with how many were saved. */
+  readonly focusedProjectNeedsSave: ComputedRef<boolean>;
+  readonly anyProjectNeedsSave: ComputedRef<boolean>;
+  /** Save every changed project and any shared project still outside the collection. */
   saveAllProjects(): Promise<number>;
   saveProjectAs(): Promise<void>;
   shareLink(): Promise<void>;
@@ -223,6 +224,18 @@ export function createApplicationIO(deps: {
     return saveProjectRecord(requireFocusedProject());
   }
 
+  const collectionSaveRevision = ref(0);
+  function projectNeedsSave(project: OpenISDProject): boolean {
+    void collectionSaveRevision.value;
+    return deps.appState.projectHasUnsavedChanges(project)
+      || (deps.appState.isSharedProject(project) && deps.projectRepo.storedIdOf(project) === null);
+  }
+  const focusedProjectNeedsSave = computed(() => {
+    const project = focusedProject();
+    return project !== null && projectNeedsSave(project);
+  });
+  const anyProjectNeedsSave = computed(() => openProjects().some(projectNeedsSave));
+
   /** Save one named open project without changing which project is focused. */
   async function saveProjectRecord(project: OpenISDProject): Promise<boolean> {
     deps.actions?.record('save-project');
@@ -236,16 +249,17 @@ export function createApplicationIO(deps: {
       return false;
     }
     project.save();
+    collectionSaveRevision.value++;
     if (project === focusedProject()) markProjectSaved();
     recordSave('stored', project);
     return true;
   }
 
-  /** Save all — Save for every open project with unsaved edits, not only the focused one. */
+  /** Save all — commit each edited project or new share to the collection. */
   async function saveAllProjects(): Promise<number> {
     deps.actions?.record('save-all-projects');
     endWhatIfBeforeIO();
-    const dirty = openProjects().filter(p => p.isModified());
+    const dirty = openProjects().filter(projectNeedsSave);
     let savedCount = 0;
     for (const project of dirty) {
       project.cancelWhatIf();
@@ -255,6 +269,7 @@ export function createApplicationIO(deps: {
         return savedCount; // stop saving on failure; this project still shows its unsaved changes
       }
       project.save();
+      collectionSaveRevision.value++;
       savedCount++;
       recordSave('stored', project);
     }
@@ -483,6 +498,7 @@ export function createApplicationIO(deps: {
   }
 
   return {
+    focusedProjectNeedsSave, anyProjectNeedsSave,
     reportStorageFull, saveProject, saveProjectRecord, saveAllProjects, saveProjectAs, shareLink, exportWdr, exportWpr, exportOwdr, importFile, openFromDisk, exportProjectsArchive,
     exportBackup, downloadChartData, downloadAllChartData, copyChartData, saveStoredBackup, importBackup,
   };

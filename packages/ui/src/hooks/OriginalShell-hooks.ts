@@ -588,7 +588,7 @@ export function useOriginalShell(options?: { sealedReadouts?: typeof createSeale
   // ---- Projects list -------------------------------------------------------------
   const projectList = computed(() => openProjects());
   /** Some open project, focused or not, has unsaved edits — Save all has work to do. */
-  const anyUnsaved = computed(() => projectList.value.some(projectHasUnsavedChanges));
+  const anyUnsaved = designIO.anyProjectNeedsSave;
 
   function selectProject(p: OpenISDProject) {
     const idx = projectList.value.indexOf(p);
@@ -989,7 +989,7 @@ export function useOriginalShell(options?: { sealedReadouts?: typeof createSeale
     openDialogOpen, projectRows, shownProjects, projectsFooter, searchOffered, projectQuery, projectOrder, projectScope, projectOrders, storeLabel: projectRepo.storeLabel, exportProjectsArchive: () => designIO.exportProjectsArchive(), openFromDisk, chooseProject, switchToMobile, useAutomaticSkin, skinIsAutomatic,
     projectListRef, duplicateProject, exportProject, cycleProjectColor, setProjectColor, copyProjectCharts, saveProjectRow, renameProject,
     binRows, binTotal, binOpen, binLabel, moveToBin: binView.moveToBin, restoreFromBin: binView.restoreFromBin, deleteForever: binView.deleteForever, emptyBin: binView.emptyBin,
-    saveProject: handleSaveProject, saveAllProjects: handleSaveAllProjects, anyUnsaved, resetProjectToGround, confirmDiscard, about, aboutLabel, bannerVersion, optionsOpen,
+    saveProject: handleSaveProject, saveAllProjects: handleSaveAllProjects, anyUnsaved, focusedProjectNeedsSave: designIO.focusedProjectNeedsSave, resetProjectToGround, confirmDiscard, about, aboutLabel, bannerVersion, optionsOpen,
     chartLabel, chartItems, selectChart, toggleChart,
     hzInputText, inputValue, onHzInput, onHzInputFocus, onHzInputBlur, onHzKeydown, onHzWheel,
     startNudge, stopNudge, cursorHz, cursorVal, cursorHzText, unitTokens, chartMeta, inputChecked, selectValue, selectedOption,

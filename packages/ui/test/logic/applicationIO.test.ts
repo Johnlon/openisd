@@ -307,6 +307,33 @@ describe('.wpr import syncs state.project from the file, and export round-trips 
     assert.ok(storedNames.includes('First of two') && storedNames.includes('Second of two'), `both were stored: ${storedNames.join(', ')}`);
     assert.ok(appState.openProjects().every(p => !p.isModified()), 'every open project is clean after Save all');
   });
+
+  it('offers to save an unedited shared project until it is in the collection', async () => {
+    const storage = createMemoryStorage();
+    const fileStorage = createFileStorage();
+    const engine = createEngine();
+    const repo = projectRepoOn(engine, fileStorage, storage, 'http://localhost');
+    const io = createApplicationIO({
+      engine, logging: createLogging(), fileStorage, fileOpen: createFileOpen(),
+      projectRepo: repo, files: new DesignFiles(engine, repo, exportedFilesOn()), backup,
+      storageUsage: storageUsageOn(storage), confirmPort: fakeConfirmPort, appState, presentation: presentationState,
+    });
+    const shared = appState.newProject();
+    appState.removeProject(0);
+    shared.name.set('Received by link');
+    shared.save();
+    appState.applyState({project: shared, view: {ui: {}}});
+
+    expect(shared.isModified()).toBe(false);
+    expect(repo.listStoredProjects()).toHaveLength(0);
+    expect(io.focusedProjectNeedsSave.value).toBe(true);
+    expect(io.anyProjectNeedsSave.value).toBe(true);
+
+    expect(await io.saveAllProjects()).toBe(1);
+    expect(repo.storedIdOf(shared)).toBe(shared.uuid());
+    expect(io.focusedProjectNeedsSave.value).toBe(false);
+    expect(io.anyProjectNeedsSave.value).toBe(false);
+  });
 });
 
 /** BUG_20260929_file-open-dialog-seeded-to-winisd: File > Open uses the system open dialog with
