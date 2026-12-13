@@ -6,6 +6,25 @@ const evidence = process.env.ISOBARIK_EVIDENCE;
 
 for (const phone of [false, true]) {
   const skin = phone ? 'phone' : 'desktop';
+  test(`${skin}: Driver help explains Iso-Barik in both placement modes`, async ({page}) => {
+    await page.setViewportSize(phone ? {width: 390, height: 844} : {width: 1440, height: 900});
+    if (phone) await forceMobileSkin(page);
+    await page.goto('/');
+    await (phone ? openAMobileProject : openAProject)(page);
+    await page.locator(phone ? '.mob-tab' : '.project-nav li').filter({hasText: /^Driver$/}).click();
+    const help = page.getByRole('button', {name: `Help: ${phone ? 'User options' : 'Placement'}`, exact: true});
+    for (const mode of ['Standard', 'Iso-Barik']) {
+      await page.getByRole('radio', {name: mode, exact: true}).check();
+      await help.click();
+      const dialog = page.getByRole('dialog');
+      if (evidence) await page.screenshot({path: join(evidence, `${skin}-${mode.toLowerCase()}-help.png`), animations: 'disabled'});
+      await expect(dialog).toContainText('half the net box volume');
+      await expect(dialog).toContainText('a parallel pair has half the impedance');
+      await expect(dialog).toContainText('6 dB less SPL and half the cone travel');
+      await page.keyboard.press('Escape');
+    }
+  });
+
   test(`${skin}: Iso-Barik counts pairs and its bug switch lives in Advanced`, async ({page}) => {
     await page.setViewportSize(phone ? {width: 390, height: 844} : {width: 1440, height: 900});
     if (phone) await forceMobileSkin(page);

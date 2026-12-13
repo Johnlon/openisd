@@ -164,6 +164,10 @@ export class PhoneHelpRows {
   static readonly PR_RESONANCE_WITH_MASS: PhoneHelpRow = {label: 'Resonance with mass', text: 'the frequency at which the passive radiator vibrates most freely, with the added mass.'};
   static readonly VELOCITY_LIMIT: PhoneHelpRow = {label: 'Velocity limit', text: 'the air speed above which the charts mark the vent as likely to be noisy.'};
   static readonly DRIVERS: PhoneHelpRow = {label: 'Drivers', text: 'the number of drivers in the box.'};
+  static readonly ISOBARIK: PhoneHelpRow = {
+    label: 'Iso-Barik',
+    text: 'Choose this when two identical drivers are mounted with a small sealed air space between them so their cones move together. Only one cone radiates sound into the room. One pair needs about half the net box volume of one driver in Standard for the same bass response. OpenISD models the pair without changing the saved driver data. At the same amplifier voltage, compared with one driver in twice the box volume, a parallel pair has half the impedance and about the same SPL and cone travel. A series pair has twice the impedance, about 6 dB less SPL and half the cone travel.',
+  };
   static readonly ISOBARIK_PAIRS: PhoneHelpRow = {label: PhoneLabels.ISOBARIK_PAIRS, text: 'Each pair contains two drivers. OpenISD uses the wiring you choose here unless you enable “Iso-Barik ignores pair wiring” under Advanced → Enable WinISD bugs.'};
   /** The project's Driver wiring: the approved help (`EnumField.PROJECT_DRIVERWIRING`), the body of the text after its title line; a test keeps them one text. */
   static readonly DRIVER_WIRING: PhoneHelpRow = {label: 'Driver wiring', text: "applies when the box has more than one driver. It says whether the drivers are connected to each other in parallel or in series. In parallel, each driver is across the amplifier output and the load is the impedance of one driver divided by the number of drivers (4 × 6.8 Ω → 1.7 Ω). In series, the amplifier's voltage is shared among the drivers and their impedances add up (4 × 6.8 Ω → 27 Ω). Driver wiring changes the impedance, SPL and excursion charts and the effect of Rg. Coil wiring, below, is about the coils inside one driver. Warning: parallel wiring lowers the load; make sure it stays above the lowest impedance your amplifier can drive."};
@@ -246,6 +250,7 @@ export class PhoneHelp {
     {label: 'Select driver', text: 'picks a driver from the library.'},
     {label: 'Edit', text: 'opens the driver\'s parameters.'},
     PhoneHelpRows.DRIVERS,
+    PhoneHelpRows.ISOBARIK,
     PhoneHelpRows.DRIVER_WIRING,
     PhoneHelpRows.COIL_WIRING,
   ]);
