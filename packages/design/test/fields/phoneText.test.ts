@@ -119,10 +119,11 @@ describe('phone text', () => {
   });
 
   // Section labels are consistent: both the driver page and the passive radiator page say "User options".
-  it('the Driver tab has one User options band over the driver count, as the passive radiator\'s; its help names all four rows (the project Coil wiring, no Connection row: several drivers are not wired, QO941), and Key figures says tap to edit', () => {
+  it('the Driver tab names every User options help row and explains how to edit key figures', () => {
     expect(PhoneHelp.DRIVER.title).toBe('User options');
     expect(PhoneHelp.DRIVER.title).toBe(PhoneHelp.USER_OPTIONS.title);
-    expect(PhoneHelp.DRIVER.rows.map(r => r.label)).toEqual(['Select driver', 'Edit', 'Drivers', 'Driver wiring', 'Coil wiring']);
+    expect(PhoneHelp.DRIVER.rows.map(r => r.label)).toEqual(['Select driver', 'Edit', 'Drivers', 'Iso-Barik', 'Driver wiring', 'Coil wiring']);
+    expect(PhoneHelp.driver(true, true).rows.map(r => r.label)).toEqual(['Select driver', 'Edit', 'Iso-Barik pairs', 'Iso-Barik', 'Driver wiring', 'Coil wiring']);
     expect(PhoneHelp.KEY_FIGURES.intro).toContain('Tap one to edit the driver.');
   });
 
