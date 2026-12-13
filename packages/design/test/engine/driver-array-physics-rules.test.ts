@@ -136,6 +136,23 @@ describe('Iso-Barik project setting', () => {
     expect(restoredSweep.zmag).toEqual(explicitOffSweep.zmag);
   });
 
+  it.each([
+    {input: 'voltage', entered: 'driveVoltage_V', calculated: 'powerDrive_W', value: 2.83},
+    {input: 'power', entered: 'powerDrive_W', calculated: 'driveVoltage_V', value: 1},
+  ] as const)('agrees with explicit physical wiring when reopening a pre-flag save at fixed $input', ({entered, calculated, value}) => {
+    const project = imported(wpr).project;
+    project.Rs_ohm.set(0);
+    project[entered].set(value);
+    project.save();
+    const explicit = project.toOwprText();
+    expect(explicit).toContain('"winisdIsobarik": false');
+    const legacy = reopen(explicit.replace(/"winisdIsobarik": false,?\n\s*/, ''));
+    const physical = reopen(explicit);
+
+    expect(legacy[calculated].value).toBe(physical[calculated].value);
+    expect(sweep(legacy).spl).toEqual(sweep(physical).spl);
+  });
+
   it('reopens an unticked save unticked', () => {
     const project = imported(wpr).project;
     project.winisdIsobarik.set(false);

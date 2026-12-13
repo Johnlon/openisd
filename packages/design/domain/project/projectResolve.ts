@@ -200,7 +200,8 @@ export function usableRe(root: SimpleField<OpenISDProjectJson>, driverOver: Proj
     const driver = driverOver(root);
     const {alfaVC_per_K, vcTempRise_K} = driveLoadOf(root, driver);
     const re = driver.hotRe_ohm(alfaVC_per_K, vcTempRise_K);
-    return signal.isobarikDriveResistance(re, root.value.driverEmbedding);
+    const {loading, driverWiring, winisdIsobarik} = root.value.driverEmbedding;
+    return signal.isobarikDriveResistance(re, {loading, driverWiring, winisdIsobarik: winisdIsobarik === true});
 }
 
 /**
