@@ -75,12 +75,11 @@ export class DesktopHelp {
   ]);
 
   /**
-   * The Placement band's help for the project as it is on screen: "Driver wiring" is drawn only with 2 or more drivers,
-   * so its line is listed only then (help lists what the user can see, T879).
+   * The Placement help follows the count units and whether the wiring control applies.
    */
-  static placement(driverWiringApplies: boolean): PhoneHelpSection {
+  static placement(driverWiringApplies: boolean, isobarik = false): PhoneHelpSection {
     const rows = driverWiringApplies ? DesktopHelp.PLACEMENT.rows : DesktopHelp.PLACEMENT.rows.filter(r => r !== PhoneHelpRows.DRIVER_WIRING);
-    return new PhoneHelpSection(DesktopHelp.PLACEMENT.title, DesktopHelp.PLACEMENT.intro, rows);
+    return new PhoneHelpSection(DesktopHelp.PLACEMENT.title, DesktopHelp.PLACEMENT.intro, rows.map(row => isobarik && row.label === DesktopLabels.NUM_DRIVERS ? PhoneHelpRows.ISOBARIK_PAIRS : row));
   }
 
   static readonly ADVANCED_OPTIONS = new PhoneHelpSection('Advanced options', 'Extra driver settings: how hot the voice coil runs and mass added to the cone.', [

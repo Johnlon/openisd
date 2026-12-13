@@ -22,6 +22,8 @@ export interface UIFieldCommon {
   field: NumberField;
   /** Replaces the registry label where a screen names the field differently. */
   label?: string;
+  /** Adds a unit to each count option, including its plural form. */
+  countUnit?: string;
   /** Always drawn as mandatory. Otherwise mandatory only while the cell is needed and empty. */
   required?: boolean;
   /** The input's id, for a view or test that addresses the box directly. */

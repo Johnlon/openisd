@@ -743,7 +743,7 @@ export class WinIsdProjectConverter {
     project.filters.set(this.#importFilters(wpr,  errors));
 
     const notes = project.loading.value === 'isobaric'
-      ? [`Opened with the coils in parallel. Tick "${ToggleField.PROJECT_WINISDISOBARIK.label}" in the Driver tab to see WinISD's result: 6 dB quieter than one driver at the same voltage, with one driver's impedance.`]
+      ? [`Opened with the pair wired in parallel. Tick "${ToggleField.ADV_WINISDISOBARIK.label}" under Advanced → Enable WinISD bugs to see WinISD's result: 6 dB quieter than one driver at the same voltage, with one driver's impedance.`]
       : [];
     return {value: project, errors, notes};
   }

@@ -45,8 +45,9 @@ export function useMobileDriverTab() {
   });
   watch(consistencyReasons, reasons => { if (reasons.length > 0) reportDisagreementsSeen(featureUse, project.value.driver); }, {immediate: true});
 
-  /** The "User options" band's help: lists Driver wiring only while that control is drawn (2 or more drivers, T882). */
-  const driverHelp = computed(() => { void projectChanged.value; return PhoneHelp.driver(project.value.driverWiringApplies); });
+  const isobarik = computed(() => { void projectChanged.value; return project.value.loading.value === 'isobaric'; });
+  /** Keep the help labels and units aligned with the controls shown. */
+  const driverHelp = computed(() => { void projectChanged.value; return PhoneHelp.driver(project.value.driverWiringApplies, isobarik.value); });
 
   function browseDrivers(): void { presentationState.browseOpen = true; }
   function editDriver(): void { featureUse.feature('driver_editor'); selection.editProjectDriver(); }
@@ -54,7 +55,7 @@ export function useMobileDriverTab() {
   function showDisagreements(): void { featureUse.feature('driver_editor'); selection.editProjectDriver(true); }
 
   return {
-    project, brand, model, fullName, driverHelp, keyFigures, consistencyReasons, browseDrivers, editDriver, showDisagreements,
+    project, brand, model, fullName, isobarik, driverHelp, keyFigures, consistencyReasons, browseDrivers, editDriver, showDisagreements,
     showDriverInfo: driverBrowsing.showProjectDriverInfo,
     selectedOption,
   };

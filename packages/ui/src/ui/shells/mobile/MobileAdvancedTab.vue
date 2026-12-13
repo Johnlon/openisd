@@ -51,6 +51,9 @@ const {
     </div>
     <ErrorSwitchGroup>
       <template #head><PhoneBand :section="PhoneHelp.ADVANCED_WINISD_BUGS" /></template>
+      <ErrorSwitch as="label" class="mob-switch-row" field-key="winisdIsobarik" :marked="errorSwitches.isobarik.marked" :applicable="errorSwitches.isobarik.applicable" :reproduces-error="errorSwitches.isobarik.reproducesError" :title="ToggleField.ADV_WINISDISOBARIK.description">
+        <input type="checkbox" :checked="project.winisdIsobarik.value" :disabled="!errorSwitches.isobarik.applicable" @change="e => setCompatSwitch(project.winisdIsobarik, inputChecked(e))"> {{ ToggleField.ADV_WINISDISOBARIK.label }}
+      </ErrorSwitch>
       <ErrorSwitch as="label" class="mob-switch-row" field-key="winisdDriverModel" :marked="errorSwitches.driverModel.marked" :applicable="errorSwitches.driverModel.applicable" :reproduces-error="errorSwitches.driverModel.reproducesError" :title="ToggleField.ADV_WINISDDRIVERMODEL.description">
         <input type="checkbox" :checked="project.winisdDriverModel.value" @change="e => setCompatSwitch(project.winisdDriverModel, inputChecked(e))"> {{ ToggleField.ADV_WINISDDRIVERMODEL.label }}
       </ErrorSwitch>

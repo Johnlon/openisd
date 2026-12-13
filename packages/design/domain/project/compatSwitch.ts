@@ -33,6 +33,7 @@ export class CompatSwitch {
         return name.charAt(0).toLowerCase() + name.slice(1);
     }
 
+    static readonly ISOBARIK_WIRING = new CompatSwitch(ToggleField.ADV_WINISDISOBARIK, 'bug', false, p => p.winisdIsobarik);
     static readonly DRIVER_MODEL = new CompatSwitch(ToggleField.ADV_WINISDDRIVERMODEL, 'bug', false, p => p.winisdDriverModel);
     static readonly VA_MODEL = new CompatSwitch(ToggleField.ADV_WINISDVAMODEL, 'bug', false, p => p.winisdVaModel);
     static readonly PR_NPR_RESONANCE = new CompatSwitch(ToggleField.ADV_WINISDPRNPRRESONANCE, 'bug', false, p => p.winisdPrNprResonance);
@@ -53,6 +54,7 @@ export class CompatSwitch {
 
     /** The switches that act on some boxes only, with the test of the open box. */
     private static readonly APPLIES_ONLY: ReadonlyMap<CompatSwitch, (p: OpenISDProject) => boolean> = new Map([
+        [CompatSwitch.ISOBARIK_WIRING, p => p.loading.value === 'isobaric'],
         [CompatSwitch.ABC_INTRA_PORT_VELOCITY, p => p.winisdAbcIntraPortVelocityApplies],
         [CompatSwitch.ONE_DRIVER_IMPEDANCE, p => p.winisdOneDriverImpedanceApplies],
     ]);

@@ -11,7 +11,7 @@ import PhoneBand from './PhoneBand.vue';
 import PhoneClassicPage from './PhoneClassicPage.vue';
 import { useMobileDriverTab } from '../../../hooks/MobileDriverTab-hooks.js';
 
-const { project, fullName, driverHelp, keyFigures, consistencyReasons, browseDrivers, editDriver, showDisagreements, showDriverInfo } = useMobileDriverTab();
+const { project, fullName, isobarik, driverHelp, keyFigures, consistencyReasons, browseDrivers, editDriver, showDisagreements, showDriverInfo } = useMobileDriverTab();
 const driverChartInputs = ChartInputs.DRIVER;
 </script>
 
@@ -26,7 +26,7 @@ const driverChartInputs = ChartInputs.DRIVER;
       <button type="button" class="mob-btn mob-btn-secondary" @click="editDriver">Edit</button>
     </div>
     <PhoneBand :section="driverHelp" />
-    <UIFixedField class="mob-ui-field" input-id="mob-n-drivers" :field="NumberField.DRIVER_NDRIVERS" :label="PhoneLabels.DRIVERS" :value="project.nDrivers.value" @update:value="n => project.nDrivers.set(n)" />
+    <UIFixedField class="mob-ui-field" input-id="mob-n-drivers" :field="NumberField.DRIVER_NDRIVERS" :label="isobarik ? PhoneLabels.ISOBARIK_PAIRS : PhoneLabels.DRIVERS" :count-unit="isobarik ? 'pair' : undefined" :value="project.nDrivers.value" @update:value="n => project.nDrivers.set(n)" />
     <DriverWiring phone />
     <DriverCoilWiring phone />
 

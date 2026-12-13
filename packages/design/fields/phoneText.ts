@@ -51,6 +51,7 @@ export class PhoneLabels {
   static readonly PR_ADDED_MASS = 'Added mass';
   static readonly PR_FPR_MASS = 'Fpr with mass';
   static readonly DRIVERS = 'Drivers';
+  static readonly ISOBARIK_PAIRS = 'Iso-Barik pairs';
   static readonly POWER = 'Power';
   static readonly VOLTS = 'Volts';
   static readonly RS = 'Rs';
@@ -163,6 +164,7 @@ export class PhoneHelpRows {
   static readonly PR_RESONANCE_WITH_MASS: PhoneHelpRow = {label: 'Resonance with mass', text: 'the frequency at which the passive radiator vibrates most freely, with the added mass.'};
   static readonly VELOCITY_LIMIT: PhoneHelpRow = {label: 'Velocity limit', text: 'the air speed above which the charts mark the vent as likely to be noisy.'};
   static readonly DRIVERS: PhoneHelpRow = {label: 'Drivers', text: 'the number of drivers in the box.'};
+  static readonly ISOBARIK_PAIRS: PhoneHelpRow = {label: PhoneLabels.ISOBARIK_PAIRS, text: 'Each pair contains two drivers. OpenISD uses the wiring you choose here unless you enable “Iso-Barik ignores pair wiring” under Advanced → Enable WinISD bugs.'};
   /** The project's Driver wiring: the approved help (`EnumField.PROJECT_DRIVERWIRING`), the body of the text after its title line; a test keeps them one text. */
   static readonly DRIVER_WIRING: PhoneHelpRow = {label: 'Driver wiring', text: "applies when the box has more than one driver. It says whether the drivers are connected to each other in parallel or in series. In parallel, each driver is across the amplifier output and the load is the impedance of one driver divided by the number of drivers (4 × 6.8 Ω → 1.7 Ω). In series, the amplifier's voltage is shared among the drivers and their impedances add up (4 × 6.8 Ω → 27 Ω). Driver wiring changes the impedance, SPL and excursion charts and the effect of Rg. Coil wiring, below, is about the coils inside one driver. Warning: parallel wiring lowers the load; make sure it stays above the lowest impedance your amplifier can drive."};
   static readonly COIL_WIRING: PhoneHelpRow = {
@@ -249,12 +251,11 @@ export class PhoneHelp {
   ]);
 
   /**
-   * The Driver tab's help for the project as it is on screen: "Driver wiring" is drawn only with 2 or more drivers,
-   * so its line is listed only then (help lists what the user can see, T882; desktop twin: DesktopHelp.placement).
+   * The Driver tab help follows the count units and whether the wiring control applies.
    */
-  static driver(driverWiringApplies: boolean): PhoneHelpSection {
+  static driver(driverWiringApplies: boolean, isobarik = false): PhoneHelpSection {
     const rows = driverWiringApplies ? PhoneHelp.DRIVER.rows : PhoneHelp.DRIVER.rows.filter(r => r !== PhoneHelpRows.DRIVER_WIRING);
-    return new PhoneHelpSection(PhoneHelp.DRIVER.title, PhoneHelp.DRIVER.intro, rows);
+    return new PhoneHelpSection(PhoneHelp.DRIVER.title, PhoneHelp.DRIVER.intro, rows.map(row => isobarik && row === PhoneHelpRows.DRIVERS ? PhoneHelpRows.ISOBARIK_PAIRS : row));
   }
   static readonly KEY_FIGURES = new PhoneHelpSection('Key figures', 'The driver\'s main parameters, for reference. Tap one to edit the driver.', [
     {label: 'Fs', text: 'the frequency at which the driver vibrates most freely, out of a box. Lower Fs can reach lower bass.'},
@@ -372,6 +373,7 @@ export class PhoneHelp {
     styleLine(WinisdOption.ONE_DRIVER_IMPEDANCE, 'WinISD sizes the sound for drivers in parallel but draws only ONE driver\'s impedance, not the load the amplifier sees (4 × 8 Ω is 2 Ω). OpenISD draws the load for your Driver wiring. Tick for one driver\'s, as WinISD.'),
   ]);
   static readonly ADVANCED_WINISD_BUGS = new PhoneHelpSection('Enable WinISD bugs', 'Mistakes in WinISD\'s maths. OpenISD gets them right. A yellow switch brings WinISD\'s result back. A switch greyed out does nothing for this box.', [
+    bugLine(ToggleField.ADV_WINISDISOBARIK, 'Tick to reproduce the WinISD calculation bug: WinISD shows one driver’s impedance regardless of the wiring within an Iso-Barik pair. Unticked (the default), the charts follow Driver wiring.', WinisdDeviation.ISOBARIK_WIRING),
     bugLine(ToggleField.ADV_WINISDDRIVERMODEL, 'WinISD splits damping and loudness between two BLs. OpenISD charts both from the BL implied by Re, Fs, Qes and Vas. Tick for WinISD\'s split.', WinisdDeviation.DRIVER_MODEL),
     bugLine(ToggleField.ADV_WINISDVAMODEL, 'WinISD leaves Rg out of the amplifier load, so the VA chart is low (23 % at Re 3.4 Ω, Rg 1 Ω). OpenISD counts it. Tick for WinISD\'s.', WinisdDeviation.VA_MODEL),
     bugLine(ToggleField.ADV_WINISDPRNPRRESONANCE, 'With 2 or more radiators WinISD takes the box losses at a frequency that is Npr times too low. OpenISD uses the true tuning. Tick for WinISD\'s.', WinisdDeviation.PR_NPR_RESONANCE),

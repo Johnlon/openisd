@@ -259,11 +259,11 @@ export class OpenISDProject {
         return focus(this.#slot('driverEmbedding'), 'loading');
     }
 
-    /** Missing in pre-flag saves, which keep their existing numbers. */
+    /** Reproduce WinISD’s Iso-Barik bug only when the project explicitly opts in. */
     get winisdIsobarik(): SimpleField<boolean> {
         const lens = focus(this.#slot('driverEmbedding'), 'winisdIsobarik');
         return {
-            get value() { return lens.value !== false; },
+            get value() { return lens.value === true; },
             set: (value: boolean) => lens.set(value),
         };
     }
@@ -448,6 +448,8 @@ export class OpenISDProject {
             winisdCoilWiringReBlOnly: this.winisdCoilWiringReBlOnly.value,
             coilWiringApplies: this.coilWiring.canChoose,
             tlPortModel: this.useTransmissionLinePortModel.value,
+            winisdIsobarik: this.winisdIsobarik.value,
+            isobarik: this.loading.value === 'isobaric',
             winisdProjectAlfaVC: this.winisdProjectAlfaVC.value,
             coilAlfaVCChoiceMatters: this.vcTempRise_K.value !== 0
                 && this.driver.coilAlfaVC_per_K(this.alfaVC_per_K.value, false) !== this.driver.coilAlfaVC_per_K(this.alfaVC_per_K.value, true),

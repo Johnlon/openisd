@@ -320,6 +320,7 @@ interface CompatScenario {
 }
 
 const COMPAT_SCENARIOS: ReadonlyMap<CompatSwitch, CompatScenario | string> = new Map<CompatSwitch, CompatScenario | string>([
+  [CompatSwitch.ISOBARIK_WIRING, {box: 'sealed', prepare: p => p.loading.set('isobaric')}],
   [CompatSwitch.DRIVER_MODEL, {box: 'sealed', prepare: p => p.driver.specField('Cms_m_per_N').set(0.0005)}],
   [CompatSwitch.VA_MODEL, {box: 'sealed', prepare: p => { p.Rs_ohm.set(1); p.powerDrive_W.set(25); }}],
   [CompatSwitch.PR_NPR_RESONANCE, {box: 'box-passive-radiator', prepare: p => p.box.passiveRadiator.count.set(2)}],

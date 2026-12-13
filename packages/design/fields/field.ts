@@ -1653,6 +1653,11 @@ export class ToggleField extends Field {
     description: "Xmax Limited SPL\nClamps the SPL curve wherever cone excursion would exceed Xmax.",
   });
   // ── WinISD Compatibility: bugs (under "Enable WinISD bugs", named by the bug; ticked brings the WinISD bug back) ──
+  static readonly ADV_WINISDISOBARIK = new ToggleField({
+    value: "adv_WinisdIsobarik",
+    label: "Iso-Barik ignores pair wiring",
+    description: "WinISD shows a sealed W5-1138SMF Iso-Barik pair at 2,830 mV and 2 kHz as 6 dB quieter than one driver, with the same 3.4 Ω impedance. But the pair's wiring changes the load and how much voltage each driver gets, so these numbers can misstate both loudness and amplifier load. OpenISD uses Driver wiring by default. In parallel the pair is as loud as one driver and shows 1.7 Ω. In series it is 6 dB quieter and shows 6.8 Ω. Tick this to reproduce the WinISD calculation bug. Leave it off for real amplifier loads.",
+  }, "the Impedance, SPL, cone excursion and amplifier load charts when Iso-Barik is selected.");
   static readonly ADV_WINISDDRIVERMODEL = new ToggleField({
     value: "adv_WinisdDriverModel",
     label: "Two-BL driver",
@@ -1716,11 +1721,7 @@ export class ToggleField extends Field {
     label: "Simplified ABC intra-port velocity",
     description: "Simplified ABC intra-port velocity: WinISD works out the air speed in an ABC box's inner port without a small leak term, Zf·jωMai/Ricl, but that term is part of the real current through the port mass. So its chart is slightly off: by up to 1.35 dB and 4.6° near 110 Hz, and under 0.1 dB elsewhere (W5-1138SMF). OpenISD drops the same term by default, so it matches WinISD. Untick this to use the exact port-mass current. It changes the ABC box's Intra port velocity chart only.",
   }, null, 'intra-port');
-  static readonly PROJECT_WINISDISOBARIK = new ToggleField({
-    value: "project_winisdIsobarik",
-    label: "WinISD's Iso-Barik numbers",
-    description: "WinISD shows a sealed W5-1138SMF Iso-Barik pair at 2,830 mV and 2 kHz as 6 dB quieter than one driver, with the same 3.4 Ω impedance. But the pair's wiring changes the load and how much voltage each driver gets, so these numbers can misstate both loudness and amplifier load. OpenISD uses Driver wiring by default. In parallel the pair is as loud as one driver and shows 1.7 Ω. In series it is 6 dB quieter and shows 6.8 Ω. (Tick this to use WinISD's numbers.)",
-  });
+
 
   static readonly ADV_WINISDONEDRIVERIMPEDANCE = new ToggleField({
     value: "adv_WinisdOneDriverImpedance",

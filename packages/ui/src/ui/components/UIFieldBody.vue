@@ -108,7 +108,10 @@ const view = computed(() => {
 /** The drop-down's options; a count a file states that the list does not offer (0 radiators) is added so it shows as stated. */
 const countChoices = computed(() => {
   if (props.field.editor !== NumberEditor.CountSelect) return [];
-  return withStatedOption(props.field.countOptions(), view.value.value, stated => ({value: stated, label: String(stated)}));
+  const choices = withStatedOption(props.field.countOptions(), view.value.value, stated => ({value: stated, label: String(stated)}));
+  const unit = props.countUnit;
+  if (!unit) return choices;
+  return choices.map(({value, label}) => ({value, label: `${label} ${unit}${value === 1 ? '' : 's'}`}));
 });
 
 /** The counts the list really offers: a stated count outside them is shown as the current value but cannot be picked. */

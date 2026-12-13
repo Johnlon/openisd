@@ -29,6 +29,8 @@ calculated size of the difference for a realistic case. Claims about WinISD were
 | 12 | Coil wiring change converts Re and BL only; Le and Znom stay as published (winisd_research FINDING_20261115_voice-coil-connection-and-driver-count-in-the-code.md) | Le and Znom convert by N² with Re | Dayton MX6-22 (series) set to Parallel: Le 0.375 mH here, 1.5 mH in WinISD; visible only with voice coil inductance on, Znom feeds no chart. Switch "Coil wiring: Re and BL only" reproduces WinISD |
 | 13 | Passive radiator: derives Cms from Vas and Sd and Mms from Fs and Cms | keep the datasheet's stated parts in the editor and flag disagreements | Accuton P173: the entered Cms 1.01 mm/N and Mms 15 g remain visible. The derived 1.0011 mm/N and 15.05 g fall within the stated rounding | charts and tuning use the derived parts in both apps | [bug](../../bugs/BUG_20261108_radiator-pick-replaces-stated-cms-mms.md) |
 
+| 14 | Uses one driver's impedance for a single Iso-Barik pair regardless of its wiring | Use the selected series or parallel pair wiring | A parallel W5-1138SMF pair at 2.83 V and 2 kHz: about 1.7 Ω instead of 3.4 Ω, and about 6 dB louder than WinISD predicts | Advanced → Enable WinISD bugs → “Iso-Barik ignores pair wiring”, off by default | [WinISD capture](../../packages/design/test/fixtures/winisdIsobarikCapture.ts) |
+
 ## WinISD bugs fixed by default — broken links, not calculation differences
 
 These are not accuracy choices and have no switch: WinISD fails to apply something it should, or

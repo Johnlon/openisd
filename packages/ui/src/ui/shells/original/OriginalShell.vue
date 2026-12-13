@@ -6,7 +6,7 @@
 // src/hooks/OriginalShell-hooks.ts (`useOriginalShell`), where it is a plain composable that
 // gets unit-tested without a DOM. This `<script setup>` is nothing but a hook call plus the
 // child-component imports; the template reads the destructured API surface only.
-import {ChartInputs, APP_UPDATE_TEXT, CompatSwitchGroup, DesktopLabels, NO_PROJECT_OPEN, NumberField, ReadoutFormat, TextField, ToggleField, WinisdDeviation} from '@openisd/design/fields';
+import {ChartInputs, APP_UPDATE_TEXT, CompatSwitchGroup, DesktopLabels, PhoneLabels, NO_PROJECT_OPEN, NumberField, ReadoutFormat, TextField, ToggleField, WinisdDeviation} from '@openisd/design/fields';
 import ProvenanceLegend from '../../components/ProvenanceLegend.vue';
 import UIField from '../../components/UIField.vue';
 import {endCorrectionChoices} from '../../../logic/statedOption.js';
@@ -462,7 +462,7 @@ const radiatorChartInputs = ChartInputs.RADIATOR;
             <div class="short-pick-fields">
               <DesktopBand :section="placementHelp" style="margin-bottom:4px;" @help="openSectionHelp" />
               <div class="field-row" style="margin-bottom:4px;">
-                <UIFixedField class="field" input-id="og-ndrivers" :field="NumberField.DRIVER_NDRIVERS" :label="DesktopLabels.NUM_DRIVERS" :value="project.nDrivers.value" @update:value="n => project.nDrivers.set(n)" />
+                <UIFixedField class="field" input-id="og-ndrivers" :field="NumberField.DRIVER_NDRIVERS" :label="errorSwitches.isobarik.inScope ? PhoneLabels.ISOBARIK_PAIRS : DesktopLabels.NUM_DRIVERS" :count-unit="errorSwitches.isobarik.inScope ? 'pair' : undefined" :value="project.nDrivers.value" @update:value="n => project.nDrivers.set(n)" />
               </div>
               <DriverWiring />
               <DriverCoilWiring />
@@ -637,6 +637,11 @@ const radiatorChartInputs = ChartInputs.RADIATOR;
                 </div>
                 <div class="sim-switch-col">
                 <ErrorSwitchGroup>
+                  <div>
+                    <ErrorSwitch as="label" style="font-size: 12px;" field-key="winisdIsobarik" :marked="errorSwitches.isobarik.marked" :applicable="errorSwitches.isobarik.applicable" :reproduces-error="errorSwitches.isobarik.reproducesError" :title="ToggleField.ADV_WINISDISOBARIK.description">
+                      <input type="checkbox" :checked="project.winisdIsobarik.value" :disabled="!errorSwitches.isobarik.applicable" @change="e => setCompatSwitch(project.winisdIsobarik, inputChecked(e))"> {{ ToggleField.ADV_WINISDISOBARIK.label }}
+                    </ErrorSwitch>
+                  </div>
                   <div>
                     <ErrorSwitch as="label" field-key="winisdDriverModel" style="font-size: 12px;" :marked="errorSwitches.driverModel.marked" :applicable="errorSwitches.driverModel.applicable" :reproduces-error="errorSwitches.driverModel.reproducesError" :title="ToggleField.ADV_WINISDDRIVERMODEL.description">
                       <input type="checkbox" :checked="project.winisdDriverModel.value" @change="e => setCompatSwitch(project.winisdDriverModel, inputChecked(e))"> {{ ToggleField.ADV_WINISDDRIVERMODEL.label }}

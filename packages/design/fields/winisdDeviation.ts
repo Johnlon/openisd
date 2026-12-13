@@ -202,6 +202,15 @@ export class WinisdDeviation {
     charts: [],
   });
 
+  static readonly ISOBARIK_WIRING = new WinisdDeviation({
+    title: 'WinISD ignores the wiring within an Iso-Barik pair',
+    winisd: 'WinISD shows one driver’s impedance regardless of the wiring within the pair, and models the pair as 6 dB quieter than one driver at the same amplifier voltage.',
+    openisd: 'Unticked, OpenISD uses the series or parallel wiring selected on the Driver tab.',
+    size: 'A W5-1138SMF pair in parallel shows about 1.7 Ω instead of 3.4 Ω at 2 kHz and is about 6 dB louder than WinISD predicts at the same voltage.',
+    fix: {kind: 'errorSwitch', switchField: ToggleField.ADV_WINISDISOBARIK, switchOf: s => s.isobarik},
+    charts: [],
+  });
+
   /** The project-wide members, by reflection; declared last. */
   static readonly ALL: readonly WinisdDeviation[] =
     Object.freeze(Object.values(WinisdDeviation).filter((v): v is WinisdDeviation => v instanceof WinisdDeviation));

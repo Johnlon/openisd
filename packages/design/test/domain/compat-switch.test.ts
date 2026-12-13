@@ -15,8 +15,9 @@ import {CompatSwitchGroup} from '../../fields/compatSwitchGroup.js';
 import {ToggleField} from '../../fields/field.js';
 import {WinisdDeviation} from '../../fields/winisdDeviation.js';
 describe('CompatSwitch', () => {
-  it('lists the nine WinISD bugs and the four options', () => {
+  it('lists the ten WinISD bugs and the four options', () => {
     expect(CompatSwitch.BUGS.map(s => s.field.label)).toEqual([
+      'Iso-Barik ignores pair wiring',
       'Two-BL driver',
       'Re without Rg',
       'PR Npr resonance',
