@@ -49,7 +49,13 @@ function desktopKind(route:DesktopRoute):ViewKind {
 /** QO946.c117, c118: the passive radiator's Info and Edit, as the driver's, on both skins (T840). */
 const PR_INFO_EDIT_RULING:ViewDecision={kind:'ruling',by:'owner',date:'2026-11-16',ref:'QO946.c117 (T840)'};
 const PR_INFO_EDIT_VIEWS=new Set(['pr-edit','pr-info','desktop/enclosure/passive-radiator/edit','desktop/enclosure/passive-radiator/info']);
-const decisionOf=(id:string):ViewDecision=>PR_INFO_EDIT_VIEWS.has(id)?PR_INFO_EDIT_RULING:BASELINE;
+function decisionOf(id:string):ViewDecision {
+  if (PR_INFO_EDIT_VIEWS.has(id)) return PR_INFO_EDIT_RULING;
+  if (id==='desktop/settings/options/units-and-conventions') {
+    return {kind:'ruling',by:'owner',date:'2026-12-12',ref:'TASK-4010'};
+  }
+  return BASELINE;
+}
 function fromMobile(surface:MobileSurface):ViewEntry {
   return {id:surface.id,skin:ViewSkin.Phone,kind:mobileKind(surface.kind),owner:surface.owner,reach:surface.instructions,decision:decisionOf(surface.id)};
 }

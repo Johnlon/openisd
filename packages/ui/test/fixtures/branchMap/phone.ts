@@ -3,7 +3,6 @@ import type {BranchMap} from './types.js';
 export const PHONE_BRANCH_MAP:BranchMap={
   'conditional-branch-dcc92cf10f1c0c59':{kind:'notAView',reason:'the Done control shown while editing a value on the phone'},
   'conditional-branch-3986d68a87fa9254':{kind:'view',view:'phone/rename-project'},
-  'conditional-branch-06b6b9967d02f3db':{kind:'notAView',reason:'version label in the phone header'},
   'conditional-branch-db6071f90df19925':{kind:'view',view:'phone/difference-cue'}, // PassFields.vue:26
   'conditional-branch-8e5646f9b8f740f2':{kind:'view',view:'phone/response-model-pending-notice'}, // MobileBoxTab.vue:49
   'conditional-branch-f8b23a755b83ec96':{kind:'partOf',view:'box-sealed'}, // MobileBoxTab.vue:58
@@ -68,6 +67,7 @@ export const PHONE_BRANCH_MAP:BranchMap={
   'conditional-branch-8b07b49310d89c3d':{kind:'view',view:'wizard-sealed-3'}, // MobileNewProject.vue:198
   'conditional-branch-04e32cc2e2adb6d4':{kind:'notAView',reason:'EBP badge value shown or hidden in a row'}, // MobileNewProject.vue:209
   'conditional-branch-11b96be5c2ebb236':{kind:'notAView',reason:'layout wrapper: the alignment step shared by sealed and vented; each box type has its own branch below'}, // MobileNewProject.vue:210
+  'conditional-branch-7dfaaf613b0ad92d':{kind:'notAView',reason:'button that opens the vented alignment information card'}, // MobileNewProject.vue
   'conditional-branch-1ea36dc343d4b01d':{kind:'partOf',view:'wizard-sealed-4'}, // MobileNewProject.vue:214
   'conditional-branch-b346356f0a209e5c':{kind:'partOf',view:'wizard-vented-4'}, // MobileNewProject.vue:217
   'conditional-branch-a943d2d196f0ffc9':{kind:'view',view:'wizard-sealed-4'}, // MobileNewProject.vue:221
