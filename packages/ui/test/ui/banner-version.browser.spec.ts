@@ -1,9 +1,16 @@
 import {mkdirSync} from 'node:fs';
 import {join} from 'node:path';
+import type {Locator} from '@playwright/test';
+import {z} from 'zod';
 import {expect, openAMobileProject, test} from '../fixtures.js';
 import {forceMobileSkin, tapMobileMenuItem} from '../fixtures/mobileSkin.js';
 import {PHONE_SIZES} from '../fixtures/phoneSizes.js';
 import {connectedToDrive} from './fixtures/driveConnected.js';
+
+async function capturePhoneHeader(header: Locator, size: string, screen: string): Promise<void> {
+  const directory = process.env.OPENISD_PHONE_HEADER_EVIDENCE;
+  if (directory) await header.screenshot({path: join(directory, `${size}-${screen.toLowerCase()}.png`), animations: 'disabled'});
+}
 
 test('a build with no public number shows no banner version on desktop or at 360px, and About leads with the day', async ({appPage: page}) => {
   await page.setViewportSize({width: 1280, height: 900});
@@ -52,8 +59,7 @@ test('a build with no public number shows no banner version on desktop or at 360
 
 for (const {width, height} of PHONE_SIZES) {
   test(`a numbered build keeps the ${width}px phone header for the project name`, async ({page}) => {
-    const evidence = process.env.OPENISD_PHONE_HEADER_EVIDENCE;
-    const {version} = await (await page.request.get('/build-info.json')).json() as {version: string};
+    const {version} = z.object({version: z.string()}).parse(await (await page.request.get('/build-info.json')).json());
     const stamp = version.slice(1);
     await page.route('**/v/index.json', route => route.fulfill({json: [
       {stamp, kind: 'release', tag: version, version: '7.0.964', url: 'https://example.test/release', published: stamp, subject: 'Test build', latest: true},
@@ -66,21 +72,18 @@ for (const {width, height} of PHONE_SIZES) {
     await tapMobileMenuItem(page, 'About OpenISD');
     await expect(page.getByTestId('running-heading')).toContainText('7.0.964');
     await page.locator('.sp-x').click();
-    await capturePhoneHeader(evidence, 'empty');
+    const size = `${width}x${height}`;
+    await capturePhoneHeader(header, size, 'empty');
 
     await openAMobileProject(page, undefined, 'W5-1138SMF sealed 8 L.owpr');
     await expect(page.locator('.mob-header-sync')).toBeVisible();
     const title = header.locator('.mob-project-title-text');
     for (const tab of ['Box', 'Driver', 'Signal', 'Filters']) {
       await page.locator('.mob-tab').getByText(tab, {exact: true}).click();
-      await capturePhoneHeader(evidence, tab);
+      await capturePhoneHeader(header, size, tab);
     }
     await expect(header.getByTestId('banner-version')).toHaveCount(0);
     await expect(title).toHaveText('W5-1138SMF sealed 8 L');
     expect(await title.evaluate(el => el.scrollHeight <= el.clientHeight)).toBe(true);
-
-    async function capturePhoneHeader(directory: string | undefined, screen: string): Promise<void> {
-      if (directory) await header.screenshot({path: join(directory, `${width}x${height}-${screen.toLowerCase()}.png`), animations: 'disabled'});
-    }
   });
 }
