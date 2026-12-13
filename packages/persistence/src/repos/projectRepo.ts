@@ -16,7 +16,7 @@ import {createStoredDataFault} from './storedDataFault.js';
 import type {ExportedFiles} from './exportedFile.js';
 import {parseLayout} from './storageSnapshot.js';
 import {parseChartView} from './viewStateRepo.js';
-import {setProjectNameInBody} from '@openisd/design/cloud';
+import {setProjectNameInBody, sha256} from '@openisd/design/cloud';
 
 export interface FileNaming { suggestedName: string; mime: string; label: string; ext: string }
 
@@ -63,7 +63,7 @@ export interface ProjectRepo {
   stateToUrl(project: OpenISDProject, view: ViewSnapshot): Promise<string>;
   /** The session in the current location hash, or null when the hash carries none, or the
    *  problems the project record failed validation with. */
-  loadFromHash(): Promise<{ project: OpenISDProject; view: ViewSnapshot } | string[] | null>;
+  loadFromHash(): Promise<{ project: OpenISDProject; view: ViewSnapshot; shareRevision?: string } | string[] | null>;
   /** A design parsed from opened file TEXT — File → Open's JSON branch. Project only (QO90);
    *  same validator every other door uses, so a payload another door wrote loads identically. */
   readProjectText(text: string): OpenISDProject | string[];
@@ -97,7 +97,7 @@ export interface ProjectRepo {
   loadStoredProject(id: string): OpenISDProject | string[];
   /** Persist the current open-project session for refresh recovery, with which of its projects
    *  have their trace hidden on the charts. */
-  saveOpenProjects(projects: readonly OpenISDProject[], focused: OpenISDProject | null, traceHidden: ReadonlySet<OpenISDProject>, shared?: ReadonlySet<OpenISDProject>): void;
+  saveOpenProjects(projects: readonly OpenISDProject[], focused: OpenISDProject | null, traceHidden: ReadonlySet<OpenISDProject>, shared?: ReadonlyMap<OpenISDProject, string>): void;
   /** Whether the stored session holds what this tab last saved or adopted, so a reload brings every edit
    *  back. False when the last write did not reach the store (full, disabled). */
   openSessionIsStored(): boolean;
@@ -214,8 +214,8 @@ export interface OpenProjectSession {
   readonly refusedEntries: readonly RefusedEntry[];
   /** The restored projects whose trace was hidden on the charts. Every other one is shown. */
   readonly traceHidden: ReadonlySet<OpenISDProject>;
-  /** Projects opened from a share link. Their collection entry is created only by Save. */
-  readonly shared?: ReadonlySet<OpenISDProject>;
+  /** Projects opened from a share link and the fingerprints of the received designs. */
+  readonly shared?: ReadonlyMap<OpenISDProject, string>;
 }
 
 /** The project's name as its stored text states it; '' when the text will not parse. */
@@ -248,7 +248,7 @@ export interface StoredProjectsPayload {
 /** One open project as the session stores it: its record, and whether its trace is hidden. */
 interface OpenSessionEntry extends StoredProjectEntry {
   traceHidden: boolean;
-  shared?: true;
+  shared?: string | true;
 }
 
 interface OpenSessionPayload {
@@ -285,8 +285,8 @@ function openSessionPayload(value: unknown): OpenSessionPayload | null {
     if (!('text' in entry) || typeof entry.text !== 'string') return null;
     // Absent in a session saved before visibility was stored: the trace is shown.
     const traceHidden = 'traceHidden' in entry && entry.traceHidden === true;
-    const shared = 'shared' in entry && entry.shared === true;
-    entries.push({ id: entry.id, text: entry.text, modified: '', traceHidden, ...(shared && {shared: true}) });
+    const shared = 'shared' in entry && (typeof entry.shared === 'string' || entry.shared === true) ? entry.shared : undefined;
+    entries.push({ id: entry.id, text: entry.text, modified: '', traceHidden, ...(shared !== undefined && {shared}) });
   }
   return { entries, focusedId: value.focusedId };
 }
@@ -395,11 +395,14 @@ export function createProjectRepo(
   /** The last session write reached the store; a session read from it is held by definition. */
   let sessionHeld = true;
 
-  function sessionEntriesOf(projects: readonly OpenISDProject[], traceHidden: ReadonlySet<OpenISDProject>, shared: ReadonlySet<OpenISDProject> | undefined): OpenSessionEntry[] {
-    return projects.map((project): OpenSessionEntry => ({
-      id: project.uuid(), text: project.toStoredText(), modified: '', traceHidden: traceHidden.has(project),
-      ...(shared?.has(project) && {shared: true}),
-    }));
+  function sessionEntriesOf(projects: readonly OpenISDProject[], traceHidden: ReadonlySet<OpenISDProject>, shared: ReadonlyMap<OpenISDProject, string> | undefined): OpenSessionEntry[] {
+    return projects.map((project): OpenSessionEntry => {
+      const revision = shared?.get(project);
+      return {
+        id: project.uuid(), text: project.toStoredText(), modified: '', traceHidden: traceHidden.has(project),
+        ...(revision !== undefined && {shared: revision || true}),
+      };
+    });
   }
 
   /** Whether the stored open session already holds `entries` focused on `focusedId`. */
@@ -689,7 +692,7 @@ function migrateEntries<T extends { text: string }>(entries: readonly T[]): { en
       return location.origin + location.pathname + '#s=' + encoded;
     },
 
-    async loadFromHash(): Promise<{ project: OpenISDProject; view: ViewSnapshot } | string[] | null> {
+    async loadFromHash(): Promise<{ project: OpenISDProject; view: ViewSnapshot; shareRevision: string } | string[] | null> {
       const m = (location.hash || '').match(/[#&]s=([^&]+)/);
       if (!m) return null;
       let parsed: unknown;
@@ -711,7 +714,7 @@ function migrateEntries<T extends { text: string }>(entries: readonly T[]): { en
       const result = readRepairing(payload.project, null);
       if (Array.isArray(result)) return result;
       claimId(result);
-      return { project: result, view: payload.view };
+      return { project: result, view: payload.view, shareRevision: sha256(payload.project) };
     },
 
     readProjectText(text: string): OpenISDProject | string[] {
@@ -801,7 +804,7 @@ function migrateEntries<T extends { text: string }>(entries: readonly T[]): { en
       const project = readRepairing(entry.text, SAVED_PROJECTS_SOURCE);
       return Array.isArray(project) ? project : asEntry(project, id);
     },
-    saveOpenProjects(projects: readonly OpenISDProject[], focused: OpenISDProject | null, traceHidden: ReadonlySet<OpenISDProject>, shared?: ReadonlySet<OpenISDProject>): void {
+    saveOpenProjects(projects: readonly OpenISDProject[], focused: OpenISDProject | null, traceHidden: ReadonlySet<OpenISDProject>, shared?: ReadonlyMap<OpenISDProject, string>): void {
       const entries = sessionEntriesOf(projects, traceHidden, shared);
       const focusedId = focused === null ? null : focused.uuid();
       // Writing the session already stored would change nothing, and every other tab would rebuild all its projects.
@@ -826,7 +829,7 @@ function migrateEntries<T extends { text: string }>(entries: readonly T[]): { en
       const refused: string[] = [];
       const refusedEntries: RefusedEntry[] = [];
       const traceHidden = new Set<OpenISDProject>();
-      const shared = new Set<OpenISDProject>();
+      const shared = new Map<OpenISDProject, string>();
       let focusedIndex = 0;
       for (const entry of payload.entries) {
         const project = readRepairing(entry.text, OPEN_SESSION_SOURCE);
@@ -837,7 +840,7 @@ function migrateEntries<T extends { text: string }>(entries: readonly T[]): { en
         }
         asEntry(project, entry.id);
         if (entry.traceHidden) traceHidden.add(project);
-        if (entry.shared) shared.add(project);
+        if (entry.shared !== undefined) shared.set(project, entry.shared === true ? '' : entry.shared);
         if (entry.id === payload.focusedId) focusedIndex = projects.length;
         projects.push(project);
       }

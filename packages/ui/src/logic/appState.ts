@@ -184,7 +184,7 @@ export interface AppState {
   replaceOpenProject(open: OpenISDProject, fresh: OpenISDProject): void;
   /** Record that `project` is now the stored project `identity` names (it was saved as a copy). */
   setOpenIdentity(project: OpenISDProject, identity: OpenProjectIdentity): void;
-  restoreProjects(restored: OpenISDProject[], requestedFocus: number, traceHidden: ReadonlySet<OpenISDProject>, shared?: ReadonlySet<OpenISDProject>): void;
+  restoreProjects(restored: OpenISDProject[], requestedFocus: number, traceHidden: ReadonlySet<OpenISDProject>, shared?: ReadonlyMap<OpenISDProject, string>): void;
   /** Report the project state restored by the initial app boot (not cross-tab synchronization). */
   recordStartupRestoredProjects(): void;
   requireFocusedProject(): OpenISDProject;
@@ -193,7 +193,7 @@ export interface AppState {
   projectDisplayName(p: OpenISDProject): string;
   projectHasUnsavedChanges(p: OpenISDProject): boolean;
   isSharedProject(p: OpenISDProject): boolean;
-  sharedProjects(): ReadonlySet<OpenISDProject>;
+  sharedProjects(): ReadonlyMap<OpenISDProject, string>;
   openDriverPicker(): void;
   readonly syncedP: ComputedRef<PlotParams>;
   readonly curvesData: Ref<SweepResult | null>;
@@ -217,7 +217,7 @@ export interface AppState {
   currentViewSnapshot(): ViewSnapshot;
   applyLoadedProject(project: OpenISDProject): void;
   applyViewSnapshot(v: ViewSnapshot): void;
-  applyState(o: { project: OpenISDProject; view: ViewSnapshot }): void;
+  applyState(o: { project: OpenISDProject; view: ViewSnapshot; shareRevision?: string }): void;
   readonly simVcInductance: WritableComputedRef<boolean>;
   /** Read by computeds that depend on `isTraceVisible`; bumped by every `setTraceVisible`. */
   readonly traceVisibilityRevision: Ref<number>;
@@ -345,7 +345,7 @@ export function createAppState(deps: AppStateDeps): AppState {
   const projects = shallowRef<OpenISDProject[]>([]);
   const focusedIndex = ref(0);
   const openIdentities = new WeakMap<OpenISDProject, OpenProjectIdentity>();
-  const sharedProjects = reactive(new WeakSet<OpenISDProject>());
+  const sharedProjects = reactive(new WeakMap<OpenISDProject, string>());
 
   /** Every open project. Empty array if none are open. */
   function openProjects(): OpenISDProject[] { return projects.value; }
@@ -454,9 +454,10 @@ export function createAppState(deps: AppStateDeps): AppState {
 
   /** Replace the open-project registry with a refresh-restored session; `traceHidden` are the
    *  restored projects whose trace the session had hidden. */
-  function restoreProjects(restored: OpenISDProject[], requestedFocus: number, traceHidden: ReadonlySet<OpenISDProject>, shared?: ReadonlySet<OpenISDProject>): void {
+  function restoreProjects(restored: OpenISDProject[], requestedFocus: number, traceHidden: ReadonlySet<OpenISDProject>, shared?: ReadonlyMap<OpenISDProject, string>): void {
     for (const p of restored) {
-      if (shared?.has(p)) sharedProjects.add(p);
+      const revision = shared?.get(p);
+      if (revision !== undefined) sharedProjects.set(p, revision);
       assignTraceColor(p, restored);
       setTraceVisible(p, !traceHidden.has(p));
     }
@@ -935,10 +936,15 @@ export function createAppState(deps: AppStateDeps): AppState {
    *  and its view. The link never takes the place of a project that is open, whose unsaved edits
    *  would go with it unasked. A link for a project that is already open (the page reloaded with
    *  the link still in the address bar) focuses that one and adds no copy. */
-  function applyState(o: { project: OpenISDProject; view: ViewSnapshot }): void {
-    const open = projects.value.findIndex(p => p.uuid() === o.project.uuid());
+  function applyState(o: { project: OpenISDProject; view: ViewSnapshot; shareRevision?: string }): void {
+    const {shareRevision} = o;
+    const sameRevision = shareRevision ? projects.value.findIndex(p => sharedProjects.get(p) === shareRevision) : -1;
+    const open = sameRevision >= 0 ? sameRevision : projects.value.findIndex(p => {
+      const original = sharedProjects.get(p);
+      return p.uuid() === o.project.uuid() && (!original || !shareRevision);
+    });
     const existing = projects.value[open];
-    sharedProjects.add(existing ?? o.project);
+    sharedProjects.set(existing ?? o.project, shareRevision ?? '');
     if (existing) focusProject(open);
     else addProject(o.project);
     applyViewSnapshot(o.view);
@@ -973,7 +979,10 @@ export function createAppState(deps: AppStateDeps): AppState {
     openProjects, focusedProject, focusProject, removeProject, addProject, openProjectByIdentity,
     openProjectOnce, replaceOpenProject, setOpenIdentity, restoreProjects, recordStartupRestoredProjects, requireFocusedProject, duplicateFocusedProject,
     driverName, projectDisplayName, projectHasUnsavedChanges, isSharedProject: p => sharedProjects.has(p), openDriverPicker, syncedP,
-    sharedProjects: () => new Set(openProjects().filter(p => sharedProjects.has(p))),
+    sharedProjects: () => new Map(openProjects().flatMap(p => {
+      const revision = sharedProjects.get(p);
+      return revision === undefined ? [] : [[p, revision]];
+    })),
     curvesData: curves, maxData: max, paramIssues, allIssues, isModified, markProjectSaved,
     resetProjectToGround, newProject, boxTypeIsSimulatable, IMPLEMENTED_BOX_TYPES,
     newProjectBoxTypeOptions, definePassiveRadiator, createProject, openProjectFromDriver,

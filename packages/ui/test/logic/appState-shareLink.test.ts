@@ -51,6 +51,40 @@ describe('applying a share link while projects are open', () => {
 describe('a share link opened by someone else', () => {
   afterEach(() => vi.unstubAllGlobals());
 
+  it('opens two revisions from the same sender and refocuses an already-open revision', async () => {
+    const {appState} = createAppStateFixture();
+    const sender = named(appState.engine, 'First revision');
+    const repo = projectRepoOn(appState.engine, createFileStorage(), createMemoryStorage(), 'http://localhost');
+    vi.stubGlobal('location', {origin: 'https://openisd.test', pathname: '/', hash: ''});
+    const view = {ui: {}};
+    const firstUrl = await repo.stateToUrl(sender, view);
+    sender.name.set('Second revision');
+    sender.save();
+    const secondUrl = await repo.stateToUrl(sender, view);
+    async function open(url: string) {
+      vi.stubGlobal('location', {hash: new URL(url).hash});
+      const loaded = await repo.loadFromHash();
+      if (loaded === null || Array.isArray(loaded)) throw new Error('the link must load');
+      appState.applyState(loaded);
+    }
+
+    await open(firstUrl);
+    appState.requireFocusedProject().name.set('Local edits');
+    await open(secondUrl);
+    expect(appState.openProjects().map(p => p.name.value)).toEqual(['Local edits', 'Second revision']);
+    expect(appState.openProjects()[0]?.uuid()).not.toBe(appState.openProjects()[1]?.uuid());
+
+    repo.saveOpenProjects(appState.openProjects(), appState.focusedProject(), new Set(), appState.sharedProjects());
+    const session = repo.loadOpenProjects();
+    if (session === null || Array.isArray(session)) throw new Error('the session must load');
+    appState.restoreProjects(session.projects, session.focusedIndex, session.traceHidden, session.shared);
+    for (const [url, name] of [[firstUrl, 'Local edits'], [secondUrl, 'Second revision']] as const) {
+      await open(url);
+      expect(appState.requireFocusedProject().name.value).toBe(name);
+    }
+    expect(appState.openProjects()).toHaveLength(2);
+  });
+
   it('shows the charts as the sender had them and leaves the recipient\'s Username as it was', async () => {
     const sender = createAppStateFixture();
     sender.presentation.ui.username = 'probe-sender-303030';

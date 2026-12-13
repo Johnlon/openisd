@@ -42,7 +42,7 @@ export function startSessionSync(deps: SessionSyncDeps): () => void {
     watch(projectChanged, saveProjects);
     watch(() => [openProjects().length, focusedProject()?.uuid() ?? null], saveProjects);
     watch(traceVisibilityRevision, saveProjects);
-    watch(() => sharedProjects().size, saveProjects);
+    watch(sharedProjects, saveProjects);
     watch(currentViewSnapshot, saveView, {deep: true});
   });
 
