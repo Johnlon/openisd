@@ -335,6 +335,7 @@ async function restoreOptions(page: Page): Promise<void> {
     if (await reset.isEnabled()) await reset.click();
   }
   await modal.getByTestId('difference-cues').getByRole('checkbox').check();
+  await modal.getByRole('button', { name: 'Units & conventions', exact: true }).click();
   await modal.getByRole('button', { name: /Reset to Metric/ }).click();
   await modal.getByTestId('settings-apply').click();
   await modal.waitFor({ state: 'hidden' });
