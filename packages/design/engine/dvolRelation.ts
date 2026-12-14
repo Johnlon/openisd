@@ -70,7 +70,7 @@ function mm(metres: number): string {
  * answer contradicts the geometry (see the bounds above); `null` when it was calculated, or a
  * participant is missing. The sentence a user reads on the field.
  */
-export function geometryRefusal(target: GeometryTarget, v: Partial<Record<'Dd' | 'Vcd' | 'DVol' | 'Depth' | 'Magnet', number>>): string | null {
+export function geometryRefusal(target: GeometryTarget, v: Partial<DvolInputs & {DVol: number}>): string | null {
   const {Dd, Vcd, DVol, Depth, MagDepth, Magnet} = v;
   const tail = `Check the other dimensions, or enter ${target} yourself.`;
   if (Dd === undefined || Vcd === undefined || !positive(Dd, Vcd)) return null;
