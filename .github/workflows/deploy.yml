@@ -1,0 +1,150 @@
+name: Deploy OpenISD Pages
+run-name: OpenISD Pages ${{ inputs.expected_build_id }} production=${{ inputs.publish_production }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish_production:
+        description: Publish the approved test build to production
+        type: boolean
+        required: false
+        default: false
+      expected_build_id:
+        description: Version of the selected site package
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    if: github.repository == 'Johnlon/openisd' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      commit: ${{ steps.package.outputs.commit }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/hosting/push-site.sh
+          sparse-checkout-cone-mode: false
+
+      - name: Download and validate the selected package
+        id: package
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED_BUILD: ${{ inputs.expected_build_id }}
+        run: |
+          set -euo pipefail
+          [[ "$EXPECTED_BUILD" =~ ^v[0-9]{8}T[0-9]{4}Z$ ]]
+          stamp="${EXPECTED_BUILD#v}"
+          archive="openisd-$stamp.zip"
+          gh release download "snap-$stamp" --repo "$GITHUB_REPOSITORY" \
+            --pattern "$archive" --pattern "$archive.sha256" --dir "$RUNNER_TEMP"
+          python3 - "$RUNNER_TEMP/$archive" "$EXPECTED_BUILD" <<'PY'
+          import hashlib
+          import json
+          import os
+          import re
+          import shutil
+          import stat
+          import sys
+          import zipfile
+          from pathlib import Path, PurePosixPath
+
+          archive, expected_build = Path(sys.argv[1]), sys.argv[2]
+          checksum = archive.with_suffix('.zip.sha256').read_text().strip()
+          with archive.open('rb') as stream:
+              if hashlib.file_digest(stream, 'sha256').hexdigest() != checksum:
+                  raise SystemExit('Package archive checksum mismatch')
+          site = Path('site')
+          site.mkdir()
+          with zipfile.ZipFile(archive) as package:
+              seen = set()
+              for entry in package.infolist():
+                  name = entry.filename
+                  path = PurePosixPath(name)
+                  mode = stat.S_IFMT(entry.external_attr >> 16)
+                  if (entry.is_dir() or path.is_absolute() or str(path) != name
+                      or '\\' in name or any(part.startswith('.') for part in path.parts)
+                      or name.endswith('.map') or name == 'CNAME'
+                      or name in seen or mode not in (0, stat.S_IFREG)):
+                      raise SystemExit(f'Unexpected archive member {name!r}')
+                  seen.add(name)
+                  destination = site / path
+                  destination.parent.mkdir(parents=True, exist_ok=True)
+                  with package.open(entry) as source, destination.open('xb') as output:
+                      shutil.copyfileobj(source, output)
+          info = json.loads((site / 'build-info.json').read_text())
+          commit = info.get('commit', '')
+          if (info.get('version') != expected_build or not re.fullmatch('[0-9a-f]{40}', commit)
+              or not (site / 'catalogue.json').stat().st_size
+              or not (site / 'index.html').stat().st_size):
+              raise SystemExit('The app package identity or contents are invalid')
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
+              output.write(f'commit={commit}\n')
+          PY
+          source_commit="$(git ls-remote origin "refs/tags/snap-$stamp" "refs/tags/snap-$stamp^{}" | tail -1 | cut -f1)"
+          test -n "$source_commit"
+          test "$source_commit" = "$(jq -r .commit site/build-info.json)"
+
+      - name: Publish test Pages files
+        if: ${{ !inputs.publish_production }}
+        env:
+          DEPLOY_KEY: ${{ secrets.TEST_SITE_DEPLOY_KEY }}
+          TMPDIR: ${{ runner.temp }}
+        run: |
+          set -euo pipefail
+          test -n "$DEPLOY_KEY"
+          printf '%s\n' test.openisd.app > site/CNAME
+          key="$(mktemp)"
+          trap 'rm -f "$key"' EXIT
+          printf '%s\n' "$DEPLOY_KEY" > "$key"
+          chmod 600 "$key"
+          GIT_SSH_COMMAND="ssh -i $key -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new" \
+            bash scripts/hosting/push-site.sh site git@github.com:Johnlon/openisd-test.git
+
+      - name: Check the production candidate against test
+        if: inputs.publish_production
+        run: |
+          python3 - <<'PY'
+          import hashlib
+          import urllib.parse
+          import urllib.request
+          from pathlib import Path
+
+          root = Path('site')
+          for file in sorted(root.rglob('*')):
+              if file.is_file():
+                  path = urllib.parse.quote(file.relative_to(root).as_posix())
+                  request = urllib.request.Request(f'https://test.openisd.app/{path}',
+                                                    headers={'Cache-Control': 'no-cache'})
+                  with urllib.request.urlopen(request, timeout=45) as response:
+                      actual = hashlib.file_digest(response, 'sha256').hexdigest()
+                  if actual != hashlib.sha256(file.read_bytes()).hexdigest():
+                      raise SystemExit(f'Test site has different bytes for {path}')
+          PY
+
+      - uses: actions/upload-pages-artifact@v3
+        if: inputs.publish_production
+        with:
+          path: site
+
+  deploy:
+    needs: prepare
+    if: inputs.publish_production
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: deployment
