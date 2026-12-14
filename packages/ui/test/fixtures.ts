@@ -11,8 +11,10 @@ export {COMPLETE_DRIVER_PROJECT_OWPR, SAMPLE_PROJECT_OWPR};
 const TELEMETRY_COLLECTOR_ORIGIN = 'https://openisd-stats.john-lonergan-0e9.workers.dev';
 const ANNOUNCEMENTS_URL = 'https://openisd-announcements-test.john-lonergan-0e9.workers.dev/announcements';
 
-async function stubAnnouncements(page: Page): Promise<void> {
-  await page.route(ANNOUNCEMENTS_URL, route => route.fulfill({
+/** Every test window starts with an empty feed. Announcement tests supply their own page routes. */
+export async function prepareTestContext(context: BrowserContext): Promise<void> {
+  await standInForSnapshotsSite(context);
+  await context.route(ANNOUNCEMENTS_URL, route => route.fulfill({
     status: 200,
     contentType: 'application/json',
     headers: {'Cache-Control': 'no-store'},
@@ -112,7 +114,7 @@ export async function resetApp(page: Page, additions: TestAdditions): Promise<vo
   await page.context().unrouteAll({ behavior: 'ignoreErrors' });
   await page.unrouteAll({ behavior: 'ignoreErrors' });
   // The stand-in is the app's, not the test's: a reload after this reset still reads it.
-  await standInForSnapshotsSite(page.context());
+  await prepareTestContext(page.context());
   await page.setViewportSize({ width: 1280, height: 720 });
 
   await dismissOverlays(page);
@@ -388,13 +390,8 @@ export const test = base.extend<
     const port = process.env.OPENISD_TEST_PORT;
     const baseURL = port ? `http://localhost:${port}` : 'http://localhost:4100';
     const context = await browser.newContext({ baseURL, viewport: { width: 1280, height: 720 } });
-    await standInForSnapshotsSite(context);
+    await prepareTestContext(context);
     const page = await context.newPage();
-    // The app fetches its public announcements feed on startup. Browser tests run from localhost,
-    // which the test Worker intentionally does not allow as a CORS origin, so give the app a
-    // deterministic empty feed instead of letting an unrelated cross-origin request pollute every
-    // test's browser diagnostics. Feature tests install their own feed when needed.
-    await stubAnnouncements(page);
     await page.addInitScript(ANSWERED => {
       try { if (!localStorage.getItem('openisd_view')) localStorage.setItem('openisd_view', JSON.stringify({ ui: { splashSeen: true } })); }
       catch { /* storage disabled */ }
@@ -424,7 +421,7 @@ export const test = base.extend<
   }, { scope: 'worker' }],
 
   context: async ({ context }, use) => {
-    await standInForSnapshotsSite(context);
+    await prepareTestContext(context);
     await use(context);
   },
 
@@ -432,7 +429,6 @@ export const test = base.extend<
   feedbackQuestionExistingUser: [false, { option: true }],
 
   page: async ({ page, browserLog, feedbackQuestionQuiet, feedbackQuestionExistingUser }, use) => {
-    await stubAnnouncements(page);
     await page.addInitScript(({ANSWERED, quiet, existingUser}) => {
       if (quiet) {
         try { if (localStorage.getItem('openisd_feedback_ask_v1') === null) localStorage.setItem('openisd_feedback_ask_v1', ANSWERED); }
@@ -477,7 +473,6 @@ export const test = base.extend<
 
   appPage: async ({ workerAppPage, testAdditions, browserLog }, use) => {
     await resetApp(workerAppPage, testAdditions);
-    await stubAnnouncements(workerAppPage);
     const detach = browserLog._attach?.(workerAppPage);
     try {
       await use(workerAppPage);

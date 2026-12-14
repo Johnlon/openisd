@@ -1,4 +1,4 @@
-import {dirtyFocusedDesign, expect, openAProject, seedNewVisitorFeedback, shownBoxVolume, shownDrivePower, shownFilterCount, shownProjectName, test, W5_1138SMF} from '../fixtures.js';
+import {dirtyFocusedDesign, expect, openAProject, seedNewVisitorFeedback, shownBoxVolume, shownDrivePower, shownFilterCount, shownProjectName, test, W5_1138SMF, prepareTestContext} from '../fixtures.js';
 import type {Page} from '@playwright/test';
 import {readFileSync} from 'node:fs';
 import {z} from 'zod';
@@ -450,6 +450,7 @@ test.describe('New Project wizard', () => {
     test('a bundled radiator whose record is not in the catalogue says so on the step; Next stays disabled', async ({ browser, appPage }) => {
       const context = await browser.newContext({ baseURL: new URL(appPage.url()).origin, viewport: { width: 1280, height: 720 } });
       try {
+        await prepareTestContext(context);
         // Served from the built catalogue on disk (a spec never fetches through the test runner).
         const body = builtCatalogueWithout('E150HE-PR');
         await context.route(/\/catalogue\.json$/, route => route.fulfill({ status: 200, contentType: 'application/json', body }));

@@ -7,7 +7,7 @@
  * at setup time, before its first render, so the skin is decided from whatever viewport the
  * page already has at load — not from a later resize.
  */
-import {expect, openAMobileProject, seedNewVisitorFeedback, test} from '../fixtures.js';
+import {expect, openAMobileProject, seedNewVisitorFeedback, test, prepareTestContext} from '../fixtures.js';
 
 test('the default (wide) viewport renders the desktop shell, with no mobile root in the DOM', async ({ page }) => {
   await page.goto('/');
@@ -130,6 +130,7 @@ test.describe('tablets and mouse windows stay desktop', () => {
   for (const [w, h] of [[1024, 768], [768, 1024]] as const) {
     test(`${w}x${h} touch tablet`, async ({ browser }) => {
       const ctx = await browser.newContext({ hasTouch: true, viewport: { width: w, height: h } });
+      await prepareTestContext(ctx);
       const page = await ctx.newPage();
       await seedNewVisitorFeedback(page);
       await page.addInitScript(() => {
