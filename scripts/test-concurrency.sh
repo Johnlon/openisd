@@ -18,7 +18,12 @@
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 1
 
-OPENISD_RUNTIME_DIR="${OPENISD_RUNTIME_DIR:-${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/openisd}"
+if [ -z "${OPENISD_RUNTIME_DIR:-}" ]; then
+  OPENISD_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/openisd"
+  if ! mkdir -p "$OPENISD_RUNTIME_DIR" 2>/dev/null || [ ! -w "$OPENISD_RUNTIME_DIR" ]; then
+    OPENISD_RUNTIME_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/openisd/runtime"
+  fi
+fi
 OPENISD_RESERVATION_DIR="${OPENISD_RESERVATION_DIR:-$OPENISD_RUNTIME_DIR/ui-test-reservations}"
 OPENISD_RESERVATION_LOCK="${OPENISD_RESERVATION_LOCK:-$OPENISD_RESERVATION_DIR.lock}"
 mkdir -p "$OPENISD_RESERVATION_DIR"

@@ -21,6 +21,7 @@
     "dev": "vite",
     "prebuild": "node scripts/bundle-drivers-if-changed.mjs && node scripts/version-info.mjs && npm run lint",
     "build": "vite build",
+    "build:local": "node scripts/bundle-drivers-if-changed.mjs && node scripts/version-info.mjs && vite build",
     "build:bridge": "vite build --config packages/design/vite.bridge.config.ts",
     "preview": "vite preview",
     "test": "bash scripts/test.sh",
