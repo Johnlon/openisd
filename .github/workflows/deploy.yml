@@ -23,7 +23,10 @@ concurrency:
 
 jobs:
   prepare:
-    if: github.repository == 'Johnlon/openisd' && github.ref == 'refs/heads/main'
+    if: >-
+      github.repository == 'Johnlon/openisd' &&
+      ((inputs.publish_production && github.ref == 'refs/heads/main') ||
+       (!inputs.publish_production && github.ref == 'refs/heads/develop'))
     runs-on: ubuntu-latest
     outputs:
       commit: ${{ steps.package.outputs.commit }}
