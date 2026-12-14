@@ -34,7 +34,7 @@ test('a line of the "Enable WinISD bugs" help sheet opens the page at that bug\'
   await page.getByRole('button', {name: 'Help: Enable WinISD bugs'}).click();
   await page.getByRole('dialog', {name: 'Help: Enable WinISD bugs'}).getByRole('button', {name: 'More in Differences ›'}).first().click();
   const entry = page.getByRole('dialog', PAGE).locator('.mob-dcard.current');
-  await expect(entry.locator('.mob-dcard-title')).toContainText('WinISD mixes two BL values');
+  await expect(entry.locator('.mob-dcard-title')).toHaveText('WinISD ignores the wiring within an Iso-Barik pair');
   await expect(entry).toBeInViewport();
 });
 

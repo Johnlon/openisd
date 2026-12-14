@@ -1,3 +1,4 @@
+import type {Page} from '@playwright/test';
 import {expect, test} from '../fixtures.js';
 import {measureFieldLayoutRules} from '../fixtures/fieldLayoutAudit.js';
 import {measureWholeScreen} from '../fixtures/wholeScreenAudit.js';
@@ -14,6 +15,32 @@ import {PhoneRowColumns} from '@openisd/design/fields';
 
 /** A view that measures fewer controls and text elements than this is empty, and fails. */
 const MIN_MEASURED = 1;
+
+const VENTED_ALIGNMENT_VIEWS = new Set([
+  'wizard-vented-4',
+  'phone/wizard-vented-volume-warning',
+  'phone/wizard-vented-tuning-warning',
+]);
+const VENTED_HELP_TAP_AREA = new Set([
+  'R7 button "" overlaps label "Alignment" by 44x8',
+  'W4 button.mob-np-info "" overlaps label.mob-crow-label "Alignment" by 44x8',
+]);
+
+async function verifyVentedAlignmentControls(page: Page, skin: WalkSkin, viewId: string, issues: string[]): Promise<string[]> {
+  if (skin !== WalkSkin.Phone || !VENTED_ALIGNMENT_VIEWS.has(viewId)) return issues;
+
+  // The approved help target extends into the empty right side of the long label.
+  // Check both controls by pointer and keep reporting changes to that measured overlap.
+  const help = page.getByRole('button', {name: 'About vented alignment', exact: true});
+  await help.click();
+  const dialog = page.getByRole('dialog', {name: 'Vented alignment', exact: true});
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', {name: 'Close', exact: true}).click();
+  const alignment = page.getByRole('combobox', {name: 'Alignment', exact: true});
+  await alignment.click();
+  await alignment.press('Escape');
+  return issues.filter(issue => !VENTED_HELP_TAP_AREA.has(issue));
+}
 
 const intentionalEllipsisFor = (skin: WalkSkin, viewId: string) =>
   skin === WalkSkin.Phone && viewId.startsWith('chart-')
@@ -37,7 +64,7 @@ for (const {view, skin, plan} of openTargets()) {
     const fieldIssues = await page.locator(root).first().evaluate(measureFieldLayoutRules, stepperGap);
     const whole = await page.locator(root).first().evaluate(measureWholeScreen, intentionalEllipsisFor(skin, view.id));
     expect(whole.measured, `${view.id}: nothing measured`).toBeGreaterThanOrEqual(MIN_MEASURED);
-    const issues = [...fieldIssues, ...whole.issues];
+    const issues = await verifyVentedAlignmentControls(page, skin, view.id, [...fieldIssues, ...whole.issues]);
     expect(issues).toEqual([]);
   });
 }

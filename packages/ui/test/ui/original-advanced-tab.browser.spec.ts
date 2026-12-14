@@ -347,6 +347,7 @@ test.describe('Original Advanced tab', () => {
         /Uncapped flat response/,
         /Simplified ABC intra-port velocity/,
         /Impedance of one driver/,
+        /Iso-Barik ignores pair wiring/,
         /Two-BL driver/,
         /Re without Rg/,
         /PR Npr resonance/,
@@ -516,7 +517,7 @@ test.describe('Original Advanced tab', () => {
         await page.setViewportSize({width, height});
         await showAdvancedOn(page, 'abc');
         const labels = page.locator('.sim-switches label[data-field-key]');
-        await expect(labels).toHaveCount(13);
+        await expect(labels).toHaveCount(14);
         for (const label of await labels.all()) {
           const m = await label.evaluate(el => {
             const r = document.createRange(); r.selectNodeContents(el);
