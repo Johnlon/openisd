@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs';
 import {NumberField} from '@openisd/design/fields';
 import {ensureSampleProject, SAMPLE_PROJECT_OWPR} from './sampleProject.js';
 import {fillAndCommit} from './numField.js';
-import {openAMobileProject, openAProject, seedNewVisitorFeedback, setFocusedBoxType, prepareTestContext} from '../fixtures.js';
+import {openAMobileProject, openAProject, setFocusedBoxType, prepareTestContext} from '../fixtures.js';
 import {forceMobileSkin} from './mobileSkin.js';
 
 /**
@@ -147,11 +147,8 @@ export async function newReferencePage(browser: Browser, baseURL: string, viewpo
   const context = await browser.newContext({baseURL, viewport: viewport === 'phone' ? PHONE : {width: 1280, height: 720}});
   await prepareTestContext(context);
   const page = await context.newPage();
-  await seedNewVisitorFeedback(page);
   await page.addInitScript(skin => {
     try { localStorage.setItem('openisd_view', JSON.stringify({ui: skin === 'phone' ? {splashSeen: true, skinOverride: 'mobile'} : {splashSeen: true}})); } catch { /* storage disabled */ }
-    try { localStorage.setItem('openisd_persist_warning_dismissed', '1'); } catch { /* storage disabled */ }
-    try { sessionStorage.setItem('openisd_usage_notice_shown', '1'); } catch { /* storage disabled */ }
   }, viewport);
   return page;
 }

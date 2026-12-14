@@ -7,6 +7,8 @@ import {expect, openAMobileProject, openAProject, setFocusedBoxVolume, test} fro
 import {forceMobileSkin, tapMobileMenuItem} from '../fixtures/mobileSkin.js';
 import {PIXEL_9} from '../fixtures/phoneSizes.js';
 
+test.use({showStartupUsage: true});
+
 const SAVED = /^Saved 1 project\. 1 project, [\d.]+ KB of 5 MB used\.$/;
 const STARTUP = /^1 project, [\d.]+ KB of 5 MB used\.$/;
 

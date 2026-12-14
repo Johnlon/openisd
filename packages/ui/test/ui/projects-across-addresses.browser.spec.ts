@@ -1,4 +1,4 @@
-import {expect, test, openAProject, seedNewVisitorFeedback, setFocusedBoxVolume, duplicateFocusedProject, prepareTestContext} from '../fixtures.js';
+import {expect, test, openAProject, setFocusedBoxVolume, duplicateFocusedProject, prepareTestContext} from '../fixtures.js';
 import {SAMPLE_PROJECT_OWPR} from '../fixtures/sampleProject.js';
 import '../fixtures/generateSample.js';
 
@@ -41,7 +41,6 @@ test.describe('Projects across addresses', () => {
     const freshContext = await browser.newContext({ baseURL: testInfo.project.use.baseURL });
     await prepareTestContext(freshContext);
     const fresh = await freshContext.newPage();
-    await seedNewVisitorFeedback(fresh);
     await fresh.addInitScript(() => {
       localStorage.setItem('openisd_view', JSON.stringify({ ui: { splashSeen: true } }));
     });
