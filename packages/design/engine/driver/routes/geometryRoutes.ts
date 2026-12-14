@@ -1,4 +1,4 @@
-import {depthFromDims, dvolFromDims, magDepthFromDims, magnetFromDims} from '../../dvolRelation.js';
+import {depthFromDims, dvolFromDims, magnetFromDims} from '../../dvolRelation.js';
 import {SolveRoute} from './SolveRoute.js';
 import type {DriverRoute} from './SolveRoute.js';
 import {DD_FROM_SD, VD_FROM_EXCURSION} from './relations.js';
@@ -33,7 +33,7 @@ export const VD_ROUTES: readonly DriverRoute[] = Object.freeze([
 
 /**
  * Block 9b: the DVol/Depth/MagDepth/Magnet geometry lock (WINISD_SCHEMA.md §3.10.1). The four are
- * bound by one equation over Dd and Vcd, so any absent member solves from the rest. The formulas
+ * bound by one equation over Dd and Vcd. Magnet depth is a source input. The formulas
  * own their domain checks and return null on a degenerate geometry (dvolRelation.ts).
  */
 export const MAGNET_ROUTES: readonly DriverRoute[] = Object.freeze([
@@ -41,8 +41,6 @@ export const MAGNET_ROUTES: readonly DriverRoute[] = Object.freeze([
     v => dvolFromDims({Dd: v.Dd_m, Vcd: v.Vcd_m, Depth: v.Depth_m, MagDepth: v.MagDepth_m, Magnet: v.Magnet_m})),
   new SolveRoute('Depth_m', ['Dd_m', 'Vcd_m', 'DVol_m3', 'MagDepth_m', 'Magnet_m'], 'Depth_m = MagDepth_m + 3·(4·DVol_m3/π − Magnet²·MagDepth_m) / (Dd² + Dd_m·Vcd_m + Vcd²)',
     v => depthFromDims({Dd: v.Dd_m, Vcd: v.Vcd_m, DVol: v.DVol_m3, MagDepth: v.MagDepth_m, Magnet: v.Magnet_m})),
-  new SolveRoute('MagDepth_m', ['Dd_m', 'Vcd_m', 'DVol_m3', 'Depth_m', 'Magnet_m'], 'MagDepth_m = (4·DVol_m3/π − S·Depth_m/3) / (Magnet² − S/3),  S = Dd² + Dd_m·Vcd_m + Vcd²',
-    v => magDepthFromDims({Dd: v.Dd_m, Vcd: v.Vcd_m, DVol: v.DVol_m3, Depth: v.Depth_m, Magnet: v.Magnet_m})),
   new SolveRoute('Magnet_m', ['Dd_m', 'Vcd_m', 'DVol_m3', 'Depth_m', 'MagDepth_m'], 'Magnet_m = √[ (4·DVol_m3/π − S·(Depth_m − MagDepth_m)/3) / MagDepth_m ],  S = Dd² + Dd_m·Vcd_m + Vcd²',
     v => magnetFromDims({Dd: v.Dd_m, Vcd: v.Vcd_m, DVol: v.DVol_m3, Depth: v.Depth_m, MagDepth: v.MagDepth_m})),
 ]);

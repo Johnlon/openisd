@@ -316,8 +316,8 @@ describe('Engine.solveDriver', () => {
   });
 
   describe('solveConsistencyGroup — full fixpoint solver mode', () => {
-    // The DVol/Depth/MagDepth/Magnet geometry lock (WINISD_SCHEMA.md §3.10.1): any one member
-    // solves from the other three plus Dd and Vcd. Geometry from the DVol geometry block above's worked
+    // The DVol/Depth/MagDepth/Magnet geometry lock (WINISD_SCHEMA.md §3.10.1): magnet depth is supplied,
+    // and the other members can solve from the known dimensions. Geometry from the DVol geometry block above's worked
     // example — Dd 90mm, Vcd 25mm, Depth 55mm, MagDepth 20mm, Magnet 60mm.
     const GEOM = { Dd_m: 0.090, Vcd_m: 0.025, Depth_m: 0.055, MagDepth_m: 0.020, Magnet_m: 0.060 } as const;
     const DVOL = (Math.PI / 4) * ((0.090 ** 2 + 0.090 * 0.025 + 0.025 ** 2) * (0.055 - 0.020) / 3
@@ -334,10 +334,10 @@ describe('Engine.solveDriver', () => {
       assert.ok(Math.abs(num(res.Depth_m) - 0.055) < 1e-9, `Depth must solve to 0.055, got ${res.Depth_m}`);
     });
 
-    it('solves MagDepth back from the other four when DVol is entered', () => {
+    it('leaves MagDepth missing when DVol and the other dimensions are entered', () => {
       const { MagDepth_m: _omitted, ...rest } = GEOM;
       const res = solveConsistencyGroup({ ...rest, DVol_m3: DVOL });
-      assert.ok(Math.abs(num(res.MagDepth_m) - 0.020) < 1e-9, `MagDepth must solve to 0.020, got ${res.MagDepth_m}`);
+      assert.equal(res.MagDepth_m, undefined);
     });
 
     it('solves Magnet back from the other four when DVol is entered', () => {
@@ -421,7 +421,7 @@ describe('Engine.solveDriver', () => {
 
   /**
    * The DVol/Depth/MagDepth/Magnet geometry lock (dvolRelation.ts, wired into
-   * solveConsistencyGroup at solver.ts's block 9b). Each of the four directions refuses
+   * solveConsistencyGroup at solver.ts's block 9b). The remaining calculation directions refuse
    * (leaves its target un-derived) rather than returning a nonsensical value when the other
    * four participants describe a degenerate geometry — never reachable directly (the engine's
    * one door forbids importing dvolRelation.ts outside solver.ts), so each guard is driven
@@ -438,16 +438,6 @@ describe('Engine.solveDriver', () => {
     it('depthFromDims: a non-positive DVol_m3 leaves Depth_m un-derived', () => {
       const out = solveConsistencyGroup({Dd_m, Vcd_m, DVol_m3: 0, MagDepth_m: 0.02, Magnet_m: 0.08});
       assert.equal(out.Depth_m, undefined);
-    });
-
-    it('magDepthFromDims: a non-positive DVol_m3 leaves MagDepth_m un-derived', () => {
-      const out = solveConsistencyGroup({Dd_m, Vcd_m, DVol_m3: 0, Depth_m: 0.06, Magnet_m: 0.08});
-      assert.equal(out.MagDepth_m, undefined);
-    });
-
-    it('magDepthFromDims: a Magnet_m too large for S (S − 3·Magnet² ≤ 0) leaves MagDepth_m un-derived', () => {
-      const out = solveConsistencyGroup({Dd_m, Vcd_m, DVol_m3: 0.0001, Depth_m: 0.06, Magnet_m: 0.15});
-      assert.equal(out.MagDepth_m, undefined);
     });
 
     it('magnetFromDims: a non-positive Depth_m leaves Magnet_m un-derived', () => {
@@ -470,23 +460,18 @@ describe('Engine.solveDriver', () => {
   describe('DVol geometry lock — a result outside the driver is refused, with a reason', () => {
     const refusals = (issues: ReturnType<typeof engine.driver.solve>) => issues.flatMap(i => i.kind === 'result-refused' ? [i] : []);
 
-    it('Purifi PTT10.0X04: MagDepth is not calculated (the relation gives 3.98 m, deeper than the 145 mm driver) and says why', () => {
+    it('leaves magnet depth unset for the Purifi geometry inputs', () => {
       const p = driverParams({Sd_m2: 0.036, Vcd_m: 0.052, DVol_m3: 0.0014, Depth_m: 0.145, Magnet_m: 0.14});
       const issues = engine.driver.solve(p, AIR_E);
       expect(p.MagDepth_m.value).toBeNull();
       expect(p.MagDepth_m.calculated).toBe(false);
-      expect(refusals(issues)).toMatchObject([{kind: 'result-refused', target: 'MagDepth_m'}]);
-      const text = refusals(issues)[0]?.text ?? '';
-      expect(text).toMatch(/MagDepth/);
-      expect(text).toMatch(/3\d{3} mm/);
-      expect(text).toMatch(/145 mm/);
+      expect(refusals(issues)).toEqual([]);
     });
 
-    it('a MagDepth inside the driver is still calculated (Dd 90, Vcd 25, Depth 55, Magnet 60 mm, DVol from MagDepth 20 mm)', () => {
+    it('leaves magnet depth unset even when the other dimensions fit a plausible depth', () => {
       const p = driverParams({Dd_m: 0.090, Vcd_m: 0.025, Depth_m: 0.055, Magnet_m: 0.060, DVol_m3: 0.00015711235760296454});
-      const issues = engine.driver.solve(p, AIR_E);
-      expect(refusals(issues)).toEqual([]);
-      expect(p.MagDepth_m.value).toBeCloseTo(0.020, 9);
+      engine.driver.solve(p, AIR_E);
+      expect(p.MagDepth_m.value).toBeNull();
     });
 
     it('Depth that would not clear the magnet is refused (DVol 10 cm3 is too small for a 20 mm magnet of 60 mm)', () => {
@@ -510,32 +495,10 @@ describe('Engine.solveDriver', () => {
       expect(p.Magnet_m.value).toBeCloseTo(0.020, 9);
   });
 
-    // BUG_20261119_magdepth-refused-for-a-wide-magnet: WinISD guards the MagDepth direction only on
-    // "target blank, the other five > 0" (winisd_research/archive/TECH_FINDINGS.md "The DVol
-    // geometry relation"). A 170 mm magnet on a 220 mm cone is wider than sqrt(S/3) = 149 mm, so
-    // S - 3*Magnet^2 is negative, and so is the numerator: the answer is an ordinary 70 mm.
-    it('a magnet wider than sqrt(S/3) still gives MagDepth (Dd 220, Vcd 65, Depth 150, Magnet 170 mm, DVol 2.991 L -> 70 mm)', () => {
-      const p = driverParams({Dd_m: 0.220, Vcd_m: 0.065, Depth_m: 0.150, Magnet_m: 0.170, DVol_m3: 0.002991});
-      const issues = engine.driver.solve(p, AIR_E);
-      expect(refusals(issues)).toEqual([]);
-      expect(p.MagDepth_m.calculated).toBe(true);
-      expect(p.MagDepth_m.value).toBeCloseTo(0.0700, 3);
-    });
-
-    it('the same wide magnet with DVol from MagDepth 70 mm exactly gives 70 mm back', () => {
+    it('leaves magnet depth unset for wide magnets', () => {
       const p = driverParams({Dd_m: 0.220, Vcd_m: 0.065, Depth_m: 0.150, Magnet_m: 0.170, DVol_m3: 0.0029905344068296845});
-      const issues = engine.driver.solve(p, AIR_E);
-      expect(refusals(issues)).toEqual([]);
-      expect(p.MagDepth_m.value).toBeCloseTo(0.070, 9);
-    });
-
-    it('a magnet of exactly sqrt(S/3) (zero denominator) is still refused, and says why', () => {
-      const Dd = 0.220, Vcd = 0.065;
-      const Magnet = Math.sqrt((Dd * Dd + Dd * Vcd + Vcd * Vcd) / 3);
-      const p = driverParams({Dd_m: Dd, Vcd_m: Vcd, Depth_m: 0.150, Magnet_m: Magnet, DVol_m3: 0.002991});
-      const issues = engine.driver.solve(p, AIR_E);
+      engine.driver.solve(p, AIR_E);
       expect(p.MagDepth_m.value).toBeNull();
-      expect(refusals(issues)).toMatchObject([{target: 'MagDepth_m'}]);
     });
   });
 

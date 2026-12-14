@@ -127,7 +127,7 @@ function enteredDriverValue(field: SolverInput): number | undefined {
  *  because its answer contradicts the geometry (`geometryRefusal`). */
 function geometryRefusals(entered: DriverWorkingSet, solved: DriverWorkingSet): DriverIssue[] {
   const dims = {Dd: solved.Dd_m, Vcd: solved.Vcd_m, DVol: solved.DVol_m3, Depth: solved.Depth_m, MagDepth: solved.MagDepth_m, Magnet: solved.Magnet_m};
-  const targets = [['DVol', 'DVol_m3'], ['Depth', 'Depth_m'], ['MagDepth', 'MagDepth_m'], ['Magnet', 'Magnet_m']] as const;
+  const targets = [['DVol', 'DVol_m3'], ['Depth', 'Depth_m'], ['Magnet', 'Magnet_m']] as const;
   return targets.flatMap(([name, key]) => {
     if (entered[key] != null || solved[key] != null) return [];
     const reason = geometryRefusal(name, dims);
