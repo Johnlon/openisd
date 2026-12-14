@@ -128,14 +128,18 @@ describe('releaseNotes.mjs command line', () => {
   it('a repository with no tasks folder gives notes with no task lines', () => {
     const dir = mkdtempSync(join(tmpdir(), 'release-notes-'));
     try {
-      const git = (...args: string[]): string => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], {cwd: dir, encoding: 'utf8'});
+      const env = {...process.env};
+      for (const key of execFileSync('git', ['rev-parse', '--local-env-vars'], {encoding: 'utf8'}).trim().split('\n')) {
+        delete env[key];
+      }
+      const git = (...args: string[]): string => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], {cwd: dir, env, encoding: 'utf8'});
       git('init', '-q');
       writeFileSync(join(dir, 'a.txt'), 'a');
       git('add', 'a.txt');
       git('commit', '-q', '-m', 'first');
       writeFileSync(join(dir, 'a.txt'), 'b');
       git('commit', '-q', '-am', 'second');
-      const out = execFileSync('node', [resolve(__dirname, '../../../../scripts/hosting/releaseNotes.mjs'), 'notes', 'HEAD~1', 'HEAD'], {cwd: dir, encoding: 'utf8'});
+      const out = execFileSync('node', [resolve(__dirname, '../../../../scripts/hosting/releaseNotes.mjs'), 'notes', 'HEAD~1', 'HEAD'], {cwd: dir, env, encoding: 'utf8'});
       assert.equal(out, 'Internal change only (1).\n');
     } finally {
       rmSync(dir, {recursive: true, force: true});

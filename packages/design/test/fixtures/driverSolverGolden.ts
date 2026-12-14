@@ -174,8 +174,8 @@ export const DRIVER_SOLVER_GOLDEN: readonly CaseOutcome[] = Object.freeze([
   values: [{field: "Sd_m2", value: 0.013273228961416878}, {field: "Dd_m", value: 0.13}, {field: "Vcd_m", value: 0.025}, {field: "Depth_m", value: 0.04741140136801679}, {field: "MagDepth_m", value: 0.03}, {field: "Magnet_m", value: 0.015}, {field: "DVol_m3", value: 0.0001}, {field: "c_m_per_s", value: 343.68412096215235}, {field: "roo_kg_per_m3", value: 1.2009521771468228}],
  },
  {
-  name: "block 9b MagDepth from DVol and the others",
-  values: [{field: "Sd_m2", value: 0.013273228961416878}, {field: "Dd_m", value: 0.13}, {field: "Vcd_m", value: 0.025}, {field: "Depth_m", value: 0.06}, {field: "MagDepth_m", value: 0.04301135007857966}, {field: "Magnet_m", value: 0.015}, {field: "DVol_m3", value: 0.0001}, {field: "c_m_per_s", value: 343.68412096215235}, {field: "roo_kg_per_m3", value: 1.2009521771468228}],
+  name: "block 9b leaves unstated MagDepth unset",
+  values: [{field: "Sd_m2", value: 0.013273228961416878}, {field: "Dd_m", value: 0.13}, {field: "Vcd_m", value: 0.025}, {field: "Depth_m", value: 0.06}, {field: "Magnet_m", value: 0.015}, {field: "DVol_m3", value: 0.0001}, {field: "c_m_per_s", value: 343.68412096215235}, {field: "roo_kg_per_m3", value: 1.2009521771468228}],
  },
  {
   name: "block 9b Magnet from DVol and the others",
