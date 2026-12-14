@@ -6,10 +6,18 @@ Playwright compares every pixel, disables animations and hides the caret at
 capture time. The browser and fonts used to generate a baseline must match the
 environment that compares it.
 
-The visual-retake workflow draws the baselines, runs the spec again to verify
-they are reproducible, and returns the changed PNGs. It stamps each image with
-the run ID in a PNG text chunk. The artifact includes hashes for the returned
-images and for the source paths listed in `scripts/visual/sources.txt`.
+Run `bash scripts/visual/local-retake.sh <new evidence directory>` in the
+working checkout to refresh references locally. Use a durable directory
+outside the checkout. To verify pictures already reviewed, pass their
+directory as the second argument. The runner keeps the existing references
+in Git intact and runs all screenshot comparisons with zero pixel tolerance
+against the proposed references. Skipped tests fail verification.
+
+On success, `pictures/` contains the changed PNGs stamped with the local
+run ID. The evidence directory also contains the exact source commit, source
+and image hashes, and the test logs. Copy the approved PNGs into the
+reference directory with their reasons and record the approved picture
+hashes. The redraw check below still applies.
 
 ## A redrawn picture is listed and approved
 

@@ -22,7 +22,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-# ── Baseline pictures are drawn by the CI runner ─────────────────────────────
+# ── In-place snapshot updates remain restricted ──────────────────────────────
 # --update-snapshots / -u is refused on every machine that cannot draw like CI, whatever spec it names.
 if ! bash "$SCRIPT_DIR/visual/can-draw.sh"; then
   for arg in "$@"; do
@@ -32,8 +32,8 @@ if ! bash "$SCRIPT_DIR/visual/can-draw.sh"; then
   done
   if [ -n "${update_flag:-}" ] || [ -n "${npm_config_update_snapshots:-}" ]; then
     cat >&2 <<EOF
-ERROR: this machine cannot draw baseline pictures: they must be what CI's test machine draws (docs/design/VISUAL_BASELINES.md).
-Use the visual-retake workflow to generate stamped baselines.
+ERROR: in-place screenshot updates are restricted.
+Use bash scripts/visual/local-retake.sh <new evidence directory> to prepare and verify references separately.
 EOF
     exit 1
   fi
