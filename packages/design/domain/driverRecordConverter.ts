@@ -21,6 +21,7 @@
  * `jsonRoundTripDiffs`) live in `driverRoundTripDiffs.ts` — this file keeps the conversion logic
  * itself.
  */
+import {creditedComment} from "./catalogueCredit.js";
 import { withoutScraperOnlyFields } from "./withoutScraperOnlyFields.js";
 import { parse as parseYmlToJs } from "yaml"; // driver.yml input; openisd/.wdr output is JSON/INI
 import {z} from "zod";
@@ -559,14 +560,6 @@ function wdrCommentOf(driver: OpenISDDriver): string {
   if (missingLines.length === 0) return winisdSafeText(baseComment).text;
   if (!baseComment) return winisdSafeText(missingLines.join("\n")).text;
   return winisdSafeText(`${baseComment}\n${missingLines.join("\n")}`).text;
-}
-
-// Credit the compilation of catalogue records, leaving user-authored exports alone.
-const catalogueCredit = "Compiled from manufacturer specifications by OpenISD. If you share this record, please credit OpenISD: https://openisd.app/";
-
-function creditedComment(notes: string): string {
-  if (notes.includes(catalogueCredit)) return notes;
-  return notes ? notes + "\n\n" + catalogueCredit : catalogueCredit;
 }
 
 function catalogueJson(record: OpenISDDeviceJson): string {

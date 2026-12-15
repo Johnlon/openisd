@@ -382,7 +382,7 @@ interface StartupOptions {
 export async function prepareTestContext(context: BrowserContext, options: Partial<StartupOptions> = {}): Promise<void> {
   await stubTestServices(context);
   await context.addInitScript(({answered, quiet, existingUser, showUsage}) => {
-    if (window.top !== window) return;
+    if (globalThis.top !== globalThis.window) return;
     try {
       if (localStorage.getItem('openisd_view') === null) {
         localStorage.setItem('openisd_view', JSON.stringify({ui: {splashSeen: true}}));

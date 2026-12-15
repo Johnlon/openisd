@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import {expect, test} from '../fixtures.js';
 
 test('a fresh secondary tab starts without welcome, announcements, feedback or storage prompts', async ({context}) => {
@@ -6,13 +7,16 @@ test('a fresh secondary tab starts without welcome, announcements, feedback or s
   await expect(tab.locator('.original-root')).toBeVisible();
   await expect(tab.locator('.sp, .ann-backdrop, [role="alertdialog"], [role="dialog"]')).toHaveCount(0);
   const state = await tab.evaluate(() => ({
-    welcomeSeen: JSON.parse(localStorage.getItem('openisd_view') ?? '{}').ui?.splashSeen,
-    feedbackQuietUntil: JSON.parse(localStorage.getItem('openisd_feedback_ask_v1') ?? '{}').quietUntilMs,
+    view: localStorage.getItem('openisd_view'),
+    feedback: localStorage.getItem('openisd_feedback_ask_v1'),
     storageWarningSeen: localStorage.getItem('openisd_persist_warning_dismissed'),
     usageSeen: sessionStorage.getItem('openisd_usage_notice_shown'),
   }));
-  expect(state.welcomeSeen).toBe(true);
-  expect(state.feedbackQuietUntil).toBeGreaterThan(Date.now());
+  const view: unknown = JSON.parse(state.view ?? '{}');
+  const feedback: unknown = JSON.parse(state.feedback ?? '{}');
+  expect(view).toMatchObject({ui: {splashSeen: true}});
+  assert.ok(feedback && typeof feedback === 'object' && 'quietUntilMs' in feedback);
+  expect(feedback.quietUntilMs).toBeGreaterThan(Date.now());
   expect(state.storageWarningSeen).toBeTruthy();
   expect(state.usageSeen).toBe('1');
 });

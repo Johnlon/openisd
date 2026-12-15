@@ -76,6 +76,17 @@ describe('the tracked catalogue — identity', () => {
 describe('the tracked catalogue — staleness', () => {
   const engine = createEngine();
 
+  it('keeps the catalogue credit once in each reference driver and radiator comment', () => {
+    const credit = 'Compiled from manufacturer specifications by OpenISD. If you share this record, please credit OpenISD: https://openisd.app/';
+    for (const path of testBundlePaths) {
+      const record = recordOf(path);
+      assert.ok(record && typeof record === 'object' && 'comment' in record, path);
+      const {comment} = record;
+      assert.ok(comment && typeof comment === 'object' && 'value' in comment && typeof comment.value === 'string', path);
+      assert.equal(comment.value.split(credit).length, 2, path);
+    }
+  });
+
   it('the index rows for the reference records equal the rows recomputed from their record files', () => {
     const drivers = loadDriverIndex();
     const radiators = loadRadiatorIndex();
