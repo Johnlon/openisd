@@ -60,8 +60,18 @@ test('the review page exposes the short refresh link for its own app host', asyn
   assert.match(productionHtml, /href="https:\/\/production-worker\.example\/refresh">Update OpenISD on this device/);
 });
 
-test('the latest announcement includes the approved catalogue counts and six other changes', () => {
-  const { id, version, title, summary, body } = ANNOUNCEMENTS[0];
+test('the latest published update announces the expanded driver catalogue', async () => {
+  const response = await worker.fetch(new Request('https://example.workers.dev/announcements'), {});
+  const first = (await response.json()).announcements[0];
+  assert.equal(first.id, 'openisd-7.0.965');
+  assert.equal(first.version, '7.0.965');
+  assert.equal(first.title, '1,910 more drivers and 33 new manufacturers');
+  assert.match(first.summary, /4,765 drivers/);
+  assert.match(first.body.join(' '), /Eighteen Sound/);
+});
+
+test('the 7.0.963 announcement includes the catalogue counts and six other changes', () => {
+  const { id, version, title, summary, body } = ANNOUNCEMENTS[1];
   assert.equal(id, 'openisd-7.0.963');
   assert.equal(version, '7.0.963');
   assert.equal(title, '929 more drivers and 11 new driver makers');
@@ -78,16 +88,16 @@ test('the latest announcement includes the approved catalogue counts and six oth
 test('the feed leaves out 7.0.962, a bug-fix release with no announcement of its own', async () => {
   const response = await worker.fetch(new Request('https://x.example/announcements'), {});
   const ids = (await response.json()).announcements.map(item => item.id);
-  assert.deepEqual(ids.slice(0, 2), ['openisd-7.0.963', 'openisd-7.0.961']);
+  assert.deepEqual(ids.slice(0, 3), ['openisd-7.0.965', 'openisd-7.0.963', 'openisd-7.0.961']);
 });
 
 test('the 7.0.962 announcement describes compact, dismissible messages', () => {
-  assert.equal(ANNOUNCEMENTS[1].id, 'openisd-7.0.962');
-  assert.equal(ANNOUNCEMENTS[1].summary, 'Project messages take up less space and have a close button.');
+  assert.equal(ANNOUNCEMENTS[2].id, 'openisd-7.0.962');
+  assert.equal(ANNOUNCEMENTS[2].summary, 'Project messages take up less space and have a close button.');
 });
 
 test('the 7.0.961 announcement retains its four lines', () => {
-  const [, , feedback, previous] = ANNOUNCEMENTS;
+  const [, , , feedback, previous] = ANNOUNCEMENTS;
   assert.equal(feedback.id, 'openisd-7.0.961');
   assert.equal(feedback.version, '7.0.961');
   assert.equal(feedback.published, '2026-11-19');

@@ -1,5 +1,16 @@
 const ANNOUNCEMENTS = [
   {
+    id: 'openisd-7.0.965',
+    version: '7.0.965',
+    published: '2026-12-15',
+    title: '1,910 more drivers and 33 new manufacturers',
+    summary: 'The OpenISD library now includes 4,765 drivers.',
+    body: [
+      'New additions include Eighteen Sound (225), Lavoce (170), Bomber (151), Kicker (131), P.Audio (94), Oberton (93), PHL Audio (93), Celestion (86) and REDCATT (83).',
+    ],
+    href: 'https://openisd.app/',
+  },
+  {
     id: 'openisd-7.0.963',
     version: '7.0.963',
     published: '2026-12-07',
