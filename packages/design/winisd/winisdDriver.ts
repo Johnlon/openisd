@@ -19,7 +19,7 @@
  */
 import {parseIni, stringifyIni} from '../ini/index.js';
 import {markOf, parseParState} from './parstate.js';
-import {WINISD_NEWLINE_SENTINEL} from './winisdBytes.js';
+import {decodeWinisdValueNewlines, encodeWinisdValueNewlines} from './winisdValueNewlines.js';
 import type {CellState} from "./cellState.js";
 
 /** One `.wdr` field: the text that will be written, and its provenance mark. */
@@ -80,21 +80,37 @@ function wdrDefault(key: string): string {
     return WDR_DEFAULT[key] ?? '0';
 }
 
+function isNonNumericRow(value: string | undefined): boolean {
+    return value !== undefined && Number.isNaN(Number(value));
+}
+
 /** One `.wdr` row, read from the file's raw section and ParState mark. A row the file omits is
- *  `0`/N (absent, not a value); a row present without a ParState line is E (the scraper-authored
+ *  blank/N, as is a row containing non-numeric text. A numeric row present without a ParState line is E (the scraper-authored
  *  shape, where presence itself means entered).
  *
  *  `slot` is the row's position in the 49-mark ParState row — named at every call site, so no
  *  key-to-slot table exists to drift from the format. */
+/** Every key a `.wdr` states, by its lower-case spelling → the spelling this class reads. */
+const KNOWN_WDR_KEYS: ReadonlyMap<string, string> = new Map([
+    'Brand', 'Model', 'Manufacturer', 'ProvidedBy', 'Comment', 'DateAdded', 'DateModified', 'ParState',
+    'Qts', 'Znom', 'Fs', 'Pe', 'SPL', 'Re', 'Le', 'fLe', 'KLe', 'BL', 'Xmax', 'Cms', 'Qms', 'Qes', 'Rms',
+    'Mms', 'Sd', 'Vas', 'Dia', 'Vd', 'no', 'Dd', 'EBP', 'numVC', 'Hc', 'Hg', 'SPLmax', 'SPLmaxLF', 'USPL',
+    'alfaVC', 'Rt', 'Ct', 'gamma', 'Rme', 'Mpow', 'Mcost', 'Gloss', 'VCCon', 'c', 'roo', 'Thick', 'Depth',
+    'MagDepth', 'Magnet', 'Basket', 'Outer', 'Vcd', 'DVol',
+].map(k => [k.toLowerCase(), k]));
+
 function readWdrRow(
     raw: Record<string, string>,
     marks: readonly CellState[] | null,
     wdrKey: string,
     slot: number,
 ): readonly [string, WdrCell] {
-    if (!(wdrKey in raw)) return [wdrKey, {value: '', state: 'not-available'}];
+    const value = raw[wdrKey];
+    if (value === undefined || isNonNumericRow(value)) {
+        return [wdrKey, {value: '', state: 'not-available'}];
+    }
     const state: CellState = marks ? marks[slot] : 'entered';
-    return [wdrKey, {value: raw[wdrKey], state}];
+    return [wdrKey, {value: value.trim() === '' ? '' : value, state}];
 }
 
 
@@ -156,12 +172,6 @@ function driverTypesFromComment(comment: string | undefined): readonly string[] 
     return roles.length > 0 ? roles : undefined;
 }
 
-/** A string field's value as one PHYSICAL line: every newline becomes the sentinel the format
- *  reserves for exactly this, so `Comment=` cannot break the line structure around it. */
-function oneLine(value: string): string {
-    return value.replace(/\r\n|\r|\n/g, WINISD_NEWLINE_SENTINEL);
-}
-
 export class WinISDDriver {
     readonly #header: WdrHeader;
 
@@ -173,13 +183,17 @@ export class WinISDDriver {
 
     readonly #driverTypes: readonly string[] | undefined;
 
+    /** Rows whose file text was discarded because it did not represent a number. */
+    readonly blankedNumericRows: readonly string[];
+
     private constructor(
-        header: WdrHeader, cells: WdrCells, dqLines: readonly string[], env?: WdrEnv,
+        header: WdrHeader, cells: WdrCells, dqLines: readonly string[], blankedNumericRows: readonly string[], env?: WdrEnv,
         driverTypes?: readonly string[],
     ) {
         this.#header = header;
         this.#cells = cells;
         this.#dqLines = dqLines;
+        this.blankedNumericRows = blankedNumericRows;
         this.#env = env;
         this.#driverTypes = driverTypes;
     }
@@ -196,14 +210,14 @@ export class WinISDDriver {
         env?: WdrEnv,
         driverTypes?: readonly string[],
     ): WinISDDriver {
-        return new WinISDDriver(header, cells, dqLines, env, driverTypes);
+        return new WinISDDriver(header, cells, dqLines, [], env, driverTypes);
     }
 
     // ── IMPORT — `.wdr` text → WinISDDriver, as read (no derivation) ─────────────────────
 
     /**
      * Parse a `.wdr`'s `[Driver]` section into a `WinISDDriver` holding exactly what the file
-     * states — the raw text of every key, and its E/C/N mark taken directly from the source
+     * states — numeric text and its E/C/N mark taken directly from the source
      * ParState (or, for a file with none, presence ⇒ E, matching a scraper-authored file with
      * no ParState line). This performs NO derivation.
      */
@@ -215,15 +229,19 @@ export class WinISDDriver {
         // parsing is unaffected. `''` is where `parseIni` files any lines before the `[Driver]`
         // header, so a block passed without its header still reads.
         const parsed = parseIni(text);
-        const section = parsed.Driver ?? parsed[''] ?? {};
+        // Windows profile files ignore capital letters in section and key names: the section and
+        // every key the class knows are matched without regard to case.
+        const sectionName = Object.keys(parsed).find(n => n.toLowerCase() === 'driver');
+        const section = (sectionName === undefined ? parsed[''] : parsed[sectionName]) ?? {};
         const raw: Record<string, string> = {};
         let parState: string | undefined;
-        for (const [key, rawVal] of Object.entries(section)) {
+        for (const [fileKey, rawVal] of Object.entries(section)) {
+            const key = KNOWN_WDR_KEYS.get(fileKey.toLowerCase()) ?? fileKey;
             // A newline embedded in a string field arrives as WINISD_NEWLINE_SENTINEL (the file's
             // single 0xA4 byte, re-expanded by `winisdBytesToText`). Decoding it per value, after
             // the section is parsed, keeps a comment's newlines from being mistaken for line
             // structure while the file is being read.
-            const val = rawVal.replaceAll(WINISD_NEWLINE_SENTINEL, '\n');
+            const val = decodeWinisdValueNewlines(rawVal);
             if (key === 'ParState') {
                 parState = val;
                 continue;
@@ -309,8 +327,9 @@ export class WinISDDriver {
         // A key the file states that is neither a `.wdr` row nor a header line is discarded
         // (`.wdr` has no extension mechanism, so a foreign key is a corrupt or
         // non-WinISD file, not a field to preserve).
+        const blankedNumericRows = cells.flatMap(([key]) => key !== 'Xlim' && isNonNumericRow(raw[key]) ? [key] : []);
         return new WinISDDriver(
-            header, cells, [], envFromComment(header.comment), driverTypesFromComment(header.comment),
+            header, cells, [], blankedNumericRows, envFromComment(header.comment), driverTypesFromComment(header.comment),
         );
     }
 
@@ -329,16 +348,16 @@ export class WinISDDriver {
         // a single trailing CRLF, which is the exact shape every `.wdr` WinISD writes has (LF
         // would differ on every line and defeat the byte comparison against a WinISD oracle).
         const driver: Record<string, string> = {
-            Brand: oneLine(h.brand ?? ''),
-            Model: oneLine(h.model ?? ''),
-            Manufacturer: oneLine(h.manufacturer ?? ''),
-            ProvidedBy: oneLine(h.providedBy ?? ''),
-            Comment: oneLine(commentWithDriverType(
+            Brand: encodeWinisdValueNewlines(h.brand ?? ''),
+            Model: encodeWinisdValueNewlines(h.model ?? ''),
+            Manufacturer: encodeWinisdValueNewlines(h.manufacturer ?? ''),
+            ProvidedBy: encodeWinisdValueNewlines(h.providedBy ?? ''),
+            Comment: encodeWinisdValueNewlines(commentWithDriverType(
                 commentWithEnv(commentWithDq(h.comment ?? '', this.#dqLines), this.#env),
                 this.#driverTypes,
             )),
-            DateAdded: oneLine(h.dateAdded ?? ''),
-            DateModified: oneLine(h.dateModified ?? ''),
+            DateAdded: encodeWinisdValueNewlines(h.dateAdded ?? ''),
+            DateModified: encodeWinisdValueNewlines(h.dateModified ?? ''),
         };
         for (const [key, cell] of this.#cells) {
             // No `Xlim=` line: WinISD writes none (XLIM_PARSTATE_SLOT) — its mark rides slot 10.

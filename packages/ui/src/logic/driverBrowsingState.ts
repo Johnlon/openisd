@@ -1,15 +1,16 @@
+import type {ExcursionDefault} from '@openisd/design/engine';
 import type {Perf} from './telemetry/perf.js';
 import type {FeatureUse} from './telemetry/featureUse.js';
 import type {DriverSearchEmptyEvent} from './telemetry/events.js';
 import {computed, type ComputedRef, type Ref, ref, shallowRef, watch} from 'vue';
 import type {OpenISDDriverStandalone} from '@openisd/design';
-import {Chip, DriverType, SizeClass} from '@openisd/design/filter';
+import {Chip, DriverType, SizeClass, SizeUnit} from '@openisd/design/filter';
 import type {PresentationState} from './presentationState.js';
 import {readDriverFileText} from './driverFileText.js';
 import {DriverFileFormat, sniff} from '../fileFormat.js';
 import {DriverScope} from '../driverScope.js';
 import type {Logging} from '../logging/flash.js';
-import {flashIfNoRoom} from './backupRefusal.js';
+import {libraryWriteReason} from './backupRefusal.js';
 import type {ExportNotice} from './exportNotice.js';
 import type {ConfirmPort} from './confirmPort.js';
 import type {
@@ -19,6 +20,7 @@ import type {
     MyDriverRepo,
     MyDriversRead,
     PrefsRepo,
+    SavedWrite,
 } from '@openisd/persistence';
 import {
     displayNameOf,
@@ -66,7 +68,7 @@ function driverId(d: OpenISDDriverStandalone): string {
   return d.uuid();
 }
 
-function previewVMOf(d: OpenISDDriverStandalone): PreviewVM {
+function previewVMOf(d: OpenISDDriverStandalone, fallback: ExcursionDefault): PreviewVM {
   const links: Array<{ href: string; label: string }> = [];
   const ds = d.dataSource('manufacturer_datasheet');
   const pp = d.dataSource('manufacturer_product_page');
@@ -76,7 +78,7 @@ function previewVMOf(d: OpenISDDriverStandalone): PreviewVM {
   if (lp && lp !== pp) links.push({ href: lp, label: 'Listing page' });
   return {
     name: displayNameOf(d),
-    specs: previewSpecsOf(d),
+    specs: previewSpecsOf(d, fallback),
     links,
     ...previewTextOf(d),
   };
@@ -105,8 +107,15 @@ export const DISPLAY_LIMIT = 200;   // rows shown before "search to filter" kick
 // declared on the Chip enum; which chips a canonical type answers to is carried by
 // the DriverType member (`DriverType.Subwoofer.chips`). Nothing is duplicated here.
 export const DRIVER_TYPES = Chip.ALL;
-// The size chips: classes worked out from Sd, for search only (`SizeClass`).
+// The size chips' classes (`SizeClass`).
 export const SIZE_CLASSES = SizeClass.ALL;
+
+/** One size chip: the class it filters by, and how it reads in the chosen unit. */
+export interface SizeChip {
+  readonly value: string;
+  readonly text: string;
+  readonly title: string;
+}
 
 // The type-help popup's rows: each driver type and the chips it answers to, from the DriverType enum.
 export const DRIVER_TYPE_HELP_ROWS = DriverType.helpRows();
@@ -117,7 +126,6 @@ export const DRIVER_SCOPES = DriverScope.ALL;
 
 export interface DriverBrowsingState {
   DRIVER_TYPES: typeof DRIVER_TYPES;
-  SIZE_CLASSES: typeof SIZE_CLASSES;
   DRIVER_TYPE_HELP_ROWS: typeof DRIVER_TYPE_HELP_ROWS;
   DRIVER_SCOPES: typeof DRIVER_SCOPES;
   DISPLAY_LIMIT: number;
@@ -133,11 +141,16 @@ export interface DriverBrowsingState {
   rangeKeepUnstated: Ref<boolean>;
   sdMin: Ref<string>; sdMax: Ref<string>;
   selZ: Ref<string[]>;
-  /** The size chips that are on (`SizeClass.value`s): the class is worked out from Sd, for search only. */
+  /** The size chips that are on (`SizeClass.value`s). */
   selSizes: Ref<string[]>;
   toggleSize(size: string): void;
-  /** How a driver's size class reads in the list, "≈ 8 in (from Sd)", or null when it has none. */
-  sizeLabelOf(row: BundledDriverIndexRow): string | null;
+  /** The unit the size heading, chips and "Filters on" line read in. */
+  sizeUnit: ComputedRef<SizeUnit>;
+  /** Switch between inches and millimetres; the chosen sizes stay chosen. */
+  toggleSizeUnit(): void;
+  SIZE_CLASSES: typeof SIZE_CLASSES;
+  /** The size chips in the chosen unit, smallest first. */
+  sizeChips: ComputedRef<readonly SizeChip[]>;
   displayLimit: Ref<number>;
   toggleType(id: string): void;
   toggleZ(z: string): void;
@@ -170,7 +183,7 @@ export interface DriverBrowsingState {
   exportedThisSession: Ref<boolean>;
   exportMyDriversRaw(): void;
   exportBrokenEntry(entry: BrokenEntry): void;
-  deleteAllMyDrivers(): void;
+  deleteAllMyDrivers(): string | null;
   removeBrokenEntry(key: number): void;
   filteredMyDrivers: ComputedRef<MyDriverRow[]>;
   displayNameOf(d: OpenISDDriverStandalone): string;
@@ -329,10 +342,24 @@ export function createDriverBrowsingState(deps: DriverBrowsingStateDeps): Driver
     displayLimit.value = DISPLAY_LIMIT;
   }
 
-  function sizeLabelOf(row: BundledDriverIndexRow): string | null {
-    return SizeClass.derivedLabel(row.sizeFromSd_in);
+  // Carries `.value`, never the member, as the scope chip does.
+  const sizeUnitValue = ref<string>(SizeUnit.Inches.value);
+  const sizeUnit = computed<SizeUnit>(() => {
+    const unit = SizeUnit.parse(sizeUnitValue.value);
+    if (unit === null) throw new Error(`unknown size unit "${sizeUnitValue.value}"`);
+    return unit;
+  });
+  function toggleSizeUnit(): void {
+    sizeUnitValue.value = sizeUnit.value.other.value;
   }
-
+  const sizeChips = computed<readonly SizeChip[]>(() => {
+    const unit = sizeUnit.value;
+    return SIZE_CLASSES.map(c => ({
+      value: c.value,
+      text: unit.figure(c.inches),
+      title: `Filter to drivers of about ${unit.figure(c.inches)} ${unit.symbol}`,
+    }));
+  });
   function clearParamFilters(): void {
     typeStates.value = {}; fsMin.value = ''; fsMax.value = '';
     rangeFrom.value = ''; rangeTo.value = ''; rangeKeepUnstated.value = true;
@@ -419,7 +446,7 @@ export function createDriverBrowsingState(deps: DriverBrowsingStateDeps): Driver
     };
   }
 
-  const activeFilters = computed<readonly string[]>(() => activeFilterLabels(criteria(), driverScope.value));
+  const activeFilters = computed<readonly string[]>(() => activeFilterLabels(criteria(), driverScope.value, sizeUnit.value));
   const filtersOn = computed<boolean>(() => activeFilters.value.length > 0);
   const foldedFilterCount = computed<number>(() => activeFilters.value.length - (filterQ.value.trim() ? 1 : 0));
 
@@ -466,17 +493,23 @@ export function createDriverBrowsingState(deps: DriverBrowsingStateDeps): Driver
     deps.exportNotice.exported({kind: 'brokenDriver'}, fileName);
   }
 
-  function deleteAllMyDrivers(): void {
+  function deleteAllMyDrivers(): string | null {
     const wiped = myDriverRepo.deleteAll();
-    flashIfNoRoom(logging, wiped);
-    if (wiped === 'noRoom') return;
+    if (wiped !== 'done') return `Drivers not deleted. ${libraryWriteReason(wiped)}`;
     exportedThisSession.value = false;
     reloadMyDrivers();
+    return null;
+  }
+
+  function showLibraryChange(outcome: SavedWrite, message: string): void {
+    statusErr.value = outcome !== 'done';
+    statusMsg.value = outcome === 'done' ? '' : `${message} ${libraryWriteReason(outcome)}`;
+    if (outcome === 'done') reloadMyDrivers();
+    else logging.flash(statusMsg.value);
   }
 
   function removeBrokenEntry(key: number): void {
-    flashIfNoRoom(logging, myDriverRepo.removeBroken(key));
-    reloadMyDrivers();
+    showLibraryChange(myDriverRepo.removeBroken(key), 'Driver not deleted.');
   }
 
   /** Empty the user's saved-driver list, back to the built-in demo samples. */
@@ -488,16 +521,14 @@ export function createDriverBrowsingState(deps: DriverBrowsingStateDeps): Driver
       cancelLabel: 'Cancel',
     });
     if (!confirmed) return;
-    flashIfNoRoom(logging, myDriverRepo.replaceAll([]));
-    reloadMyDrivers();
+    showLibraryChange(myDriverRepo.replaceAll([]), 'Drivers not reset.');
   }
 
   /** Delete one saved driver by its storage uuid — the key the repo minted, never the display
    *  label (two unnamed drivers would both read as the same empty string). */
   function deleteMyDriver(uuid: string): void {
     if (!uuid) return;
-    flashIfNoRoom(logging, myDriverRepo.remove(uuid));
-    reloadMyDrivers();
+    showLibraryChange(myDriverRepo.remove(uuid), 'Driver not deleted.');
   }
 
   // ---- sources ---------------------------------------------------------------------------
@@ -525,7 +556,7 @@ export function createDriverBrowsingState(deps: DriverBrowsingStateDeps): Driver
   // ---- preview ---------------------------------------------------------------------------
 
   const previewData = computed<PreviewVM | null>(() =>
-    previewDriver.value ? previewVMOf(previewDriver.value) : null);
+    previewDriver.value ? previewVMOf(previewDriver.value, deps.appState.defaultExcursionConvention()) : null);
 
   function pickDriver(d: OpenISDDriverStandalone | null): void {
     previewDriver.value = d;
@@ -613,12 +644,12 @@ export function createDriverBrowsingState(deps: DriverBrowsingStateDeps): Driver
       if (!res.ok) { failed(res.error); return; }
       // A FILE IMPORT always mints a fresh identity (QO81): the file's own uuid is provenance,
       // never the store key — importing twice yields two entries.
-      const saved = myDriverRepo.upsert(res.driver);
+      const saved = myDriverRepo.upsert(res.driver, undefined);
       reloadMyDrivers();
-      if (!saved) { failed('saved drivers are read-only until the storage problem is resolved'); return; }
+      if (typeof saved === 'string') { failed(libraryWriteReason(saved)); return; }
       statusErr.value = false;
       statusMsg.value = '';
-      logging.flash(`Driver imported to My Drivers: ${displayNameOf(res.driver)}`);
+      logging.flash(`Driver imported to My Drivers: ${displayNameOf(res.driver)}${res.note}`);
       previewDriver.value = res.driver;
     }, (err: Error) => {
       input.value = '';
@@ -635,11 +666,12 @@ export function createDriverBrowsingState(deps: DriverBrowsingStateDeps): Driver
   function cloneDriver(d: OpenISDDriverStandalone): void {
     const copy = d.detach();
     copy.renameToCopy(() => deps.appState.appContext.newId());
-    const saved = myDriverRepo.upsert(copy);
+    const saved = myDriverRepo.upsert(copy, undefined);
     reloadMyDrivers();
-    if (!saved) {
+    if (typeof saved === 'string') {
       statusErr.value = true;
-      statusMsg.value = 'Saved drivers are read-only until the storage problem is resolved';
+      statusMsg.value = `Driver not cloned. ${libraryWriteReason(saved)}`;
+      logging.flash(statusMsg.value);
       return;
     }
     deps.featureUse.feature('driver_clone');
@@ -679,7 +711,7 @@ export function createDriverBrowsingState(deps: DriverBrowsingStateDeps): Driver
     DRIVER_TYPES, SIZE_CLASSES, DRIVER_TYPE_HELP_ROWS, DRIVER_SCOPES, DISPLAY_LIMIT,
     allDrivers, statusMsg, statusErr, initialized,
     filterQ, typeStates,
-    fsMin, fsMax, rangeFrom, rangeTo, rangeKeepUnstated, sdMin, sdMax, selZ, selSizes, toggleSize, sizeLabelOf, displayLimit,
+    fsMin, fsMax, rangeFrom, rangeTo, rangeKeepUnstated, sdMin, sdMax, selZ, selSizes, toggleSize, sizeUnit, toggleSizeUnit, sizeChips, displayLimit,
     toggleType, toggleZ, clearParamFilters, activeFilters, filtersOn, foldedFilterCount, clearAllFilters,
     // favourites — `clearParamFilters` deliberately leaves favoritesOnly alone: that button
     // says "clear all type and parameter filters", and Favorites is neither.

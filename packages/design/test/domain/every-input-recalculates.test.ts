@@ -17,9 +17,7 @@
  * An input that legitimately moves no chart is in an EXEMPT table with its reason. An exempt input
  * is also proven to move nothing, so an exemption cannot go stale.
  *
- * Target behaviour: the circuit is driven from Fs, Vas, Qes, Qms, Re, Sd, BL, Le
- * as WinISD does. Cms, Mms, Rms are display only; Qts only fills a missing Qes/Qms or shows a
- * conflict; the What-if driver rows are Fs, Vas, Qes, Qms (no Qts).
+ * With all starting figures available, the charts use Sd, Fs, Vas, Qes, Qms, Re and Le.
  */
 import {VoiceCoilWiring} from '../../domain/voiceCoilWiring.js';
 import {describe, expect, it} from 'vitest';
@@ -39,7 +37,7 @@ import {SheetMode} from '../../fields/sheetMode.js';
 
 import {driverFromSpec} from '../fixtures/recordBuilders.js';
 
-/** No point count, so the project's own `sweepN` decides it. */
+/** No point count, so the engine's own default decides it. */
 const GRID: FrequencyGrid = {fmin: 10, fmax: 1000};
 const engine = createEngine();
 
@@ -110,6 +108,19 @@ function itRecalculates(box: BoxType, edit: Edit, prepare: (project: OpenISDProj
   });
 }
 
+/** An input that moves a chart in a What-if (where a typed figure moves the parts that follow it, QO535), and a cancel puts every chart back. */
+function itRecalculatesInWhatIf(box: BoxType, edit: Edit): void {
+  it('a What-if edit moves a chart and cancel puts every chart back', () => {
+    const project = PROJECTS[box]();
+    const before = chartsOf(project);
+    project.beginWhatIf();
+    edit.apply(project);
+    expect(changedSeries(before, chartsOf(project))).not.toEqual([]);
+    project.cancelWhatIf();
+    expect(changedSeries(before, chartsOf(project))).toEqual([]);
+  });
+}
+
 function itMovesNothing(box: BoxType, edit: Edit, prepare: (project: OpenISDProject) => void = () => undefined): void {
   it('an exempt input moves no chart', () => {
     const project = PROJECTS[box]();
@@ -126,10 +137,6 @@ function itMovesNothing(box: BoxType, edit: Edit, prepare: (project: OpenISDProj
 const EXEMPT_DRIVER_FIELDS: ReadonlyMap<NumericDriverSpecFieldName, string> = new Map([
   ['Qts', 'Qts only fills a missing Qes or Qms or shows a conflict; it feeds no other calculation'],
   ['numVC', 'not a simulation input: Re and BL are the published figures, whatever the coil count (QO900 R1; WinISD does the same, FINDING_20261019_numvc-is-not-a-simulation-input)'],
-  ['BL_Tm', 'with "Two-BL driver" unticked (the default) there is one BL, the one Re, Fs, Qes and Vas imply; a typed BL is not read. Ticked, it moves the charts: see the compat switch cases'],
-  ['Cms_m_per_N', 'display only: the circuit is driven from Fs, Vas, Qes, Qms'],
-  ['Mms_kg', 'display only: the circuit is driven from Fs, Vas, Qes, Qms'],
-  ['Rms_kg_per_s', 'display only: the circuit is driven from Fs, Vas, Qes, Qms'],
   ['Znom_ohm', 'nominal impedance is a catalogue label; the circuit uses Re'],
   ['fLe_hz', 'a Le measurement frequency; Le itself is the input'],
   ['KLe_H_sqrtHz', 'lossy-inductance model constant the sweep does not read'],
@@ -169,6 +176,15 @@ const EXEMPT_DRIVER_FIELDS: ReadonlyMap<NumericDriverSpecFieldName, string> = ne
   ['DVol_m3', 'physical dimension'],
 ]);
 
+/** Parts omitted from the single-BL chart when the starting figures are available.
+ *  What-if edits to these parts still move their linked starting figures. */
+const WHAT_IF_DRIVER_PARTS: ReadonlyMap<NumericDriverSpecFieldName, string> = new Map([
+  ['Mms_kg', 'Fs and the compliance derived from Vas and Sd determine moving mass'],
+  ['Cms_m_per_N', 'Vas and Sd determine compliance in the project air'],
+  ['Rms_kg_per_s', 'Fs, Qms and the derived moving mass determine mechanical damping'],
+  ['BL_Tm', 'Qes and Re determine the single-BL circuit with the Two-BL switch off'],
+]);
+
 /** A meaningful change: half as much again, or a plain figure where nothing was entered. */
 function changedValue(project: OpenISDProject, field: NumericDriverSpecFieldName): number {
   const now = project.driver.specField(field).value;
@@ -183,6 +199,13 @@ const CHANGE_FACTORS: ReadonlyMap<NumericDriverSpecFieldName, number> = new Map(
 const DRIVER_FIELD_PREPARE: ReadonlyMap<NumericDriverSpecFieldName, (project: OpenISDProject) => void> = new Map([
   // WinISD's default circuit leaves the voice-coil inductance out ("Simulate voice coil inductance" off).
   ['Le_H', project => project.circuitModel.set('gyrator')],
+  // Mmd supplies Mms only when it is missing. Let Fs and Vas follow the moving mass and compliance.
+  ['Mmd_kg', project => {
+    project.driver.specField('Mms_kg').clear();
+    project.driver.specField('Fs_hz').clear();
+    project.driver.specField('Vas_m3').clear();
+    project.driver.specField('Mmd_kg').set(0.025);
+  }],
   // The coil heats only with a temperature rise; the driver's own AlfaVC then heats it (QO953.c16, T917).
   ['alfaVC_per_K', project => project.vcTempRise_K.set(60)],
 ]);
@@ -199,8 +222,12 @@ for (const box of BOX_TYPES) {
     (`${box}: driver field %s`, field => {
       const reason = EXEMPT_DRIVER_FIELDS.get(field);
       const prepare = DRIVER_FIELD_PREPARE.get(field);
-      if (reason === undefined) itRecalculates(box, driverEdit(field), prepare);
-      else itMovesNothing(box, driverEdit(field), prepare);
+      const edit = driverEdit(field);
+      if (WHAT_IF_DRIVER_PARTS.has(field)) {
+        itMovesNothing(box, edit, prepare);
+        itRecalculatesInWhatIf(box, edit);
+      } else if (reason === undefined) itRecalculates(box, edit, prepare);
+      else itMovesNothing(box, edit, prepare);
     });
 }
 
@@ -265,7 +292,6 @@ const PROJECT_SETTINGS: Readonly<Record<SettingKey, SettingCase>> = {
   cursorLocked: exempt('chart cursor: view state'),
   dragRange: exempt('chart zoom: view state'),
   traceColor: exempt('chart colour: view state'),
-  sweepN: moves(p => p.sweepN.set(25)),
   powerDrive_W: moves(p => p.powerDrive_W.set(25)),
   driveVoltage_V: moves(p => p.driveVoltage_V.set(5)),
   envTempK: moves(p => p.envTempK.set(310)),
@@ -294,6 +320,7 @@ interface CompatScenario {
 }
 
 const COMPAT_SCENARIOS: ReadonlyMap<CompatSwitch, CompatScenario | string> = new Map<CompatSwitch, CompatScenario | string>([
+  [CompatSwitch.ISOBARIK_WIRING, {box: 'sealed', prepare: p => p.loading.set('isobaric')}],
   [CompatSwitch.DRIVER_MODEL, {box: 'sealed', prepare: p => p.driver.specField('Cms_m_per_N').set(0.0005)}],
   [CompatSwitch.VA_MODEL, {box: 'sealed', prepare: p => { p.Rs_ohm.set(1); p.powerDrive_W.set(25); }}],
   [CompatSwitch.PR_NPR_RESONANCE, {box: 'box-passive-radiator', prepare: p => p.box.passiveRadiator.count.set(2)}],
@@ -373,7 +400,7 @@ function boxSettingsOf(type: BoxType): readonly BoxSetting[] {
 }
 
 /** The radiator's spec fields the passive-radiator chart reads. */
-const RADIATOR_FIELDS_THAT_MOVE_CHARTS = ['Fs_hz', 'Qms', 'Sd_m2'] as const;
+const RADIATOR_FIELDS_THAT_MOVE_CHARTS: readonly ('Fs_hz' | 'Qms' | 'Sd_m2' | 'Vas_m3')[] = ['Fs_hz', 'Qms', 'Sd_m2', 'Vas_m3'];
 
 for (const type of BOX_TYPES) {
   describe.each(boxSettingsOf(type).map(s => [s.name, s] as const))(`${type}: box setting %s`, (_name, setting) => {
@@ -397,25 +424,30 @@ for (const type of BOX_TYPES) {
       },
     };
     const reason = EXEMPT_WHATIF_ROWS.get(row);
-    if (reason === undefined) itRecalculates(type, edit);
+    // The sheet writes through a What-if, so linked driver figures move with the edited row.
+    if (reason === undefined && SheetField.DRIVER_SPEC.includes(row)) itRecalculatesInWhatIf(type, edit);
+    else if (reason === undefined) itRecalculates(type, edit);
     else itMovesNothing(type, edit);
   });
 }
 
 describe('the What-if driver rows', () => {
-  it('are Fs, Vas, Qes and Qms in that order: no Qts row', () => {
+  it('are Fs, Vas, Qes, Qms, Qts and Sensitivity, then the parts Cms and Rms', () => {
     expect(SheetField.DRIVER_SPEC.map(row => row.field)).toEqual([
-      NumberField.FS_HZ, NumberField.VAS_M3, NumberField.QES, NumberField.QMS,
+      NumberField.FS_HZ, NumberField.VAS_M3, NumberField.QES, NumberField.QMS, NumberField.QTS, NumberField.SPL_DB,
+      NumberField.CMS_M_PER_N, NumberField.RMS_KG_PER_S,
     ]);
+    expect(SheetField.DRIVER_SPEC).toEqual([...SheetField.DRIVER_RESULTS, ...SheetField.DRIVER_PARTS]);
   });
 
-  /** The four driver rows, written as the sheet will write them: through the driver's own field. */
+  /** The driver rows, written as the sheet will write them: through the driver's own field. */
   const TARGET_DRIVER_ROWS: readonly (readonly [string, NumericDriverSpecFieldName])[] = [
-    ['Fs', 'Fs_hz'], ['Vas', 'Vas_m3'], ['Qes', 'Qes'], ['Qms', 'Qms'],
+    ['Fs', 'Fs_hz'], ['Vas', 'Vas_m3'], ['Qes', 'Qes'], ['Qms', 'Qms'], ['Qts', 'Qts'], ['Sensitivity', 'SPL_dB'],
+    ['Cms', 'Cms_m_per_N'], ['Rms', 'Rms_kg_per_s'],
   ];
   for (const type of BOX_TYPES) {
     describe.each(TARGET_DRIVER_ROWS)(`${type}: What-if driver row %s`, (_label, spec) => {
-      itRecalculates(type, driverEdit(spec));
+      itRecalculatesInWhatIf(type, driverEdit(spec));
     });
   }
 });

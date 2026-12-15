@@ -27,6 +27,9 @@ function boxForChart(chartId: string): string {
 }
 
 const steps: (readonly [WalkSkin, string, OpenStep])[] = [];
+steps.push([WalkSkin.Phone, 'phone/rename-project', {root: '.project-name-dialog', open: async page => {
+  await page.locator('.mob-project-title').click();
+}}]);
 for (const chart of TABS) {
   steps.push([WalkSkin.Phone, 'chart-' + chart.id, {root: '.mob-chart-view', open: async page => {
     await phoneTab(page, 'Box');

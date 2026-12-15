@@ -22,8 +22,8 @@
  *
  * Two bands, not one. `limits` is what the input accepts; `plausible` is what a real driver's
  * value looks like, and a value between them is enterable but carries a data-quality warning.
- * `plausible` absorbed `PHYSICAL_RANGE` (`engine/physicalRange.ts`), which stated the same fact
- * for 22 driver quantities in its own table.
+ * The `plausible` bands are the usual measured ranges for loudspeaker drivers (`engine/physicalRange.ts`
+ * reads them); a field with no usual bound carries the widest band.
  *
  * `floor` is the third fact, which neither band answers: whether zero and negatives are
  * admissible at all. `Qts` has a `limits` floor of 0 and a `floor` of 'positive'. It absorbed
@@ -49,14 +49,11 @@ import {
   FILTER_BW_LIMITS, FILTER_FC_LIMITS, FILTER_GAIN_LIMITS, FILTER_ORDER_LIMITS, FILTER_Q_LIMITS,
   FILTER_T_LIMITS, PEAK_HIGHPASS_GAIN_LIMITS,
 } from './filterLimits.js';
-import {
-  DEFAULT_NEW_PROJECT_QA, DEFAULT_NEW_PROJECT_QICL, DEFAULT_NEW_PROJECT_QP, DEFAULT_NEW_PROJECT_VENTED_QL,
-} from './defaults.js';
 import type {SelectorOption} from './options.js';
 import type {SpinRule} from './spinnerStep.js';
 import {
   BOX_TYPE_OPTIONS, END_CORRECTION_OPTIONS, FILTER_TYPE_OPTIONS,
-  DRIVER_WIRING_OPTIONS, SEALED_ALIGNMENT_OPTIONS, VC_CONNECTION_OPTIONS, VENT_SHAPE_OPTIONS,
+  DRIVER_WIRING_OPTIONS, EXCURSION_TYPE_OPTIONS, SEALED_ALIGNMENT_OPTIONS, VC_CONNECTION_OPTIONS, VENT_SHAPE_OPTIONS,
 } from './options.js';
 
 /** What a field is, for the one place that shows it as text — the diagnostics list. Branching
@@ -73,27 +70,6 @@ export type FieldKind = 'number' | 'enum' | 'text' | 'toggle' | 'date';
  *   so it can be zero or negative; so can a field whose floor nobody has stated.
  */
 export type ValueFloor = 'positive' | 'non-negative' | 'none';
-
-/**
- * What a value loaded from a file (an OpenISD project, a WinISD `.wpr`, a stored project) is
- * repaired to on opening when the field cannot hold it — the one load repair pass
- * (`domain/project/loadRepair.ts`) reads it. Typing such a value is refused with a note instead.
- * The repair is automatic (QO953.c26); it is told in
- * the opening message only, never as a mark on the box (QO953.c30, c31).
- *
- * - `breaks` — which of the field's own rules the loaded value breaks: below `limits.min`, not
- *   past `floor`, or outside `limits` (`band`: below `min` or above `max`).
- * - `to` — the value it is set to, or `'empty'`: the box is emptied, as if the file never gave it.
- *   A 0 counts as clearing the value (QO953.c28): a field
- *   the app can calculate (air density, a port's tuning) is then calculated, an air condition takes
- *   the app's own value (Options).
- * - `described` — how the opening message names that value ("the 10 mV minimum").
- */
-export interface LoadRepair {
-  readonly breaks: 'min' | 'floor' | 'band';
-  readonly to: number | 'empty';
-  readonly described: string;
-}
 
 /**
  * How a spinner press moves a number field (`spinnerStep.ts`).
@@ -158,7 +134,6 @@ interface NumberFieldSpec extends FieldSpec {
   readonly minimumReason?: string;
   readonly plausible?: FieldLimits;
   readonly floor?: ValueFloor;
-  readonly loadRepair?: LoadRepair;
   readonly spin?: FieldSpin;
   readonly allowedEmpty?: boolean;
 }
@@ -173,13 +148,13 @@ export class NumberField extends Field {
   readonly editor: NumberEditor;
   /** How the field is shown: one fixed symbol, or a `UnitGroup` the user may rotate through. */
   readonly display: SwitchableUnit | FixedUnit;
-  /** The band an entered value must fall in, in SI/model units. */
+  /** The band for warnings and stepping, in SI/model units. */
   readonly limits: FieldLimits;
   /** Fixed decimal places the field's base unit is meaningful to. */
   readonly precision: number;
   /** Closed form derivation, for a quantity the engine calculates. */
   readonly formula: string | undefined;
-  /** Why a typed value below `limits.min` is refused, added to the box's note, for a floor whose
+  /** Why values below `limits.min` are flagged, added to the box's note, for a floor whose
    *  reason is not plain from the field itself (the Peak HP Gpk stops at 0 dB). */
   readonly minimumReason: string | undefined;
   /**
@@ -191,8 +166,6 @@ export class NumberField extends Field {
   readonly plausible: FieldLimits;
   /** Whether zero and negatives are admissible at all. `'none'` where nobody has stated one. */
   readonly floor: ValueFloor;
-  /** What a loaded value this field cannot hold is repaired to on opening; null where nothing is. */
-  readonly loadRepair: LoadRepair | null;
   /** How a spinner press moves the value. */
   readonly spin: FieldSpin;
   /** Whether this field is allowed to stay empty when cleared (e.g. filter fields). */
@@ -209,7 +182,6 @@ export class NumberField extends Field {
     this.minimumReason = spec.minimumReason;
     this.plausible = Object.freeze(spec.plausible ?? spec.limits);
     this.floor = spec.floor ?? 'none';
-    this.loadRepair = spec.loadRepair === undefined ? null : Object.freeze(spec.loadRepair);
     this.spin = spec.spin ?? PROPORTIONAL_SPIN;
     this.allowedEmpty = spec.allowedEmpty ?? false;
   }
@@ -283,6 +255,14 @@ export class NumberField extends Field {
       return valDisp.toExponential(NumberField.MIN_SIGNIFICANT - 1);
     }
     return fixed;
+  }
+
+  /** Write a stored entry as the number box shows it, preserving an invalid value that formatting would round. */
+  formatStored(valueSI: number, halfWidthSI: number | null | undefined, token: string | undefined,
+    maxSignificant: number | undefined, invalid: boolean): string {
+    const displayed = this.format(valueSI, halfWidthSI, token, maxSignificant);
+    const exact = this.toDisplay(valueSI, token);
+    return invalid && Math.abs(Number(displayed) - exact) > Math.abs(exact) * Number.EPSILON ? String(exact) : displayed;
   }
 
   /** Parse raw typed string input into a Quantity or Text discriminant for this field. */
@@ -442,7 +422,7 @@ export class NumberField extends Field {
     value: "box_Vb_l",
     label: "Volume",
     display: {kind: 'switchable', group: 'volume', base: 'L'},
-    // 10 m3 = 10,000 L: far beyond any speaker box, and it fits the phone Box tab's box in every unit (QO946.c187, lead).
+    // 10 m3 = 10,000 L: far beyond any speaker box, and it fits the phone Box tab's box in every unit.
     limits: {min: 0.0001, max: 10},
     precision: 2,
     description: "Net Enclosure Volume\nThe air volume inside the box. This air acts as a spring the cone pushes against.",
@@ -461,7 +441,6 @@ export class NumberField extends Field {
     display: {kind: 'switchable', group: 'freq', base: 'Hz'},
     limits: {min: 0, max: 1000},
     floor: "positive",
-    loadRepair: {breaks: 'floor', to: 'empty', described: 'the tuning worked out from the port'},
     precision: 2,
     description: "Box Tuning Frequency (Fb)\nHelmholtz resonance of the vented enclosure, set by port dimensions and box volume. Enter the tuning frequency to calculate port length, or enter port length to calculate the tuning frequency. An unbuildable port is flagged.",
   });
@@ -472,7 +451,6 @@ export class NumberField extends Field {
     display: {kind: 'switchable', group: 'freq', base: 'Hz'},
     limits: {min: 0, max: 1000},
     floor: "positive",
-    loadRepair: {breaks: 'floor', to: 'empty', described: 'the tuning worked out from the port'},
     precision: 2,
     description: "Front Chamber Tuning Frequency (Ffc)\nHelmholtz resonance of the front, vented chamber of a 4th-order bandpass, 6th-order bandpass or ABC box, set by port dimensions and chamber volume. Enter the tuning frequency to calculate port length, or enter port length to calculate the tuning frequency. An unbuildable port is flagged.",
   });
@@ -518,7 +496,6 @@ export class NumberField extends Field {
     display: {kind: 'switchable', group: 'length', base: 'cm'},
     limits: {min: 0.001, max: 10},
     floor: "positive",
-    loadRepair: {breaks: 'floor', to: 'empty', described: 'the length worked out from the tuning'},
     precision: 2,
     description: "Vent Length\nPhysical length of the port tube.\nLonger ports lower the tuning frequency for a fixed box volume.",
   });
@@ -575,7 +552,6 @@ export class NumberField extends Field {
     label: "Num. of PRs",
     display: {kind: 'fixed', symbol: ''},
     limits: {min: 1, max: 4},
-    loadRepair: {breaks: 'min', to: 1, described: '1, the fewest'},
     spin: INTEGER_SPIN,
     precision: 0,
     description: "Passive Radiator Count\nNumber of identical passive radiators in the enclosure.",
@@ -584,8 +560,7 @@ export class NumberField extends Field {
     value: "pr_Madd_g",
     label: "Added mass to cone",
     display: {kind: 'switchable', group: 'mass', base: 'g'},
-    limits: {min: 0, max: 5000},
-    loadRepair: {breaks: 'min', to: 0, described: '0 g, no added mass'},
+    limits: {min: 0, max: 5},
     precision: 3,
     description: "PR Added Mass\nBallast mass attached to the passive radiator cone to lower its tuning frequency.",
   });
@@ -683,7 +658,7 @@ export class NumberField extends Field {
     value: "signal_GenHz_hz",
     label: "Signal generator frequency",
     display: {kind: 'fixed', symbol: 'Hz'},
-    limits: {min: 1, max: 20000},
+    limits: {min: 20, max: 20000},
     precision: 2,
     description: "Test Tone Frequency\nThe frequency the single-tone signal generator evaluates.",
   });
@@ -695,7 +670,6 @@ export class NumberField extends Field {
     display: {kind: 'fixed', symbol: ''},
     limits: {min: 0.1, max: 1000},
     floor: "positive",
-    loadRepair: {breaks: 'floor', to: DEFAULT_NEW_PROJECT_VENTED_QL, described: `${DEFAULT_NEW_PROJECT_VENTED_QL}, WinISD's default`},
     precision: 2,
     description: "Enclosure Leakage Loss Q\nAcoustic energy lost through cabinet seams and gaskets.",
   });
@@ -705,7 +679,6 @@ export class NumberField extends Field {
     display: {kind: 'fixed', symbol: ''},
     limits: {min: 0.1, max: 1000},
     floor: "positive",
-    loadRepair: {breaks: 'floor', to: DEFAULT_NEW_PROJECT_QA, described: `${DEFAULT_NEW_PROJECT_QA}, WinISD's default`},
     precision: 2,
     description: "Enclosure Damping Loss Q\nAcoustic energy absorbed by internal damping fill.",
   });
@@ -715,7 +688,6 @@ export class NumberField extends Field {
     display: {kind: 'fixed', symbol: ''},
     limits: {min: 0.1, max: 1000},
     floor: "positive",
-    loadRepair: {breaks: 'floor', to: DEFAULT_NEW_PROJECT_QP, described: `${DEFAULT_NEW_PROJECT_QP}, WinISD's default`},
     precision: 2,
     description: "Port Friction Loss Q\nAir friction and viscous boundary losses inside the vent.",
   });
@@ -725,7 +697,6 @@ export class NumberField extends Field {
     display: {kind: 'fixed', symbol: ''},
     limits: {min: 0.1, max: 1000},
     floor: "positive",
-    loadRepair: {breaks: 'floor', to: DEFAULT_NEW_PROJECT_QICL, described: `${DEFAULT_NEW_PROJECT_QICL}, WinISD's default`},
     precision: 2,
     description: "Interchamber Loss Q\nAcoustic energy lost through the wall between the two chambers; one value for both.",
   });
@@ -854,7 +825,7 @@ export class NumberField extends Field {
     limits: {min: 0.01, max: 1000},
     floor: "positive",
     precision: 3,
-    plausible: {min: 0.1, max: 64.0},
+    plausible: {min: Number.MIN_VALUE, max: Number.MAX_VALUE},
     description: "DC Voice Coil Resistance (Re)\nResistance across the voice coil terminals, measured with DC.",
   });
   static readonly LE_H = new NumberField({
@@ -877,6 +848,16 @@ export class NumberField extends Field {
     plausible: {min: 1e-05, max: 2.0},
     formula: "Mms = 1/((2π·Fs)²·Cms)",
     description: "Moving Mass (Mms)\nTotal mass of the diaphragm, voice coil, former and the air it loads.",
+  });
+  static readonly MMD_KG = new NumberField({
+    value: "Mmd_kg",
+    label: "Mmd",
+    display: {kind: 'switchable', group: 'mass', base: 'g'},
+    limits: {min: 0, max: 10},
+    floor: "positive",
+    precision: 2,
+    plausible: {min: Number.MIN_VALUE, max: 2},
+    description: "Moving mass of the cone without the air load, as some makers print it.",
   });
   static readonly SD_M2 = new NumberField({
     value: "Sd_m2",
@@ -1004,7 +985,8 @@ export class NumberField extends Field {
     value: "Vd_m3",
     label: "Vd",
     display: {kind: 'switchable', group: 'volume', base: 'cm3'},
-    limits: {min: 0, max: 100000},
+    // 10,000 cm3: far beyond any driver, and it fits the phone driver editor's box in every unit.
+    limits: {min: 0, max: 0.01},
     floor: "positive",
     precision: 0,
     description: "Peak Displacement Volume (Vd)\nAir displaced by the cone at full excursion (Vd = Sd × Xmax).",
@@ -1022,7 +1004,7 @@ export class NumberField extends Field {
     value: "no",
     label: "η₀",
     display: {kind: 'switchable', group: 'percent', base: 'pct'},
-    limits: {min: 0, max: 100},
+    limits: {min: 0, max: 1},
     floor: "positive",
     precision: 4,
     plausible: {min: 0.0, max: 1.0},
@@ -1160,7 +1142,7 @@ export class NumberField extends Field {
     value: "Gloss",
     label: "Gloss",
     display: {kind: 'switchable', group: 'percent', base: 'pct'},
-    limits: {min: 0, max: 100},
+    limits: {min: 0, max: 1},
     floor: "positive",
     precision: 4,
     formula: "Gloss = g/((2π·Fs)²·Xmax), g = 9.80665",
@@ -1223,8 +1205,7 @@ export class NumberField extends Field {
   });
   static readonly OUTERX_M = new NumberField({
     value: "OuterX_m",
-    label: "Frame Size X (OuterX)",
-    fullLabel: "Frame Size X",
+    label: "Frame Size X",
     display: {kind: 'switchable', group: 'length', base: 'mm'},
     limits: {min: 0, max: 5},
     floor: "positive",
@@ -1233,8 +1214,7 @@ export class NumberField extends Field {
   });
   static readonly OUTERY_M = new NumberField({
     value: "OuterY_m",
-    label: "Frame Size Y (OuterY)",
-    fullLabel: "Frame Size Y",
+    label: "Frame Size Y",
     display: {kind: 'switchable', group: 'length', base: 'mm'},
     limits: {min: 0, max: 5},
     floor: "positive",
@@ -1252,7 +1232,7 @@ export class NumberField extends Field {
   });
   static readonly VCD_M = new NumberField({
     value: "Vcd_m",
-    label: "Voice Coil Dia (Vcd)",
+    label: "Vcd",
     fullLabel: "Voice Coil Diameter",
     display: {kind: 'switchable', group: 'length', base: 'mm'},
     limits: {min: 0, max: 1},
@@ -1262,8 +1242,7 @@ export class NumberField extends Field {
   });
   static readonly DVOL_M3 = new NumberField({
     value: "DVol_m3",
-    label: "Driver Displacement Volume (DVol)",
-    fullLabel: "Driver Displacement Volume",
+    label: "Driver Displacement Volume",
     display: {kind: 'switchable', group: 'volume', base: 'cm3'},
     limits: {min: 0, max: 1},
     floor: "positive",
@@ -1350,7 +1329,6 @@ export class NumberField extends Field {
     display: {kind: 'switchable', group: 'freq', base: 'Hz'},
     limits: {min: 0, max: 20000},
     floor: "positive",
-    loadRepair: {breaks: 'floor', to: 'empty', described: 'the tuning worked out from the port'},
     precision: 2,
     description: "Rear Chamber Tuning Frequency (Frc)\nHelmholtz tuning frequency of the vented rear chamber in a 6th-order bandpass or ABC box. Enter the tuning frequency to calculate port length, or enter port length to calculate the tuning frequency. An unbuildable port is flagged.",
   });
@@ -1524,12 +1502,24 @@ export class EnumField extends Field {
     options: VC_CONNECTION_OPTIONS,
     description: "Coil wiring: as the maker measured it\nHow the voice coils were wired when the maker measured this driver (Series or Parallel). It says what the published Re and BL mean; it changes no figure. Leave it Not stated if the datasheet does not say. The wiring you use in a project is that project's own Coil wiring, on its Driver tab.",
   });
+  static readonly XMAX_TYPE = new EnumField({
+    value: "Xmax_type",
+    label: "Xmax type",
+    options: EXCURSION_TYPE_OPTIONS,
+    description: "Xmax type\nHow the maker quoted Xmax: one-way (from rest to the end of the stroke) or peak-to-peak (the whole travel, both directions). It says what the printed Xmax figure means; it changes no figure. Leave it blank if the datasheet does not say.",
+  });
+  static readonly XLIM_TYPE = new EnumField({
+    value: "Xlim_type",
+    label: "Xlim type",
+    options: EXCURSION_TYPE_OPTIONS,
+    description: "Xlim type\nHow the maker quoted Xlim: one-way (from rest to the end of the stroke) or peak-to-peak (the whole travel, both directions). It says what the printed Xlim figure means; it changes no figure. Leave it blank if the datasheet does not say.",
+  });
   /** The project's coil wiring (QO941), named as the driver's `VCCon` and labelled the same; its help says which is which (QO942.c58). */
   static readonly PROJECT_VCCON = new EnumField({
     value: "project_VCCon",
     label: "Coil wiring",
     options: VC_CONNECTION_OPTIONS,
-    description: "Coil wiring: how you wire it in this project\nHow you wire this driver's voice coils in this project. If it differs from how the driver was measured, the calculations use the figures for your wiring (for 2 coils, Series gives Re, Le and nominal impedance ×4 and BL ×2 compared with Parallel; Fs, Q, Vas and Mms do not change). The driver's own figures are never changed. It can be changed only for a driver with 2 or more coils whose measured wiring is stated.",
+    description: "Coil wiring\nSome drivers have more than one voice coil. This setting says how those coils are connected to each other: in series (one after the other) or in parallel (side by side). Warning: wiring the coils in parallel also lowers the load the amplifier sees. If that differs from how the maker measured the driver, the calculations use the figures for your wiring (for 2 coils, Series gives Re, Le and nominal impedance ×4 and BL ×2 compared with Parallel; Fs, Q, Vas and Mms do not change). The driver's own figures are never changed. It can be changed only for a driver with 2 or more coils whose measured wiring is stated.",
   });
   static readonly PROJECT_LOADING = new EnumField({
     value: "project_loading",
@@ -1546,7 +1536,7 @@ export class EnumField extends Field {
     value: "project_driverWiring",
     label: "Driver wiring",
     options: DRIVER_WIRING_OPTIONS,
-    description: "Driver wiring\nHow the drivers are connected to the amplifier. Parallel: each driver gets the full amplifier voltage; the load is one driver's impedance divided by the number of drivers (4 × 8 Ω → 2 Ω). Series: the voltage is split between the drivers; the load is the impedance times the number (4 × 8 Ω → 32 Ω). This changes the impedance chart, the SPL and excursion for a given amplifier voltage, and how Rg acts. Not the same as Coil wiring, which connects the voice coils inside one driver.",
+    description: "Driver wiring\nApplies when the box has more than one driver. It says whether the drivers are connected to each other in parallel or in series. In parallel, each driver is across the amplifier output and the load is the impedance of one driver divided by the number of drivers (4 × 6.8 Ω → 1.7 Ω). In series, the amplifier's voltage is shared among the drivers and their impedances add up (4 × 6.8 Ω → 27 Ω). Driver wiring changes the impedance, SPL and excursion charts and the effect of Rg. Coil wiring, below, is about the coils inside one driver. Warning: parallel wiring lowers the load; make sure it stays above the lowest impedance your amplifier can drive.",
   });
 
   // ── Filters ───────────────────────────────────────────────────────────────────────────────
@@ -1663,11 +1653,16 @@ export class ToggleField extends Field {
     description: "Xmax Limited SPL\nClamps the SPL curve wherever cone excursion would exceed Xmax.",
   });
   // ── WinISD Compatibility: bugs (under "Enable WinISD bugs", named by the bug; ticked brings the WinISD bug back) ──
+  static readonly ADV_WINISDISOBARIK = new ToggleField({
+    value: "adv_WinisdIsobarik",
+    label: "Iso-Barik ignores pair wiring",
+    description: "WinISD shows a sealed W5-1138SMF Iso-Barik pair at 2,830 mV and 2 kHz as 6 dB quieter than one driver, with the same 3.4 Ω impedance. But the pair's wiring changes the load and how much voltage each driver gets, so these numbers can misstate both loudness and amplifier load. OpenISD uses Driver wiring by default. In parallel the pair is as loud as one driver and shows 1.7 Ω. In series it is 6 dB quieter and shows 6.8 Ω. Tick this to reproduce the WinISD calculation bug. Leave it off for real amplifier loads.",
+  }, "the Impedance, SPL, cone excursion and amplifier load charts when Iso-Barik is selected.");
   static readonly ADV_WINISDDRIVERMODEL = new ToggleField({
     value: "adv_WinisdDriverModel",
     label: "Two-BL driver",
-    description: "Two-BL driver: WinISD uses two different BL values for one driver. The BL that Re, Fs, Qes and Vas imply sets the damping, and the BL you typed in sets the loudness. But a driver has only one BL, so when the two disagree the loudness and the damping describe different drivers. So with an entered BL that is off, WinISD's charts show a driver that cannot exist (W5-1138SMF, entered BL 7.17, implied 7.384: the SPL chart is 0.26 dB out in the passband and the impedance peak about 1.2 Ω, 8 %, high). OpenISD uses one BL, the implied one, for both; an entered BL that disagrees is marked and changes no chart. Tick this to use both BLs as WinISD does: the entered BL then sets the loudness and, with voice coil inductance on, the inductance roll-off. Nothing changes if the entered BL already agrees.",
-  }, "every chart, only when the entered BL disagrees with the one that Re, Fs, Qes and Vas imply. W5-1138SMF (entered BL 7.17, implied 7.384): the SPL chart differs by 0.26 dB in the passband, the Impedance chart peak is about 1.2 Ω (8 %) high, and the Transfer function magnitude chart differs by 0.51 dB.");
+    description: "WinISD drives the cone with the typed BL but works out the damping from the BL implied by Re, Fs, Qes and Vas. OpenISD uses the implied BL for both. Tick this to drive the cone with the typed BL, as WinISD does. Example: Tang Band W5-1138SMF, typed 7.17 Tm, implied 7.384 Tm.",
+  }, "the SPL, Impedance and Transfer function charts when the typed BL differs from the one implied by Re, Fs, Qes and Vas. The Tang Band W5-1138SMF has 7.17 Tm typed and 7.384 Tm implied.");
   static readonly ADV_WINISDVAMODEL = new ToggleField({
     value: "adv_WinisdVaModel",
     label: "Re without Rg",
@@ -1726,11 +1721,7 @@ export class ToggleField extends Field {
     label: "Simplified ABC intra-port velocity",
     description: "Simplified ABC intra-port velocity: WinISD works out the air speed in an ABC box's inner port without a small leak term, Zf·jωMai/Ricl, but that term is part of the real current through the port mass. So its chart is slightly off: by up to 1.35 dB and 4.6° near 110 Hz, and under 0.1 dB elsewhere (W5-1138SMF). OpenISD drops the same term by default, so it matches WinISD. Untick this to use the exact port-mass current. It changes the ABC box's Intra port velocity chart only.",
   }, null, 'intra-port');
-  static readonly PROJECT_WINISDISOBARIK = new ToggleField({
-    value: "project_winisdIsobarik",
-    label: "WinISD's Iso-Barik numbers",
-    description: "WinISD shows a sealed W5-1138SMF Iso-Barik pair at 2,830 mV and 2 kHz as 6 dB quieter than one driver, with the same 3.4 Ω impedance. But the pair's wiring changes the load and how much voltage each driver gets, so these numbers can misstate both loudness and amplifier load. OpenISD uses Driver wiring by default. In parallel the pair is as loud as one driver and shows 1.7 Ω. In series it is 6 dB quieter and shows 6.8 Ω. (Tick this to use WinISD's numbers.)",
-  });
+
 
   static readonly ADV_WINISDONEDRIVERIMPEDANCE = new ToggleField({
     value: "adv_WinisdOneDriverImpedance",

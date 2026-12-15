@@ -62,6 +62,11 @@ OpenISD always writes `VCCon` marked `E`, the default `1` included. The reader t
 
 ## Converting OpenISD to `.wdr` INI text
 
+`Mmd_kg` is OpenISD-only and has no WinISD row. The normal `Mms` row carries
+the mass including air load. If Mms came from Mmd, its `.wdr` mark is E so
+WinISD retains the exported value without the Mmd input. The original OpenISD
+record keeps Mmd entered and Mms calculated.
+
 All 55 fields are written every time, in WinISD's order, plus the ParState row. The 55 fields
 split two ways: 48 ParState fields and 7 non-ParState fields.
 

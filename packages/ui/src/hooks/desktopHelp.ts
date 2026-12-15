@@ -18,12 +18,13 @@ export interface HelpPanelContent {
 interface DesktopHelpDeps {
   activeTab: Ref<TabId>;
   selectedBox: Ref<BoxType>;
-  /** Whether the project's "Driver wiring" control is drawn (2 or more drivers); its help line follows. */
+  /** Whether the project's "Driver wiring" control is drawn; its help line follows. */
   driverWiringApplies: Ref<boolean>;
+  isobarik?: Ref<boolean>;
   featureUse: FeatureUse;
 }
 
-export function createDesktopHelp({activeTab, selectedBox, driverWiringApplies, featureUse}: DesktopHelpDeps) {
+export function createDesktopHelp({activeTab, selectedBox, driverWiringApplies, isobarik, featureUse}: DesktopHelpDeps) {
   const panel = shallowRef<HelpPanelContent | null>(null);
 
   function openSection(section: PhoneHelpSection): void {
@@ -62,7 +63,7 @@ export function createDesktopHelp({activeTab, selectedBox, driverWiringApplies, 
     frontChamberHelp: DesktopHelp.FRONT_CHAMBER,
     passiveRadiatorHelp: DesktopHelp.PASSIVE_RADIATOR,
     userOptionsHelp: DesktopHelp.USER_OPTIONS,
-    placementHelp: computed(() => DesktopHelp.placement(driverWiringApplies.value)),
+    placementHelp: computed(() => DesktopHelp.placement(driverWiringApplies.value, isobarik?.value)),
     advancedOptionsHelp: DesktopHelp.ADVANCED_OPTIONS,
     listeningPlaceHelp: DesktopHelp.LISTENING_PLACE,
     signalSourceHelp: DesktopHelp.SIGNAL_SOURCE,

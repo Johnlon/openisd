@@ -4,7 +4,7 @@
 
 > ## PROVENANCE — THIS DOCUMENT IS OUR OWN RESEARCH
 >
-> **Everything here was reverse-engineered by us** — from observing WinISD Pro's behaviour,
+> **Everything here was worked out by us** — from observing WinISD Pro's behaviour,
 > reading `.wdr`/`.wpr` files it wrote, and inspecting ASCII strings in `winisd.exe`. **It is
 > NOT official documentation, NOT derived from WinISD source, and NOT independently verified
 > by any third party.** "Authoritative" above means _this is the one place we state our
@@ -252,7 +252,7 @@ What the driver occupies in and on the box. Dimension data appears as text in so
 
 | Field    | Unit | ParState | Calculated by                                                                      | Probe               | Description                                                                                             |
 | -------- | ---- | -------- | ---------------------------------------------------------------------------------- | ------------------- | ------------------------------------------------------------------------------------------------------- |
-| Depth    | m    | 40       | `Depth = [ π·MagDepth·(S − 3·Magnet²) + 12·DVol ] / (π·S)` [25](#rel-25)           | `s-depth`           | Overall driver depth. UI label "Depth".                                                                 |
+| Depth    | m    | 40       | `Depth = [ π·MagDepth·(S − 3·Magnet²) + 12·DVol ] / (π·S)` [25](#rel-25)           | `s-depth`           | Driver depth, overall or mounting depth as printed. UI label "Depth".                                                                 |
 | MagDepth | m    | 41       | `MagDepth = [ π·S·Depth − 12·DVol ] / (π·(S − 3·Magnet²))` [25](#rel-25)           | `s-magnetdepth`     | Magnet height, the cylinder height in §3.10.1. UI label "Magnet Depth".                                 |
 | Magnet   | m    | 42       | `Magnet = √( [ 12·DVol − π·S·(Depth − MagDepth) ] / (3π·MagDepth) )` [25](#rel-25) | `s-driver-12345678` | Magnet diameter. UI label "Magnet".                                                                     |
 | DVol     | m³   | 46       | `DVol = (π/4)·[ S·(Depth − MagDepth)/3 + Magnet²·MagDepth ]` [25](#rel-25)         | `s-dvol`            | Driver displacement volume: the box volume a mounted driver occupies, magnet included. UI label "Dval". |
@@ -406,7 +406,7 @@ geometry answer as soon as they are not.
 **`Xmax`'s tie-break, settled by direct observation** — seven WinISD runs driving the real
 binary: six leave `Xmax` blank and watch which route fills it, and the seventh (`D`) supplies an
 `Xmax` that agrees with neither route, as a control on whether anything overrides it. Recorded in
-[`runs/xmax_route.jsonl`](http://localhost:8000/winisd/winisd_research/runs/xmax_route.jsonl)
+`runs/xmax_route.jsonl` (`winisd_research/runs/xmax_route.jsonl`)
 (`toys/campaign_xmax_route.py`). Each run states which fields are ENTERED via the project's
 `ParState` line, fires the derived pass with one typed `Le` edit, and reads the saved file back:
 
@@ -525,7 +525,7 @@ One subsection per relation. **Members** lists every field the relation involves
 
 Relations are numbered as WinISD numbers its consistency groups, and that numbering is NOT an evaluation order. The engine is one linear sequence of guarded compute sites re-run until a pass changes nothing, so within a pass the sites execute in a fixed order and, for a field with several routes, **the first route whose guard passes wins**. Where a field lists more than one form below they are given in that firing order, lowest number first.
 
-**Provenance.** Every row exists because a compute site in WinISD writes that field — the input set is measured, never inferred from membership. Expressions marked ✔ were read out of the code instruction by instruction; the rest are the relation's algebra over a measured input set, so the inputs are certain and only the arrangement is not. The compute-site addresses, the disassembly and the extraction method are in `winisd_research/RE_GHIDRA_FINDINGS.md` §"ParState decompiled" — this document states the findings, not the machine code behind them.
+**Provenance.** Every row exists because a compute site in WinISD writes that field — the input set is measured, never inferred from membership. Expressions marked ✔ were read out of WinISD step by step; the rest are the relation's algebra over a measured input set, so the inputs are certain and only the arrangement is not. The compute-site addresses, the study notes and the extraction method are in `winisd_research/archive/TECH_FINDINGS.md`, the ParState section — this document states the findings, not the machine code behind them.
 
 #### <a id="rel-1"></a>1. Mechanical damping
 
@@ -727,7 +727,7 @@ Fs = 1 / (2π·√(Mms·Cms))
 | `Cms` (pos 12) | `Cms = 1 / ((2π·Fs)²·Mms)` |                |
 | `Mms` (pos 17) | `Mms = 1 / ((2π·Fs)²·Cms)` |                |
 
-This is one of five routes to `Fs`, and they have a strict priority — proven both from the code and live against the real binary (RE_GHIDRA_FINDINGS.md "Fs priority settled STATICALLY" / "CONFIRMED in the UI"). Each block re-tests `Fs == 0` before firing, so once an earlier block writes `Fs`, every later one is skipped:
+Five routes can set `Fs`, and their order is fixed: the study of WinISD shows it and live runs of the program agree (`winisd_research/archive/TECH_FINDINGS.md` "Fs priority settled STATICALLY" / "CONFIRMED in the UI"). A block runs only while `Fs` is still 0, so after one block sets `Fs`, the blocks after it do nothing:
 
 | priority | relation      | fires when                       |
 | -------- | ------------- | -------------------------------- |
@@ -1283,7 +1283,7 @@ position past 38 can be extrapolated.
 
 Source: `drivers/mysamples/README.md` (single-parameter probe methodology, WinISD 0.7.0.950,
 2026-06-26) and the engine itself. Method and per-position evidence:
-`winisd_research/RE_GHIDRA_FINDINGS.md` §"ParState decompiled".
+`winisd_research/archive/TECH_FINDINGS.md`, the ParState section ("all 49 slots").
 
 ### 8.5 Where the emit rules live
 

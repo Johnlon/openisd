@@ -13,6 +13,7 @@
  *
  * Every section, after that: VCCon becomes its name (QO914, #514): an entered 1 → "parallel",
  * 2 → "series", any other number → absent (unknown); its precision goes, a wiring being a name.
+ * An entered VCCon that is already "series" or "parallel" is kept as stated.
  * A calculated VCCon was version 3's default, never stated: it goes, single coil included
  * (QO906.c4: defaulted entries disappear). A not-available VCCon is kept.
  */
@@ -37,6 +38,8 @@ function withNamedWiring(section: PlainRecord): PlainRecord {
     if (vcCon.state !== 'E') return rest;
     if (vcCon.value === SERIES) return {...rest, VCCon: {state: 'E', value: 'series'}};
     if (vcCon.value === PARALLEL) return {...rest, VCCon: {state: 'E', value: 'parallel'}};
+    // A file that already names its wiring (hand-made, or written without a version) states it: kept.
+    if (vcCon.value === 'series' || vcCon.value === 'parallel') return {...rest, VCCon: {state: 'E', value: vcCon.value}};
     return rest;
 }
 

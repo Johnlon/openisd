@@ -35,7 +35,8 @@ const textEntry = z.object({value: z.string()});
 const recordSchema = z.object({
   brand: textEntry, model: textEntry, sku: textEntry, manufacturer: textEntry, provided_by: textEntry, added: textEntry,
   description: textEntry.optional(),
-  specs: z.record(z.string(), z.record(z.string(), z.object({value: z.unknown()}))),
+  // A legacy-origin excursion convention (state L) states no value: the record format lets it be absent.
+  specs: z.record(z.string(), z.record(z.string(), z.object({value: z.unknown().optional()}))),
 });
 const indexSchema = z.array(z.object({path: z.string(), name: z.string(), canonical: z.string().optional()}));
 
@@ -270,8 +271,15 @@ async function phoneExpectDriverTab(page: Page, driver: CatalogueRecord, step2: 
   await expect.soft(page.locator('#mob-n-drivers'), 'Drivers').toHaveValue(step2.nDrivers);
   // The phone's Driver tab states five key figures.
   for (const f of PREVIEW_FIGURES.filter(p => ['Fs', 'Qts', 'Vas', 'Re', 'Xmax'].includes(p.label))) {
-    const expected = f.field.format(required(driver, f.key));
-    await expect.soft(mobileFieldRow(page, f.label).locator('input').first(), `driver key figure ${f.label}`).toHaveValue(expected);
+    const box = mobileFieldRow(page, f.label).locator('input').first();
+    if (f.label === 'Qts') {
+      // With BL entered the phone shows the Qts the chart uses, labelled "Chart Qts", to more digits than the stated one.
+      await expect.soft(box, `driver key figure ${f.label} has a value`).toHaveValue(/\d/);
+      const stated = required(driver, f.key);
+      expect.soft(Math.abs(Number(await box.inputValue()) - stated) / stated, `driver key figure Qts against the record's ${stated}`).toBeLessThan(0.01);
+      continue;
+    }
+    await expect.soft(box, `driver key figure ${f.label}`).toHaveValue(f.field.format(required(driver, f.key)));
   }
 }
 
@@ -341,7 +349,16 @@ async function walk(page: Page, skin: Skin): Promise<void> {
   const drawn = PREVIEW_FIGURES.filter(f => (driver.figure(f.key) ?? 0) !== 0);
   const typeRow = driver.canonicalType === '' ? [] : ['Type'];
   // Every field the record holds gets a row: the Thiele/Small set first in its order, Type last.
-  const heldLabels = driver.figureKeys().map(key => NumberField.named(key)?.label ?? RANGE_LABELS[key] ?? key);
+  // A record that states Mms but no Mmd also gets an Mmd row, worked out from Mms, Sd and the record's air and marked calculated.
+  const calculatedMmd = driver.figure('Mmd_kg') === null;
+  const heldLabels = [...driver.figureKeys().map(key => NumberField.named(key)?.label ?? RANGE_LABELS[key] ?? key),
+    ...(calculatedMmd ? [NumberField.MMD_KG.label] : [])];
+  if (calculatedMmd) {
+    const mmd = required(driver, 'Mms_kg') - (16 / 3) * required(driver, 'roo_kg_per_m3') * Math.sqrt(required(driver, 'Sd_m2') / Math.PI) ** 3;
+    const mmdRow = preview.locator('.spec-row', {has: root.page().locator('.spec-lbl', {hasText: /^Mmd$/})});
+    await expect.soft(mmdRow.locator('.spec-val b'), 'preview Mmd').toHaveText(driverPreviewText(NumberField.MMD_KG, mmd));
+    await expect.soft(mmdRow, 'preview Mmd is calculated').toHaveClass(/\bvalue-c\b/);
+  }
   const labels = preview.locator('.spec-row .spec-lbl');
   await expect.soft(labels, 'preview rows').toHaveCount(heldLabels.length + typeRow.length);
   const rowLabels = await labels.allTextContents();

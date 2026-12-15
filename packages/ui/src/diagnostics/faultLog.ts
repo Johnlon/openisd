@@ -172,6 +172,7 @@ export interface RepairNotice {
   readonly projectName: string;
   /** Each reset field as a dotted path, e.g. `saved.box.portVelocityLimit_m_per_s`. */
   readonly fields: readonly string[];
+  readonly blanked?: readonly string[];
   /** Where the text as it was is kept; null when the source (a file, a link) still has it. */
   readonly backupKey: string | null;
 }
@@ -240,9 +241,11 @@ export function createFaultLog(
     repair: (fix) => fix.apply(saveBackup),
     repairs,
     recordRepair: (report) => {
+      const blanked = report.blanked?.map(path => path.join('.')) ?? [];
       repairs.push({
         projectName: report.projectName,
-        fields: report.repaired.map(path => path.join('.')),
+        fields: report.repaired.map(path => path.join('.')).filter(field => !blanked.includes(field)),
+        ...(blanked.length ? {blanked} : {}),
         backupKey: report.backupKey,
       });
       for (const fn of repairListeners) fn();

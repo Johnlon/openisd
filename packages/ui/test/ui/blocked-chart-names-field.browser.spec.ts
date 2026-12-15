@@ -1,9 +1,10 @@
 /**
- * A chart that cannot be drawn names the field that causes it under its reason, instead of "Fix the listed
- * inputs" with nothing listed (QO955.c3/c4: the chart shows the reason and each field causing it shows it too, on
- * desktop and phone, because the phone cannot show the chart and fields at the same time). Desktop says "Fix: Vent length"; the phone adds the tab, "(Box tab)".
+ * A chart that cannot be drawn is grey and empty, and the bottom bar says why and names the field to change, instead of
+ * "Fix the listed inputs" with nothing listed (QO955.c3/c4, as redrawn by problem display v2: the reason is one sentence in
+ * the bar, which is on every tab, because the phone cannot show the chart and fields at the same time).
+ * Desktop says "Fix: Vent length"; the phone adds the tab, "(Box tab)", and a tap on the bar goes there.
  *
- * Set SHOT_DIR to save a screenshot of each panel.
+ * Set SHOT_DIR to save a screenshot of each screen.
  */
 import {expect, openAMobileProject, openAProject, test} from '../fixtures.js';
 import {forceMobileSkin, mobileFieldRow} from '../fixtures/mobileSkin.js';
@@ -14,12 +15,14 @@ import {SHARED_STEPS} from '../fixtures/viewOpenShared.js';
 import {driverEditor} from '../fixtures/viewOpenNavigation.js';
 import type {OpenStep} from '../fixtures/viewOpenTypes.js';
 import {WalkSkin, WALK_VIEWPORT} from '../fixtures/viewOpenTypes.js';
+import {goToBarProblem, PROBLEM_RED, problemBar, problemBarText} from '../fixtures/problemBar.js';
+import {listItemText} from '../fixtures/problemListText.js';
 
 const shotDir = process.env['SHOT_DIR'];
 
-/** The blocked chart's panel. */
+/** The chart that cannot be drawn: a grey area listing what stops it. */
 function panel(page: Page): Locator {
-  return page.locator('.gmsg', {has: page.getByText(/Can.t plot/)}).first();
+  return page.locator('.gblocked').first();
 }
 
 async function capture(page: Page, name: string): Promise<void> {
@@ -28,13 +31,23 @@ async function capture(page: Page, name: string): Promise<void> {
   await page.screenshot({path: `${shotDir}/${name}.png`, animations: 'disabled'});
 }
 
-/** The panel's fix line, once the panel is shown and carries no "listed"; saves a picture when asked. */
+/** The bar's sentence for the tuning the port cannot reach, once the chart lists the reason and the bar carries no "listed"; saves a picture when asked. */
 async function fixLine(page: Page, shot: string): Promise<Locator> {
   const p = panel(page);
   await expect(p).toBeVisible();
-  await expect(p).not.toContainText(/listed/);
+  await expect(p.getByText(/can't reach that tuning/)).toBeVisible();
+  await expect(p.locator('details')).toHaveCount(0);
+  await expect(p.getByRole('button', {name: 'Show field', exact: true})).toBeVisible();
+  await goToBarProblem(page, /can't reach that tuning/);
+  await expect(problemBar(page)).not.toContainText(/listed/);
   await capture(page, shot);
-  return p.locator('.gmsg-foot');
+  return problemBarText(page);
+}
+
+/** The bar went to the problem: the phone is on the Box tab, at a vent length box. */
+async function expectOnBoxTab(page: Page): Promise<void> {
+  await expect(page.locator('.mob-tab.active')).toHaveText(/^Box/);
+  await expect(page.locator('input[id^="mob-vent-"][id$="-length_m"]:focus')).toHaveCount(1);
 }
 
 test.describe('Original skin', () => {
@@ -46,21 +59,21 @@ test.describe('Original skin', () => {
 
   test('a vented tuning the port cannot reach names Vent length', async ({page}) => {
     await new PageOps(page).setNum('#og-fb-target', '200');
-    await expect(await fixLine(page, 'desktop-vented')).toHaveText('Fix: Vent length');
+    await expect(await fixLine(page, 'desktop-vented')).toHaveText(/^Can’t draw: .*can't reach that tuning.* Fix: Vent length\.$/);
   });
 
   test('an ABC rear tuning the port cannot reach names Vent length', async ({page}) => {
     await page.locator('#og-box-type').selectOption('abc');
     await page.locator('.project-nav li', {hasText: 'Box'}).first().click();
     await setNumField(page, 'Tuning freq (Frc)', '2000', page.locator('.tab-section.active'));
-    await expect(await fixLine(page, 'desktop-abc-rear')).toHaveText('Fix: Vent length');
+    await expect(await fixLine(page, 'desktop-abc-rear')).toHaveText(/^Can’t draw: .*can't reach that tuning.* Fix: Vent length\.$/);
   });
 
   test('an ABC front tuning the port cannot reach names Vent length', async ({page}) => {
     await page.locator('#og-box-type').selectOption('abc');
     await page.locator('.project-nav li', {hasText: 'Box'}).first().click();
     await setNumField(page, 'Tuning freq (Ffc)', '900', page.locator('.tab-section.active'));
-    await expect(await fixLine(page, 'desktop-abc-front')).toHaveText('Fix: Vent length');
+    await expect(await fixLine(page, 'desktop-abc-front')).toHaveText(/^Can’t draw: .*can't reach that tuning.* Fix: Vent length\.$/);
   });
 });
 
@@ -74,34 +87,37 @@ test.describe('Mobile skin', () => {
     await expect(page.getByText(/Project imported/)).toBeHidden();
   });
 
-  test('a vented tuning the port cannot reach names Vent length and the Box tab', async ({page}) => {
+  test('a vented tuning the port cannot reach names Vent length and the Box tab, and goes there', async ({page}) => {
     await page.locator('.mob-tab', {hasText: 'Box'}).click();
     await page.locator('#mob-box-type').selectOption('vented');
     await fillAndCommit(mobileFieldRow(page, 'Fb').locator('input'), '200');
     await page.locator('.mob-tab', {hasText: 'Graph'}).click();
-    await expect(await fixLine(page, 'phone-vented')).toHaveText('Fix: Vent length (Box tab)');
+    await expect(await fixLine(page, 'phone-vented')).toHaveText(/^Can’t draw: .*can't reach that tuning.* Fix: Vent length \(Box tab\)\.$/);
+    await expectOnBoxTab(page);
   });
 
-  test('an ABC rear tuning the port cannot reach names Vent length and the Box tab', async ({page}) => {
+  test('an ABC rear tuning the port cannot reach names Vent length and the Box tab, and goes there', async ({page}) => {
     await page.locator('.mob-tab', {hasText: 'Box'}).click();
     await page.locator('#mob-box-type').selectOption('abc');
     await fillAndCommit(page.locator('.ui-field', {hasText: 'Frc'}).locator('input'), '2000');
     await page.locator('.mob-tab', {hasText: 'Graph'}).click();
-    await expect(await fixLine(page, 'phone-abc-rear')).toHaveText('Fix: Vent length (Box tab)');
+    await expect(await fixLine(page, 'phone-abc-rear')).toHaveText(/^Can’t draw: .*can't reach that tuning.* Fix: Vent length \(Box tab\)\.$/);
+    await expectOnBoxTab(page);
   });
 
-  test('an ABC front tuning the port cannot reach names Vent length and the Box tab', async ({page}) => {
+  test('an ABC front tuning the port cannot reach names Vent length and the Box tab, and goes there', async ({page}) => {
     await page.locator('.mob-tab', {hasText: 'Box'}).click();
     await page.locator('#mob-box-type').selectOption('abc');
     await fillAndCommit(page.locator('.ui-field', {hasText: 'Ffc'}).locator('input'), '900');
     await page.locator('.mob-tab', {hasText: 'Graph'}).click();
-    await expect(await fixLine(page, 'phone-abc-front')).toHaveText('Fix: Vent length (Box tab)');
+    await expect(await fixLine(page, 'phone-abc-front')).toHaveText(/^Can’t draw: .*can't reach that tuning.* Fix: Vent length \(Box tab\)\.$/);
+    await expectOnBoxTab(page);
   });
 });
 
 const hosts = {
-  [WalkSkin.Phone]: {viewport: {width: 390, height: 844}, prepare: forceMobileSkin, open: openAMobileProject, place: 'Driver tab'},
-  [WalkSkin.Desktop]: {viewport: WALK_VIEWPORT.desktop, prepare: async () => {}, open: openAProject, place: 'Driver'},
+  [WalkSkin.Phone]: {viewport: {width: 390, height: 844}, prepare: forceMobileSkin, open: openAMobileProject},
+  [WalkSkin.Desktop]: {viewport: WALK_VIEWPORT.desktop, prepare: async () => {}, open: openAProject},
 };
 
 const blockedSteps = SHARED_STEPS.filter(([, id]) => id === 'shared/graph-blocked-message');
@@ -118,38 +134,47 @@ async function importBlankDriver(page: Page, skin: WalkSkin, step: OpenStep): Pr
 for (const [skin, , step] of blockedSteps) {
   test(`importing a driver with no figures shows how to restore SPL on ${skin}`, async ({page}) => {
     await importBlankDriver(page, skin, step);
-    const message = panel(page);
-    const fix = message.locator('.gmsg-title + .gmsg-foot');
-    const details = message.locator('.gmsg-line');
-    await expect(message.locator('.gmsg-title')).toHaveText('Can’t plot SPL response');
-    await expect(fix).toHaveText(`Enter Fs, Qes, Qms, Vas, Re and Sd (or Dd) in ${hosts[skin].place} > Edit > Parameters.`);
-    await expect(fix).toHaveCSS('font-weight', '700');
-    await expect(fix).toHaveCSS('font-size', '15px');
-    await expect(details).toHaveCount(6);
-    await expect(details.first()).toHaveCSS('font-size', '11px');
-    await expect.poll(() => message.evaluate(el => el.scrollHeight - el.clientHeight)).toBe(0);
-    await expect(message).toContainText('Missing driver figures are cone area (Sd), coil resistance (Re), force factor (BL), compliance (Cms), moving mass (Mms) and mechanical resistance (Rms).');
-    const rows = message.locator('.gmsg-title, .gmsg-foot, .gmsg-edit, .gmsg-summary, .gmsg-line');
-    await expect.poll(() => rows.evaluateAll(elements => new Set(elements.map(el => el.getBoundingClientRect().left)).size)).toBe(1);
-    await expect(fix).toHaveCSS('text-align', 'left');
-    await expect(details.first()).toHaveText('Type Sd (cone area) if you know it, otherwise enter Dd (cone diameter).');
-    await expect(details.nth(1)).toHaveText('Type Re (coil resistance) if you know it, otherwise enter USPL (voltage sensitivity) and SPL (1 W sensitivity).');
-    await expect(message).not.toContainText(/needs|directly entered or derived|cannot be calculated yet/);
-    const fields = ['Sd_m2', 'Re_ohm', 'BL_Tm', 'Cms_m_per_N', 'Mms_kg', 'Rms_kg_per_s'];
-    for (const [i, label] of ['Sd', 'Re', 'BL', 'Cms', 'Mms', 'Rms'].entries()) {
-      await expect(details.nth(i)).toHaveText(new RegExp('^Type ' + label + ' .* if you know it, otherwise enter '));
-    }
+    await expect(panel(page)).toBeVisible();
+    const rows = panel(page).locator('summary');
+    await expect(rows).toHaveCount(6);
+    const resonance = rows.filter({hasText: 'Fs is missing'});
+    await expect(resonance).toBeVisible();
+    expect(await resonance.evaluate(row => getComputedStyle(row, '::after').marginInlineStart)).toBe('0px');
+    await expect(panel(page).getByRole('button', {name: 'Enter Fs', exact: true})).toHaveCount(0);
+    const bar = problemBar(page);
+    const sentence = problemBarText(page);
+    await expect(sentence).toHaveText('Fs is blank: enter Fs or one of 5 other sets');
+    await expect(sentence).toHaveCSS('font-size', '14px');
+    await expect(sentence).toHaveCSS('text-align', 'left');
+    await expect(bar).toBeInViewport({ratio: 1});
+    await expect.poll(() => bar.evaluate(el => [el.scrollWidth - el.clientWidth, el.scrollHeight - el.clientHeight])).toEqual([0, 0]);
+    await expect(bar).not.toContainText(/needs|directly entered or derived|cannot be calculated yet/);
     await capture(page, `blocktext-${skin}.after`);
 
-    const reasons = await details.allTextContents();
-    await driverEditor(page, skin);
-    await page.locator('.de-modal').getByText('Parameters', {exact: true}).click();
-    for (const [i, field] of fields.entries()) {
-      await expect(page.locator(`[data-field-key="${field}"] .ui-field-dq-btn`)).toHaveAttribute('title', reasons[i]);
+    await resonance.click();
+    await panel(page).getByRole('button', {name: 'Enter Fs', exact: true}).click();
+    const editor = page.locator('.de-modal');
+    await expect(editor).toBeVisible();
+    await expect(editor.locator('[data-de-tab="Parameters"]')).toBeVisible();
+    await expect(editor.locator('#de-in-Fs_hz')).toBeFocused();
+    const dialogBar = editor.locator('.problem-bar');
+    await expect(dialogBar.getByRole('status', {name: '1 of 6', exact: true})).toBeVisible();
+    await expect(dialogBar.getByRole('button', {name: /^resonance \(Fs\) is not set/})).toHaveText(
+      listItemText(page, 'resonance (Fs) is not set. Enter one of:\nFs\nMms and Cms\nEBP and Qes\nη0, Qes and Vas\nRme, Qes and Mms\nQes, BL, Mms and Re'), {useInnerText: true});
+    for (const key of ['Fs_hz', 'Qes', 'Qms', 'Vas_m3', 'Re_ohm', 'Sd_m2', 'BL_Tm', 'Cms_m_per_N', 'Mms_kg', 'Rms_kg_per_s']) {
+      await expect(editor.locator(`#de-in-${key}`)).not.toHaveCSS('outline-color', PROBLEM_RED);
     }
-    const sd = page.locator('[data-field-key="Sd_m2"]');
-    await sd.locator('.ui-field-dq-btn').click();
-    await expect(sd.getByRole('note')).toHaveText(reasons[0]);
+    for (const key of ['Fs_hz', 'Qes', 'Qms', 'Vas_m3', 'Re_ohm', 'Sd_m2', 'BL_Tm', 'Cms_m_per_N', 'Mms_kg', 'Rms_kg_per_s']) {
+      await expect(editor.locator(`[data-field-key="${key}"] .ui-field-dq-btn`)).toHaveCount(0);
+    }
+    const next = dialogBar.getByRole('button', {name: 'Next ›', exact: true});
+    for (let index = 0; index < 5; index++) await next.click();
+    await expect(editor.locator('#de-in-Sd_m2')).not.toBeFocused();
+    await dialogBar.getByRole('button', {name: 'Go to', exact: true}).click();
+    await expect(editor.locator('#de-in-Sd_m2')).toBeFocused();
+    await expect(dialogBar.getByRole('status', {name: '6 of 6', exact: true})).toBeVisible();
+    await expect(dialogBar.getByRole('button', {name: /^cone area \(Sd\) is not set/})).toHaveText(
+      listItemText(page, 'cone area (Sd) is not set. Enter one of:\nSd\nDd\nVas and Cms\nVd and Xmax'), {useInnerText: true});
   });
 }
 
@@ -159,7 +184,11 @@ if (desktopStep === undefined) throw new Error('Missing desktop driver import st
 test('entering the suggested datasheet figures with Dd instead of Sd restores SPL', async ({page}) => {
   const skin = WalkSkin.Desktop;
   await importBlankDriver(page, skin, desktopStep);
-  await expect(panel(page).locator('.gmsg-foot')).toContainText('Re and Sd (or Dd)');
+  await problemBar(page).getByRole('button', {name: 'All 6 problems', exact: true}).click();
+  const problems = page.getByRole('dialog', {name: 'Project problems'});
+  await expect(problems.locator('.problem-list-message').filter({hasText: /^Sd is blank/}))
+    .toHaveText('Sd is blank. Enter one of:\nSd\nDd\nVas and Cms\nVd and Xmax', {useInnerText: true});
+  await problems.getByRole('button', {name: 'Close', exact: true}).click();
   await driverEditor(page, skin);
   const editor = page.locator('.de-modal');
   await editor.getByText('Parameters', {exact: true}).click();
@@ -171,5 +200,6 @@ test('entering the suggested datasheet figures with Dd instead of Sd restores SP
   await setNumField(page, 'Dd', '130', editor);
   await editor.getByRole('button', {name: 'OK', exact: true}).click();
   await expect(panel(page)).toBeHidden();
+  await expect(page.locator('.problem-bar')).toHaveCount(0);
   await expect(page.locator('.graph-wrap canvas').first()).toBeVisible();
 });

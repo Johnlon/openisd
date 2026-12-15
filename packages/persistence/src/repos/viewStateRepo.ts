@@ -33,19 +33,19 @@ function isViewSnapshot(obj: unknown): obj is ViewSnapshot {
   return typeof obj === 'object' && obj !== null && 'ui' in obj && typeof obj.ui === 'object' && obj.ui !== null;
 }
 
-/** Parse at the boundary: a finite range with `min` below `max`, or nothing. */
+/** Parse at the boundary: the finite range as stated, or nothing. */
 function parseRange(raw: unknown): ViewRange | null {
   if (typeof raw !== 'object' || raw === null || !('min' in raw) || !('max' in raw)) return null;
   const {min, max} = raw;
   if (typeof min !== 'number' || typeof max !== 'number') return null;
-  if (!Number.isFinite(min) || !Number.isFinite(max) || min >= max) return null;
+  if (!Number.isFinite(min) || !Number.isFinite(max)) return null;
   return {min, max};
 }
 
 /** Parse at the boundary: the chart view, or nothing when its sweep range is bad. A bad Y
  *  range (the Options dialog can hold one with only one end set) is dropped alone, so that
  *  chart auto-scales. */
-function parseChartView(raw: unknown): ChartView | null {
+export function parseChartView(raw: unknown): ChartView | null {
   if (typeof raw !== 'object' || raw === null || !('sweepRange' in raw) || !('yRanges' in raw)) return null;
   const sweepRange = parseRange(raw.sweepRange);
   if (sweepRange === null || typeof raw.yRanges !== 'object' || raw.yRanges === null) return null;

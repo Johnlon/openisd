@@ -9,11 +9,12 @@
  */
 import type {ComputedRef, Ref} from 'vue';
 import {computed, getCurrentScope, onScopeDispose} from 'vue';
-import {readSheetSlot, ventOfSlot, writeSheetSlot} from '@openisd/design';
+import {driverSpecOfSlot, readSheetSlot, ventOfSlot, writeSheetSlot} from '@openisd/design';
 import type {OpenISDProject, Vent} from '@openisd/design';
 import type {BoxType} from '@openisd/design/engine';
 import {SheetField, SheetMode, type SheetSlot} from '@openisd/design/fields';
 import {suspendVentSolve} from '../logic/ventGroup.js';
+import {marksOfCell, type FieldMarks} from '../logic/cellDataQuality.js';
 
 export interface SheetSessionDeps {
   project: ComputedRef<OpenISDProject>;
@@ -25,6 +26,7 @@ export interface SheetSessionDeps {
 export interface SheetRow {
   readonly field: SheetField;
   readonly value: number | null;
+  readonly marks?: FieldMarks;
   /** The port a port-area row stands for, whose own fields its value opens; null for every other row. */
   readonly vent: Vent | null;
 }
@@ -58,13 +60,15 @@ export function createSheetSession({ project, projectChanged, mode }: SheetSessi
     const p = project.value;
     const type = p.box.boxType.value;
     const m = mode;
-    return m.lines(type).map(line =>
-      line.map(field => ({
+    return m.lines(type).map(line => line.map(field => {
+      const driverKey = driverSpecOfSlot(field.slot);
+      return {
         field,
         value: readSheetSlot(p, type, field.slot),
         vent: ventOfSlot(p, type, field.slot),
-      })),
-    );
+        ...(driverKey !== null ? {marks: marksOfCell(p.driver.specField(driverKey))} : {}),
+      };
+    }));
   });
 
   const rows = computed<readonly SheetRow[]>(() => lines.value.flat());

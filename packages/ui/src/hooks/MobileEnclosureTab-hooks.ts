@@ -12,7 +12,8 @@ import {createSealedReadouts, createSelectedBox} from './boxFields.js';
 import {createVentReadouts, FB_TARGET_TIP, VENT_GEOMETRY_TIP} from './ventReadouts.js';
 import {createPassiveRadiatorActions} from './passiveRadiatorActions.js';
 import {useRadiatorPicks} from './telemetryContext.js';
-import {computed} from 'vue';
+import {computed, watch} from 'vue';
+import {marksOfCell, type FieldMarks} from '../logic/cellDataQuality.js';
 import {END_CORRECTION_OPTIONS, PhoneBoxText, PhoneHelp, VENT_SHAPE_OPTIONS} from '@openisd/design/fields';
 
 
@@ -27,19 +28,20 @@ export interface PassiveRadiatorKeyFigures {
 }
 
 export function useMobileEnclosureTab() {
-  const {boxTypeIsSimulatable, focusedProject, projectChanged} = useApp().appState;
+  const {boxTypeIsSimulatable, defaultExcursionConvention, focusedProject, projectChanged} = useApp().appState;
   const project = useFocusedProject();
-  const { engine, myPassiveRadiators, bundledPassiveRadiators } = useApp();
+  const { engine, myPassiveRadiators, bundledPassiveRadiators, presentation } = useApp();
 
   const { selectedBox } = createSelectedBox({ focusedProject, projectChanged, isSimulatable: boxTypeIsSimulatable, featureUse: useFeatureUse() });
   const {
     activeVent, activeTuning, ventPorts, portPipeResonance_hz, fbUnreachable, fbUnreachableMsg, tuningField,
   } = createVentReadouts({ project, projectChanged, selectedBox, vent: engine.vent });
-  const { prResonanceMassDq, prFsMass_hz, prNaturalFh } =
+  const { prResonanceMassDq, prCountDq, prFsMass_hz, prNaturalFh } =
     createSealedReadouts({ project, selectedBox, projectChanged });
   const { prBrowseOpen, loadPREntry, loadBundledPassiveRadiatorEntry, prEditor, startEditPR, defineNewPREntry, prInfoOpen, prInfo, openPRInfo } =
     createPassiveRadiatorActions({ project, myPassiveRadiators, bundledPassiveRadiators, radiatorPicks: useRadiatorPicks(), engine,
-      files: appPassiveRadiatorFiles(useApp()) });
+      defaultExcursionConvention, files: appPassiveRadiatorFiles(useApp()) });
+  watch(prEditor.cells, cells => { if (cells === null) presentation.radiatorProblemField = null; });
 
   /** The radiator's Key figures: its own Fs, Mms, Sd, Xmax and its displacement Vd, which
    *  the engine works out. Read only; tapping one opens the editor. */
@@ -48,8 +50,15 @@ export function useMobileEnclosureTab() {
     const spec = project.value.box.passiveRadiator.radiator.spec;
     return {
       Fs_hz: spec.Fs_hz.value, Mms_kg: spec.Mms_kg.value, Sd_m2: spec.Sd_m2.value, Xmax_m: spec.Xmax_m.value,
-      Vd_m3: engine.pr.displacement(spec.Sd_m2.value, spec.Xmax_m.value),
+      Vd_m3: spec.displacement(engine.pr),
     };
+  });
+
+  /** The marks each Key figure carries, read from the radiator's own cell so the phone shows the warning the desktop field shows. */
+  const prKeyFigureMarks = computed<Readonly<Record<'Fs_hz' | 'Mms_kg', FieldMarks>>>(() => {
+    void projectChanged.value;
+    const spec = project.value.box.passiveRadiator.radiator.spec;
+    return {Fs_hz: marksOfCell(spec.Fs_hz), Mms_kg: marksOfCell(spec.Mms_kg)};
   });
 
   /** The "2×" rule line under the radiator's Key figures: what the radiators need and how many of
@@ -73,8 +82,8 @@ export function useMobileEnclosureTab() {
     ventSections, tuningNoteShown,
     project, selectedBox,
     activeVent, activeTuning, ventPorts, portPipeResonance_hz, fbUnreachable, fbUnreachableMsg, tuningField,
-    prResonanceMassDq, prFsMass_hz, prNaturalFh,
-    prBrowseOpen, loadPREntry, loadBundledPassiveRadiatorEntry, prEditor, startEditPR, defineNewPREntry, prInfoOpen, prInfo, openPRInfo, prKeyFigures, prTwoTimesRule,
+    prResonanceMassDq, prFsMass_hz, prNaturalFh, prCountDq,
+    prBrowseOpen, loadPREntry, loadBundledPassiveRadiatorEntry, prEditor, startEditPR, defineNewPREntry, prInfoOpen, prInfo, openPRInfo, prKeyFigures, prKeyFigureMarks, prTwoTimesRule,
     VENT_SHAPE_OPTIONS, END_CORRECTION_OPTIONS,
     FB_TARGET_TIP, VENT_GEOMETRY_TIP,
   };

@@ -186,6 +186,26 @@ describe('DriverDrafts — copies, project subjects and the auto-calculate switc
     assert.throws(() => new DriverDrafts(createEngine(), appState.appContext).open({kind: 'project'}), /needs the project driver/);
   });
 
+  it.each([false, true])('committing an imported project draft with Reset = %s', reset => {
+    const engine = createEngine();
+    const original = aDriver('Dayton', 'MX6-22');
+    const replacement = aDriver('Dayton', 'E150HE-44');
+    for (const driver of [original, replacement]) {
+      driver.specs.numVC.set(2);
+      driver.specs.VCCon.set('series');
+    }
+    const project = new ProjectBuilder(original, engine).sealed().volume_m3(0.03).build();
+    project.coilWiring.choose('parallel');
+    const draft = new DriverDrafts(engine, appState.appContext).open({kind: 'project'}, () => project.driver);
+    draft.replace(replacement);
+    if (reset) draft.reset();
+
+    draft.commitToProject(project);
+
+    expect(project.driver.model.value).toBe(reset ? 'MX6-22' : 'E150HE-44');
+    expect(project.coilWiring.mine).toBe(reset ? 'parallel' : 'series');
+  });
+
   it('auto-calculate is on for a new draft and can be switched off and on', () => {
     const draft = new DriverDrafts(createEngine(), appState.appContext).open({kind: 'myDriver', openedAs: '', seed: aDriver('A', 'B')});
     assert.equal(draft.autoCalculate, true);

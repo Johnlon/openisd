@@ -1,4 +1,4 @@
-import {expect, openAProject, test} from '../fixtures.js';
+import {COMPLETE_DRIVER_PROJECT_OWPR, expect, openAProject, test} from '../fixtures.js';
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/');
@@ -317,6 +317,23 @@ test.describe('General: the Comment box fills the bottom of the panel', () => {
       .toBeLessThanOrEqual(40);
   });
 
+  test('with no warning strip under it, the General panel reaches the option row', async ({ page }) => {
+    // The complete-driver project has no disagreeing values, so no warning strip sits between the
+    // panel and the option row: the panel itself must take that space.
+    await openAProject(page, COMPLETE_DRIVER_PROJECT_OWPR);
+    await openEditor(page, 'General');
+    const gap = await page.evaluate(() => {
+      const scroll = document.querySelector<HTMLElement>('.de-desktop .de-scroll');
+      const body = document.querySelector<HTMLElement>('.de-desktop .de-scroll > .de-body');
+      const strips = document.querySelector<HTMLElement>('.de-desktop .de-strips');
+      if (!scroll || !body || !strips) return null;
+      const used = Math.max(body.getBoundingClientRect().bottom, strips.getBoundingClientRect().bottom);
+      return Math.round(scroll.getBoundingClientRect().bottom - used);
+    });
+    expect(gap, 'the desktop editor must have its scroll area, body and strip area').not.toBeNull();
+    expect(gap!, `${gap}px of empty editor below the General panel`).toBeLessThanOrEqual(1);
+  });
+
   test('it is wider than it is tall', async ({ page }) => {
     await openEditor(page, 'General');
     const g = await commentGeometry(page);
@@ -387,8 +404,9 @@ test('the colour legend is one row above the buttons: file actions left, OK Rese
   await page.locator('.driver-id-row').getByRole('button', { name: 'Edit' }).click();
   const footer = page.locator('.de-footer');
   await expect(footer).toBeVisible();
-  const items = await Promise.all((await footer.locator('.de-legend-item').all()).map(i => i.boundingBox()));
-  await expect(footer.locator('.de-legend-item')).toHaveCount(3);
+  const legend = footer.locator('.de-legend-item');
+  await expect(legend).toHaveText(['Entered', 'Calculated', 'Not entered', 'Used by charts']);
+  const items = await Promise.all((await legend.all()).map(i => i.boundingBox()));
   for (const b of items) expect(b!.y).toBeCloseTo(items[0]!.y, 0);
   const box = async (name: string) => (await footer.getByRole('button', { name, exact: true }).boundingBox())!;
   const [exp, imp, ok, cancel] = [await box('Export'), await box('Import'), await box('OK'), await box('Cancel')];

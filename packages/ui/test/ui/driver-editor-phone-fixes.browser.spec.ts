@@ -90,3 +90,39 @@ test('the Provenance card is opaque and the tapped field row is not under it', a
     return r.y + r.height <= c.y + 0.5;
   }, {message: 'the tapped Cms row is above the card'}).toBe(true);
 });
+
+test.describe('Parameters tab on the phone', () => {
+  test.beforeEach(async ({page}) => {
+    await page.getByRole('button', {name: 'Parameters', exact: true}).click();
+  });
+
+  test('no warning sign sits on its label\'s text', async ({page}) => {
+    const covered = await page.locator('.de-body .mob-ui-field:visible').evaluateAll(fields => fields.flatMap(field => {
+      const label = field.querySelector<HTMLElement>(':scope > label');
+      const signs = [...field.querySelectorAll<HTMLElement>('.ui-field-dq > *')].filter(s => s.getBoundingClientRect().width > 0);
+      if (!label || !signs.length) return [];
+      const range = document.createRange();
+      range.selectNodeContents(label);
+      const text = range.getBoundingClientRect();
+      return signs.flatMap(sign => {
+        const b = sign.getBoundingClientRect();
+        const overlap = Math.min(text.right, b.right) - Math.max(text.left, b.left);
+        return overlap > 0 && b.bottom > text.top && b.top < text.bottom
+          ? [`${label.textContent?.trim()}: sign ${Math.round(b.left)}..${Math.round(b.right)} on text ${Math.round(text.left)}..${Math.round(text.right)}`] : [];
+      });
+    }));
+    expect(covered).toEqual([]);
+  });
+
+  test('the "Chart uses" note starts at the labels\' left edge', async ({page}) => {
+    const note = page.locator('.de-chart-quality');
+    await expect(note, 'the sample driver states Qts beside Qes and Qms, so the note shows').toBeVisible();
+    const lefts = await note.evaluate(n => {
+      const label = n.parentElement!.querySelector<HTMLElement>('.mob-ui-field > label')!;
+      const range = document.createRange();
+      range.selectNodeContents(n);
+      return {note: Math.round(range.getBoundingClientRect().left), label: Math.round(label.getBoundingClientRect().left)};
+    });
+    expect(lefts.note, `note text starts at ${lefts.note}px, labels at ${lefts.label}px`).toBe(lefts.label);
+  });
+});

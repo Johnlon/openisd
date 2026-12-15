@@ -1,5 +1,5 @@
 import {beforeAll, describe, expect, it, vi, beforeEach} from 'vitest';
-import {ref} from 'vue';
+import {nextTick, ref} from 'vue';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
@@ -7,7 +7,7 @@ import {dirname, join} from 'node:path';
 import {createLogging, type Logging} from '../../src/logging/flash.js';
 import {createApplicationIO, type DesignIO} from '../../src/logic/applicationIO.js';
 import {DesignFiles} from '../../src/logic/fileImportExport.js';
-import {createFileOpen, createFileStorage, createMemoryStorage, type FileOpen, type FilePick, type FileStorage} from '@openisd/persistence';
+import {createFileOpen, createFileStorage, createMemoryStorage, OPENISD_PROJECTS_KEY, type FileOpen, type FilePick, type FileStorage} from '@openisd/persistence';
 import {createEngine} from '@openisd/design/engine';
 import {ensureSampleProject, OLD_BASKET_PROJECT_OWPR, SAMPLE_PROJECT_OWPR} from '../fixtures/sampleProject.js';
 import type {ConfirmPort} from '../../src/logic/confirmPort.js';
@@ -15,6 +15,7 @@ import {createAppStateFixture} from '../fixtures/appStateFixture.js';
 import type {AppState} from '../../src/logic/appState.js';
 import type {PresentationState} from '../../src/logic/presentationState.js';
 import {backupRepoOn, projectRepoOn, exportedFilesOn, storageUsageOn} from '../fixtures/repoOn.js';
+import {handleStaleStoreWrite} from '../../src/logic/staleStoreWrite.js';
 import type {TelemetryEvent} from '../../src/logic/telemetry/events.js';
 import {ChartData, ChartLayout, FrequencyAxis, LevelAxis} from '@openisd/design/chart';
 import {dqOfCell} from '../../src/logic/cellDataQuality.js';
@@ -194,8 +195,8 @@ describe('.wpr import syncs state.project from the file, and export round-trips 
       const [, loggedRaw] = consoleErrors[0];
       if (typeof loggedRaw !== 'string') throw new Error('console.error\'s second argument must be the error text');
       const logged = loggedRaw;
-      assert.match(logged, /label/);
-      assert.match(logged, /saved/, 'the full error list must name BOTH missing members, not just the first');
+      // A missing label takes its default, so the one member nothing can stand in for is what is named.
+      assert.match(logged, /saved/, 'the error list must name the missing member');
     } finally {
       vi.unstubAllGlobals();
       vi.restoreAllMocks();
@@ -250,6 +251,38 @@ describe('.wpr import syncs state.project from the file, and export round-trips 
     assert.equal(project.isModified(), true, 'the project still has unsaved changes');
   });
 
+  it('a stale-tab Save prompts once to reload and keeps the newer project list', async () => {
+    const engine = appState.engine;
+    const raw = createMemoryStorage();
+    const newerRepo = projectRepoOn(engine, createFileStorage(), raw, 'http://localhost');
+    const newer = appState.newProject();
+    newer.name.set('Newer saved project');
+    expect(newerRepo.saveToStorage(newer).kind).toBe('saved');
+    const newerList = raw.get(OPENISD_PROJECTS_KEY);
+    vi.spyOn(newerRepo, 'saveToStorage').mockReturnValue({kind: 'failed', reason: String(new Error("A newer OpenISD has updated this browser's saved data. Reload this tab to keep working; nothing was lost."))});
+    const askToReload = vi.fn().mockResolvedValue(false);
+    const reload = vi.fn();
+    const onStaleStoreWrite = handleStaleStoreWrite({ask: askToReload, reload});
+    const fullStoragePrompt = vi.fn().mockResolvedValue(false);
+    const io = createApplicationIO({
+      engine, logging: createLogging(), fileStorage: createFileStorage(), fileOpen: createFileOpen(),
+      projectRepo: newerRepo, files: new DesignFiles(engine, newerRepo, exportedFilesOn()), backup,
+      storageUsage: storageUsageOn(createMemoryStorage()), confirmPort: {ask: fullStoragePrompt}, onStaleStoreWrite,
+      appState, presentation: presentationState,
+    });
+
+    const oldTabEdit = appState.newProject();
+    oldTabEdit.name.set('Old tab edit');
+    expect(await io.saveProject()).toBe(false);
+    expect(await io.saveProject()).toBe(false);
+
+    expect(askToReload).toHaveBeenCalledTimes(1);
+    expect(fullStoragePrompt).not.toHaveBeenCalled();
+    expect(reload).not.toHaveBeenCalled();
+    expect(oldTabEdit.isModified()).toBe(true);
+    expect(raw.get(OPENISD_PROJECTS_KEY)).toBe(newerList);
+  });
+
   it('Save all commits every open project with unsaved edits, the unfocused ones too', async () => {
     const storage = createMemoryStorage();
     const fileStorage: FileStorage = {
@@ -273,6 +306,33 @@ describe('.wpr import syncs state.project from the file, and export round-trips 
     const storedNames = repo.listStoredProjects().map(l => l.name);
     assert.ok(storedNames.includes('First of two') && storedNames.includes('Second of two'), `both were stored: ${storedNames.join(', ')}`);
     assert.ok(appState.openProjects().every(p => !p.isModified()), 'every open project is clean after Save all');
+  });
+
+  it('offers to save an unedited shared project until it is in the collection', async () => {
+    const storage = createMemoryStorage();
+    const fileStorage = createFileStorage();
+    const engine = createEngine();
+    const repo = projectRepoOn(engine, fileStorage, storage, 'http://localhost');
+    const io = createApplicationIO({
+      engine, logging: createLogging(), fileStorage, fileOpen: createFileOpen(),
+      projectRepo: repo, files: new DesignFiles(engine, repo, exportedFilesOn()), backup,
+      storageUsage: storageUsageOn(storage), confirmPort: fakeConfirmPort, appState, presentation: presentationState,
+    });
+    const shared = appState.newProject();
+    appState.removeProject(0);
+    shared.name.set('Received by link');
+    shared.save();
+    appState.applyState({project: shared, view: {ui: {}}});
+
+    expect(shared.isModified()).toBe(false);
+    expect(repo.listStoredProjects()).toHaveLength(0);
+    expect(io.focusedProjectNeedsSave.value).toBe(true);
+    expect(io.anyProjectNeedsSave.value).toBe(true);
+
+    expect(await io.saveAllProjects()).toBe(1);
+    expect(repo.storedIdOf(shared)).toBe(shared.uuid());
+    expect(io.focusedProjectNeedsSave.value).toBe(false);
+    expect(io.anyProjectNeedsSave.value).toBe(false);
   });
 });
 
@@ -338,6 +398,7 @@ describe('openFromDisk — one named filter, fallback to the file input', () => 
 describe('every import and export says what it did', () => {
   const here = dirname(fileURLToPath(import.meta.url));
   const GOLDEN_SEALED = join(here, '..', '..', '..', 'design', 'test', 'winisd', 'fixtures', 'winisd-parity', 'goldens', 'sealed-small.wpr');
+  const SEALED_SAMPLE = join(here, '..', '..', '..', '..', 'docs', 'samples', 'sample_project_sealed.wpr');
 
   function stubDom(downloads: { name: string; body: string | Uint8Array }[]): void {
     let pending: string | Uint8Array = '';
@@ -382,8 +443,9 @@ describe('every import and export says what it did', () => {
     const logging: Logging = { message: ref(''), flash: vi.fn() };
     const engine = createEngine();
     const repo = projectRepoOn(engine, fileStorage, createMemoryStorage(), 'http://localhost');
-    const io = createApplicationIO({ engine,  logging, fileStorage, fileOpen: createFileOpen(), projectRepo: repo, files: new DesignFiles(engine, repo, exportedFilesOn()), backup, storageUsage: storageUsageOn(createMemoryStorage()), confirmPort: fakeConfirmPort, appState, presentation: presentationState });
-    return { io, flash: logging.flash };
+    const files = new DesignFiles(engine, repo, exportedFilesOn());
+    const io = createApplicationIO({ engine,  logging, fileStorage, fileOpen: createFileOpen(), projectRepo: repo, files, backup, storageUsage: storageUsageOn(createMemoryStorage()), confirmPort: fakeConfirmPort, appState, presentation: presentationState });
+    return { io, flash: logging.flash, files };
   }
 
   function fakeFileStorage(result: { name: string | null; cancelled: boolean; written: boolean }): FileStorage {
@@ -403,6 +465,38 @@ describe('every import and export says what it did', () => {
     expect(sweep.values?.tfMag.every(Number.isFinite)).toBe(true);
   }
 
+  it('opens the sealed WinISD sample with Mcost unentered and without a Mcost problem', async () => {
+    stubDom([]);
+    try {
+      const {io} = ioWith(createFileStorage());
+      await io.importFile(new File([readFileSync(SEALED_SAMPLE)], 'sample_project_sealed.wpr'));
+
+      const project = appState.requireFocusedProject();
+      const mcost = project.driver.specs.Mcost_kg_per_s;
+      const problems = project.problems().filter(problem =>
+        problem.destinations.some(destination => destination.area === 'driver' && destination.field === 'Mcost_kg_per_s'));
+      expect({entered: mcost.entered, problems: problems.map(problem => problem.text)})
+        .toEqual({entered: false, problems: []});
+    } finally { restoreGlobals(); }
+  });
+
+  it('opens the sealed WinISD sample without writing or changing its bytes', async () => {
+    const before = readFileSync(SEALED_SAMPLE);
+    stubDom([]);
+    try {
+      const storage = createFileStorage();
+      const save = vi.spyOn(storage, 'save');
+      const saveAs = vi.spyOn(storage, 'saveAs');
+      const {io} = ioWith(storage);
+      await io.importFile(new File([before], 'sample_project_sealed.wpr'));
+
+      expect(appState.requireFocusedProject().name.value).toBe('sample_project_sealed.wpr');
+      expect(save).not.toHaveBeenCalled();
+      expect(saveAs).not.toHaveBeenCalled();
+      assert.deepEqual(readFileSync(SEALED_SAMPLE), before);
+    } finally { restoreGlobals(); }
+  });
+
   it('an imported passive radiator with an infinite resonance shows an unavailable readout with its reason', async () => {
     const bytes = readFileSync(new URL('../fixtures/pr-resonance-underflow.owpr', import.meta.url));
     stubDom([]);
@@ -412,7 +506,7 @@ describe('every import and export says what it did', () => {
       expect(flash).toHaveBeenCalledWith('Project imported from pr-resonance-underflow.owpr');
 
       const readout = appState.requireFocusedProject().box.passiveRadiator.resonanceWithAddedMass_hz;
-      expect(dqOfCell(readout).dq).toContainEqual(expect.stringMatching(/passive radiator resonance with added mass.*infinite/i));
+      expect(dqOfCell(readout).dq).toContainEqual(expect.stringMatching(/passive radiator resonance with added mass could not be calculated\. This is a fault in OpenISD\./i));
       expect(readout.value).toBeNull();
       expect(readout.provenance).toBe('N');
     } finally { restoreGlobals(); }
@@ -448,6 +542,44 @@ describe('every import and export says what it did', () => {
 
       io.exportBackup();
       expect(flash).toHaveBeenLastCalledWith(expect.stringMatching(/^Backup downloaded as openisd-backup-\d{4}-\d{2}-\d{2}\.json$/));
+    } finally { restoreGlobals(); }
+  });
+
+  it('a .wdr driver import with a row that is not a number says the row was left out', async () => {
+    const downloads: { name: string; body: string | Uint8Array }[] = [];
+    stubDom(downloads);
+    try {
+      const { io, flash } = ioWith(createFileStorage());
+      await importGolden(io);
+      io.exportWdr();
+      const wdr = downloads.find(d => d.name.endsWith('.wdr'));
+      if (!wdr) throw new Error('exportWdr must download a .wdr');
+      const text = typeof wdr.body === 'string' ? wdr.body : new TextDecoder('latin1').decode(wdr.body);
+      expect(text).toMatch(/^Fs=/m);
+      const bad = text.replace(/^Fs=.*$/m, 'Fs=bananas');
+      io.importFile(new File([Uint8Array.from(bad, c => c.charCodeAt(0))], 'bad-fs.wdr'));
+      await settle();
+      expect(flash).toHaveBeenLastCalledWith('Driver imported from bad-fs.wdr: Tang Band W5-1138SMF Fs is not a number: left out');
+    } finally { restoreGlobals(); }
+  });
+
+  it('warns that a .wpr export cannot preserve series driver wiring', async () => {
+    stubDom([]);
+    try {
+      const {io, flash, files} = ioWith(createFileStorage());
+      await importGolden(io);
+      vi.spyOn(files, 'projectToWprBytes').mockReturnValue({
+        value: new Uint8Array(),
+        errors: [
+          {level: 'warn', field: 'Box driver wiring', message: 'Series driver wiring is not represented in WinISD .wpr files; WinISD will use its default parallel wiring'},
+          {level: 'warn', field: 'SignalSource P', message: 'P not written: the driver has no usable Re'},
+        ],
+      });
+
+      io.exportWpr();
+      expect(flash).toHaveBeenLastCalledWith(
+        'Project exported as Tang_Band_W5-1138SMF.wpr: Series driver wiring is not represented in WinISD .wpr files; WinISD will use its default parallel wiring',
+      );
     } finally { restoreGlobals(); }
   });
 
@@ -638,5 +770,61 @@ describe('every import and export says what it did', () => {
     const cancelled = ioWith(fakeFileStorage({ name: null, cancelled: true, written: false }));
     await cancelled.io.saveProjectAs();
     expect(cancelled.flash).not.toHaveBeenCalled();
+  });
+
+  it('Save As renames and saves the original project after focus changes', async () => {
+    appState.newProject();
+    const other = appState.requireFocusedProject();
+    other.name.set('Other project');
+    appState.newProject();
+    const original = appState.requireFocusedProject();
+    original.name.set('Original project');
+    const result = {name: 'Picked name.owpr', cancelled: false, written: true};
+    let finishPicking: () => void = () => { throw new Error('The save picker has not opened'); };
+    let retainedName: string | null = null;
+    const saveAs = vi.fn(() => new Promise<typeof result>(resolve => {
+      finishPicking = () => {
+        retainedName = result.name;
+        resolve(result);
+      };
+    }));
+    const {io, flash} = ioWith({
+      ...fakeFileStorage(result), saveAs,
+      openFileName: () => retainedName,
+      forget: () => { retainedName = null; },
+    });
+
+    const saving = io.saveProjectAs();
+    expect(saveAs).toHaveBeenCalledWith(expect.any(String), 'Original project.owpr', expect.any(String), expect.any(String), '.owpr');
+    appState.focusProject(appState.openProjects().indexOf(other));
+    await nextTick();
+    finishPicking();
+    await saving;
+
+    expect(appState.focusedProject()).toBe(other);
+    expect(other.name.value).toBe('Other project');
+    expect(other.isModified()).toBe(true);
+    expect(original.name.value).toBe('Picked name');
+    expect(original.isModified()).toBe(false);
+    expect(retainedName).toBeNull();
+    expect(flash).toHaveBeenCalledWith('Project saved as Picked name.owpr');
+  });
+  it('Save As keeps an edit made while the file was being written marked unsaved', async () => {
+    appState.newProject();
+    const project = appState.requireFocusedProject();
+    project.name.set('Written project');
+    project.save();
+    const result = {name: 'Written project.owpr', cancelled: false, written: true};
+    let finishWriting: () => void = () => { throw new Error('The write has not started'); };
+    const saveAs = vi.fn(() => new Promise<typeof result>(resolve => { finishWriting = () => resolve(result); }));
+    const {io, flash} = ioWith({...fakeFileStorage(result), saveAs});
+
+    const saving = io.saveProjectAs();
+    project.description.set('typed while the file was being written');
+    finishWriting();
+    await saving;
+
+    expect(project.isModified()).toBe(true);
+    expect(flash).toHaveBeenCalledWith('Project saved as Written project.owpr. Later changes stay marked unsaved.');
   });
 });

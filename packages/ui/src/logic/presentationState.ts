@@ -17,6 +17,7 @@
  */
 import {reactive} from 'vue';
 import type {YRange} from '../types.js';
+import type {DriverFigureProblem} from './driverEditorProblems.js';
 import type {ChartId} from '@openisd/design/engine';
 import type {OpenISDProject} from '@openisd/design';
 import {NumberField} from '@openisd/design/fields';
@@ -45,6 +46,7 @@ export interface ChartColors {
 interface UiState {
   [key: string]: unknown;
   username?: string;
+  toneFrequencyHz?: number;
   unitTokens?: Record<string, string>;
   chartColors?: ChartColors;
   /** Charts stacked to the chart area's height, Original skin (`CHARTS_HIGH_OPTIONS`). Absent
@@ -76,6 +78,10 @@ export interface PresentationState {
   browseOpen: boolean;
   /** The What-if? panel is open. */
   editDriver: boolean;
+  driverProblemField: string | null;
+  /** Problem messages from the open project driver editor, discarded when it closes. */
+  driverDraftErrors: readonly DriverFigureProblem[];
+  radiatorProblemField: string | null;
   /** The Driver Editor modal (Brand/Model/Comment/Provided by) is open. */
   editDriverInfo: boolean;
   /** The Driver Editor opens with its "values disagree" list already showing (read once by the editor). */
@@ -126,6 +132,9 @@ export function createPresentationState(): PresentationState {
     newProjectOpen: false,
     browseOpen: false,
     editDriver: false,
+    driverProblemField: null,
+    driverDraftErrors: [],
+    radiatorProblemField: null,
     editDriverInfo: false,
     editDriverShowDisagreements: false,
     optionsOpen: false,
@@ -193,5 +202,4 @@ export function cycleTraceColor(project: OpenISDProject, open: readonly OpenISDP
 /** Copy the persisted chart definition, preserving the target's design and trace identity. */
 export function copyChartDefinition(source: OpenISDProject, target: OpenISDProject): void {
   target.graphs.set([...source.graphs.value]);
-  target.sweepN.set(source.sweepN.value);
 }

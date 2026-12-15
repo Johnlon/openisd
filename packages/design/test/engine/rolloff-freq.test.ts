@@ -66,3 +66,15 @@ describe('rolloffFreq', () => {
     });
   });
 });
+
+describe('rolloffFreq — sweep range that starts inside the passband', () => {
+  const engine2 = createEngine();
+  it('reports no cutoff when the first swept frequency is already within dropDb of the peak (no level crossing in range)', () => {
+    // 200-400 Hz of a 30 L sealed box lies wholly above its F3: the curve is within 0.1 dB of its peak at 200 Hz.
+    const P: SweepParams = { Vb: VB_M3, Ql: QL_LOSSLESS, eg: 2.83, fmin: 200, fmax: 400, N: 50, air: REFERENCE_AIR };
+    const sw = engine2.simulation.sweep(sweepDriver(DRV), LE_H, BOX, P).values!;
+    assert.equal(engine2.simulation.rolloffFreq(sw, 3), null);
+    assert.equal(engine2.simulation.rolloffFreq(sw, 6), null);
+    assert.equal(engine2.simulation.rolloffFreq(sw, 10), null);
+  });
+});

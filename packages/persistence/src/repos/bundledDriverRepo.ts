@@ -22,10 +22,14 @@ function driverRowOf(row: Record<string, unknown>, where: string, f: FieldReader
   const freq_low_hz = f.nullableNumber(row.freq_low_hz, `${where}.freq_low_hz`);
   const freq_high_hz = f.nullableNumber(row.freq_high_hz, `${where}.freq_high_hz`);
   const sizeFromSd_in = f.nullableNumber(row.sizeFromSd_in, `${where}.sizeFromSd_in`);
+  const nominalSize_cm = row.nominalSize_cm === undefined ? undefined
+    : f.nullableNumber(row.nominalSize_cm, `${where}.nominalSize_cm`) ?? null;
+  if (nominalSize_cm === null) return null;
   if (base === null || chips === null || canonical === null || Fs_hz === undefined || Sd_m2 === undefined
       || Xmax_m === undefined || Vd_m3 === undefined || Znom_ohm === undefined
       || freq_low_hz === undefined || freq_high_hz === undefined || sizeFromSd_in === undefined) return null;
-  return { ...base, chips, canonical, Fs_hz, Sd_m2, Xmax_m, Vd_m3, Znom_ohm, freq_low_hz, freq_high_hz, sizeFromSd_in };
+  return { ...base, chips, canonical, Fs_hz, Sd_m2, Xmax_m, Vd_m3, Znom_ohm, freq_low_hz, freq_high_hz, sizeFromSd_in,
+    ...(nominalSize_cm === undefined ? {} : {nominalSize_cm}) };
 }
 
 /** `drivers-index.json` as loaded: the rows, or every problem naming row and field. */

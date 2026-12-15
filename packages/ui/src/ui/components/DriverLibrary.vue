@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import {onMounted, ref} from 'vue';
+import {computed, onBeforeUnmount, onMounted, reactive, ref, watch} from 'vue';
 import {useApp} from '../../logic/app.js';
 import {DriverFileFormat} from '../../fileFormat.js';
-import {NumberField, PhoneDriverListText, PhoneHelp, PhoneRowSizes} from '@openisd/design/fields';
+import {NUMBER_TEXT, NumberField, PhoneDriverListText, PhoneHelp, PhoneRowSizes, pastedEdit, typedEdit} from '@openisd/design/fields';
+import {inputFrom} from '../../logic/domEvents.js';
 import PhoneButton from '../shells/mobile/PhoneButton.vue';
 import PhoneBand from '../shells/mobile/PhoneBand.vue';
+import {useDriverLibraryNameHint} from '../../hooks/DriverLibrary-hooks.js';
 
 const znomUnit = NumberField.ZNOM_OHM.unitLabel();
 
@@ -22,7 +24,7 @@ const znomUnit = NumberField.ZNOM_OHM.unitLabel();
 // project's existing summary with Close and no selection/editor actions. 'pick' hides the summary's
 // Edit and Clone driver buttons, and suppresses the summary's own Cancel/Use footer
 // (the host wizard draws its own Back/Next/Cancel navigation).
-import {PreviewSpecKind} from '../../logic/driverDisplay.js';
+import {PreviewSpecKind, type PreviewSpec} from '../../logic/driverDisplay.js';
 import {provenanceClassOf} from '../../logic/driverCells.js';
 import {DriverListMode} from '../../logic/driverListMode.js';
 
@@ -43,11 +45,11 @@ const { openNewDriver } = selection;
 // no controls for them. The custom-GitHub-URL loader they were grouped with has no
 // implementation anywhere in the codebase — dead, not merely hidden.
 const {
-  DRIVER_TYPES, DRIVER_TYPE_HELP_ROWS, DRIVER_SCOPES, SIZE_CLASSES,
+  DRIVER_TYPES, DRIVER_TYPE_HELP_ROWS, DRIVER_SCOPES,
   allDrivers, statusMsg, statusErr,
   filterQ, typeStates,
   fsMin, fsMax, rangeFrom, rangeTo, rangeKeepUnstated, sdMin, sdMax, selZ, selSizes, displayLimit,
-  toggleType, toggleSize, sizeLabelOf, toggleZ, clearParamFilters, activeFilters, filtersOn, foldedFilterCount, clearAllFilters,
+  toggleType, toggleSize, sizeUnit, toggleSizeUnit, sizeChips, toggleZ, clearParamFilters, activeFilters, filtersOn, foldedFilterCount, clearAllFilters,
   filteredDrivers, displayedDrivers, listTruncated, listedCount,
   filteredMyDrivers, displayNameOf, driverId, editMyDriver, editOverviewDriver, deleteMyDriver,
   favoritesAvailable, favoritesOnly, isFavorite, toggleFavorite, toggleFavoritesOnly,
@@ -57,6 +59,95 @@ const {
   driverHasDqIssues,
   myDriversRead, exportedThisSession, exportBrokenEntry, removeBrokenEntry,
 } = driverBrowsing;
+
+const emit = defineEmits<{ chosen: [] }>();
+
+const previewSpecGroups = computed(() => {
+  const groups: PreviewSpec[][] = [];
+  for (const spec of previewData.value?.specs ?? []) {
+    const previous = groups.at(-1);
+    if (spec.excursionDetail && previous) previous.push(spec);
+    else groups.push([spec]);
+  }
+  return groups;
+});
+
+async function usePreviewDriver() {
+  const driver = previewDriver.value;
+  if (!driver) return;
+  await chooseDriver(driver);
+  if (!statusErr.value) emit('chosen');
+}
+
+const numericFilters = {fsMin, fsMax, rangeFrom, rangeTo, sdMin, sdMax};
+/** The text as typed in a box being edited. Rewriting the box mid-entry loses the decimal mark. */
+const typedText = reactive<Partial<Record<keyof typeof numericFilters, string>>>({});
+
+function numberBox(input: HTMLInputElement) {
+  return {
+    text: input.value,
+    selectionStart: input.selectionStart ?? input.value.length,
+    selectionEnd: input.selectionEnd ?? input.value.length,
+  };
+}
+
+function filterInput(field: keyof typeof numericFilters) {
+  const model = numericFilters[field];
+
+  function update(input: HTMLInputElement) {
+    const raw = input.value;
+    if (!NUMBER_TEXT.test(raw)) {
+      input.value = typedText[field] ?? model.value;
+      return;
+    }
+    typedText[field] = raw;
+    const decimal = raw.replace(',', '.');
+    model.value = Number.isFinite(parseFloat(decimal)) ? decimal : '';
+  }
+
+  function paste(input: HTMLInputElement, text: string) {
+    const edit = pastedEdit(numberBox(input), text);
+    if (edit.kind === 'refuse') return;
+    input.value = edit.text;
+    input.setSelectionRange(edit.caret, edit.caret);
+    update(input);
+  }
+
+  return {
+    beforeinput(e: InputEvent) {
+      const input = inputFrom(e);
+      if (input === null) return;
+      if (e.inputType === 'insertFromDrop' && e.dataTransfer) {
+        e.preventDefault();
+        paste(input, e.dataTransfer.getData('text'));
+      } else if (e.data !== null && typedEdit(numberBox(input), e.data).kind === 'refuse') {
+        e.preventDefault();
+      }
+    },
+    paste(e: ClipboardEvent) {
+      const input = inputFrom(e);
+      if (input === null || !e.clipboardData) return;
+      e.preventDefault();
+      paste(input, e.clipboardData.getData('text'));
+    },
+    input(e: Event) {
+      const input = inputFrom(e);
+      if (input !== null) update(input);
+    },
+    blur(e: Event) {
+      const input = inputFrom(e);
+      delete typedText[field];
+      if (input !== null) input.value = model.value;
+    },
+  };
+}
+
+const fsMinEvents = filterInput('fsMin');
+const fsMaxEvents = filterInput('fsMax');
+const rangeFromEvents = filterInput('rangeFrom');
+const rangeToEvents = filterInput('rangeTo');
+const sdMinEvents = filterInput('sdMin');
+const sdMaxEvents = filterInput('sdMax');
 
 // The broken-row Delete CHALLENGES an un-exported session before acting (QO81: the user is
 // always offered their bytes first). Two-step, no cancel: every button is a real action.
@@ -84,10 +175,37 @@ function openNew() { openNewDriver(); }
 
 // Wherever the library is shown, the pool is built and My Drivers re-read on the way in.
 onMounted(openedLibrary);
+
+// On the phone the list never shrinks below its first row, however many lines that row's name and size take: the
+// filters give way instead (`--dl-list-min`). Two rows' height is the floor; a taller first row raises it.
+const listEl = ref<HTMLElement | null>(null);
+const {nameHint, refreshNameHint, hoverName, focusName} = useDriverLibraryNameHint(listEl);
+const firstRowEnd = ref(0);
+let firstRowWatch: ResizeObserver | null = null;
+function measureFirstRow(list: HTMLElement, row: HTMLElement): void {
+  firstRowEnd.value = row.getBoundingClientRect().bottom - list.getBoundingClientRect().top + list.scrollTop;
+}
+function watchFirstRow(): void {
+  firstRowWatch?.disconnect();
+  firstRowWatch = null;
+  firstRowEnd.value = 0;
+  const list = listEl.value;
+  if (!props.phone || list === null) return;
+  const row = list.querySelector<HTMLElement>('.ditem');
+  if (row === null) return;
+  measureFirstRow(list, row);
+  firstRowWatch = new ResizeObserver(() => measureFirstRow(list, row));
+  firstRowWatch.observe(row);
+}
+// The list is drawn again after a driver's summary closes: a new list element is measured like a new set of rows.
+watch([displayedDrivers, listEl], watchFirstRow, {flush: 'post'});
+watch([displayedDrivers, filteredMyDrivers, sizeUnit], refreshNameHint, {flush: 'post'});
+onMounted(watchFirstRow);
+onBeforeUnmount(() => firstRowWatch?.disconnect());
 </script>
 
 <template>
-  <div class="driver-library" :class="{ 'dl-phone': props.phone }">
+  <div class="driver-library" :class="{ 'dl-phone': props.phone }" :style="props.phone ? {'--dl-first-row': `${firstRowEnd}px`} : undefined">
         <template v-if="!previewDriver">
         <template v-if="props.phone">
           <PhoneBand :section="PhoneHelp.DRIVER_SEARCH" />
@@ -137,17 +255,17 @@ onMounted(openedLibrary);
         <div class="param-row">
           <span class="pgroup pg-fs">
           <span class="plabel" :class="{ active: fsMin || fsMax }">Fs</span>
-          <input class="pnum" :class="{ active: fsMin }" type="text" v-model="fsMin" placeholder="min" title="Minimum Fs (Hz)">
+          <input class="pnum" :class="{ active: fsMin }" type="text" inputmode="decimal" :value="typedText.fsMin ?? fsMin" v-on="fsMinEvents" placeholder="min" title="Minimum Fs (Hz)">
           <span class="pmid">–</span>
-          <input class="pnum" :class="{ active: fsMax }" type="text" v-model="fsMax" placeholder="max" title="Maximum Fs (Hz)">
+          <input class="pnum" :class="{ active: fsMax }" type="text" inputmode="decimal" :value="typedText.fsMax ?? fsMax" v-on="fsMaxEvents" placeholder="max" title="Maximum Fs (Hz)">
           <span class="plabel" :class="{ active: fsMin || fsMax }">Hz</span>
           </span>
 
           <span class="pgroup pg-range">
           <span class="plabel" :class="{ active: rangeFrom || rangeTo }">Range</span>
-          <input class="pnum" :class="{ active: rangeFrom }" type="text" v-model="rangeFrom" placeholder="from" title="The maker's stated range must reach down to this frequency (Hz). The checkbox keeps or hides drivers that state no range.">
+          <input class="pnum" :class="{ active: rangeFrom }" type="text" inputmode="decimal" :value="typedText.rangeFrom ?? rangeFrom" v-on="rangeFromEvents" placeholder="from" title="The maker's stated range must reach down to this frequency (Hz). The checkbox keeps or hides drivers that state no range.">
           <span class="pmid">–</span>
-          <input class="pnum" :class="{ active: rangeTo }" type="text" v-model="rangeTo" placeholder="to" title="The maker's stated range must reach up to this frequency (Hz). The checkbox keeps or hides drivers that state no range.">
+          <input class="pnum" :class="{ active: rangeTo }" type="text" inputmode="decimal" :value="typedText.rangeTo ?? rangeTo" v-on="rangeToEvents" placeholder="to" title="The maker's stated range must reach up to this frequency (Hz). The checkbox keeps or hides drivers that state no range.">
           <span class="plabel" :class="{ active: rangeFrom || rangeTo }">Hz</span>
           </span>
 
@@ -159,9 +277,9 @@ onMounted(openedLibrary);
 
           <span class="pgroup pg-sd">
           <span class="plabel" :class="{ active: sdMin || sdMax }">Sd</span>
-          <input class="pnum" :class="{ active: sdMin }" type="text" v-model="sdMin" placeholder="min" title="Minimum Sd (cm²)">
+          <input class="pnum" :class="{ active: sdMin }" type="text" inputmode="decimal" :value="typedText.sdMin ?? sdMin" v-on="sdMinEvents" placeholder="min" title="Minimum Sd (cm²)">
           <span class="pmid">–</span>
-          <input class="pnum" :class="{ active: sdMax }" type="text" v-model="sdMax" placeholder="max" title="Maximum Sd (cm²)">
+          <input class="pnum" :class="{ active: sdMax }" type="text" inputmode="decimal" :value="typedText.sdMax ?? sdMax" v-on="sdMaxEvents" placeholder="max" title="Maximum Sd (cm²)">
           <span class="plabel" :class="{ active: sdMin || sdMax }">cm²</span>
           </span>
 
@@ -174,15 +292,14 @@ onMounted(openedLibrary);
           </span>
         </div>
 
-        <!-- Size: the class worked out from Sd, for search only. It is not the maker's nominal size,
-             so the row and every label say "from Sd". -->
+        <!-- The size heading switches units for the filter and the displayed figures. -->
         <div class="size-row">
-          <span class="plabel" :class="{ active: selSizes.length }"
-                title="Size class worked out from Sd, for searching only. It is not the maker's nominal size.">Size ≈</span>
-          <button v-for="c in SIZE_CLASSES" :key="c.value" class="zchip" :class="{ active: selSizes.includes(c.value) }"
-                  :title="`Drivers whose Sd gives a size class of about ${c.label} (worked out from Sd, not the maker's nominal size)`"
-                  @click="toggleSize(c.value)">{{ c.value }}</button>
-          <span class="plabel" :class="{ active: selSizes.length }">in (from Sd)</span>
+          <button type="button" class="size-heading" :class="{ active: selSizes.length }"
+                  title="Switch the sizes between inches and millimetres"
+                  @click="toggleSizeUnit()">{{ sizeUnit.heading }}</button>
+          <button v-for="c in sizeChips" :key="c.value" class="zchip" :class="{ active: selSizes.includes(c.value) }"
+                  :title="c.title"
+                  @click="toggleSize(c.value)">{{ c.text }}</button>
         </div>
 
         <!-- The slot the All Sources dropdown vacated. Two chips that compose: scope says
@@ -223,7 +340,7 @@ onMounted(openedLibrary);
                   @click="clearAllFilters()">Clear filters</button>
         </div>
 
-        <div class="dlist">
+        <div ref="listEl" class="dlist" @scroll.passive="refreshNameHint">
           <!-- QO81 failure surfaces: the bucket's own state, before any list -->
           <div v-if="myDriversRead.kind === 'unavailable'" class="my-storage-note">
             Saved drivers are unavailable in this browser mode (storage is inaccessible).
@@ -249,7 +366,11 @@ onMounted(openedLibrary);
             <div v-for="row in filteredMyDrivers" :key="row.uuid"
                  class="ditem my-ditem"
                  @click="handleItemClick(row.driver)">
-              <b>{{ displayNameOf(row.driver) }}</b>
+              <b v-if="props.phone">{{ displayNameOf(row.driver) }}</b>
+              <button v-else type="button" class="driver-name-button"
+                      @mouseenter="hoverName" @mouseleave="hoverName" @focus="focusName" @blur="focusName">
+                <b>{{ displayNameOf(row.driver) }}</b>
+              </button>
               <span v-if="driverHasDqIssues(row.driver)" class="dq-flag" title="Data quality issues detected on this driver — some fields may be missing or have suspicious values">⚠</span>
               <button class="fav-btn" :class="{ on: isFavorite(driverId(row.driver)) }"
                       :title="isFavorite(driverId(row.driver)) ? 'Remove from favourites' : 'Add to favourites'"
@@ -271,7 +392,6 @@ onMounted(openedLibrary);
                   <span v-if="d.dq" class="dq-flag" title="Data quality issues detected — some core fields may be missing or have suspicious values (e.g. Fs=0). Open to review.">⚠</span>
                 </div>
                 <span class="dl-sub">
-                  <span v-if="sizeLabelOf(d)" class="dsize" title="Size class worked out from Sd, for searching. The maker's nominal size is not shown here.">{{ sizeLabelOf(d) }}</span>
                   <a v-if="d.datasheet" class="dpdf" :href="d.datasheet" target="_blank" rel="noopener"
                      title="Open manufacturer datasheet (PDF)" @click.stop>PDF</a>
                   <a v-if="d.productPage" class="dpdf" :href="d.productPage" target="_blank" rel="noopener"
@@ -285,10 +405,12 @@ onMounted(openedLibrary);
                       @click.stop="toggleFavorite(d.uuid)">{{ isFavorite(d.uuid) ? '★' : '☆' }}</button>
             </template>
             <template v-else>
-            <b>{{ d.name }}</b>
+            <button type="button" class="driver-name-button"
+                    @mouseenter="hoverName" @mouseleave="hoverName" @focus="focusName" @blur="focusName">
+              <b>{{ d.name }}</b>
+            </button>
             <span v-if="d.dq" class="dq-flag" title="Data quality issues detected — some core fields may be missing or have suspicious values (e.g. Fs=0). Open to review.">⚠</span>
             <span class="dmeta">
-              <span v-if="sizeLabelOf(d)" class="dsize" title="Size class worked out from Sd, for searching. The maker's nominal size is not shown here.">{{ sizeLabelOf(d) }}</span>
               <a v-if="d.datasheet" class="dpdf"
                  :href="d.datasheet" target="_blank" rel="noopener"
                  title="Open manufacturer datasheet (PDF)" @click.stop>PDF</a>
@@ -339,15 +461,18 @@ onMounted(openedLibrary);
             <button v-if="props.host === DriverListMode.Manage" class="edit-btn" @click="editOverviewDriver(previewDriver)"
                     title="Edit this driver's parameters — saving will add or update in My Drivers">Edit</button>
           </div>
+          <p v-if="statusErr" class="status err" role="alert">{{ statusMsg }}</p>
           <div class="prev-body">
             <div class="prev-specs">
-              <div v-for="s in previewData.specs" :key="s.label" class="spec-row"
-                   :class="s.provenance === null ? undefined : provenanceClassOf(s.provenance)" :title="s.title || undefined">
-                <span class="spec-lbl">{{ s.label }}</span>
-                <span class="spec-val" :class="{ 'has-unit-slot': s.kind === PreviewSpecKind.Number, 'spec-text': s.kind === PreviewSpecKind.Text }">
-                  <b>{{ s.value }}</b>
-                  <span v-if="s.kind === PreviewSpecKind.Number" class="spec-unit" :aria-hidden="!s.unit">{{ s.unit }}</span>
-                </span>
+              <div v-for="group in previewSpecGroups" :key="group[0].label" class="spec-group">
+                <div v-for="s in group" :key="s.label" :data-spec-label="s.label"
+                     :class="[s.excursionDetail ? 'spec-detail' : 'spec-row', s.provenance === null ? undefined : provenanceClassOf(s.provenance)]" :title="s.warning || s.title || undefined">
+                  <span class="spec-lbl">{{ s.label }}<span v-if="s.warning" class="spec-warning" role="img" :aria-label="s.warning"></span></span>
+                  <span class="spec-val" :class="{ 'has-unit-slot': s.kind === PreviewSpecKind.Number, 'spec-text': s.kind === PreviewSpecKind.Text }">
+                    <b>{{ s.value }}</b>
+                    <span v-if="s.kind === PreviewSpecKind.Number" class="spec-unit" :aria-hidden="!s.unit">{{ s.unit }}</span>
+                  </span>
+                </div>
               </div>
             </div>
             <div v-if="previewData.links.length" class="prev-links">
@@ -395,7 +520,7 @@ onMounted(openedLibrary);
           <div v-if="props.host === DriverListMode.Manage" class="prev-footer">
             <button class="cancel-btn" @click="pickDriver(null)"
                     title="Back to the driver list — nothing is changed">Cancel</button>
-            <button class="use-btn" @click="chooseDriver(previewDriver)"
+            <button class="use-btn" @click="usePreviewDriver"
                     title="Open this driver in the editor — it replaces the design only when you press OK">Use</button>
           </div>
         </div>
@@ -407,6 +532,11 @@ onMounted(openedLibrary);
             <input type="file" ref="fileInputEl" style="display:none" @change="loadFromDisk" :accept="DriverFileFormat.ACCEPT">
           </div>
         </div>
+        <Teleport to="body">
+          <div v-if="nameHint && !previewDriver" class="driver-name-hint" :class="{ above: nameHint.above }"
+               :style="{ left: `${nameHint.left}px`, top: `${nameHint.top}px`, maxWidth: `${nameHint.width}px` }"
+               aria-hidden="true">{{ nameHint.text }}</div>
+        </Teleport>
   </div>
 </template>
 
@@ -629,7 +759,9 @@ onMounted(openedLibrary);
   .driver-library.dl-phone .prev-specs { grid-template-columns: minmax(0, 1fr); }
 }
 .driver-library.dl-phone .prev-name { flex: none; overflow-wrap: anywhere; }
-.driver-library .spec-row {
+/* A detail line (an excursion figure's type or its one-way value) looks like a summary row but is not one: it names no stored field. */
+.driver-library .spec-row,
+.driver-library .spec-detail {
   display: grid;
   grid-template-columns: fit-content(40%) minmax(0, 1fr);
   align-items: baseline;
@@ -638,8 +770,13 @@ onMounted(openedLibrary);
   font-size: 11px;
   border-bottom: 1px solid #ececec;
 }
-.driver-library.dl-phone .spec-row { column-gap: 4px; padding-inline: 2px; }
-.driver-library.dl-phone .spec-row:has(> .has-unit-slot) {
+.driver-library.dl-phone .spec-row, .driver-library.dl-phone .spec-detail { column-gap: 4px; padding-inline: 2px; }
+.driver-library .spec-detail { grid-column: span 2; }
+.driver-library .spec-group { display: contents; }
+.driver-library.dl-phone .spec-group:has(> .spec-detail) { display: block; min-width: 0; }
+.driver-library .spec-warning::after { content: ' ⚠'; }
+.driver-library.dl-phone .spec-row:has(> .has-unit-slot),
+.driver-library.dl-phone .spec-detail:has(> .has-unit-slot) {
   grid-template-columns: minmax(0, 1fr) max-content;
 }
 .driver-library .spec-lbl {
@@ -669,9 +806,21 @@ onMounted(openedLibrary);
   font-variant-numeric: tabular-nums;
 }
 .driver-library .spec-val.spec-text, .driver-library .spec-val.spec-text b {text-align:left;}
+.driver-library.dl-phone .spec-detail:has(> .spec-text) {
+  grid-template-columns: max-content minmax(0, 1fr);
+}
+.driver-library.dl-phone .spec-detail .spec-val.spec-text {
+  grid-template-columns: minmax(0, 1fr) 4.2em;
+  column-gap: 5px;
+}
+.driver-library.dl-phone .spec-detail .spec-val.spec-text b {
+  text-align: right;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 /* Stated values green, calculated blue: the app's Entered/Calculated key. */
-.driver-library .spec-row.value-e .spec-val b { color: var(--good); }
-.driver-library .spec-row.value-c .spec-val b { color: var(--acc); }
+.driver-library .spec-row.value-e .spec-val b, .driver-library .spec-detail.value-e .spec-val b { color: var(--good); }
+.driver-library .spec-row.value-c .spec-val b, .driver-library .spec-detail.value-c .spec-val b { color: var(--acc); }
 .driver-library .spec-unit {
   white-space: nowrap;
   text-align: left;
@@ -842,6 +991,33 @@ onMounted(openedLibrary);
   min-width: 0;
   flex: 1;
 }
+.driver-library .driver-name-button,
+.driver-library .driver-name-button:hover {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+}
+.driver-library .driver-name-button b { display: block; }
+.driver-library .driver-name-button:focus-visible { outline: 2px solid var(--acc2); }
+.driver-name-hint {
+  position: fixed;
+  z-index: 10001;
+  box-sizing: border-box;
+  padding: 5px 8px;
+  border: 1px solid #777;
+  border-radius: 4px;
+  background: #fff;
+  box-shadow: 0 2px 6px #0003;
+  color: #171717;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+.driver-name-hint.above { transform: translateY(-100%); }
 .driver-library .ditem:hover {
   background: #eaf2ff !important;
   color: #000 !important;
@@ -855,9 +1031,22 @@ onMounted(openedLibrary);
   gap: 6px;
   flex-shrink: 0;
 }
-.driver-library .dsize { font-size: 10px; color: #555; white-space: nowrap; }
 .filters-block { display: contents; }
 .size-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+/* The size heading: its own line above the chips, underlined because it is a button (it switches the unit). */
+.driver-library .size-heading {
+  flex-basis: 100%;
+  text-align: left;
+  padding: 0;
+  border: none;
+  background: none;
+  font-size: 11px;
+  color: #444;
+  text-decoration: underline dotted;
+  text-underline-offset: 2px;
+}
+.driver-library .size-heading:hover { background: none; color: #0066cc; }
+.driver-library .size-heading.active { color: #0066cc; font-weight: 600; }
 .driver-library .dpdf {
   font-size: 9px;
   font-weight: 600;
@@ -1127,7 +1316,7 @@ onMounted(openedLibrary);
 }
 
 /* ── Classic phone list (screens 6 and 7): filters folded behind one button, the list gets the screen ── */
-.driver-library.dl-phone { gap: 0; --dl-row-min: 52px; --dl-list-min: calc(2 * var(--dl-row-min)); }
+.driver-library.dl-phone { gap: 0; --dl-row-min: 52px; --dl-list-min: max(calc(2 * var(--dl-row-min)), var(--dl-first-row, 0px)); }
 .driver-library.dl-phone :deep(.mob-band) { flex: none; display: flex; align-items: center; justify-content: space-between; box-sizing: border-box; height: 28px; margin-top: 12px; padding: 0 16px; background: #ececec; color: #333; font-size: 12px; font-weight: 600; letter-spacing: 0.5px; text-transform: uppercase; }
 .driver-library.dl-phone > :deep(.mob-band:first-child) { margin-top: 0; }
 .driver-library.dl-phone :deep(.mob-band-help) { width: 22px; height: 22px; padding: 0; border: 1px solid #999; border-radius: 50%; background: #fff; color: #333; font: inherit; font-size: 12px; font-weight: 600; line-height: 1; cursor: pointer; }
@@ -1140,8 +1329,7 @@ onMounted(openedLibrary);
    or its empty state with Clear filters, whatever rows the dialog gains and whatever the phone. */
 .driver-library.dl-phone .filters-block { display: flex; flex-direction: column; flex: 0 1 auto; min-height: 0; overflow-y: auto; }
 .driver-library.dl-phone .size-row { flex: none; gap: 6px; padding: 6px 16px; }
-.driver-library.dl-phone .dsize { font-size: 12px; color: #666; white-space: normal; }
-.driver-library.dl-phone .dl-sub .dsize + .dpdf::before { content: ' · '; }
+.driver-library.dl-phone .size-heading { font-size: 13px; min-height: 30px; }
 .driver-library.dl-phone .type-chip, .driver-library.dl-phone .zchip { height: 30px; padding: 0 10px; border-radius: 15px; font-size: 13px; }
 .driver-library.dl-phone .param-row { display: flex; flex: none; flex-direction: column; align-items: stretch; gap: 0; }
 .driver-library.dl-phone .pgroup { display: flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 16px; }

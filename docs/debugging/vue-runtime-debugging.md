@@ -67,4 +67,3 @@ asserts the *default* tab ("editor opens on Parameters") is unchanged.
 - `packages/ui/src/ui/components/DriverEditorModal.vue` — `tab` default + `v-if` gating.
 - `packages/ui/test/ui/persistence/driver-selection.browser.spec.ts` and
   `my-drivers-failures.browser.spec.ts` — the specs that assumed the old default.
-- `scripts/analyze-telemetry.mjs` — cluster analysis over `ui-telemetry/events.jsonl`.

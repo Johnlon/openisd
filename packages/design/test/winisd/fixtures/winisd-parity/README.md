@@ -94,7 +94,7 @@ driver, then run the usual steps on a project built from the result
 ## Refreshing them
 
 ```bash
-cd /home/john/work/winisd/winisd_research
+cd ../winisd_research
 python3 scripts/qo8_parity_generator.py            # only scenarios with no golden yet
 python3 scripts/qo8_parity_generator.py --force    # all of them, from scratch
 python3 scripts/qo8_parity_generator.py --only env  # id substring filter
@@ -103,7 +103,7 @@ python3 scripts/qo8_parity_generator.py --only env  # id substring filter
 Then run the comparison:
 
 ```bash
-cd /home/john/work/winisd/openisd
+cd ../openisd
 npx vitest run --project winisd packages/design/test/winisd/winisd-parity-goldens.test.ts
 ```
 
@@ -183,14 +183,23 @@ computed with `Re+Rg`, not bare `Re`) · `P` drive power W.
 
 ---
 
-## `divergences.json` — differences the suite EXPECTS
+## Where openisd is right and WinISD is not
 
-A recorded divergence is asserted to **still differ**. If openisd and WinISD come back into
-agreement on a listed field, the test fails and tells you to delete the entry — a stale
-exemption is how a suite quietly stops testing anything.
+Every field must agree with WinISD, except where the test states openisd's own right value:
 
-Every entry names a mechanism and cites where the decision lives. "They just differ" is not a
-cause.
+- **ParState marks** (`openisdOwnMark`). The goldens were made by opening a 22-key `.wdr` with no
+  ParState line. On that path WinISD marks E every slot it neither read nor calculated. openisd
+  marks those slots N (nothing to show) or C (c and roo, worked out from the air; Mcost where a gap
+  is stated), and the test asserts openisd's mark, with the reason for each slot.
+- **Air.** WinISD stores the air of its Options environment, never a project's own. The stored
+  pair is compared with openisd's air at those Options conditions (20 °C, 30 %, 101325 Pa), in
+  every scenario. openisd's air for a project at another temperature follows that temperature:
+  env-t-303's is asserted exactly (`PROJECT_AIR`, c 349.8713343332376 m/s, ρ 1.1588518688101408
+  kg/m³), with ρ checked again as γ·p/c². Those values come from the moist-air model, which
+  reproduces real WinISD exactly at 273.15, 293.15 and 313.15 K (`engine/air.test.ts`). No WinISD
+  capture exists at 303.15 K.
+
+There is no list of let-through differences.
 
 ---
 
@@ -221,5 +230,5 @@ decimal round-trip as a defect.
 
 openisd computes ρ and c with WinISD's own air model, its only one (the CIPM-2007
 alternative was removed 2026-10-05). openisd scales ρ and c with the project's temperature,
-and WinISD's stored pair does not move with a project's temperature — see `divergences.json`
-for the temperature leg.
+and WinISD's stored pair does not move with a project's temperature, so the stored pair is
+compared with openisd's air at WinISD's Options conditions (see above).

@@ -32,12 +32,20 @@ test('the Saved popup covers no control', async ({ page }) => {
   for (let index = 0; index < await tabs.count(); index++) {
     await tabs.nth(index).click();
     await page.getByTestId('mob-save').click();
-    const toast = (await page.locator('.mob-save-note').boundingBox())!;
-    for (const control of await page.locator('.mobile-root button:visible, .mobile-root select:visible, .mobile-root input:visible').all()) {
-      const c = (await control.boundingBox())!;
-      const apart = c.x + c.width <= toast.x || toast.x + toast.width <= c.x || c.y + c.height <= toast.y || toast.y + toast.height <= c.y;
-      expect(apart, `a control sits under the popup at ${c.x},${c.y}`).toBe(true);
-    }
+    await expect(page.locator('.mob-save-note')).toBeVisible();
+    // One read of the whole page: the controls and the popup are measured in the same instant, so a control that comes and
+    // goes between two separate reads cannot fail the check.
+    const under = await page.evaluate(() => {
+      const note = document.querySelector('.mob-save-note')?.getBoundingClientRect();
+      if (note === undefined) return ['the popup is gone'];
+      const hidden = (e: Element): boolean => { const r = e.getBoundingClientRect(); const st = getComputedStyle(e); return r.width === 0 || r.height === 0 || st.visibility === 'hidden' || st.display === 'none'; };
+      return [...document.querySelectorAll('.mobile-root button, .mobile-root select, .mobile-root input')].filter(e => !hidden(e)).flatMap(e => {
+        const c = e.getBoundingClientRect();
+        const apart = c.x + c.width <= note.x || note.x + note.width <= c.x || c.y + c.height <= note.y || note.y + note.height <= c.y;
+        return apart ? [] : [`a control sits under the popup at ${c.x},${c.y}`];
+      });
+    });
+    expect(under).toEqual([]);
     await setFocusedBoxVolume(page, 0.05 + index / 100);
   }
 });

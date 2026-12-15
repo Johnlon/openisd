@@ -17,7 +17,7 @@ for (const [label, attr, width, fails] of [
   test(label, async ({page}) => {
     await page.setViewportSize({width: 360, height: 400});
     await page.setContent(`<body style="margin:0">${strip(attr, width)}</body>`);
-    const faults = [...await page.evaluate(auditScreen, MODE), ...(await page.locator('#root').evaluate(measureWholeScreen)).issues];
+    const faults = [...await page.evaluate(auditScreen, MODE), ...(await page.locator('#root').evaluate(measureWholeScreen, null)).issues];
     expect(faults.length > 0, faults.join('; ')).toBe(fails);
   });
 }

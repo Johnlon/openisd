@@ -49,6 +49,7 @@ export function createBinMarkDocs(deps: BinMarkDocsDeps): LocalDocs {
     remove,
     migrate,
     // One version of a mark wins (Lamport); a mark is never kept twice.
+    prepareConflictCopy: () => null,
     putConflictCopy: () => 'refused',
   };
 }

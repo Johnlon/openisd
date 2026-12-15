@@ -1,25 +1,25 @@
 /**
- * External oracle tests — micka.de loudspeaker enclosure calculator.
- * https://www.micka.de/en/index.php#ideal
+ * External oracle tests: micka.de loudspeaker enclosure calculator (https://www.micka.de/en/index.php#ideal).
  *
- * These tests submit driver parameters to micka.de and assert that its computed
- * outputs match the expected values in test/scenarios.js. They serve as independent
- * validation that the expected values in scenarios.js are physically correct.
+ * Each scenario's driver figures go into micka's form, and micka's computed outputs must equal the expected values
+ * in test/scenarios.ts. That checks our expected values against an independent implementation; the OpenISD tests
+ * (original-box-tab.browser.spec.ts) check the app against the same values locally.
  *
- * ── When to run ──────────────────────────────────────────────────────────────
- * These tests hit an external site and are slow (~25s each). Run them when:
- *   - You add a new scenario to scenarios.js and need to verify the expected values
- *   - You change a formula and want to confirm the new expected values against an
- *     independent implementation
- *   - NOT in normal CI (the OpenISD tests in original-box-tab.browser.spec.ts cover the same
- *     physics locally without network dependency)
- *
- * Run: npx playwright test test/micka-crosscheck.browser.spec.js
+ * The suite runs offline: micka's answers are replayed from a recording kept in the repo,
+ * fixtures/micka/<scenario>.har, recorded on 6 December 2026 in one read-only pass with the scenarios' public
+ * driver figures. Every other site is refused, so a pass never depends on the network. The replay proves our
+ * expected values match what micka answered on that date; it cannot notice micka changing since. To record again
+ * (after adding a scenario or changing a formula): npm run test:crosscheck:record, then review the HAR files' diff.
  */
 
+import {fileURLToPath} from 'node:url';
 import {expect, test} from '../fixtures.js';
 import {SCENARIOS} from '../scenarios.js';
 
+const RECORDED_ON = '2026-12-06';
+/** One recording per scenario, so recording one never overwrites another. */
+const har = (name: string): string => fileURLToPath(new URL(`../fixtures/micka/${name.replace(/[^A-Za-z0-9]+/g, '-')}.har`, import.meta.url));
+const RECORD = process.env.OPENISD_RECORD_MICKA === '1';
 const TEMP_C = 20; // air temperature — micka's default; matches OpenISD's c = 343.68 m/s (20 °C)
 
 /** The box inputs micka's form needs for this scenario, as `[input name, value]` pairs. Which
@@ -43,7 +43,10 @@ for (const S of SCENARIOS) {
   /** The expected output strings this scenario pins. */
   const expected = [micka.Vb, micka.fc, micka.Fb].filter((v): v is string => !!v);
 
-  test(`micka.de: ${S.name}`, async ({ page }) => {
+  test(`micka.de, as recorded ${RECORDED_ON}: ${S.name}`, async ({ page }) => {
+    // Only micka.de, and only from the recording unless recording: nothing else is fetched.
+    await page.route(url => url.hostname !== 'www.micka.de', route => route.abort());
+    await page.routeFromHAR(har(S.name), {url: /^https:\/\/www\.micka\.de\//, notFound: 'abort', update: RECORD, updateContent: 'embed'});
     await page.goto('https://www.micka.de/en/index.php#ideal');
 
     // Select "parameterinput" mode — allows manual T/S entry instead of a preset speaker

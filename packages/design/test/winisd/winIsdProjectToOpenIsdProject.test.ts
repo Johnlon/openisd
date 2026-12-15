@@ -19,7 +19,8 @@ const GOLDEN_PASSIVE_RADIATOR_WPR = join(GOLDENS_DIR, 'passive-radiator.wpr');
 
 // A real WinISD-written vented `.wpr`: dia1=0.102, endcorrection=0.732, Rg=0.1, Qlr=10/Qar=100/
 // Qpr=100 — this task's own ground truth for the box-losses/vent-geometry/Rg import.
-const SAMPLE_VENTED_WPR = join(here, '..', '..', '..', '..', 'docs', 'samples', 'sample_project_vented.wpr');
+// The vented sample shipped before 7.0.963, kept as a fixture: its losses, vent geometry and Rg are pinned below.
+const SAMPLE_VENTED_WPR = join(here, 'fixtures', 'previous-samples', 'sample_project_vented.wpr');
 
 /** One `KEY=value` from a golden `.wpr`'s named section, as written by WinISD itself. The
  *  goldens ARE the oracle for these tests: an expected value transcribed into the test by hand
@@ -383,7 +384,7 @@ describe('winIsdProjectToOpenIsdProject', () => {
   });
 
   // BUG_20261005_port-length-hand-vs-file: WinISD writes a port's `len` as a readout and tunes
-  // from [Box] Fr/Ff on load (debugger fit, winisd_research/archive/GHIDRA_FINDINGS "[VentRear] len is not
+  // from [Box] Fr/Ff on load (debugger fit, winisd_research/archive/TECH_FINDINGS "[VentRear] len is not
   // used"). A length typed by hand reaches a file as the tuning it gives, so it must load back
   // unchanged; a lone `len` that contradicts the tuning loads as WinISD loads it.
   describe('winIsdProjectToOpenIsdProject — a port length typed by hand vs the file\'s len', () => {
@@ -419,6 +420,29 @@ describe('winIsdProjectToOpenIsdProject', () => {
       if (!project) throw new Error('expected a project');
       assert.equal(project.box.vented.tuning_goal_hz.value, Number(goldenField(join(GOLDENS_DIR, 'vented-small.wpr'), 'Box', 'Fr')));
     });
+
+    it("vented: a saved length that disagrees with the tuning loads as the tuning's length, with no warning", () => {
+      const file = join(GOLDENS_DIR, 'vented-small.wpr');
+      const plain = readFileSync(file, 'utf8');
+      const text = plain.replace(/(\[VentRear\][^\[]*?\nlen=)[^\r\n]*/, '$10.25');
+      const converter = new WinIsdProjectConverter(createEngine());
+      const {value: project} = converter.winIsdProjectToOpenIsdProject(text);
+      const original = converter.winIsdProjectToOpenIsdProject(plain).value;
+      if (!project || !original) throw new Error('expected a project');
+      assert.notEqual(project.box.vented.vent.length_m.value, 0.25);
+      assert.ok(Math.abs((project.box.vented.vent.length_m.value ?? NaN) - (original.box.vented.vent.length_m.value ?? 0)) < 1e-9);
+      assert.ok(!project.box.vented.vent.length_m.dq.some(issue => issue.kind === 'inconsistent-inputs'));
+    });
+
+    for (const fr of ['0', '1000']) {
+      it(`vented: a saved 0.25 m length is kept when the tuning (Fr=${fr}) gives no finite positive length`, () => {
+        const text = readFileSync(join(GOLDENS_DIR, 'vented-small.wpr'), 'utf8')
+          .replace(/(\[VentRear\][^\[]*?\nlen=)[^\r\n]*/, '$10.25').replace(/^Fr=.*$/m, `Fr=${fr}`);
+        const {value: project, errors} = new WinIsdProjectConverter(createEngine()).winIsdProjectToOpenIsdProject(text);
+        assert.ok(project, JSON.stringify(errors));
+        assert.equal(project.box.vented.vent.length_m.value, 0.25);
+      });
+    }
   });
 
   describe('bandpass6 and ABC boxes', () => {

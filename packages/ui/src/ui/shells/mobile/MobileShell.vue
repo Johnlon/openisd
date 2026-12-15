@@ -5,6 +5,7 @@
 import MobileSaveButton from './MobileSaveButton.vue';
 import MobileTabBar from './MobileTabBar.vue';
 import MobileKeyStrip from './MobileKeyStrip.vue';
+import ProblemBar from '../../components/ProblemBar.vue';
 import MobileBoxTab from './MobileBoxTab.vue';
 import MobileDriverTab from './MobileDriverTab.vue';
 import MobileSignalTab from './MobileSignalTab.vue';
@@ -17,6 +18,7 @@ import ExportMenu from '../../components/ExportMenu.vue';
 import ToolbarIcon from '../../components/ToolbarIcon.vue';
 import MobilePaneDialog from './MobilePaneDialog.vue';
 import MobileProjectsPane from './MobileProjectsPane.vue';
+import ProjectNameDialog from '../../components/ProjectNameDialog.vue';
 import OptionsModal from '../../components/OptionsModal.vue';
 import CloudSyncBadge from '../../components/CloudSyncBadge.vue';
 import CloudSyncDialog from '../../components/CloudSyncDialog.vue';
@@ -29,16 +31,19 @@ import {useAnnouncementCenter} from '../../../hooks/Announcements-hooks.js';
 import {injectFeedbackDialog} from '../../../hooks/FeedbackDialog-hooks.js';
 import {OpenableFiles} from '../../../fileFormat.js';
 import {inputChecked} from '../../../logic/domEvents.js';
-import {APP_UPDATE_TEXT, NO_PROJECT_OPEN, PhoneHeaderSizes} from '@openisd/design/fields';
+import {APP_UPDATE_TEXT, NO_PROJECT_OPEN, PROJECT_LIST_TEXT, PhoneHeaderSizes} from '@openisd/design/fields';
 import {phoneClassicFieldVars} from './phoneClassicFieldVars.js';
 
 /** The header's sizes (44 px controls, 14 px project name on two lines) as CSS variables. */
 const headerVars = Object.fromEntries(PhoneHeaderSizes.CLASSIC.cssVars());
 const {
   projectOpen, destination, fileInput, openImportedFile, openNewProject, switchToDesktop, useAutomaticSkin, skinIsAutomatic,
-  menuOpen, toggleMenu, closeMenu, exportProjectsArchive, openFromDisk, isModified, saveProject, saveAllProjects, anyUnsaved, flashMessage, updateBannerVisible, reloadForUpdate, dismissUpdateBanner, dismissReconnect, revertProject, projectTitle,
-  browseDrivers, optionsOpen, openOptions, about, aboutLabel, goToProject, goToAdvanced, pane, closePane, viewportHeightPx, viewportTopPx, sheetTyping, graphSheetOpen, bannersHeld, pinSpacePx, onContentScroll,
+  menuOpen, toggleMenu, closeMenu, exportProjectsArchive, openFromDisk, isModified, saveProject, saveAllProjects, anyUnsaved,
+  flashMessage, dismissFlash, updateBannerVisible, reloadForUpdate, dismissUpdateBanner, dismissReconnect, revertProject, projectTitle,
+  renameDraft, openRenameProject, closeRenameProject, applyProjectName,
+  browseDrivers, optionsOpen, openOptions, about, aboutLabel, goToProject, goToAdvanced, pane, closePane, viewportHeightPx, viewportTopPx, keyboardUp, sheetTyping, fieldTyping, finishFieldEditing, graphSheetOpen, bannersHeld, pinSpacePx, onContentScroll,
   contentEl, canScrollUp, canScrollDown,
+  problemBar, noteDestinations, chartView,
   username, appVersion, projectsPaneOpen, openProjectsPane, closeProjectsPane, projectRows, openProjectRows, selectOpenProject, closeOpenProject, shownProjects, projectsFooter, searchOffered, projectQuery, projectOrder, projectScope, projectOrders, storeLabel, chooseProject,
   setProjectTraceVisible, cycleProjectColour, closeProjectRow, duplicateProjectRow, exportProjectRow, renameProjectRow, resolveProjectRow,
   binRows, binTotal, binOpen, binLabel, moveToBin, restoreFromBin, deleteForever, emptyBin,
@@ -56,13 +61,13 @@ const diagnostics = injectDiagnosticsModal();
 </script>
 
 <template>
-  <div class="mobile-root" :style="[phoneClassicFieldVars, { height: viewportHeightPx ? viewportHeightPx + 'px' : undefined, top: viewportTopPx + 'px', marginBottom: viewportTopPx + 'px' }]" :class="{ 'mob-sheet-typing': sheetTyping }">
+  <div class="mobile-root" :style="[phoneClassicFieldVars, { height: viewportHeightPx ? viewportHeightPx + 'px' : undefined, top: viewportTopPx + 'px', marginBottom: viewportTopPx + 'px' }]" :class="{ 'mob-sheet-typing': sheetTyping, 'mob-keyboard-up': keyboardUp }">
     <input ref="fileInput" type="file" :accept="OpenableFiles.ACCEPT" style="display:none" @change="openImportedFile">
 
     <!-- No top bar over the Graph destination — it's deliberately full-screen (see
          MobileChartView.vue); the hamburger stays reachable from the other three tabs,
          and with no project open. -->
-    <div v-if="!projectOpen || destination !== 'graph'" class="mob-topbar" :class="{ 'mob-shadow-below': canScrollUp }" :style="headerVars">
+    <div v-if="!projectOpen || destination !== 'graph'" v-show="!fieldTyping" class="mob-topbar" :class="{ 'mob-shadow-below': canScrollUp }" :style="headerVars">
       <button type="button" class="mob-hamburger" title="Menu" aria-label="Menu" @click.stop="toggleMenu">
         <span></span><span></span><span></span>
       </button>
@@ -70,7 +75,7 @@ const diagnostics = injectDiagnosticsModal();
         <img src="/icon.svg" alt="" aria-hidden="true">
         <span>OpenISD</span>
       </div>
-      <button v-if="projectTitle" type="button" class="mob-project-title" :title="projectTitle" @click="openProjectsPane"><span class="mob-project-title-text">{{ projectTitle }}</span></button>
+      <button v-if="projectTitle" type="button" class="mob-project-title" :title="projectTitle" aria-haspopup="dialog" @click="openRenameProject"><span class="mob-project-title-text">{{ projectTitle }}</span></button>
       <CloudSyncBadge
         v-if="cloudEnabled"
         class="mob-header-sync"
@@ -83,7 +88,7 @@ const diagnostics = injectDiagnosticsModal();
       <MobileSaveButton v-if="projectOpen" />
     </div>
 
-    <MobileKeyStrip v-if="projectOpen && destination !== 'graph'" />
+    <MobileKeyStrip v-if="projectOpen && destination !== 'graph'" v-show="!fieldTyping" />
 
     <div v-if="!projectOpen" class="mob-empty">
       <div class="mob-empty-brand">
@@ -101,7 +106,7 @@ const diagnostics = injectDiagnosticsModal();
 
     <template v-else>
       <main ref="contentEl" class="mob-content" :class="{ 'mob-content-fixed': destination === 'graph' }" @scroll="onContentScroll">
-        <MobileChartView v-if="destination === 'graph'" @menu="toggleMenu" @sheet-open="open => graphSheetOpen = open" />
+        <MobileChartView v-if="destination === 'graph'" ref="chartView" @menu="toggleMenu" @sheet-open="open => graphSheetOpen = open" />
         <MobileBoxTab v-else-if="destination === 'box'" />
         <MobileDriverTab v-else-if="destination === 'driver'" />
         <MobileSignalTab v-else-if="destination === 'signal'" />
@@ -110,14 +115,17 @@ const diagnostics = injectDiagnosticsModal();
       </main>
       <MobilePaneDialog v-if="pane === 'project'" title="Project" @close="closePane">
         <MobileProjectTab />
+        <template #above-footer><ProblemBar :bar="problemBar" list-problems phone /></template>
       </MobilePaneDialog>
       <MobilePaneDialog v-else-if="pane === 'advanced'" title="Advanced" @close="closePane">
         <MobileAdvancedTab />
+        <template #above-footer><ProblemBar :bar="problemBar" list-problems phone /></template>
       </MobilePaneDialog>
       <!-- A Graph sheet is open: the banners wait until it closes (QO427). -->
-      <template v-if="!bannersHeld">
-      <div v-if="flashMessage" class="mob-update-banner mob-flash-banner" role="status" data-testid="flash-strip">
-        <span>{{ flashMessage }}</span>
+      <template v-if="!bannersHeld && !fieldTyping">
+      <div v-if="flashMessage" class="mob-update-banner mob-flash-banner" data-testid="flash-strip">
+        <span :key="flashMessage" class="flash-message" role="status" tabindex="0">{{ flashMessage }}</span>
+        <button type="button" class="flash-dismiss" aria-label="Dismiss message" title="Dismiss message" @click="dismissFlash"></button>
       </div>
       <div v-else-if="updateBannerVisible" class="mob-update-banner" role="status" data-testid="update-strip">
         <span>{{ APP_UPDATE_TEXT.offer }}</span>
@@ -139,7 +147,14 @@ const diagnostics = injectDiagnosticsModal();
         <button type="button" class="mob-update-later" :aria-label="cloudSyncDisplay.hint.no" :title="cloudSyncDisplay.hint.no" @click="dismissHint">&#10005;</button>
       </div>
       </template>
-      <MobileTabBar v-show="!sheetTyping" v-model="destination" :shadow-above="canScrollDown" />
+      <!-- Problem navigation stays directly above the tab bar. -->
+      <ProblemBar v-if="pane === null && problemBar.shown.value && !fieldTyping" :bar="problemBar" list-problems phone />
+      <component :is="problemBar.note.value.go ? 'button' : 'div'" v-else-if="pane === null && problemBar.note.value && !sheetTyping && !fieldTyping" class="mob-bar-note"
+                 :type="problemBar.note.value.go ? 'button' : undefined" @click="problemBar.note.value.go?.()">{{ problemBar.note.value.text }}</component>
+      <MobileTabBar v-show="!sheetTyping && !fieldTyping" v-model="destination" :shadow-above="canScrollDown" :noted="noteDestinations" />
+      <footer v-if="fieldTyping" class="mob-field-edit-footer">
+        <button type="button" class="mob-btn mob-btn-primary" @pointerdown.prevent @click="finishFieldEditing">Done</button>
+      </footer>
 
     </template>
 
@@ -178,8 +193,8 @@ const diagnostics = injectDiagnosticsModal();
           <div v-for="row in openProjectRows" :key="row.key" class="mob-open-project" :class="{ focused: row.open.kind === 'open' && row.open.active }">
             <template v-if="row.open.kind === 'open'">
               <label class="mob-open-project-show-wrap">
-                <input type="checkbox" class="mob-open-project-show" :checked="row.open.shown"
-                       :aria-label="'Show ' + row.name + ' on the graphs'" title="Show/hide this project's trace on the graphs"
+                <input type="checkbox" class="mob-open-project-show" :checked="row.open.shown" :disabled="row.traceLocked"
+                       :aria-label="'Show ' + row.name + ' on the graphs'" :title="row.traceLocked ? PROJECT_LIST_TEXT.TRACE_ALWAYS_SHOWN_TITLE : 'Show/hide this project\'s trace on the graphs'"
                        @change="setProjectTraceVisible(row, inputChecked($event))">
               </label>
               <button type="button" class="mob-open-project-colour-wrap" :aria-label="'Change the colour of ' + row.name" title="Tap to change this project's curve colour"
@@ -204,7 +219,7 @@ const diagnostics = injectDiagnosticsModal();
             <ExportMenu class="mob-menu-item mob-menu-export" @chosen="closeMenu">Save As / Export</ExportMenu>
             <button type="button" class="mob-menu-item gap" :disabled="!isModified" @click="revertProject">Revert unsaved changes</button>
             <button type="button" class="mob-menu-item" @click="goToProject">Project details</button>
-            <button type="button" class="mob-menu-item" @click="goToAdvanced">Advanced</button>
+            <button type="button" class="mob-menu-item" @click="goToAdvanced">Advanced<span v-if="problemBar.noteAreas.value.has('advanced')" class="mob-menu-note-dot" role="img" aria-label="has notes"></span></button>
           </template>
         </section>
         <section class="mob-menu-section" aria-labelledby="mob-menu-head-app">
@@ -263,11 +278,29 @@ const diagnostics = injectDiagnosticsModal();
       @close="closeProjectsPane"
     />
 
+    <ProjectNameDialog
+      v-if="renameDraft"
+      :name="renameDraft.name"
+      :suggestion="renameDraft.suggestion"
+      :style="{ '--rename-viewport-height': viewportHeightPx ? viewportHeightPx + 'px' : undefined,
+                '--rename-viewport-top': viewportTopPx + 'px' }"
+      @rename="applyProjectName"
+      @cancel="closeRenameProject"
+    />
+
     <OptionsModal v-if="optionsOpen" class="mob-options" @close="optionsOpen = false" />
   </div>
 </template>
 
 <style scoped>
+/* Advanced holds notes: a small amber dot after its name in the menu, never a number. */
+.mob-menu-note-dot { display: inline-block; width: 7px; height: 7px; margin-left: 6px; border-radius: 50%; background: #d68a00; vertical-align: middle; }
+/* A note with no box of its own, said quietly above the tab bar. */
+.mob-bar-note {
+  flex: none; margin: 0; padding: 4px 12px; border: 0; border-top: 1px solid var(--line); border-radius: 0;
+  background: var(--panel2); color: #6b4e00; font: inherit; font-size: 12px; line-height: 1.3; text-align: left;
+}
+button.mob-bar-note { min-height: 44px; text-decoration: underline; cursor: pointer; }
 /* Re-declares the shared tokens, exactly as `.original-root` does in style.css, so the two
    skins can diverge later without one silently inheriting the other's values. The provenance
    colours (--good/--acc/--bad/--acc2) stay byte-identical to :root — that's what keeps the
@@ -312,6 +345,15 @@ const diagnostics = injectDiagnosticsModal();
 /* ...and the height that bar frees goes to the chart, not to more rows: the sheet's cap
    shrinks by the bar, and the chart's least height above grows by it (ChartPageSizes). */
 .mobile-root.mob-sheet-typing :deep(.mob-sheet) { max-height: calc(var(--gp-sheet-max) - var(--gp-sheet-foot-h)); }
+.mob-field-edit-footer {
+  flex: none;
+  display: flex;
+  justify-content: flex-end;
+  padding: 4px 10px;
+  border-top: 1px solid var(--line);
+  background: var(--panel);
+}
+.mob-field-edit-footer button { min-width: 88px; min-height: 44px; }
 .mob-content {
   flex: 1;
   /* display:flex here too (not just flex:1) so a full-screen child (the Graph destination) can
@@ -361,7 +403,7 @@ const diagnostics = injectDiagnosticsModal();
   border: none;
   cursor: pointer;
 }
-.mob-brand { display: flex; align-items: center; gap: 8px; margin-left: 4px; font-weight: 600; font-size: 17px; }
+.mob-brand { display: flex; align-items: center; gap: 8px; margin-left: 4px; min-width: 0; white-space: nowrap; font-weight: 600; font-size: 17px; }
 .mob-brand img { width: 24px; height: 24px; display: block; }
 /* The focused project's name: takes the rest of the bar and wraps to three lines (ellipsis only past three). */
 .mob-project-title {
@@ -583,8 +625,7 @@ const diagnostics = injectDiagnosticsModal();
 }
 .mob-update-banner { display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: #e8f1fb; border-top: 1px solid #b8d4f8; color: #224466; font-size: 14px; }
 .mob-update-banner span { flex: 1; }
-/* A message of several lines (an opened project's load repairs, QO953.c31) keeps its line breaks. */
-.mob-flash-banner span { white-space: pre-line; overflow-wrap: anywhere; }
+.mob-flash-banner { flex: none; padding: 4px 8px 4px 14px; }
 .mob-update-reload { min-height: 44px; padding: 0 16px; border: 1px solid var(--acc); border-radius: 4px; background: var(--acc); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
 .mob-update-later { min-height: 44px; min-width: 44px; padding: 0 8px; border: none; background: none; color: #224466; font: inherit; cursor: pointer; }
 .mob-cloud-dialog-body { padding: 16px; }

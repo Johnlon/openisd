@@ -9,10 +9,10 @@ the WinISD compatibility controls.
 
 Case: Tang Band W5-1138SMF in a 4.48 L sealed box, 1 W, Rg 0.1 Ω, no filters, 1 Hz – 20 kHz.
 
-WinISD side: unmodified `WinISD.exe` 0.7.0.950 under wine/Xvfb, with gdb breakpoints on the
+WinISD side: unmodified `WinISD.exe` 0.7.0.950 under wine/Xvfb, with capture points on the
 epilogue of the routine that computes each chart point
-(`winisd_research/scripts/gdb_log_chart_points.py`, method in
-[DEBUGGER_CHART_LOGGING.md](http://localhost:8000/winisd/winisd_research/DEBUGGER_CHART_LOGGING.md?html)).
+(the chart-point capture script in `winisd_research/scripts/`, method in
+DEBUGGER_CHART_LOGGING.md (`winisd_research/DEBUGGER_CHART_LOGGING.md`)).
 Every WinISD number below is the double WinISD itself computed. None is traced from pixels.
 Screenshots are kept only to check the chart title and that the curve drawn matches the value
 logged. Driver: `winisd_research/toys/w5_chart_refresh.py`.
@@ -29,13 +29,13 @@ WinISD's; the compare script checks this to 1e-9.
 
 Records (format `winisd-run-record/1`, all validated):
 
-- [sweep-w5-sealed-baseline-charts](http://localhost:8000/winisd/winisd_research/runs/sweep-w5-sealed-baseline-charts.json) — every chart, VCInd off, Rg 0.1 Ω, driver side off
-- [sweep-w5-sealed-fresh-20260926](http://localhost:8000/winisd/winisd_research/runs/sweep-w5-sealed-fresh-20260926.json) — every chart, a second capture of the baseline settings; identical to it
-- [sweep-w5-sealed-vcind1-charts](http://localhost:8000/winisd/winisd_research/runs/sweep-w5-sealed-vcind1-charts.json) — SPL, impedance, TF magnitude, VCInd on, Rg 0.1 Ω, driver side off
-- [sweep-w5-sealed-impedance-rg0-vcind1-driverside-off](http://localhost:8000/winisd/winisd_research/runs/sweep-w5-sealed-impedance-rg0-vcind1-driverside-off.json) — impedance, VCInd on, Rg 0 Ω, driver side off
-- [sweep-w5-sealed-impedance-rg0-vcind1-driverside-on](http://localhost:8000/winisd/winisd_research/runs/sweep-w5-sealed-impedance-rg0-vcind1-driverside-on.json) — impedance, VCInd on, Rg 0 Ω, driver side on
-- [sweep-w5-sealed-impedance-rg10-vcind1-driverside-off](http://localhost:8000/winisd/winisd_research/runs/sweep-w5-sealed-impedance-rg10-vcind1-driverside-off.json) — impedance, VCInd on, Rg 10 Ω, driver side off
-- [sweep-w5-sealed-impedance-rg10-vcind1-driverside-on](http://localhost:8000/winisd/winisd_research/runs/sweep-w5-sealed-impedance-rg10-vcind1-driverside-on.json) — impedance, VCInd on, Rg 10 Ω, driver side on
+- sweep-w5-sealed-baseline-charts (`winisd_research/runs/sweep-w5-sealed-baseline-charts.json`) — every chart, VCInd off, Rg 0.1 Ω, driver side off
+- sweep-w5-sealed-fresh-20260926 (`winisd_research/runs/sweep-w5-sealed-fresh-20260926.json`) — every chart, a second capture of the baseline settings; identical to it
+- sweep-w5-sealed-vcind1-charts (`winisd_research/runs/sweep-w5-sealed-vcind1-charts.json`) — SPL, impedance, TF magnitude, VCInd on, Rg 0.1 Ω, driver side off
+- sweep-w5-sealed-impedance-rg0-vcind1-driverside-off (`winisd_research/runs/sweep-w5-sealed-impedance-rg0-vcind1-driverside-off.json`) — impedance, VCInd on, Rg 0 Ω, driver side off
+- sweep-w5-sealed-impedance-rg0-vcind1-driverside-on (`winisd_research/runs/sweep-w5-sealed-impedance-rg0-vcind1-driverside-on.json`) — impedance, VCInd on, Rg 0 Ω, driver side on
+- sweep-w5-sealed-impedance-rg10-vcind1-driverside-off (`winisd_research/runs/sweep-w5-sealed-impedance-rg10-vcind1-driverside-off.json`) — impedance, VCInd on, Rg 10 Ω, driver side off
+- sweep-w5-sealed-impedance-rg10-vcind1-driverside-on (`winisd_research/runs/sweep-w5-sealed-impedance-rg10-vcind1-driverside-on.json`) — impedance, VCInd on, Rg 10 Ω, driver side on
 
 ## 0. Checklist — WinISD charts to check
 
@@ -106,7 +106,7 @@ Which half each program simulates:
 - **OpenISD** with "Two-BL driver" on (the default) does the same.
 
 The closed form in
-[`toys/w5_fresh_model_check.py`](http://localhost:8000/winisd/winisd_research/toys/w5_fresh_model_check.py)
+`toys/w5_fresh_model_check.py` (`winisd_research/toys/w5_fresh_model_check.py`)
 reproduces every WinISD chart of this case to ≤ 1e-13 (group delay to 5e-7 s, its own numeric
 derivative).
 
@@ -618,7 +618,7 @@ VCInd on, 1 Hz–20 kHz. For each Rg (0 and 10 Ω), one WinISD launch logs the i
 the checkbox off, then ticks it on the Advanced tab and logs the chart again. The option byte
 (project+0x53) and Rg (project+0x38) are read back from memory at every point. On the OpenISD
 side `Rs_ohm` and `rgAtDriverSide` are set to match: the `.wpr` import drops Rg
-([BUG_20260926_wpr-import-drops-source-resistance-and-simulator-options](http://localhost:8000/winisd/openisd/bugs/archive/BUG_20260926_wpr-import-drops-source-resistance-and-simulator-options.md?html)).
+(BUG_20260926_wpr-import-drops-source-resistance-and-simulator-options (`openisd/bugs/archive/BUG_20260926_wpr-import-drops-source-resistance-and-simulator-options.md`)).
 
 | Rg (Ω) | Driver side | WinISD Z @1 Hz | @115.6 Hz | @20 kHz | OpenISD Z @1 Hz | @115.6 Hz | @20 kHz |
 |--------|-------------|---------------:|----------:|--------:|----------------:|----------:|--------:|
@@ -633,7 +633,7 @@ Z = Z(off) + Rg at every point. All four records match to ≤ 4e-14 Ω and 1.5e-
 ### 3.2 "Simulate voice coil inductance" on
 
 Record
-[sweep-w5-sealed-vcind1-charts](http://localhost:8000/winisd/winisd_research/runs/sweep-w5-sealed-vcind1-charts.json)
+sweep-w5-sealed-vcind1-charts (`winisd_research/runs/sweep-w5-sealed-vcind1-charts.json`)
 has SPL, impedance and TF magnitude, with OpenISD on `winisdGyrator`. All three match to
 ≤ 4e-14.
 
@@ -646,21 +646,21 @@ has SPL, impedance and TF magnitude, with OpenISD on `winisdGyrator`. All three 
 ### 3.3 Amplifier apparent load power (VA)
 
 Record
-[sweep-w5-sealed-va-rg1](http://localhost:8000/winisd/winisd_research/runs/sweep-w5-sealed-va-rg1/gdb.log)
+sweep-w5-sealed-va-rg1 (`winisd_research/runs/sweep-w5-sealed-va-rg1/`)
 (Rg 1 Ω, driver side off): the plotted value, logged at 0x46c05c in `f_46bd30` with its inputs.
 VA = P·Re·|Hf|²/|Z + Rg| reproduces all 2087 points to 3e-16, and OpenISD's `va` matches WinISD's
 to 1e-9 at 1, 65.36 and 20000 Hz (`winisdDriverModel.test.ts`). WinISD uses Re where the apparent
-power has Re + Rg: [BUG_20260927_winisd-va-uses-re-not-re-plus-rg](http://localhost:8000/winisd/openisd/bugs/archive/BUG_20260927_winisd-va-uses-re-not-re-plus-rg.md?html).
+power has Re + Rg: BUG_20260927_winisd-va-uses-re-not-re-plus-rg (`openisd/bugs/archive/BUG_20260927_winisd-va-uses-re-not-re-plus-rg.md`).
 
 Record
-[sweep-w5-sealed-va-rg1-driverside](http://localhost:8000/winisd/winisd_research/runs/sweep-w5-sealed-va-rg1-driverside/gdb.log)
+sweep-w5-sealed-va-rg1-driverside (`winisd_research/runs/sweep-w5-sealed-va-rg1-driverside/`)
 (Rg 1 Ω, driver side on): Z already holds Rg (4.4 Ω at 20 kHz) and WinISD adds Rg again, so VA =
 1 W·3.4/|4.4 + 1| = 0.6296 there. Same formula, all 2087 points to 3e-16; OpenISD matches to 1e-9.
 
 ### 3.4 Sealed with a 4-filter chain
 
 Record
-[filt-chain-sealed-1](http://localhost:8000/winisd/winisd_research/runs/filt-chain-sealed-1/gdb.log):
+filt-chain-sealed-1 (`winisd_research/runs/filt-chain-sealed-1/`):
 W5 sealed with Linkwitz transform 67.234/0.49 → 25/0.6, Butterworth-4 highpass 18 Hz, parametric
 EQ 45 Hz Q 3 −4 dB, raised cosine 120 Hz 0.5 oct +5 dB. Plotted values logged at 0x46c0f5 in
 `f_46bd30`. Compared with `toys/chart_plot_compare.py`.
@@ -680,16 +680,16 @@ EQ 45 Hz Q 3 −4 dB, raised cosine 120 Hz 0.5 oct +5 dB. Plotted values logged 
 | EQ/Filter group delay     | 0.00066 ms     |
 
 Maximum SPL and Maximum power leave the filter chain out in WinISD; OpenISD included it until
-[max-spl-and-max-power-include-the-filter-chain](http://localhost:8000/winisd/openisd/bugs/archive/BUG_20260927_max-spl-and-max-power-include-the-filter-chain.md?html).
+max-spl-and-max-power-include-the-filter-chain (`openisd/bugs/archive/BUG_20260927_max-spl-and-max-power-include-the-filter-chain.md`).
 Each filter type alone: 33 captures, `packages/design/test/engine/filters-winisd.test.ts`.
 
 ### 3.5 Vented with a 4-filter chain
 
 Record
-[vented-w5-chain-1](http://localhost:8000/winisd/winisd_research/runs/vented-w5-chain-1/gdb.log):
+vented-w5-chain-1 (`winisd_research/runs/vented-w5-chain-1/`):
 W5 in 10 L tuned to 38 Hz, 5 cm port with a 0.2 m length that WinISD ignores, Ql 7, Qa 30, Qp 15,
 Rg 0.1, the §3.4 filter chain. OpenISD after
-[vented-box-losses-not-winisd-form](http://localhost:8000/winisd/openisd/bugs/archive/BUG_20260927_vented-box-losses-not-winisd-form.md?html).
+vented-box-losses-not-winisd-form (`openisd/bugs/archive/BUG_20260927_vented-box-losses-not-winisd-form.md`).
 
 | Chart                     | Max difference |
 |---------------------------|----------------|
@@ -708,15 +708,15 @@ Rg 0.1, the §3.4 filter chain. OpenISD after
 | EQ/Filter phase           | 8e-13          |
 | EQ/Filter group delay     | 0.00066 ms     |
 
-WinISD's vented model: winisd_research/archive/GHIDRA_FINDINGS.md "Vented box — `0x456800`".
+WinISD's vented model: winisd_research/archive/TECH_FINDINGS.md "Vented box — `0x456800`".
 
 ### 3.6 Passive radiator with a 4-filter chain
 
 Record
-[pr-w5-chain-1](http://localhost:8000/winisd/winisd_research/runs/pr-w5-chain-1/gdb.log):
+pr-w5-chain-1 (`winisd_research/runs/pr-w5-chain-1/`):
 W5 in 10 L with one radiator (Fs 30 Hz, Vas 4.8 L, Qms 3.3, Sd 95 cm², Me 0), Ql 7, Qa 30,
 Qp 15 (unused by WinISD), Rg 0.1, the §3.4 filter chain. OpenISD after
-[passive-radiator-losses-not-winisd-form](http://localhost:8000/winisd/openisd/bugs/archive/BUG_20260927_passive-radiator-losses-not-winisd-form.md?html).
+passive-radiator-losses-not-winisd-form (`openisd/bugs/archive/BUG_20260927_passive-radiator-losses-not-winisd-form.md`).
 
 | Chart                     | Max difference |
 |---------------------------|----------------|
@@ -735,15 +735,15 @@ Qp 15 (unused by WinISD), Rg 0.1, the §3.4 filter chain. OpenISD after
 | EQ/Filter phase           | 8e-13          |
 | EQ/Filter group delay     | 0.00066 ms     |
 
-Not checked: Me ≠ 0, more than one radiator. WinISD's model: winisd_research/archive/GHIDRA_FINDINGS.md
+Not checked: Me ≠ 0, more than one radiator. WinISD's model: winisd_research/archive/TECH_FINDINGS.md
 "Passive radiator — `0x45a960`".
 
 ### 3.7 Passive radiator: "Transfer function magnitude/phase (PR)"
 
 Records
-[pr-w5-tf-1](http://localhost:8000/winisd/winisd_research/runs/pr-w5-tf-1/gdb.log) (magnitude,
+pr-w5-tf-1 (`winisd_research/runs/pr-w5-tf-1/`) (magnitude,
 kind 13, 1712 points) and
-[pr-w5-tf-2](http://localhost:8000/winisd/winisd_research/runs/pr-w5-tf-2/gdb.log) (phase,
+pr-w5-tf-2 (`winisd_research/runs/pr-w5-tf-2/`) (phase,
 kind 14, 2087 points), same W5/one-radiator/4-filter project as §3.6. These two charts are
 `v` itself (dB / degrees) already logged, not a complex re/im pair — the routine's own
 plotted value. After BUG_20260927_winisd-charts-missing.md.
@@ -755,11 +755,11 @@ plotted value. After BUG_20260927_winisd-charts-missing.md.
 
 WinISD wart, reproduced exactly: the phase chart plots `arg(Upr)`, NOT `arg(jω·Upr)` — it drops
 the 90° rotation its own magnitude chart carries. WinISD's model: winisd_research
-winisd_research/archive/GHIDRA_FINDINGS.md "Passive radiator — `0x45a960`", "Radiator transfer function" bullet.
+winisd_research/archive/TECH_FINDINGS.md "Passive radiator — `0x45a960`", "Radiator transfer function" bullet.
 
 ### 3.8 Vented: "Rear port - Gain"
 
-Record [vented-gain-1](http://localhost:8000/winisd/winisd_research/runs/vented-gain-1/gdb.log)
+Record vented-gain-1 (`winisd_research/runs/vented-gain-1/`)
 (kind 11, 2087 points), W5 in a 10 L vented box, Fb 38 Hz, 4-filter chain. `v` is the plotted
 dB itself — same as the PR transfer charts in §3.7, not a complex re/im pair. After
 BUG_20260927_winisd-charts-missing.md.
@@ -771,13 +771,13 @@ BUG_20260927_winisd-charts-missing.md.
 Same `K·ω·Up` formula and real-ω wart as `prTfMag`/`prTfPhase` (§3.7), on the SAME `tfMag` 0 dB
 reference — but, unlike the PR transfer charts, `Up` here is multiplied by the filter chain
 `Hf`, same as `tfMag` itself: the filter's own +6 dB peaking band shows through this chart, not
-just the port's raw resonance. WinISD's model: winisd_research/archive/GHIDRA_FINDINGS.md "Passive
+just the port's raw resonance. WinISD's model: winisd_research/archive/TECH_FINDINGS.md "Passive
 radiator box — `0x45a960`", "Rear port gain" bullet (the formula is box-agnostic; found by
 fitting `toys/w5_port_gain_shape.py` against this vented capture).
 
 ### 3.9 4th-order bandpass: "Front port - Gain"
 
-Record [bp4-w5-chain-1](http://localhost:8000/winisd/winisd_research/runs/bp4-w5-chain-1/gdb.log)
+Record bp4-w5-chain-1 (`winisd_research/runs/bp4-w5-chain-1/`)
 (kind 12, 2087 points), W5 in a rear-sealed/front-vented 4th-order bandpass, Fr 42 Hz / Ff 60 Hz,
 4-filter chain. `v` is the plotted dB itself — same as §3.7/§3.8, not a complex re/im pair. After
 BUG_20260927_winisd-charts-missing.md.
@@ -791,17 +791,17 @@ Same computation as `rearPortGain` (§3.8) — WinISD's own formula keeps the j 
 |jω| = ω makes the two formulas the identical computation; `sweep.ts` runs it once
 (`portGainSpl`) and splits the result into `rearPortGain`/`frontPortGain` only at the return,
 gated to the box type that has each port. WinISD's model: winisd_research
-winisd_research/archive/GHIDRA_FINDINGS.md "4th-order bandpass — `0x457a30`", "Front port gain" bullet.
+winisd_research/archive/TECH_FINDINGS.md "4th-order bandpass — `0x457a30`", "Front port gain" bullet.
 
 ### 3.10 4th-order bandpass with a 4-filter chain
 
 Record
-[bp4-w5-chain-1](http://localhost:8000/winisd/winisd_research/runs/bp4-w5-chain-1/gdb.log) (it stalled
+bp4-w5-chain-1 (`winisd_research/runs/bp4-w5-chain-1/`) (it stalled
 after the EQ/Filter phase; filter group delay and TF magnitude re-captured in
-[bp4-w5-chain-2](http://localhost:8000/winisd/winisd_research/runs/bp4-w5-chain-2/gdb.log)): W5, rear
+bp4-w5-chain-2 (`winisd_research/runs/bp4-w5-chain-2/`)): W5, rear
 10 L sealed, front 5 L tuned to 60 Hz by one 5 cm port, Qlr 7, Qar 30, Qiclfr 20, Qlf 9, Qaf 40,
 Qpf 15, Rg 0.1, the §3.4 filter chain. OpenISD after
-[bandpass4-box-not-winisd-form](http://localhost:8000/winisd/openisd/bugs/archive/BUG_20260927_bandpass4-box-not-winisd-form.md?html).
+bandpass4-box-not-winisd-form (`openisd/bugs/archive/BUG_20260927_bandpass4-box-not-winisd-form.md`).
 
 | Chart                     | Max difference |
 |---------------------------|----------------|
@@ -834,17 +834,17 @@ for its circuit (`toys/w5_fresh_model_check.py`):
 
 | Gap                                   | WinISD                                          | OpenISD before                  | Bug |
 |---------------------------------------|-------------------------------------------------|---------------------------------|-----|
-| SPL level, excursion                  | push from the entered BL                        | Qes-derived BL                  | [winisd-spl-level-uses-entered-bl](http://localhost:8000/winisd/openisd/bugs/archive/BUG_20260926_winisd-spl-level-uses-entered-bl.md?html) |
-| SPL/phase near resonance, max curves  | absorption ωsc·Mas/Qa in series with Cab        | Qa/(ωCab) in parallel           | [winisd-box-absorption-is-series](http://localhost:8000/winisd/openisd/bugs/archive/BUG_20260926_winisd-box-absorption-is-series.md?html) |
-| Impedance peak                        | motional term from the entered BL               | Qes-derived BL                  | [winisd-impedance-uses-entered-bl](http://localhost:8000/winisd/openisd/bugs/archive/BUG_20260926_winisd-impedance-uses-entered-bl.md?html) |
-| TF magnitude, flat 0.507 dB           | 0 dB = ρ·Pg/(2π·Mas), entered BL, Re + Rg       | η₀ from Qes, Re                 | [winisd-tf-reference](http://localhost:8000/winisd/openisd/bugs/archive/BUG_20260926_winisd-tf-reference.md?html) |
-| Max power +2.94 %, max SPL −0.126 dB  | power into Re + Rg                              | power into Re                   | [max-power-ignores-rg](http://localhost:8000/winisd/openisd/bugs/archive/BUG_20260926_max-power-ignores-rg.md?html) |
-| Group delay 0.025 ms at 1 Hz          | slope at the point, f ± ((f + 1e-10) − f)       | grid difference, one-sided at the ends | [group-delay-grid-difference](http://localhost:8000/winisd/openisd/bugs/archive/BUG_20260926_group-delay-grid-difference.md?html) |
+| SPL level, excursion                  | push from the entered BL                        | Qes-derived BL                  | winisd-spl-level-uses-entered-bl (`openisd/bugs/archive/BUG_20260926_winisd-spl-level-uses-entered-bl.md`) |
+| SPL/phase near resonance, max curves  | absorption ωsc·Mas/Qa in series with Cab        | Qa/(ωCab) in parallel           | winisd-box-absorption-is-series (`openisd/bugs/archive/BUG_20260926_winisd-box-absorption-is-series.md`) |
+| Impedance peak                        | motional term from the entered BL               | Qes-derived BL                  | winisd-impedance-uses-entered-bl (`openisd/bugs/archive/BUG_20260926_winisd-impedance-uses-entered-bl.md`) |
+| TF magnitude, flat 0.507 dB           | 0 dB = ρ·Pg/(2π·Mas), entered BL, Re + Rg       | η₀ from Qes, Re                 | winisd-tf-reference (`openisd/bugs/archive/BUG_20260926_winisd-tf-reference.md`) |
+| Max power +2.94 %, max SPL −0.126 dB  | power into Re + Rg                              | power into Re                   | max-power-ignores-rg (`openisd/bugs/archive/BUG_20260926_max-power-ignores-rg.md`) |
+| Group delay 0.025 ms at 1 Hz          | slope at the point, f ± ((f + 1e-10) − f)       | grid difference, one-sided at the ends | group-delay-grid-difference (`openisd/bugs/archive/BUG_20260926_group-delay-grid-difference.md`) |
 
 WinISD's box, exactly: Zbox = Ral ∥ (Raa + 1/(jωCab)), Ral = Ql/(ωsc·Cab), Raa = ωsc·Mas/Qa,
 ωsc = 1/√(Mas·Cat); the radiated volume velocity is the cone's minus the leak's.
 
-WinISD's group delay (chart 12 of `f_4618f0`, decompiled): gd = (φ(f−δ) − φ(f+δ))/(2π·2δ),
+WinISD's group delay (chart 12 of `f_4618f0`, as studied): gd = (φ(f−δ) − φ(f+δ))/(2π·2δ),
 δ = (f + 1e-10) − f. One rounding step of a double phase, 2.2e-16 rad, over 4π·1e-10 is 1.77e-4 ms:
 the staircase in its curve. OpenISD takes the slope at f·(1 ± 1e-6), which agrees with WinISD to
 0.0005 ms, about 3 of those steps. Copying WinISD's 1e-10 step in double arithmetic agrees worse
@@ -854,29 +854,15 @@ the staircase in its curve. OpenISD takes the slope at f·(1 ± 1e-6), which agr
 
 ## 6. Reproducing
 
-The WinISD side is a debugger capture and does not change when OpenISD does. A refresh after a
-calculation change is the OpenISD side plus the compare — no wine, about a minute:
-
-```
-cd /home/john/work/winisd/openisd
-D=build/tmp/chartrefresh; mkdir -p $D; R=/home/john/work/winisd/winisd_research/runs
-npx tsx scripts/research/w5-openisd-dump.ts $R/sweep-w5-sealed-baseline-charts/w5.wpr build/tmp/fs_1_20k.json $D/oid_base.json winisdDriverModel=true rgAtDriverSide=false
-npx tsx scripts/research/w5-openisd-dump.ts $R/sweep-w5-sealed-vcind1-charts/w5.wpr build/tmp/fs_1_20k.json $D/oid_vcind1.json winisdDriverModel=true circuitModel=winisdGyrator rgAtDriverSide=false Rs_ohm=0.1
-for rg in 0 10; do for side in off on; do
-  s=false; [ $side = on ] && s=true
-  npx tsx scripts/research/w5-openisd-dump.ts $R/sweep-w5-sealed-impedance-rg$rg-vcind1/w5.wpr build/tmp/fs_1_20k.json $D/oid_rg$rg-vcind1_$side.json winisdDriverModel=true circuitModel=winisdGyrator rgAtDriverSide=$s Rs_ohm=$rg.0
-done; done
-bash /home/john/work/winisd/winisd_research/toys/chart_refresh_records.sh $PWD/$D <scratch dir>
-```
-
-That rewrites every `runs/sweep-w5-sealed-*.json` record and its `.md`, validates each one, and
-leaves the per-chart tables in `<scratch dir>/cmp*.md` — §3's body is `cmp.md` verbatim.
+The WinISD side is a debugger capture. For the OpenISD side, import the same project,
+apply the recorded comparison settings, save and reopen it, then evaluate each chart on
+the captured frequency grid.
 
 Capturing the WinISD side again (only needed when the WinISD-side settings change) is four wine
 runs:
 
 ```
-cd /home/john/work/winisd/winisd_research
+cd ../winisd_research
 scripts/headless.sh python3 toys/w5_chart_refresh.py sweep-w5-sealed-baseline-charts VCInd=0 Rg=0.1
 scripts/headless.sh python3 toys/w5_chart_refresh.py sweep-w5-sealed-vcind1-charts VCInd=1 Rg=0.1 "charts=spl|impedance|tfmag"
 scripts/headless.sh python3 toys/w5_chart_refresh.py sweep-w5-sealed-impedance-rg0-vcind1 VCInd=1 Rg=0 charts=impedance toggleAfter=1

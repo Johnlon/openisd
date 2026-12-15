@@ -7,10 +7,11 @@
 import {ref} from 'vue';
 import {isoDay, NumberField} from '@openisd/design/fields';
 import type {ComputedRef} from 'vue';
-import type {OpenISDProject} from '@openisd/design';
+import type {OpenISDProject, ProvenanceLetter} from '@openisd/design';
+import type {ExcursionDefault} from '@openisd/design/engine';
 import type {BundledPassiveRadiatorRepo, MyPassiveRadiatorRepo} from '@openisd/persistence';
 import type {RadiatorPicks} from '../logic/telemetry/radiatorPick.js';
-import {OpenISDPassiveRadiatorStandalone} from '@openisd/design';
+import {OpenISDPassiveRadiatorStandalone, excursionTypeForDisplay} from '@openisd/design';
 import {createPassiveRadiatorEditor, type PassiveRadiatorFiles, type RadiatorEngineAreas, resolveInAppAir} from './passiveRadiatorEditor.js';
 
 /** One figure in the radiator's Info view. */
@@ -26,6 +27,14 @@ export interface PassiveRadiatorInfo {
   readonly type: string;
   readonly links: readonly PassiveRadiatorInfoLink[];
   readonly figures: readonly PassiveRadiatorInfoFigure[];
+  readonly excursion: {
+    readonly printed: PassiveRadiatorInfoFigure;
+    readonly calculated: PassiveRadiatorInfoFigure | null;
+    readonly type: string;
+    readonly provenance: ProvenanceLetter;
+    readonly note: string;
+    readonly warning: string;
+  };
   readonly lines: readonly PassiveRadiatorInfoLine[];
 }
 
@@ -37,11 +46,14 @@ export interface PassiveRadiatorActionsDeps {
   radiatorPicks: RadiatorPicks;
   /** Where the editor's calculated figures come from. */
   engine: RadiatorEngineAreas;
+  defaultExcursionConvention?: () => ExcursionDefault;
   /** The editor's Export and Import. */
   files?: PassiveRadiatorFiles;
 }
 
-export function createPassiveRadiatorActions({ project, myPassiveRadiators, bundledPassiveRadiators, radiatorPicks, engine, files }: PassiveRadiatorActionsDeps) {
+export function createPassiveRadiatorActions({
+  project, myPassiveRadiators, bundledPassiveRadiators, radiatorPicks, engine, defaultExcursionConvention, files,
+}: PassiveRadiatorActionsDeps) {
   const prBrowseOpen = ref(false);
   function loadPREntry(uuid: string) {
     const entry = myPassiveRadiators.list().find(e => e.uuid === uuid);
@@ -81,6 +93,10 @@ export function createPassiveRadiatorActions({ project, myPassiveRadiators, bund
     // Each figure formatted and labelled by its field, as the driver's Info (driverDisplay `fmtField`).
     const fig = (field: NumberField, v: number | null): PassiveRadiatorInfoFigure =>
       ({ label: field.label, value: v === null ? '—' : field.format(v), unit: field.unitLabel() });
+    const entry = sp.excursionConvention('Xmax');
+    const printed = sp.Xmax_m.value;
+    const type = excursionTypeForDisplay('Xmax', entry, printed !== null, defaultExcursionConvention?.(), sp.Xmax_m.calculated);
+    const oneWay = type.value === 'peak-to-peak' ? sp.excursionLimit('Xmax', engine.pr).value : null;
     return {
       title: [r.brand.value, r.model.value].filter(t => t !== '').join(' ') || 'Unnamed passive radiator',
       type: 'Passive Radiator',
@@ -92,8 +108,18 @@ export function createPassiveRadiatorActions({ project, myPassiveRadiators, bund
         fig(NumberField.PR_VAS_L, sp.Vas_m3.value), fig(NumberField.PR_QMS, sp.Qms.value),
         fig(NumberField.PR_FS_HZ, sp.Fs_hz.value), fig(NumberField.PR_SD_CM2, sp.Sd_m2.value),
         fig(NumberField.MMS_KG, sp.Mms_kg.value), fig(NumberField.CMS_M_PER_N, sp.Cms_m_per_N.value),
-        fig(NumberField.RMS_KG_PER_S, sp.Rms_kg_per_s.value), fig(NumberField.PR_XMAX_MM, sp.Xmax_m.value),
+        fig(NumberField.RMS_KG_PER_S, sp.Rms_kg_per_s.value),
       ],
+      excursion: {
+        printed: fig(NumberField.PR_XMAX_MM, printed),
+        calculated: oneWay !== null
+          ? {...fig(NumberField.PR_XMAX_MM, oneWay), label: 'Xmax one-way (calculated)'}
+          : null,
+        type: type.label,
+        provenance: type.provenance,
+        note: type.note,
+        warning: type.value === '' && printed !== null ? type.note : '',
+      },
       lines: [
         { label: 'Brand', value: r.brand.value }, { label: 'Model', value: r.model.value },
         { label: 'Manufacturer', value: r.manufacturer.value }, { label: 'Measured by', value: r.providedBy.value ?? '' },

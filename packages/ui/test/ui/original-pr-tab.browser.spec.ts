@@ -2,6 +2,7 @@ import type {Page} from '@playwright/test';
 import {chartPicture, expect, openAProject, setFocusedBoxType, test} from '../fixtures.js';
 import {fillAndCommit, numInputByLabel, PageOps} from '../fixtures/numField.js';
 import {shownPassiveRadiator} from '../fixtures/passiveRadiatorScreen.js';
+import {expectProblemBox, problemBarText} from '../fixtures/problemBar.js';
 
 /**
  * The Original shell's Passive Radiator tab (the dynamic enclosure tab of a passive-radiator
@@ -199,9 +200,9 @@ test.describe('Original Passive Radiator tab', () => {
       await expect(field.locator('.ui-field-note')).toHaveText(/cannot be calculated yet.*needs equivalent volume \(Vas\)/);
     });
 
-    // PR Vas was disconnected — a project made by the New Project wizard with
-    // the ND140-PR kept the radiator's catalogue Mms and Cms, so a Vas typed on the page moved nothing.
-    test('a Vas typed on the PR page of a wizard-made ND140-PR project moves Fpr with mass, Fh and the SPL curve', async ({ appPage: page }) => {
+    // ND140-PR has a catalogue Cms of 0.79 mm/N. Editing Vas flags both values while keeping Cms fixed.
+    // Clearing Cms lets the solver derive it from Vas and update Fpr, Fh and the SPL curve.
+    test('a Vas typed on the PR page of a wizard-made ND140-PR project marks Vas and Cms; clearing Cms lets the Vas move Fpr with mass, Fh and the SPL curve', async ({ appPage: page }) => {
       await page.locator('.tb-btn[title*="New project"]').click();
       const wizard = page.locator('.overlay.open');
       const next = wizard.locator('.modal-footer button.ok-btn');   // the green lead: Next, then Create
@@ -229,6 +230,18 @@ test.describe('Original Passive Radiator tab', () => {
       const splBefore = await chartPicture(page);
 
       await fillAndCommit(page.locator('#og-pr-vas'), '20');
+      await expect(page.locator('#og-pr-vas')).toHaveClass(/value-e/);
+      await expect(page.locator('#og-pr-vas')).toHaveClass(/dq-flag/);
+      await expect(page.locator('#og-pr-cms')).toHaveClass(/value-e/);
+      await expect(page.locator('#og-pr-cms')).toHaveValue(/^0\.79/);
+      await expect(page.locator('#og-pr-cms')).toHaveClass(/dq-flag/);
+
+      await page.locator('#og-pr-cms').click();
+      await page.locator('#og-pr-cms').press('ControlOrMeta+a');
+      await page.locator('#og-pr-cms').press('Delete');
+      await page.locator('#og-pr-cms').press('Tab');
+      await expect(page.locator('#og-pr-cms')).toHaveClass(/value-c/);
+      await expect(page.locator('#og-pr-vas')).not.toHaveClass(/dq-flag/);
 
       await expect(page.locator('#og-pr-fs-mass')).not.toHaveValue(fprBefore);
       await expect.poll(() => chartPicture(page)).not.toBe(splBefore);
@@ -248,6 +261,9 @@ test.describe('Original Passive Radiator tab', () => {
       const name = dialog.locator('#pr-editor-name');
       await expect(name).toHaveValue('Bench PR');
       await name.fill('Library Bench PR');
+      await page.mouse.click(2, 2);
+      await expect(dialog).toBeVisible();
+      await expect(name).toHaveValue('Library Bench PR');
       await dialog.getByRole('button', { name: 'Copy to My PRs' }).click();
       await expect(dialog.getByRole('status')).toContainText('Library Bench PR');
       await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
@@ -339,12 +355,12 @@ test.describe('Original Passive Radiator tab data quality', () => {
     await pageOps.setNum(VOLUME_INPUT, '3000');
     await page.locator('.project-nav li', { hasText: 'Passive Radiator' }).click();
 
-    // The INPUT (entered Fp) is the real problem: dq-root + the ⚠ note.
+    // The INPUT (entered Fp) is the real problem: dq-root, red outline and the bar's sentence.
     const fpInput = page.locator('#og-pr-fp');
     await expect(fpInput).toHaveClass(/dq-root/);
-    const fpMark = page.locator('.ui-field', { has: fpInput }).locator('.ui-field-dq-btn');
-    await expect(fpMark).toHaveText('⚠');
-    await expect(fpMark).toHaveAttribute('title', /Conflicts with other values/);
+    // It is an error now: red outline and the bar's sentence, no triangle of its own.
+    await expectProblemBox(fpInput);
+    await expect(problemBarText(page)).toContainText(/Can.t draw: Target tuning frequency \(Fh\) cannot be higher than the natural box tuning of/);
     // The stored Fp is not a refused entry: the ceiling moved past it, the box never refused it.
     await expect(fpInput).not.toHaveClass(/inp-bad/);
 

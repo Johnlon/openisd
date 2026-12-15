@@ -257,7 +257,7 @@ describe('Dayton RSS265HO-44 (2 coils; product page: "measured with the voice co
     expect(agrees(vas, printedOf(RSS, 'Vas_m3'))).toBe(false);
     const texts = inconsistencies(project(RSS).driver);
     expect(texts).toHaveLength(1);
-    expect(texts[0]).toContain('Vas = ρ·c²·Sd²·Cms');
+    expect(texts[0]).toContain('Vas differs by 5.9%. Using Cms, Sd, rho and c gives 36.97 L. The box shows 34.80 L.');
   });
 
   // Evidence: the product page (https://daytonaudio.com/product/1108/rss265ho-44-10-reference-ho-dvc-subwoofer-4-ohms-per-coil) prints
@@ -327,8 +327,12 @@ describe('Dayton RSS315HO-44 (2 coils; wiring NOT stated anywhere; "4 Ohms Per C
     expect(num(driver.specs.Mpow_N_per_sqrtW.value)).toBeCloseTo(10.394, 3);
   });
 
-  it('no inconsistent-inputs issue (the printed figures agree within precision)', () => {
-    expect(inconsistencies(project(RSS315).driver)).toEqual([]);
+  // The record keeps the printed Vd 720.6 cm³. Sd 507.1 cm² x Xmax 14.0 mm gives 709.9 cm³ (706.3..713.5 across their printed
+  // precision), so the maker's own figures do not agree and the app says so. No other inconsistency.
+  it('one inconsistent-inputs issue: the printed Vd does not match the printed Sd and Xmax', () => {
+    expect(inconsistencies(project(RSS315).driver)).toEqual([
+      'Vd differs by 1.5%. Using Sd and Xmax gives 709.9 cm³. The box shows 720.6 cm³. Fix any incorrect value. To recalculate a value from the remaining inputs, empty its box.',
+    ]);
   });
 
   // Znom is printed per coil, "4+4 ohms" (stored read_value 4, precision 0.5). The per-coil rule (QO915) needs a STATED wiring to
@@ -399,9 +403,13 @@ describe('Bliesma W137A-854-4 (3 independent coils, configuration as published, 
     const texts = inconsistencies(project(W137).driver);
     // The USPL line is the sensitivity check of QO962 (20 Nov 2026): 88 dB at 2.83 V/1 m into Re 3.4 is 84.3 dB at 1 W,
     // and Fs/Vas/Qes imply 87.0 dB; it is about the sensitivity, not Qes or the motor.
-    expect(texts.filter(t => !/Rms|Qms/.test(t) && !t.startsWith('USPL_dB'))).toEqual([]);
-    expect(texts.filter(t => t.startsWith('USPL_dB'))).toHaveLength(1);
-    expect(texts.length).toBeGreaterThan(0);
+    // The warning uses the labels USPL and η₀:
+    // The expectations below are the correct warnings for this input.
+    expect(texts).toHaveLength(2);
+    expect(texts).toEqual(expect.arrayContaining([
+      expect.stringContaining('Rms differs by 2.7%. Using Fs, Mms and Qms gives 0.72975 Ns/m. The box shows 0.75 Ns/m.'),
+      expect.stringContaining('USPL differs by 3.0%. Using η₀, Re, rho and c gives 90.69 dB. The box shows 88.00 dB.'),
+    ]));
   });
 
   // The record is ONE chosen wiring of a three-coil driver, so it is modelled as a single equivalent coil: its override

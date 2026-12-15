@@ -1,12 +1,8 @@
 import {describe, expect, it} from 'vitest';
 import {DesktopHelp, EnumField, PhoneHelp, PhoneHelpRows} from '../../fields/index.js';
 
-/**
- * QO942.c58: the help must distinguish the two controls and make clear the role and effect of each. Both controls are labelled "Coil wiring":
- * the driver's `VCCon` (Driver editor) and the project's `VCCon` (Driver tab). Their help must differ and each must name its
- * role: the driver's says how the maker MEASURED the driver and changes no figure; the project's says how YOU wire the driver
- * in THIS project, what that changes in the calculation, and that the driver's own figures are never changed.
- */
+const COIL_WIRING_TEXT = "some drivers have more than one voice coil. This setting says how those coils are connected to each other: in series (one after the other) or in parallel (side by side). Warning: wiring the coils in parallel also lowers the load the amplifier sees. If that differs from how the maker measured the driver, the calculations use the figures for your wiring (for 2 coils, Series gives Re, Le and nominal impedance ×4 and BL ×2 compared with Parallel; Fs, Q, Vas and Mms do not change). The driver's own figures are never changed. It can be changed only for a driver with 2 or more coils whose measured wiring is stated.";
+
 describe('the two Coil wiring helps', () => {
   const driver = EnumField.VCCON.description;
   const project = EnumField.PROJECT_VCCON.description;
@@ -25,8 +21,8 @@ describe('the two Coil wiring helps', () => {
     expect(driver).not.toMatch(/in this project/);
   });
 
-  it('the project\'s names this project, the effect on the calculations, the never-changed figures and when it is shown', () => {
-    expect(project).toMatch(/[Hh]ow you wire this driver's voice coils in this project/);
+  it('the project help explains series and parallel, the calculations, and when the setting applies', () => {
+    expect(project).toContain(COIL_WIRING_TEXT[0].toUpperCase() + COIL_WIRING_TEXT.slice(1));
     expect(project).toMatch(/the calculations use the figures for your wiring/);
     expect(project).toMatch(/Series gives Re, Le and nominal impedance ×4 and BL ×2 compared with Parallel; Fs, Q, Vas and Mms do not change/);
     expect(project).toMatch(/figures are never changed/);
@@ -36,13 +32,21 @@ describe('the two Coil wiring helps', () => {
     expect(project).not.toMatch(/when the maker measured/);
   });
 
+  it('the project setting\'s description is headed just "Coil wiring", like Driver wiring\'s', () => {
+    expect(project.split('\n')[0]).toBe('Coil wiring');
+    expect(project).not.toMatch(/how you wire it/);
+  });
+
+  it('shows the exact Coil wiring text in Placement help', () => {
+    expect(DesktopHelp.PLACEMENT.rows.find(r => r.label === 'Coil wiring')?.text).toBe(COIL_WIRING_TEXT);
+  });
+
   it('the Driver tab help rows (phone and desktop) carry the project text, the editor help the driver text', () => {
     const body = (text: string) => text.slice(text.indexOf('\n') + 1);
     expect(PhoneHelpRows.COIL_WIRING.label).toBe('Coil wiring');
-    expect(PhoneHelpRows.COIL_WIRING.text).toContain('how you wire this driver\'s voice coils in this project');
+    expect(PhoneHelpRows.COIL_WIRING.text).toBe(COIL_WIRING_TEXT);
     expect(PhoneHelpRows.COIL_WIRING.text).toBe(body(project).charAt(0).toLowerCase() + body(project).slice(1));
     expect(PhoneHelp.DRIVER.rows).toContain(PhoneHelpRows.COIL_WIRING);
-    expect(DesktopHelp.PLACEMENT.rows.map(r => r.label)).toContain('Coil wiring');
     expect(PhoneHelp.EDITOR_MISCELLANEOUS.rows.map(r => r.text).join(' ')).toContain('how the voice coils were wired when the maker measured this driver');
     expect(body(project).length).toBeGreaterThan(40);
   });
@@ -55,11 +59,16 @@ describe('the Driver wiring help (ticket 519)', () => {
     expect(PhoneHelp.DRIVER.rows).toContain(PhoneHelpRows.DRIVER_WIRING);
     expect(DesktopHelp.PLACEMENT.rows).toContain(PhoneHelpRows.DRIVER_WIRING);
   });
+
+  it('gives the 4 x 6.8 ohm example: Parallel 1.7 ohm, Series 27 ohm (the app shows 1.71 and 27.3)', () => {
+    expect(PhoneHelpRows.DRIVER_WIRING.text).toContain('(4 × 6.8 Ω → 1.7 Ω)');
+    expect(PhoneHelpRows.DRIVER_WIRING.text).toContain('(4 × 6.8 Ω → 27 Ω)');
+  });
 });
 
 describe('the phone Driver help lists Driver wiring only when its caption is on screen (T882)', () => {
   it('a single-coil/1-driver project drops the Driver wiring row; 2 or more drivers keep it', () => {
-    expect(PhoneHelp.driver(true).rows.map(r => r.label)).toEqual(['Select driver', 'Edit', 'Drivers', 'Driver wiring', 'Coil wiring']);
-    expect(PhoneHelp.driver(false).rows.map(r => r.label)).toEqual(['Select driver', 'Edit', 'Drivers', 'Coil wiring']);
+    expect(PhoneHelp.driver(true).rows.map(r => r.label)).toEqual(['Select driver', 'Edit', 'Drivers', 'Iso-Barik', 'Driver wiring', 'Coil wiring']);
+    expect(PhoneHelp.driver(false).rows.map(r => r.label)).toEqual(['Select driver', 'Edit', 'Drivers', 'Iso-Barik', 'Coil wiring']);
   });
 });

@@ -61,7 +61,7 @@ export function createMyDriverRepo(storage: KeyValueStorage, engine: Engine, bac
     },
     upsert: (d, uuid) => {
       const res = library.upsert(d, uuid);
-      if (res !== null) onSaved();
+      if (typeof res !== 'string') onSaved();
       return res;
     },
     remove: (uuid) => {

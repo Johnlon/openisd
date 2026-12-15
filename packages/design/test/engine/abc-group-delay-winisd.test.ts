@@ -5,7 +5,7 @@
  * hands the driver routine the project frequency f, so the driver part stays at f and the group
  * delay is the slope of the box alone. It contradicts WinISD's own plotted phase.
  * Off (the default): −dφ/dω of the plotted phase. On: WinISD's frozen-driver form.
- * Evidence: winisd_research/archive/GHIDRA_FINDINGS.md "Group delay of the 6th-order bandpass and ABC —
+ * Evidence: winisd_research/archive/TECH_FINDINGS.md "Group delay of the 6th-order bandpass and ABC —
  * chart byte 12 (2026-10-05)", runs/abc-w5-gd2 (inputs identical to abc-w5-base2), and
  * bugs/archive/BUG_20261005_winisd-abc-group-delay-driver-not-stepped.md.
  *
@@ -43,7 +43,7 @@ function groupDelay(p: OpenISDProject): readonly number[] {
 
 interface GdPoint { readonly i: number; readonly f: number; readonly winisd_ms: number; readonly phaseSlope_ms: number }
 
-/** WinISD's plotted value (runs/abc-w5-gd2 gdb.log, kind=3) and −dφ/dω of the plotted phase
+/** WinISD's plotted value (runs/abc-w5-gd2 capture log, kind=3) and −dφ/dω of the plotted phase
  *  (closed form, exact derivative: scratch/gd_bp6_abc.py). */
 const POINTS: readonly GdPoint[] = [
   {i: 1,    f: 1.004761172659811,  winisd_ms: -40.958473009038705,   phaseSlope_ms: -33.858433},

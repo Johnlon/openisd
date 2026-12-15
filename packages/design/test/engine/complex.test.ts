@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {cTanh, cx} from '../../engine/complex.js';
+import {cDiv, cInv, cTanh, cx} from '../../engine/complex.js';
 
 describe('cTanh', () => {
   it('matches (e^2z - 1)/(e^2z + 1) away from saturation', () => {
@@ -17,5 +17,21 @@ describe('cTanh', () => {
   it('is exactly +1 and -1 once |2x| passes the saturation point, instead of NaN', () => {
     expect(cTanh(cx(30, 5))).toEqual({re: 1, im: 0});
     expect(cTanh(cx(-30, 5))).toEqual({re: -1, im: 0});
+  });
+});
+
+describe('complex arithmetic at extreme scales', () => {
+  it.each([1e-200, 1e200, Number.MAX_VALUE])('divides and inverts at scale %s', scale => {
+    const z = cx(scale, scale);
+    expect(cDiv(z, z)).toEqual(cx(1));
+    const inverse = cInv(z);
+    expect(inverse.re * scale).toBeCloseTo(0.5, 14);
+    expect(inverse.im * scale).toBeCloseTo(-0.5, 14);
+  });
+
+  it('preserves the finite tangent next to the first pole', () => {
+    const value = cTanh(cx(1e-9, Math.PI / 2));
+    expect(value.re / 1e9).toBeCloseTo(1, 13);
+    expect(value.im).toBeCloseTo(61.23233995736742, 10);
   });
 });

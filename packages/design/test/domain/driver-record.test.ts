@@ -192,7 +192,7 @@ describe('OpenISDDriver record', () => {
       project.driver.specs.Fs_hz.set(40);
 
       const session = project.cloneSession();
-      // Proves the injected AppContext is actually wired in, not merely accepted and ignored —
+      // Proves the injected AppServices is actually wired in, not merely accepted and ignored —
       // the real `newUuid()` would never produce this exact string.
       expect(session.id).toBe('11111111-1111-4111-8111-111111111111');
 
@@ -257,7 +257,7 @@ describe('OpenISDDriver record', () => {
       expect(two.model.value).toBe('');
     });
 
-    it('stamps added from the injected AppContext, and providedBy from the platform user when known', () => {
+    it('stamps added from the injected AppServices, and providedBy from the platform user when known', () => {
       const appContext = fixedAppContext('id', '2026-03-04T00:00:00.000Z', 'johnl');
       const blank = OpenISDDriver.empty(createEngine(), appContext);
 
@@ -418,10 +418,7 @@ describe('OpenISDDriver record', () => {
   });
 
   describe('a spec field the record does not state resolves on write', () => {
-    // T11 (2026-09-16) supersedes the earlier QO127 "stated-only" ruling: a driver's own writes
-    // now trigger a resolve that writes every derivable field back into the record as `'C'` —
-    // the record itself is a cache the solver keeps current, not a value computed fresh at read
-    // time and never stored.
+    // A driver edit resolves dependent fields and stores their calculated values in the record.
 
     /** A driver stating Vas and Sd and nothing else derivable — the solver's geometry route to
      *  Cms (`solver.ts` block 4) needs exactly those two plus the air constants, which a driver

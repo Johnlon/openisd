@@ -18,9 +18,12 @@
  * numeric fields, so this is a REGRESSION LOCK — nothing here changed the filter shapes or the
  * filter math, only proved the existing schema already guards the boundary the bug named.
  */
+import type {FrequencyGrid} from '../../domain/box/frequencyGrid.js';
 import {describe, expect, it} from 'vitest';
+import {buildPlotData} from '@openisd/design/chart';
 import {createEngine} from '@openisd/design/engine';
 import {ProjectBuilder} from '../../domain/openisdTransforms.js';
+import {OpenISDProject} from '../../domain/project/openISDProject.js';
 import {openISDProjectSessionJsonSchema} from '../../domain/openisdSchema.js';
 import {driverFromSpec} from '../fixtures/recordBuilders.js';
 import type {Filter} from '@openisd/design/engine';
@@ -41,6 +44,59 @@ function sessionWithOneFilter(filter: Filter): unknown {
 
 /** The one peaking filter this file mutates — a valid baseline before each bad-value case. */
 const validPeaking: Filter = {type: 'peaking', enabled: true, fc: 100, Q: 1, gain: 3};
+
+it('preserves an excessive filter order and blocks chart calculations promptly', () => {
+  const engine = createEngine();
+  const driver = driverFromSpec(engine, {Fs_hz: 30, Vas_m3: 0.03, Qes: 0.4, Qms: 4, Re_ohm: 6, Sd_m2: 0.02});
+  const project = new ProjectBuilder(driver, engine).sealed().volume_m3(0.03).build();
+  project.filters.set([{type: 'highpass', family: 'butterworth', enabled: true, fc: 25, order: 2, Q: 0.707}]);
+  project.save();
+
+  const text = JSON.stringify(withFilterField(project.cloneSession(), 'order', 1e6));
+  const loaded = OpenISDProject.fromOwprText(text, engine);
+  if (Array.isArray(loaded)) throw new Error(loaded.join('; '));
+  const filter = loaded.filters.value[0];
+  expect(filter).toMatchObject({order: 1e6});
+  expect(loaded.toOwprText()).toContain('"order": 1000000');
+  const message = "Can't plot: high-pass filter order is 1000000; the most this filter supports is 20. Lower Order to 20 or less.";
+  expect(engine.filters.issue(filter)?.text).toMatch(/1000000.*20/);
+
+  const fmin = 10, fmax = 1000;
+  const grid: FrequencyGrid = {fmin, fmax, N: 100};
+  const start = performance.now();
+  const sweep = loaded.sweep(grid);
+  expect(performance.now() - start).toBeLessThan(1000);
+  expect(sweep.values).toBeNull();
+  const issue = {kind: 'result-refused', target: 'filterOrder', fields: ['filterOrder'], text: message};
+  expect(sweep.issues).toEqual([issue]);
+  expect(engine.filters.issue(filter)?.text).toBe(message);
+  expect(loaded.sweepPlan(grid)).toEqual({kind: 'blocked', issues: [issue]});
+  expect(loaded.maxCurves(grid)).toEqual({values: null, issues: [issue], driverPrerequisites: []});
+
+  const diagnostic = {level: 'error', field: issue.target, message} as const;
+  const design = {
+    driver: loaded.driver.specs.sweepDriver(),
+    box: loaded.box.boxType.value,
+    P: {fmin, fmax, N: 100},
+    curves: sweep.values,
+    maxCurves: undefined,
+  };
+  for (const chart of engine.box.chartsFor(design.box)) {
+    expect(buildPlotData(engine, chart, fmin, fmax, design, [], [diagnostic]))
+      .toEqual({value: null, errors: [diagnostic]});
+  }
+
+  if (filter.type !== 'highpass') throw new Error('Expected a high-pass filter');
+  const changedCutoff = engine.filters.editPass(filter, {fc: 40});
+  expect(changedCutoff.order).toBe(1e6);
+  loaded.filters.set([{...changedCutoff, enabled: false}]);
+  expect(loaded.sweep(grid).values?.tfMag.every(Number.isFinite)).toBe(true);
+
+  const corrected = engine.filters.editPass(changedCutoff, {order: 20});
+  expect(engine.filters.issue(corrected)).toBeNull();
+  loaded.filters.set([corrected]);
+  expect(loaded.sweep(grid).values?.tfMag.every(Number.isFinite)).toBe(true);
+});
 
 /** Reaches into a cloned session's one filter and returns a fresh copy with `field` overwritten —
  *  never mutates the caller's session object. */

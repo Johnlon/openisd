@@ -1,15 +1,15 @@
 {
-  "winisd_drivers_commit": "ee6b690294905c50ae4feef40739649b8f46bf64",
+  "winisd_drivers_commit": "8db21ab91dc898a7e6e319a9fd2517e901f677eb",
   "fixtures": {
-    "accuton/bd90-6-727/driver.json": "55e08ce7786cad95e21a6a93544247e25a3b2f3fe17cb8a6806f05f64f8f8a88",
-    "accuton/bd90-6-727/openisd.json": "445442ad1b7d5a0d197e87177d68e6a6e5ee20f1fc8016cf618714cd2fb7af73",
-    "bliesma/w137a-854-4/driver.json": "bc9a80d1bb4fdc82984d3bffa9a117dc2e8c7e52e1c6c7db42835429e9ef23f7",
-    "dayton-audio/da215-8/openisd.json": "4759b81e228a197fd48f4ee72eea562ab3e53945635c0d7677f74b898a044c1e",
-    "dayton-audio/mx6-22/driver.json": "6f1ba4c221e98bb780fe494afef4c24c900b535144a82fda45a2d71d67e540f1",
-    "dayton-audio/rss265ho-44/driver.json": "7416bd319533d91b4b3f1828a773c80db72d2eed5ba85d5d13230adbb520b656",
-    "dayton-audio/rss315ho-44/driver.json": "e8deda2cb5d6b919716d38b0311754ef8c828b4dba821348c5a0e09e9b91d57f",
-    "sb-acoustics/sb34swpl76-3-dv/driver.json": "db4b0835bd5a5310d5aea40f53a0a33ba030cd034c7c778f34e5f5355f02053e",
-    "visaton/gf-250-2-x-4-ohm/driver.json": "4fb31d3804d5ce71c0239506af0ea435f2043241ed140655bf3f45d4ccde48d6"
+    "accuton/bd90-6-727/driver.json": "577b4517a5d6b8dc933c75cc150d9cc086df23ac428863081399445a77c1cd23",
+    "accuton/bd90-6-727/openisd.json": "b6a9b79918701dc1d3efa6812adb4d001568f949f4a720d70b8fb76276f5a8e8",
+    "bliesma/w137a-854-4/driver.json": "7c995e1d6e035cea1ef2fbed85c715c1cfeefa93273b979bed79ee7d55efe49f",
+    "dayton-audio/da215-8/openisd.json": "63b60c719bcf3f2559adf326257e306a072562e143df8c06485269bfc86516d0",
+    "dayton-audio/mx6-22/driver.json": "ffc10adc6dd6a19d034ffc4b01f196c825cd0a3a731e5c3e30eb6ee41fbf134f",
+    "dayton-audio/rss265ho-44/driver.json": "e1cb7681abf386f53f8483ac98b98c4fe374dfb979bac8ce4cc8f8ecf73593c8",
+    "dayton-audio/rss315ho-44/driver.json": "44858dfeb21ca72515c497a2f43363ea49bb8188d9ded11fedbf8da5d1e3ad31",
+    "sb-acoustics/sb34swpl76-3-dv/driver.json": "ca5222b073ae9ca9cd2430f777fa8f9231cca0c9c176fc4ce76ecbfa859f42c6",
+    "visaton/gf-250-2-x-4-ohm/driver.json": "b12bdeaef43896521d1ab0ff4590e61d36c87a0d2f6628d5279b3acc82344697"
   },
-  "bundle_sha256": "54a16fc51b39c042603eec31df2fc712d48652a2ce36bc9181bb84b870c1106d"
+  "bundle_sha256": "5c1f4718678a48782296dbf66d5ef72c040341abdb9746fc04726dcda0bb7353"
 }

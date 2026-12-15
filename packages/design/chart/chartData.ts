@@ -1,8 +1,30 @@
-import {ReadoutFormat} from '../fields/index.js';
+import {formatFixed, ReadoutFormat} from '../fields/index.js';
 import type {PlotData} from './types.js';
+import {disambiguateNames} from './disambiguateNames.js';
 
 /** Characters a file name cannot hold on Windows, macOS or Linux. */
 const NOT_IN_FILE_NAME = /[\\/:*?"<>|]+/g;
+
+/** A curve value as the table states it: the cursor readout's three decimals, and for a value under
+ *  1 as many more as three significant figures take (0.0123, not 0.012; 0.0000286, not 0.000). */
+function levelCell(y: number): string {
+  const a = Math.abs(y);
+  const text = ReadoutFormat.CURSOR_LEVEL.text(y, '');
+  if (a >= 1 || a < 1e-12) return text;
+  return formatFixed(y, Math.max(ReadoutFormat.CURSOR_LEVEL.decimals, 2 - Math.floor(Math.log10(a))));
+}
+
+/** The frequencies as the cursor readout states them (two decimals); when two samples would then read the
+ *  same, every cell gets one more decimal, until the cells differ, so each row stays identifiable. */
+function distinctFrequencyCells(frequencies: readonly number[]): string[] {
+  const cells = frequencies.map(f => ReadoutFormat.CURSOR_FREQUENCY_HZ.text(f, ''));
+  if (new Set(cells).size === cells.length) return cells;
+  for (let decimals = ReadoutFormat.CURSOR_FREQUENCY_HZ.decimals + 1; decimals <= 12; decimals++) {
+    const finer = frequencies.map(f => formatFixed(f, decimals));
+    if (new Set(finer).size === finer.length) return finer;
+  }
+  return frequencies.map(f => String(f));
+}
 
 /**
  * A chart's plotted curves as a text table: frequency, then one column per curve, units in the
@@ -20,14 +42,15 @@ export class ChartData {
   static of(chartName: string, plot: PlotData): ChartData {
     const curves = plot.series.filter(s => !s.reference && !s.phantom);
     const unit = plot.unit === '' ? '' : ` (${plot.unit})`;
-    const headers = ['Frequency (Hz)', ...curves.map(s => s.name + unit)];
+    const headers = ['Frequency (Hz)', ...disambiguateNames(curves.map(s => s.name)).map(name => name + unit)];
     const byCurve = curves.map(s => new Map(s.xs.map((x, i) => [x, s.ys[i]])));
     const frequencies = [...new Set(curves.flatMap(s => s.xs))].sort((a, b) => a - b);
-    const rows = frequencies.map(f => [
-      ReadoutFormat.CURSOR_FREQUENCY_HZ.text(f, ''),
+    const frequencyCells = distinctFrequencyCells(frequencies);
+    const rows = frequencies.map((f, i) => [
+      frequencyCells[i]!,
       ...byCurve.map(values => {
         const y = values.get(f);
-        return y !== undefined && Number.isFinite(y) ? ReadoutFormat.CURSOR_LEVEL.text(y, '') : '';
+        return y !== undefined && Number.isFinite(y) ? levelCell(y) : '';
       }),
     ]);
     return new ChartData(chartName, headers, rows);

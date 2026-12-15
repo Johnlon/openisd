@@ -16,10 +16,11 @@ import {createBackupRepo} from './backupRepo.js';
 import {createLayoutMigrator, type LayoutRules, type StoreData} from './layoutMigration.js';
 import {type BackupInfo, createStorageBackup, type StorageBackup} from './storageBackup.js';
 import {type LostKey, createStorageLog, type StorageLog} from './storageLog.js';
-import {OPENISD_PROJECTS_KEY, OPENISD_STORAGE_LAYOUT_KEY} from './storageKeys.js';
+import {binMarksAfterRewrite} from './projectBinMarks.js';
+import {OPENISD_PROJECT_BIN_KEY, OPENISD_PROJECTS_KEY, OPENISD_STORAGE_BUILD_KEY, OPENISD_STORAGE_LAYOUT_KEY} from './storageKeys.js';
 import type {ProjectRewritten} from './storedTextCompaction.js';
 import {createStorageSnapshot, emptySnapshot, envelopeText, isStoreDataKey, readEnvelope} from './storageSnapshot.js';
-import {createStampedStore, stampStore} from './stampedStore.js';
+import {createStampedStore} from './stampedStore.js';
 
 /** A store the app may use, with everything the composition root hands to the repos. */
 export interface OpenStore {
@@ -108,13 +109,35 @@ export function createStoreOpening(
     const log = createStorageLog(raw, deps.now);
     const lostKeys = log.recordStart();
     const storage = createStampedStore(log.observe(raw), stamp, false);
-    return {kind: 'ready', storage, backup: createStorageBackup(raw, deps.now), log, lostKeys, readOnly: false};
+    return {kind: 'ready', storage, backup: createStorageBackup(raw, deps.now, storage), log, lostKeys, readOnly: false};
   }
 
-  /** Write `next` over the store's data, removing keys it lacks. */
-  function writeData(next: StoreData): void {
-    for (const [key, value] of Object.entries(next)) if (raw.get(key) !== value) raw.set(key, value);
-    for (const key of Object.keys(snapshots.data())) if (!(key in next)) raw.remove(key);
+  function setStoredValue(key: string, value: string | null): void {
+    if (value === null) raw.remove(key);
+    else raw.set(key, value);
+  }
+
+  /** Commit the migrated data before the layout stamp. Browser storage can silently refuse a write. */
+  function writeMigration(before: StoreData, next: StoreData): boolean {
+    const updates = new Map<string, string | null>();
+    for (const key of Object.keys(before)) if (!Object.hasOwn(next, key)) updates.set(key, null);
+    for (const [key, value] of Object.entries(next)) updates.set(key, value);
+    updates.set(OPENISD_STORAGE_BUILD_KEY, stamp.build.text);
+    updates.set(OPENISD_STORAGE_LAYOUT_KEY, String(layout));
+
+    const written: [string, string | null][] = [];
+    for (const [key, value] of updates) {
+      const previous = raw.get(key);
+      if (previous === value) continue;
+      setStoredValue(key, value);
+      if (raw.get(key) !== value) {
+        // Undo in reverse order so each intermediate state fits in the space used during the write.
+        for (const [writtenKey, oldValue] of written.reverse()) setStoredValue(writtenKey, oldValue);
+        return false;
+      }
+      written.push([key, previous]);
+    }
+    return true;
   }
 
   const data = snapshots.data();
@@ -124,16 +147,17 @@ export function createStoreOpening(
   if (found < layout) {
     const taken = createStorageBackup(raw, deps.now).take('startUpRewrite');
     if (taken.kind === 'noRoom') return {kind: 'blocked', reason: 'noRoom', storeLayout: found, exportRaw: rawExport};
-    const migrated = migrator.migrate(data, found, (reached, stepData) => {
-      writeData(stepData);
-      raw.set(OPENISD_STORAGE_LAYOUT_KEY, String(reached));
-    });
+    const migrated = migrator.migrate(data, found);
     if (migrated === null) return {kind: 'blocked', reason: 'noStep', storeLayout: found, exportRaw: rawExport};
-    stampStore(raw, stamp);
+    if (!writeMigration(data, migrated)) return {kind: 'blocked', reason: 'noRoom', storeLayout: found, exportRaw: rawExport};
     const after = savedProjectTexts(migrated);
     for (const [id, before] of savedProjectTexts(data)) {
       const text = after.get(id);
-      if (text !== undefined && text !== before) deps.projectRewritten(id, before, text);
+      if (text === undefined || text === before) continue;
+      deps.projectRewritten(id, before, text);
+      // The migration is not an edit: a project in the Bin stays in the Bin.
+      const marks = binMarksAfterRewrite(raw.get(OPENISD_PROJECT_BIN_KEY), id, before, text);
+      if (marks !== null) raw.set(OPENISD_PROJECT_BIN_KEY, marks);
     }
     return openLive();
   }
@@ -146,9 +170,16 @@ export function createStoreOpening(
     restore(key) {
       const text = backup.read(key);
       if (text === null) return openingAfterFailedRestore();
+      const layoutBefore = raw.get(OPENISD_STORAGE_LAYOUT_KEY);
+      const buildBefore = raw.get(OPENISD_STORAGE_BUILD_KEY);
       const repo = createBackupRepo(createStampedStore(raw, stamp, true), backup, deps.now, rules, onReplaced);
       const result = repo.importAll(text, {replaceEverything: true});
-      if (result.kind !== 'ok') return openingAfterFailedRestore();
+      if (result.kind !== 'ok') {
+        // The data was rolled back; the stamps the restore lowered must go back too, or an older tab could write.
+        if (layoutBefore !== null) raw.set(OPENISD_STORAGE_LAYOUT_KEY, layoutBefore);
+        if (buildBefore !== null) raw.set(OPENISD_STORAGE_BUILD_KEY, buildBefore);
+        return openingAfterFailedRestore();
+      }
       return createStoreOpening(raw, deps, onReplaced);
     },
     readOnly(key) {

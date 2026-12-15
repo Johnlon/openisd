@@ -110,3 +110,23 @@ describe('ABC intra-port velocity, winisd-lossy', () => {
     for (let i = 0; i < on.length; i++) expect(Math.abs(on[i]! - off[i]!) / off[i]!, `point ${i}`).toBeLessThan(1e-9);
   });
 });
+
+describe('ABC intra-port velocity, lossless', () => {
+  /** Every loss Q the ABC box reads, set to `q`. */
+  const everyQ = (q: number): Partial<SweepParams> => ({Ql: q, Qa: q, Qp: q, Qlr: q, Qar: q, Qpr: q, Qlf: q, Qaf: q, Qpf: q, Qiclfr: q});
+  const sweepAt = (q: number): SweepResult => {
+    const P: SweepParams = {...BASE, ...everyQ(q), fmin: 10, fmax: 1000};
+    const r = engine.simulation.sweep(sweepDriver(solveConsistencyGroup(DRIVER)), LE_H, 'abc', P).values;
+    if (r === null) throw new Error('no sweep');
+    return r;
+  };
+
+  it('every loss Q at 1e6 still gives the intra-port curve, the limit of the lossy one (Q = 999999)', () => {
+    const atLimit = sweepAt(1e6).pvIntra, underLimit = sweepAt(999999).pvIntra!;
+    expect(atLimit, 'the lossless box has an intra-port curve').not.toBeNull();
+    let worst = 0;
+    for (let i = 0; i < underLimit.length; i++) worst = Math.max(worst, Math.abs(atLimit![i]! - underLimit[i]!) / underLimit[i]!);
+    expect(worst).toBeLessThan(1e-4);
+    expect(Math.max(...atLimit!)).toBeGreaterThan(0);
+  });
+});

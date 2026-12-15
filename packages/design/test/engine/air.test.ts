@@ -1,5 +1,5 @@
 import type {TestSolverQuantities} from './testSolver.js';
-import {sweepDriver, solveConsistencyGroup} from './testSolver.js';
+import {sweepDriverIn, solveConsistencyGroup} from './testSolver.js';
 /**
  * Moist-air properties — WinISD's own model of ρ and c from temperature, relative humidity and
  * static pressure, the only air model (CIPM-2007 removed 2026-10-05).
@@ -147,8 +147,9 @@ describe('the sweep actually consumes humidity and pressure', () => {
     Re_ohm: 5.6, Xmax_m: 0.005, Pe_W: 60,
   };
   const BASE: SweepParams = { Vb: 0.020, Ql: 7, eg: 2.83, fmin: 20, fmax: 200, N: 40, air: REFERENCE_AIR };
-  const drv = solveConsistencyGroup(RAW);
-  const splAt = (P: SweepParams) => engine.simulation.sweep(sweepDriver(drv), LE_H, 'sealed', P).values!.spl;
+  // This driver states Vas, so Cms, Mms and Rms follow the sweep air. BL retains its reference-air value.
+  const {Cms_m_per_N: _cms, Mms_kg: _mms, Rms_kg_per_s: _rms, ...drv} = solveConsistencyGroup(RAW);
+  const splAt = (P: SweepParams) => engine.simulation.sweep(sweepDriverIn(drv, P.air), LE_H, 'sealed', P).values!.spl;
   const maxAbsDelta = (a: number[], b: number[]) => Math.max(...a.map((v, i) => Math.abs(v - b[i]!)));
 
   it('changing relative humidity changes SPL — the input is not inert', () => {
@@ -193,12 +194,10 @@ describe('environmentIssues — out-of-range entered air inputs', () => {
 
   it('reports a missing-dependencies issue for an entered temperature of zero', () => {
     const engine = createEngine();
-    const issues = engine.environment.solve({ ...REFERENCE_CONDITIONS, tempK: 0 }).issues;
+    const issues = engine.environment.solve({ ...REFERENCE_CONDITIONS, tempK: MIN_SUPPORTED_TEMP_K }).issues;
     assert.equal(issues.length, 1);
-    assert.deepEqual(issues[0], engine.issues.missingDependencies('tempK', [{
-      formula: `tempK must be above ${MIN_SUPPORTED_TEMP_K} K and at most ${MAX_SUPPORTED_TEMP_K} K`,
-      required: ['tempK'], missing: ['tempK'],
-    }]));
+    const sentence = 'Temperature must be greater than 0';
+    assert.deepEqual(issues[0], {...engine.issues.missingDependencies('tempK', [{formula: sentence, required: ['tempK'], missing: ['tempK']}]), text: sentence});
   });
 
   it('reports the same shape for an entered temperature above the supported range', () => {
@@ -206,6 +205,7 @@ describe('environmentIssues — out-of-range entered air inputs', () => {
     const issues = engine.environment.solve({ ...REFERENCE_CONDITIONS, tempK: 1500 }).issues;
     assert.equal(issues.length, 1);
     assert.equal(issues[0].target, 'tempK');
+    assert.equal(issues[0].text, `Temperature must be at most ${MAX_SUPPORTED_TEMP_K} K`);
   });
 
   it('has no typing band: a cold 150 K and a hot 400 K raise nothing', () => {

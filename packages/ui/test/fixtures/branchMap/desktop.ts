@@ -1,6 +1,8 @@
 import type {BranchMap} from './types.js';
 /** Desktop-skin scanned branches (shells/original) mapped to the view each one is, or sits inside. */
 export const DESKTOP_BRANCH_MAP:BranchMap={
+  'conditional-branch-51640578191363b5':{kind:'notAView',reason:'version label in the desktop toolbar'},
+  'conditional-branch-b37242cdc99b50ea':{kind:'notAView',reason:'version label in the What-if title bar'},
   'conditional-branch-d3fa53388a19399f':{kind:'view',view:'desktop/difference-cue'},
   'conditional-branch-d6d9f0346da7530f':{kind:'partOf',view:'desktop/workspace/filters'}, // OriginalFilters.vue:66, the negative-peak message; filter-negative-peak-message.browser.spec.ts
   'conditional-branch-04f25a4ea25c79fb':{kind:'partOf',view:'desktop/workspace/filters'},
@@ -100,9 +102,6 @@ export const DESKTOP_BRANCH_MAP:BranchMap={
   'native-ui-c4783ac86a8b441f':{kind:'notAView',reason:'drag handle'},
   'conditional-branch-6b201b6f38eabb15':{kind:'partOf',view:'desktop/results/charts/spl'},
   'conditional-branch-25450c3ac67b945e':{kind:'partOf',view:'desktop/results/charts/spl'},
-  'conditional-branch-ac08fde33456ed19':{kind:'view',view:'desktop/enclosure/response-model-pending-notice'},
-  'conditional-branch-3164a6becaca0156':{kind:'view',view:'desktop/enclosure/response-model-pending-notice'},
-  'conditional-branch-7a4ed9a4770429fa':{kind:'view',view:'desktop/results/chart-unavailable-notice'},
   'conditional-branch-f9120b9b36a4f13a':{kind:'partOf',view:'desktop/results/charts/spl'},
   'conditional-branch-986006f1a99c2f2c':{kind:'notAView',reason:'tab strip or tab pane wrapper; each tab is its own view'},
   'conditional-branch-310489e97734e4fa':{kind:'notAView',reason:'tab strip or tab pane wrapper; each tab is its own view'},
@@ -165,17 +164,19 @@ export const DESKTOP_BRANCH_MAP:BranchMap={
   'native-ui-06157b2e3b4ead63':{kind:'partOf',view:'desktop/projects/close-unsaved'},
   'native-ui-544e3d260852c745':{kind:'partOf',view:'desktop/projects/close-unsaved'},
   'native-ui-574855a064976389':{kind:'partOf',view:'desktop/projects/close-unsaved'},
-  'surface-root-deb1358bb7bcf44a':{kind:'view',view:'desktop/enclosure/sealed-alignment'},
+  'surface-root-ea6e6f5df9d3bbce':{kind:'view',view:'desktop/enclosure/sealed-alignment'},
   'surface-root-df8d0749612692b6':{kind:'partOf',view:'desktop/enclosure/sealed-alignment'},
   'surface-root-d9152d8ff7b3933a':{kind:'partOf',view:'desktop/enclosure/sealed-alignment'},
   'surface-root-dce651c51312204f':{kind:'partOf',view:'desktop/enclosure/sealed-alignment'},
-  'conditional-branch-48392fd455934d28':{kind:'view',view:'desktop/difference-cue'},
+  'conditional-branch-f85bd09c0a90fa1f':{kind:'view',view:'desktop/difference-cue'},
   'surface-root-cb0e87732a54dbef':{kind:'partOf',view:'desktop/enclosure/sealed-alignment'},
-  'surface-root-3651c1daeb5e91a7':{kind:'view',view:'desktop/enclosure/vented-alignment'},
+  'surface-root-3388f196135b2900':{kind:'view',view:'desktop/enclosure/vented-alignment'},
   'surface-root-df8d0749612692b6-2':{kind:'partOf',view:'desktop/enclosure/vented-alignment'},
   'surface-root-d9152d8ff7b3933a-2':{kind:'partOf',view:'desktop/enclosure/vented-alignment'},
   'surface-root-dce651c51312204f-2':{kind:'partOf',view:'desktop/enclosure/vented-alignment'},
   'surface-root-cb0e87732a54dbef-2':{kind:'partOf',view:'desktop/enclosure/vented-alignment'},
+  'conditional-branch-5199cd06892c8131':{kind:'partOf',view:'desktop/enclosure/vented-alignment'},
+  'conditional-branch-e6d2654eea1b4324':{kind:'partOf',view:'desktop/enclosure/vented-alignment'},
   'conditional-branch-57c266dce6a09818':{kind:'view',view:'desktop/enclosure/passive-radiator/select'},
   'surface-root-97ab96bcf917fa50':{kind:'view',view:'desktop/settings/options/general'},
   'surface-root-bf63ccf9eeb19827':{kind:'view',view:'desktop/settings/cloud/account-and-activity'},
@@ -198,4 +199,15 @@ export const DESKTOP_BRANCH_MAP:BranchMap={
   'native-ui-55fcb89b0e647b54':{kind:'notAView',reason:'passive radiator Edit button; the surface it opens is its own view'}, // OriginalShell.vue PR Edit
   'conditional-branch-4efb887ee4e7ce6e':{kind:'view',view:'desktop/enclosure/passive-radiator/info'}, // OriginalShell.vue PRInfoDialog
   'conditional-branch-ac2ff33047f3f6eb':{kind:'view',view:'desktop/enclosure/passive-radiator/edit'}, // OriginalShell.vue PREditorDialog
+  'conditional-branch-58e3e95a349e91cf':{kind:'partOf',view:'shared/graph-blocked-message'}, // OriginalShell.vue: grey chart area of a box type the engine does not model
+  'conditional-branch-26609813bc0b163f':{kind:'notAView',reason:'amber dot by a tab name that holds notes'}, // OriginalShell.vue project nav
+  'conditional-branch-1e51db3fb0ff95f6':{kind:'notAView',reason:'amber dot by a tab name that holds notes'}, // OriginalShell.vue project nav
+  'conditional-branch-870663e5590c6687':{kind:'notAView',reason:'amber dot by a tab name that holds notes'}, // OriginalShell.vue project nav
+  'conditional-branch-59ac14cb98c41c30':{kind:'notAView',reason:'amber dot by a tab name that holds notes'}, // OriginalShell.vue project nav
+  'conditional-branch-b4938dfb9be656fe':{kind:'notAView',reason:'amber dot by a tab name that holds notes'}, // OriginalShell.vue project nav
+  'conditional-branch-f2424a31b1932616':{kind:'notAView',reason:'amber dot by a tab name that holds notes'}, // OriginalShell.vue project nav
+  'conditional-branch-31d4d0cc91a96750':{kind:'view',view:'shared/problem-bar'}, // OriginalShell.vue: the red bottom bar
+  'conditional-branch-6b38d97828d56b62':{kind:'notAView',reason:'the quiet key strip shown while the project has no error'}, // OriginalShell.vue
+  'conditional-branch-2c39ebb175d6e672':{kind:'notAView',reason:'one quiet line in the key strip for a note that has no box'}, // OriginalShell.vue
+  'conditional-branch-0e7b1122f562a724-2':{kind:'notAView',reason:'unsaved-changes indicator in the legend strip'}, // OriginalShell.vue
 };

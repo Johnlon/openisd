@@ -9,6 +9,7 @@ import {NoTelemetry} from '../../src/logic/telemetry/telemetry.js';
 import {InstallMarker} from '../../src/logic/telemetry/install.js';
 import {SessionEnd} from '../../src/logic/telemetry/sessionEnd.js';
 import {FeatureUse} from '../../src/logic/telemetry/featureUse.js';
+import {topFrames} from '../../src/logic/telemetry/events.js';
 import {createMemoryStorage} from '@openisd/persistence';
 
 /** Everything the window's error and rejection events may carry, so one fake can fire both. */
@@ -50,17 +51,23 @@ describe('installBrowserListeners — uncaught errors', () => {
   });
 
   it('names the file and line when the browser masked the error (iOS "Script error.")', () => {
-    const onUncaught = vi.fn();
+    const onUncaught = vi.fn<(thrown: unknown) => void>();
     const fire = install(onUncaught);
     fire('error', {error: null, message: 'Script error.', filename: 'https://openisd.app/assets/main-abc.js', lineno: 12, colno: 34, reason: undefined});
-    expect(onUncaught).toHaveBeenCalledWith('Script error. at https://openisd.app/assets/main-abc.js:12:34');
+    const thrown = onUncaught.mock.calls[0]?.[0];
+    if (!(thrown instanceof Error)) throw new Error('masked errors must be Error instances');
+    expect(thrown.message).toBe('Script error.');
+    expect(topFrames(thrown.stack)).toBe('at https://openisd.app/assets/main-abc.js:12:34');
   });
 
-  it('sends the bare message when the masked error names no file', () => {
-    const onUncaught = vi.fn();
+  it('keeps the plain stack in the report when the masked error names no file', () => {
+    const onUncaught = vi.fn<(thrown: unknown) => void>();
     const fire = install(onUncaught);
     fire('error', {error: undefined, message: 'Script error.', filename: '', lineno: 0, colno: 0, reason: undefined});
-    expect(onUncaught).toHaveBeenCalledWith('Script error.');
+    const thrown = onUncaught.mock.calls[0]?.[0];
+    if (!(thrown instanceof Error)) throw new Error('masked errors must be Error instances');
+    expect(thrown.stack).toBe('Error: Script error.');
+    expect(topFrames(thrown.stack)).toBe('Error: Script error.');
   });
 
   it('forwards the rejection reason', () => {

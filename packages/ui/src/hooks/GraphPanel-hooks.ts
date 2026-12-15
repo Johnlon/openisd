@@ -1,3 +1,4 @@
+import {usableLevelRange} from '../logic/plotWindow.js';
 import type {InjectionKey, Ref} from 'vue';
 import {useApp} from '../logic/app.js';
 import {computed, ref, watch} from 'vue';
@@ -8,6 +9,7 @@ import {
   type SnapDirection, type SnapExtremum, snapFrequency, TAB_META,
 } from '@openisd/design/chart';
 import type {ChartId, DriverError} from '@openisd/design/engine';
+import {plainSentence} from '../logic/problemBar.js';
 import {blockedChartText} from '@openisd/design/fields';
 
 export interface GraphPanelProps {
@@ -26,6 +28,12 @@ export interface GraphPanelAPI {
   readonly currentDesign: Readonly<Ref<Design>>;
   readonly plotData: Readonly<Ref<PlotData | null>>;
   readonly blocked: Readonly<Ref<boolean>>;
+  /** The sentences of the errors that stop this chart, for when the shell's bar is not there to list them. */
+  readonly blockSentences: Readonly<Ref<readonly string[]>>;
+  /** Why an unblocked chart has nothing to draw; '' when it draws. */
+  readonly emptyReason: Readonly<Ref<string>>;
+  /** This chart has no curve because nothing gives it a limit (a caution, not an error): the sentence saying so; '' otherwise. */
+  readonly limitNotice: Readonly<Ref<string>>;
   readonly blockText: Readonly<Ref<ReturnType<typeof blockedChartText>>>;
   readonly warnings: Readonly<Ref<DriverError[]>>;
   readonly warningsDismissed: Readonly<Ref<boolean>>;
@@ -80,6 +88,7 @@ export function useGraphPanel(props: GraphPanelProps, chartEngine: ChartEngineAr
     P: syncedP.value,
     curves: curvesData.value,
     maxCurves: maxData.value ?? undefined,
+    standIn: allIssues.value.some(issue => issue.standIn === true),
     // The compare-overlay legend prefixes each trace with its design's name (`series.ts`,
     // `buildPlotData`) — this project's own real name/driver, not the literal word "Current".
     name: project.value.name.value || driverName.value,
@@ -105,12 +114,33 @@ export function useGraphPanel(props: GraphPanelProps, chartEngine: ChartEngineAr
   const chartData = computed(() => plotData.value ? ChartData.of(meta.value.name, plotData.value) : null);
   const blockErrors = computed(() => plot.value.errors.filter(e => e.level === 'error'));
   const blocked = computed(() => blockErrors.value.length > 0);
+  const blockSentences = computed(() => blockErrors.value.map(e => /[.!?]$/.test(e.message.trim()) ? e.message.trim() : `${e.message.trim()}.`));
+  const emptyReason = computed(() => {
+    if (blocked.value || plotData.value !== null) return '';
+    const name = meta.value.name;
+    if (!currentDesign.value.driver || !currentDesign.value.curves) return `There is nothing to draw on ${name} yet: the curves are still being calculated.`;
+    if ((props.chartId === 'MaxSPL' || props.chartId === 'MaxPwr') && currentDesign.value.maxCurves === undefined) return `There are no maximum-level curves to draw on ${name} yet.`;
+    return `This enclosure type has no ${name} chart.`;
+  });
+  const limitNotice = computed(() => {
+    const unbounded = plot.value.errors.find(e => e.level === 'warn' && (e.field === 'maxspl' || e.field === 'maxpwr') && e.chartFix !== undefined);
+    return blocked.value || unbounded === undefined ? '' : plainSentence(unbounded, props.classic === true);
+  });
   const warnings = computed(() =>
     blocked.value ? [] : plot.value.errors.filter(e => e.level === 'warn')
   );
 
   const warningsDismissed = ref(false);
-  watch(warnings, () => { warningsDismissed.value = false; });
+  watch([project, warnings], ([nextProject, nextWarnings], [previousProject, previousWarnings]) => {
+    const same = nextProject === previousProject && nextWarnings.length === previousWarnings.length &&
+      nextWarnings.every((warning, index) => {
+        const previous = previousWarnings[index];
+        return warning.field === previous.field && warning.message === previous.message &&
+          warning.standIn === previous.standIn && warning.chartFix?.desktop === previous.chartFix?.desktop &&
+          warning.chartFix?.phone === previous.chartFix?.phone && warning.chartFix?.summary === previous.chartFix?.summary;
+      });
+    if (!same) warningsDismissed.value = false;
+  });
 
   function dismissWarnings() {
     warningsDismissed.value = true;
@@ -120,7 +150,7 @@ export function useGraphPanel(props: GraphPanelProps, chartEngine: ChartEngineAr
   const viewPlot = computed<PlotData | null>(() => {
     const p = plotData.value;
     const ov = yOverride.value;
-    const axis = p && ov ? p.levelAxis.overridden(ov.min, ov.max) : null;
+    const axis = p && ov && usableLevelRange(props.chartId, ov) ? p.levelAxis.overridden(ov.min, ov.max) : null;
     return p && axis ? {...p, ymin: axis.min, ymax: axis.max, levelAxis: axis} : p;
   });
   watch(viewPlot, plot => { if (plot !== null) perf.chartDrawn(); }, {immediate: true, flush: 'post'});
@@ -141,12 +171,16 @@ export function useGraphPanel(props: GraphPanelProps, chartEngine: ChartEngineAr
   }
 
   function rangeStats(fLo: number, fHi: number): RangeStats | null {
-    const s = plotData.value?.series.find(x => !x.dash && !x.phantom);
+    const series = plotData.value?.series ?? [];
+    const s = series.find(x => x.current && !x.dash && !x.phantom)
+      ?? series.find(x => !x.dash && !x.phantom);
     return s ? rangeStatsOf(s, fLo, fHi) : null;
   }
 
   function snapFrequencyOnTrace(f: number | null, direction: SnapDirection, extremum: SnapExtremum): number | null {
-    const s = plotData.value?.series.find(x => !x.dash);
+    const series = plotData.value?.series ?? [];
+    const s = series.find(x => x.current && !x.dash && !x.phantom)
+      ?? series.find(x => !x.dash && !x.phantom);
     return s ? snapFrequency(s.xs, s.ys, f, direction, extremum) : null;
   }
 
@@ -181,6 +215,7 @@ export function useGraphPanel(props: GraphPanelProps, chartEngine: ChartEngineAr
     currentDesign,
     plotData,
     blocked,
+    blockSentences, emptyReason, limitNotice,
     blockText: computed(() => blockedChartText(blockErrors.value, props.classic === true)),
     warnings,
     warningsDismissed,

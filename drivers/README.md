@@ -17,7 +17,7 @@ unless a later product decision gives them an explicit consumer.
 
 | Directory | What it is | Details |
 | --- | --- | --- |
-| [`myprobes/`](myprobes/README.md) | WDR files created by manually probing the WinISD app itself — dummy/sentinel values used to reverse-engineer WinISD's field and `ParState` behaviour. **Not real drivers.** | [`myprobes/README.md`](myprobes/README.md) |
+| [`myprobes/`](myprobes/README.md) | WDR files created by manually probing the WinISD app itself — dummy/sentinel values used to work out WinISD's field and `ParState` behaviour. **Not real drivers.** | [`myprobes/README.md`](myprobes/README.md) |
 | [`winisdpro/`](winisdpro/README.md) | **Legacy.** Driver files pulled from an old WinISD distribution (circa 2006 or earlier). They do not match the modern WDR format — notably they lack `ParState`, and other fields may differ too. Historical/fallback reference only. | [`winisdpro/README.md`](winisdpro/README.md) |
 | [`matt/`](matt/README.md) | A collection of real driver files sourced from online (AVS Forum, contributor mtg90). These appear to match the format produced by the latest WinISD Pro, making this collection a better oracle for "what would a human actually produce" than the legacy `winisdpro/` archive. | [`matt/README.md`](matt/README.md) |
 

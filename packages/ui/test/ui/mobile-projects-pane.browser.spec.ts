@@ -3,7 +3,7 @@
  * replacing the menu's "Open projects" section and the "Open project" sheet.
  */
 import type {Page} from '@playwright/test';
-import {expect, openAMobileProject, test} from '../fixtures.js';
+import {COMPLETE_DRIVER_PROJECT_OWPR, expect, openAMobileProject, test} from '../fixtures.js';
 import {forceMobileSkin, tapMobileMenuItem} from '../fixtures/mobileSkin.js';
 
 import {readSampleProject} from '../fixtures/sampleProject.js';
@@ -50,6 +50,8 @@ test.describe('MobileProjectsPane', () => {
     await expect(activeRow).toHaveCount(1);
     await expect(activeRow.locator('.mob-project-swatch')).toBeVisible();
     await expect(activeRow.locator('.mob-project-show')).toBeChecked();
+    // TASK-2548: the active project is always drawn, so its box is locked ticked.
+    await expect(activeRow.locator('.mob-project-show')).toBeDisabled();
 
     // Check minimum row height is at least 56px
     const rowBox = await activeRow.boundingBox();
@@ -69,19 +71,20 @@ test.describe('MobileProjectsPane', () => {
     await expect(pane).toBeHidden();
   });
 
-  test('row menu ⋯ → Hide on charts unticks the show checkbox', async ({page}) => {
+  test('row menu ⋯ → Hide on charts unticks the show checkbox of a project not being worked on', async ({page}) => {
     await forceMobileSkin(page);
     await page.goto('/');
     await openAMobileProject(page);
+    await openAMobileProject(page, COMPLETE_DRIVER_PROJECT_OWPR);
 
     await tapMobileMenuItem(page, 'Projects');
     const pane = page.locator('.mob-projects-pane');
-    const activeRow = pane.locator('.mob-project-row.active');
+    const overlayRow = pane.locator('.mob-project-row.open:not(.active)');
 
-    await expect(activeRow.locator('.mob-project-show')).toBeChecked();
+    await expect(overlayRow.locator('.mob-project-show')).toBeChecked();
 
     // Open row menu ⋯
-    await activeRow.locator('.mob-project-menu-btn').click();
+    await overlayRow.locator('.mob-project-menu-btn').click();
     const actionSheet = page.locator('.mob-action-sheet');
     await expect(actionSheet).toBeVisible();
 
@@ -90,7 +93,7 @@ test.describe('MobileProjectsPane', () => {
     await expect(actionSheet).toBeHidden();
 
     // Show checkbox is now unticked
-    await expect(activeRow.locator('.mob-project-show')).not.toBeChecked();
+    await expect(overlayRow.locator('.mob-project-show')).not.toBeChecked();
   });
 
   test('row menu ⋯ → Move to Bin moves saved project to the Bin', async ({page}) => {

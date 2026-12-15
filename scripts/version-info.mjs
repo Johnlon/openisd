@@ -13,6 +13,7 @@
 // When the build runs for a tag (GITHUB_REF=refs/tags/snap-<stamp> or refs/tags/v<stamp>) the
 // stamp is the tag's own, so a build made for a tag carries the tag's name, not the clock's.
 import {mkdirSync, writeFileSync} from 'node:fs';
+import {execFileSync} from 'node:child_process';
 import {dirname, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
@@ -34,6 +35,13 @@ export function versionOf(stamp) {
   return `v${stamp}`;
 }
 
+/** The exact source commit carried by the build, from CI or the current checkout. */
+export function commitOf(githubSha = process.env.GITHUB_SHA, cwd = join(dirname(fileURLToPath(import.meta.url)), '..')) {
+  const sha = githubSha || execFileSync('git', ['rev-parse', 'HEAD'], {cwd, encoding: 'utf8'}).trim();
+  if (!/^[0-9a-f]{40}$/.test(sha)) throw new Error(`invalid source commit: ${sha}`);
+  return sha;
+}
+
 // `--stamp` prints the stamp and writes nothing (scripts/snap.sh names its tag and zip with it).
 // OPENISD_NOW (an ISO 8601 instant) stands in for the clock, so a test can fix the minute.
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
@@ -43,7 +51,10 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     process.exit(0);
   }
   const OUT = join(dirname(fileURLToPath(import.meta.url)), '..', 'packages', 'ui', 'public', 'build-info.json');
-  const info = { version: versionOf(buildStamp(process.env.GITHUB_REF, now)) };
+  const info = {
+    version: versionOf(buildStamp(process.env.GITHUB_REF, now)),
+    commit: commitOf(),
+  };
   mkdirSync(dirname(OUT), { recursive: true });
   writeFileSync(OUT, `${JSON.stringify(info, null, 2)}\n`);
   console.log(`build-info.json → ${info.version}`);

@@ -184,7 +184,14 @@ async function runJourney(page: Page, phone: boolean, c: Case, blanks: boolean):
     for (const f of PHONE_FIGURES) {
       const box = mobileFieldRow(page, f.label).locator('input').first();
       await expect.soft(box, `driver ${f.label} has a value`).toHaveValue(/\d/);
-      await expect.soft(box, `driver ${f.label}`).toHaveValue(f.field.format(required(driver, f.key)));
+      if (f.label === 'Qts') {
+        // With BL entered the phone shows the Qts the chart uses, labelled "Chart Qts", to more digits than the stated one.
+        const shown = Number(await box.inputValue());
+        const stated = required(driver, f.key);
+        expect.soft(Math.abs(shown - stated) / stated, `driver Qts ${shown} against the record's ${stated}`).toBeLessThan(0.01);
+      } else {
+        await expect.soft(box, `driver ${f.label}`).toHaveValue(f.field.format(required(driver, f.key)));
+      }
     }
   } else {
     await openDriverEditor(page);

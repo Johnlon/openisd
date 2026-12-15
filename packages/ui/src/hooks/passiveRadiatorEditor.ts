@@ -1,21 +1,21 @@
 /**
- * The passive-radiator editor (11:05 UTC QO946.c115; 11:42 "the same select info edit setup and workflow as
- * the driver"; 12:46 "looks ok"): one editor, both skins, for the radiator's own figures (name, Vas, Qms, Fs, Sd, Mms, Cms, Rms,
+ * The passive-radiator editor (QO946.c115), with the same select, info and edit setup and workflow as the driver editor: one editor, both skins, for the radiator's own figures (name, Vas, Qms, Fs, Sd, Mms, Cms, Rms,
  * Xmax), with the driver editor's tools. It edits a copy: OK hands the copy to whoever opened it (the project's radiator, or the
  * New Project wizard's), Cancel drops it, Reset puts back what it opened with, Copy to My PRs files a copy in My passive
  * radiators and leaves the editor open, Export and Import write and read an `.owdr` file, Auto calculate unknowns fills the
  * figures the typed ones give, Inspect Provenance says how a figure is worked out. The build choices (count, added mass,
  * tuning) are the project's, never here (QO946.c38).
  */
+import {libraryWriteReason} from '../logic/backupRefusal.js';
 import {computed, ref, shallowRef, triggerRef} from 'vue';
 import type {ComputedRef, Ref} from 'vue';
-import {OpenISDPassiveRadiatorStandalone} from '@openisd/design';
+import {OpenISDPassiveRadiatorStandalone, type ExcursionConvention, type ExcursionConventionEntryJson} from '@openisd/design';
 import type {MyPassiveRadiatorRepo} from '@openisd/persistence';
-import {type EnvironmentEngine, FixedAir, type PrEngine, type RouteFormulas} from '@openisd/design/engine';
+import {type DriverError, type EnvironmentEngine, FixedAir, type PrEngine, type RouteFormulas} from '@openisd/design/engine';
 import {isoDay, NumberField} from '@openisd/design/fields';
 import type {ClearableUICell} from '../ui/components/uiFieldBinding.js';
 import type {PassiveRadiatorStepCells} from './OriginalNewProject-hooks.js';
-import type {DesignFiles} from '../logic/fileImportExport.js';
+import {driverImportNote, type DesignFiles} from '../logic/fileImportExport.js';
 import type {FileStorage} from '@openisd/persistence';
 import type {Logging} from '../logging/flash.js';
 import {DriverFileFormat} from '../fileFormat.js';
@@ -24,8 +24,8 @@ import {DriverFileFormat} from '../fileFormat.js';
 export interface PassiveRadiatorFiles {
   /** Writes the radiator to a file the user places; the name written, or null when they cancelled. */
   save(pr: OpenISDPassiveRadiatorStandalone, fileName: string): Promise<string | null>;
-  /** A file's text as a radiator, or the reasons it could not be read. */
-  read(text: string): OpenISDPassiveRadiatorStandalone | string[];
+  /** A file's text as a radiator with a note for each number field left blank, or the reasons it could not be read. */
+  read(text: string): {radiator: OpenISDPassiveRadiatorStandalone; notes: readonly DriverError[]} | string[];
   flash(message: string): void;
 }
 
@@ -85,6 +85,8 @@ export interface PassiveRadiatorEditorView {
   /** The inspected figure's card; null while Inspect Provenance is off or nothing is picked. */
   readonly provenance: ComputedRef<PassiveRadiatorProvenance | null>;
   readonly identity: ComputedRef<PassiveRadiatorIdentity>;
+  readonly xmaxConvention: ComputedRef<ExcursionConventionEntryJson | undefined>;
+  setXmaxConvention(choice: ExcursionConvention | null): void;
   setIdentity(key: PassiveRadiatorIdentityKey, value: string): void;
   setName(name: string): void;
   ok(): void;
@@ -225,6 +227,13 @@ export function createPassiveRadiatorEditor({myPassiveRadiators, resolve, radiat
 
   return {
     cells, title, name, savedNote, canSave, savedRevision, autoCalculate, inspect, provenance, identity,
+    xmaxConvention: computed(() => draft.value?.spec.excursionConvention('Xmax')),
+    setXmaxConvention(choice) {
+      const pr = draft.value;
+      if (pr === null) return;
+      pr.spec.setExcursionConvention('Xmax', choice);
+      triggerRef(draft);
+    },
     setIdentity(key, value) {
       const pr = draft.value;
       if (pr === null) return;
@@ -265,8 +274,8 @@ export function createPassiveRadiatorEditor({myPassiveRadiators, resolve, radiat
       const copy = copyOf(pr);
       copy.model.set(name.value.trim());
       const result = myPassiveRadiators.upsert(copy, savedUuid);
-      if (result === null) {
-        savedNote.value = 'Not copied: your saved passive radiators cannot be written.';
+      if (typeof result === 'string') {
+        savedNote.value = `Copy not saved. ${libraryWriteReason(result)}`;
         return;
       }
       savedUuid = result.uuid;
@@ -296,10 +305,11 @@ export function createPassiveRadiatorEditor({myPassiveRadiators, resolve, radiat
       if (files === undefined || draft.value === null) return;
       const read = files.read(text);
       if (Array.isArray(read)) { files.flash(`Could not import ${fileName}: ${read[0] ?? 'unreadable'}`); return; }
-      const copy = copyOf(read);
+      const copy = copyOf(read.radiator);
       if (autoCalculate.value) resolve(copy);
       draft.value = copy;
-      files.flash(`Passive radiator imported from ${fileName}`);
+      const note = driverImportNote(read.notes);
+      files.flash(`Passive radiator imported from ${fileName}${note === '' ? '' : ':' + note}`);
     },
   };
 }

@@ -65,6 +65,7 @@ const activeSkin = computed(() => presentationState.shownSkin());
 
 // On the desktop skin every field group's label column is as wide as its longest label (QO466.c12).
 const appRoot = ref<HTMLElement | null>(null);
+const originalShell = ref<InstanceType<typeof OriginalShell> | null>(null);
 let labelColumns: LabelColumns | null = null;
 watch([appRoot, activeSkin], ([root, skin]) => {
   labelColumns?.stop();
@@ -117,6 +118,7 @@ const feedback = createFeedbackDialog({
   onlineAgain: feedbackServices.onlineAgain,
   defer: fn => { window.setTimeout(fn, 2000); },
   promptOutcome: outcome => featureUse.feedbackPrompt({kind: 'feedback_prompt', outcome}),
+  build: import.meta.env.VITE_BUILD_VERSION ?? '',
 });
 provideFeedbackDialog(feedback);
 
@@ -146,7 +148,7 @@ onMounted(async () => {
   }));
   void announcements.load();
   viewStateRepo.save(currentViewSnapshot());
-  projectRepo.saveOpenProjects(openProjects(), focusedProject(), hiddenTraces(openProjects()));
+  projectRepo.saveOpenProjects(openProjects(), focusedProject(), hiddenTraces(openProjects()), appState.sharedProjects());
   stopSessionSync = startSessionSync({ projectRepo, viewStateRepo, appState });
   stopStoringNewProjects = startStoringNewProjects({ projectRepo, appState, onFailed: () => void designIO.reportStorageFull() });
   window.addEventListener('hashchange', handleHashChange);
@@ -190,14 +192,14 @@ onUnmounted(() => {
          the manual override when set, else the live viewport. -->
     <FieldCatalogue v-if="fieldCatalogue" />
     <MobileShell v-else-if="activeSkin === 'mobile'" />
-    <OriginalShell v-else />
+    <OriginalShell v-else ref="originalShell" />
     <!-- Global overlays — each self-gates internally and is safe with no project open. -->
     <MobileNewProject v-if="presentationState.newProjectOpen && activeSkin === 'mobile'" @close="presentationState.newProjectOpen = false" />
     <OriginalNewProject v-else-if="presentationState.newProjectOpen" @close="presentationState.newProjectOpen = false" />
     <!-- Saved-driver editing owns a detached library draft and needs no project.
          Project-driver editing and What-if still require an open project. -->
     <DriverEditorModal v-if="presentationState.editDriverInfo && (projectOpen || selection.editSubject().kind === 'myDriver')" :skin="activeSkin === 'mobile' ? PHONE_DRIVER_EDITOR_SKIN : undefined" @close="presentationState.editDriverInfo = false" />
-    <OriginalWhatIf v-if="presentationState.editDriver && projectOpen" />
+    <OriginalWhatIf v-if="presentationState.editDriver && projectOpen" :update-strip-bottom="originalShell?.updateStripBottom ?? 0" />
     <!-- The wizard's step-1 driver picker sits ON TOP of the wizard modal (both z-index 100). -->
     <DriverBrowser :phone="activeSkin === 'mobile'" />
     <!-- The phone shows messages in its own strip above the tab bar (MobileShell). -->
@@ -270,6 +272,12 @@ onUnmounted(() => {
   min-height: 0 !important;
   min-width: 0 !important;
   border-radius: 0 !important;
+}
+/* The editor overlays the mobile shell. Give its rows the height of the keyboard-reduced
+   viewport while a numeric input is focused. Android can dismiss the keyboard without blurring the input. */
+.app-root-mobile :deep(.mobile-root.mob-keyboard-up ~ .overlay .de-phone:has(input[data-numinput]:focus, input[type="number"]:focus, .de-keyboard-done:focus)) {
+  --de-keyboard-done-display: inline-flex;
+  & > :is(h2, .de-tabs, .mob-key-strip, .de-toolbar, .de-footer) { display: none; }
 }
 /* Bug (the driver editor buttons are tiny): the tabs, the close cross and
    the footer buttons are at least 44 px tall on a phone, 44 wide. */

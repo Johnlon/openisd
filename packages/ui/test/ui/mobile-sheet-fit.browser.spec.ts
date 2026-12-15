@@ -33,9 +33,9 @@ async function selectTwoRadiators(page: Page): Promise<void> {
 import {PHONE_SIZES} from '../fixtures/phoneSizes.js';
 
 const BOXES = [
-  {type: 'vented', tuneRows: 5, whatIfRows: 9, setup: selectRectangularTwoVents},
-  {type: 'box-passive-radiator', tuneRows: 5, whatIfRows: 9, setup: selectTwoRadiators},
-  {type: 'abc', tuneRows: 8, whatIfRows: 12, setup: selectRectangularTwoVents},
+  {type: 'vented', tuneRows: 5, whatIfRows: 13, setup: selectRectangularTwoVents},
+  {type: 'box-passive-radiator', tuneRows: 5, whatIfRows: 13, setup: selectTwoRadiators},
+  {type: 'abc', tuneRows: 8, whatIfRows: 16, setup: selectRectangularTwoVents},
 ];
 const SHEETS = [
   {name: 'Tune', rows: (b: typeof BOXES[number]) => b.tuneRows},

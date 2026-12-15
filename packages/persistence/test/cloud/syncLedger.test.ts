@@ -1,5 +1,5 @@
-import { describe, it, expect, beforeEach } from 'vitest';
-import { createSyncLedger } from '../../src/cloud/syncLedger.js';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { createSyncLedger, type VersionIndex } from '../../src/cloud/syncLedger.js';
 import { createMemoryStorage } from '../../src/storage/keyValueStorage.js';
 import {
   BodyHash,
@@ -53,6 +53,41 @@ describe('syncLedger', () => {
 
   beforeEach(() => {
     storage = createMemoryStorage({});
+  });
+
+  describe('version index', () => {
+    it('loads a ledger written before version sync without a version index', () => {
+      storage.set('openisd_cloud_state', JSON.stringify({
+        deviceId: 'old-device', maxSeq: 4, cursor: 'old-cursor', conflicts: [],
+        rows: [{ id: { kind: 'settings' }, fileId: 'file-1', revision: 'rev-1', hash: 'old-hash', seq: 4 }],
+      }));
+      const ledger = createSyncLedger({ storage, random: () => new Uint8Array([1]) });
+
+      expect(ledger.versionIndexes()).toEqual([]);
+      expect(ledger.cursor()?.value).toBe('old-cursor');
+      expect(ledger.row({ kind: 'settings' })?.seq).toBe(4);
+    });
+
+    it('replaces one account index in one write and forgets all account indexes', () => {
+      const ledger = createSyncLedger({ storage, random: () => new Uint8Array([1]) });
+      const first = { account: 'first', documents: [], maxSeq: 12 };
+      const second: VersionIndex = {
+        account: 'second', documents: [{ id: { kind: 'settings' }, owner: 'legacy' }], maxSeq: 7,
+      };
+      expect(ledger.setVersionIndex(first)).toBe(true);
+      expect(ledger.setVersionIndex(second)).toBe(true);
+      const write = vi.spyOn(storage, 'set');
+      expect(ledger.setVersionIndex({ ...first, maxSeq: 0 })).toBe(true);
+      expect(write).toHaveBeenCalledTimes(1);
+      expect(ledger.setVersionIndex({ ...first, maxSeq: 0 })).toBe(true);
+      expect(write).toHaveBeenCalledTimes(1);
+      expect(ledger.versionIndexes()).toEqual([{ ...first, maxSeq: 0 }, second]);
+
+      ledger.forgetAll();
+      const reopened = createSyncLedger({ storage, random: () => new Uint8Array([2]) });
+      expect(reopened.versionIndexes()).toEqual([]);
+      expect(reopened.deviceId().text).toBe(ledger.deviceId().text);
+    });
   });
 
   describe('deviceId', () => {

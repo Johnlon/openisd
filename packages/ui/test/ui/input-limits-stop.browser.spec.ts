@@ -1,14 +1,6 @@
-/**
- * A value no design can use stops at its box with a note, on each shell (T916,
- * bugs/BUG_20261118_input-limits-sweep.md; QO951, QO953).
- *  - Air pressure, sound velocity and air density (Advanced tab): 0 and -1 are refused; a value above 0
- *    is stored as before, however odd (1000 Pa, 1 kPa, is out of scope and accepted).
- *  - Tuning freq (Frc) of a 6th-order bandpass (Box tab): 0 Hz is refused; 30 Hz is stored.
- * A refused entry stays in its box, red, with a ⚠ whose note says what to enter; nothing is stored, so
- * the chart keeps drawing. A user's actions only: tabs, the box type picker, typing, the ⚠.
- */
 import type {Locator, Page} from '@playwright/test';
 import {expect, expectChartDrawn, openAMobileProject, openAProject, setFocusedBoxType, test} from '../fixtures.js';
+import {expectProblemBox, goToBarProblem, problemBar, problemBarText} from '../fixtures/problemBar.js';
 import {fillAndBlur} from '../fixtures/numField.js';
 import {forceMobileSkin, mobileFieldRow} from '../fixtures/mobileSkin.js';
 import {PIXEL_9} from '../fixtures/phoneSizes.js';
@@ -51,20 +43,23 @@ async function expectInside(page: Page, el: Locator): Promise<void> {
   expect(box.y + box.height).toBeLessThanOrEqual(view.height);
 }
 
-/** Types `text`, then checks the box keeps it red with a ⚠ whose note says `note`. */
-async function expectRefused(page: Page, field: Locator, text: string, note: RegExp): Promise<void> {
+/** Types `text`, then checks the box keeps it, outlined red with no mark of its own, and the bar has the sentence `note` for it. */
+async function expectFlagged(page: Page, field: Locator, text: string, note: RegExp | null, goThere = true): Promise<void> {
   const input = field.locator('input').first();
   await fillAndBlur(input, text);
   await expect(input).toHaveValue(text);
   await expect(input).toHaveClass(/inp-bad/);
-  const mark = field.locator('.ui-field-dq-btn');
-  await expect(mark).toHaveAttribute('title', note);
-  await mark.click();
-  const shown = field.locator('.ui-field-note');
-  await expect(shown).toHaveText(note);
-  await expectInside(page, shown);
-  await mark.click();
-  await expect(shown).toHaveCount(0);
+  await expectProblemBox(input);
+  await expect(field.locator('.ui-field-note')).toHaveCount(0);
+  if (note !== null) await expectBarSentence(page, note, goThere);
+}
+
+/** The bar says `note` for the problem, and fits the screen. */
+async function expectBarSentence(page: Page, note: RegExp, goThere = true): Promise<void> {
+  // A click on a refusal that is put right in the Options dialog opens that dialog, so the air boxes read the bar without it.
+  if (goThere) await goToBarProblem(page, note);
+  await expect(problemBarText(page)).toHaveText(note);
+  await expectInside(page, problemBar(page));
 }
 
 /** Types `text`, then checks it is stored: no red, no refusal. */
@@ -76,9 +71,9 @@ async function expectAccepted(field: Locator, text: string): Promise<void> {
 }
 
 const AIR: readonly {readonly label: string; readonly note: RegExp; readonly odd: string}[] = [
-  {label: 'Air pressure', note: /^Air pressure must be greater than 0 — enter a value above 0 Pa\.$/, odd: '1000'},
-  {label: 'Sound velocity', note: /^Sound velocity must be greater than 0 — enter a value above 0 m\/s\.$/, odd: '5'},
-  {label: 'Air density', note: /^Air density must be greater than 0 — enter a value above 0 kg\/m³\.$/, odd: '0.5'},
+  {label: 'Air pressure', note: /^Can.t draw: Air pressure must be greater than 0/, odd: '1000'},
+  {label: 'Sound velocity', note: /^Can.t draw: Sound velocity must be greater than 0/, odd: '5'},
+  {label: 'Air density', note: /^Can.t draw: Air density must be greater than 0/, odd: '0.5'},
 ];
 
 /** The Box tab's Tuning freq (Frc) box: the desktop Box tab's first one (the Vents pane has another), the phone's row. */
@@ -88,36 +83,56 @@ function frcField(page: Page, shell: Shell): Locator {
     : page.locator('.field', {has: page.getByRole('textbox', {name: 'Tuning freq (Frc)'}).first()}).first();
 }
 
-const FRC_NOTE = /^Tuning freq \(Frc\) must be greater than 0 — enter a value above 0, up to 20000(\.00)? Hz\.$/;
+const FRC_NOTE = /^Tuning freq \(Frc\) must be greater than 0$/;
 
 for (const shell of ['desktop', 'phone'] as const) {
-  test(`${shell}: air pressure, sound velocity and air density refuse 0 and -1 with a note, and take a value above 0`, async ({page}) => {
+  test(`${shell}: air pressure, sound velocity and air density store and flag 0 with a note, refuse -1 and keep the 0, and take a value above 0`, async ({page}) => {
     await open(page, shell);
     await openAdvanced(page, shell);
     for (const {label, note, odd} of AIR) {
       const field = row(page, shell, label);
       await expect(field).toBeVisible();
-      await expectRefused(page, field, '0', note);
-      await expectRefused(page, field, '-1', note);
+      await expectFlagged(page, field, '0', note, false);
+      // A negative is refused by key and by paste alike: the box keeps its 0, still flagged.
+      const input = field.locator('input').first();
+      await fillAndBlur(input, '-1');
+      await expect(input).toHaveValue(/^0(?:\.0+)?$/);
+      await expect(input).toHaveClass(/inp-bad/);
       await expectAccepted(field, odd);
     }
   });
 
-  test(`${shell}: Frc 0 Hz on a 6th-order bandpass is refused with a note, and 30 Hz is taken`, async ({page}) => {
+  test(`${shell}: Frc 0 Hz on a 6th-order bandpass is stored and flagged, and 30 Hz is taken`, async ({page}) => {
     await open(page, shell);
     await setFocusedBoxType(page, 'bandpass6');
     const field = frcField(page, shell);
     await expect(field).toBeVisible();
-    await expectRefused(page, field, '0', FRC_NOTE);
+    await expectFlagged(page, field, '0', FRC_NOTE);
+    await expect(problemBar(page)).toHaveAttribute('data-count', '1');
+    await expect(field.locator('input').first()).toBeFocused();
     await expectAccepted(field, '30');
   });
 }
 
-test('desktop: the chart keeps drawing while Frc 0 Hz is refused', async ({page}) => {
+test('desktop: the chart keeps drawing using a working tuning when Frc is entered as 0 Hz', async ({page}) => {
   await open(page, 'desktop');
   await setFocusedBoxType(page, 'bandpass6');
   const field = frcField(page, 'desktop');
   await expect(field).toBeVisible();
-  await expectRefused(page, field, '0', FRC_NOTE);
+  await expectFlagged(page, field, '0', null);
   await expectChartDrawn(page);
+  await expect(field.locator('input').first()).toHaveValue('0');
+  await expectBarSentence(page, FRC_NOTE);
+});
+
+test('desktop: Frc entered on the Vents tab is flagged there after an edit on Box', async ({page}) => {
+  await open(page, 'desktop');
+  await setFocusedBoxType(page, 'bandpass6');
+  await expectFlagged(page, frcField(page, 'desktop'), '0', FRC_NOTE);
+  await page.locator('.project-nav li', {hasText: /^6th Order Bandpass$/}).click();
+  const field = page.locator('.field', {has: page.locator('#og-vent-tuning-rear')});
+  await expectAccepted(field, '30');
+  await expectFlagged(page, field, '0', FRC_NOTE);
+  await expect(problemBar(page)).toHaveAttribute('data-count', '1');
+  await expect(page.locator('#og-vent-tuning-rear')).toBeFocused();
 });

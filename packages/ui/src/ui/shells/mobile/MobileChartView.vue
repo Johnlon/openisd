@@ -7,7 +7,7 @@ import GraphPanel from '../../components/GraphPanel.vue';
 import MobileSaveButton from './MobileSaveButton.vue';
 import PhoneBand from './PhoneBand.vue';
 import MobileSheet from './MobileSheet.vue';
-import { watch } from 'vue';
+import { useTemplateRef, watch } from 'vue';
 import { useMobileChartView } from '../../../hooks/MobileChartView-hooks.js';
 
 const emit = defineEmits<{ menu: []; sheetOpen: [open: boolean] }>();
@@ -15,6 +15,10 @@ const { legendItems, sizeVars, helpFor, openCharts, chartItems, chartLabel, pick
   chartsHigh, CHARTS_HIGH_OPTIONS, selectedOption, stackEl, stackStyle, traceColour, overlays, sheetOpen, tuneOpen, whatIfOpen, autoY, setAutoY, collectChart, exportAllChartData, TUNE, WHAT_IF } = useMobileChartView();
 // The shell holds its banners back while a sheet is open (QO427 B).
 watch(sheetOpen, open => emit('sheetOpen', open), { immediate: true });
+const whatIfSheet = useTemplateRef('whatIfSheet');
+defineExpose({
+  focusWhatIfPortLength: (port: string) => whatIfOpen.value && (whatIfSheet.value?.focusPortLength(port) ?? false),
+});
 </script>
 
 <template>
@@ -34,6 +38,12 @@ watch(sheetOpen, open => emit('sheetOpen', open), { immediate: true });
         </select>
       </label>
       <MobileSaveButton />
+      <ul v-if="pickerOpen" ref="pickerList" class="mob-chart-list">
+        <li v-for="item in chartItems" :key="item.tab" class="mob-chart-row" :class="{ sep: item.sep }">
+          <input type="checkbox" :checked="item.open" :aria-label="'Stack ' + item.label" @change="toggle(item.tab)">
+          <button class="mob-chart-name" type="button" @click="showOnly(item.tab)">{{ item.label }}</button>
+        </li>
+      </ul>
     </div>
     <div v-if="legendItems.length > 0" class="mob-chart-legend" aria-label="Curves">
       <span v-for="item in legendItems" :key="item.name" class="mob-chart-legend-item" :style="{ color: item.color }">
@@ -41,12 +51,6 @@ watch(sheetOpen, open => emit('sheetOpen', open), { immediate: true });
       </span>
     </div>
     <div v-if="pickerOpen" class="mob-chart-backdrop" @click="closePicker"></div>
-    <ul v-if="pickerOpen" ref="pickerList" class="mob-chart-list">
-      <li v-for="item in chartItems" :key="item.tab" class="mob-chart-row" :class="{ sep: item.sep }">
-        <input type="checkbox" :checked="item.open" :aria-label="'Stack ' + item.label" @change="toggle(item.tab)">
-        <button class="mob-chart-name" type="button" @click="showOnly(item.tab)">{{ item.label }}</button>
-      </li>
-    </ul>
     <div ref="stackEl" class="mob-chart-stack" :class="{ stacked: openCharts.length > 1 }" :style="stackStyle">
       <div v-for="id in openCharts" :key="id" class="mob-chart-cell">
         <!-- Auto Y is in the sheet footer (QO267 mock), not over the chart. -->
@@ -63,7 +67,7 @@ watch(sheetOpen, open => emit('sheetOpen', open), { immediate: true });
     <!-- Two separate sheets, each from its own pull-tab, side by side when both are closed. -->
     <div class="mob-sheet-dock" :class="{ 'mob-sheet-dock-closed': !sheetOpen }">
       <MobileSheet v-model:open="tuneOpen" :mode="TUNE" :hidden="whatIfOpen" :auto-y="autoY" @update:auto-y="setAutoY" />
-      <MobileSheet v-model:open="whatIfOpen" :mode="WHAT_IF" :hidden="tuneOpen" :auto-y="autoY" @update:auto-y="setAutoY" />
+      <MobileSheet ref="whatIfSheet" v-model:open="whatIfOpen" :mode="WHAT_IF" :hidden="tuneOpen" :auto-y="autoY" @update:auto-y="setAutoY" />
     </div>
   </div>
 </template>
@@ -79,6 +83,7 @@ watch(sheetOpen, open => emit('sheetOpen', open), { immediate: true });
   flex: 1;
   min-height: 0;
   position: relative;
+  container-type: size;
   /* The Saved popup hangs below the chart band (and the legend, when shown), over the chart's empty
      top-right corner, not over the band's ? (MobileSaveButton.vue). The 7 px is the legend's padding and rule. */
   --mob-save-note-drop: calc(var(--gp-head-pad-y) + var(--gp-band));
@@ -97,11 +102,12 @@ watch(sheetOpen, open => emit('sheetOpen', open), { immediate: true });
   display: flex;
   align-items: center;
   box-sizing: border-box;
-  height: var(--gp-head-h);
+  flex: none;
+  min-height: var(--gp-head-h);
   position: relative;
   z-index: 6; /* above .mob-chart-backdrop, so the picker button and per-screen select stay tappable while the list is open */
   gap: 6px;
-  padding: 0 10px;
+  padding: calc(var(--gp-head-pad-y) - (var(--gp-head-save) - var(--gp-head-control)) / 2) 10px;
   border-bottom: 1px solid var(--line);
   background: var(--panel);
 }
@@ -181,8 +187,8 @@ watch(sheetOpen, open => emit('sheetOpen', open), { immediate: true });
   gap: 8px;
   flex: 1;
   min-width: 0;
-  height: var(--gp-head-control);
-  padding: 0 12px;
+  min-height: var(--gp-head-control);
+  padding: 2px 12px;
   border: 1px solid #c4c4c4;
   border-radius: 6px;
   background: #fff;
@@ -205,16 +211,16 @@ watch(sheetOpen, open => emit('sheetOpen', open), { immediate: true });
   font: inherit;
   font-size: 14px;
 }
-.mob-chart-pick-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mob-chart-pick-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.15; }
 /* The checklist drops over the charts rather than pushing them down. */
 .mob-chart-backdrop { position: absolute; inset: 0; z-index: 4; }
 .mob-chart-list {
   position: absolute;
   left: 8px;
   right: 8px;
-  top: calc(var(--gp-head-h) + 1px);
+  top: calc(100% + 2px);
   z-index: 5;
-  max-height: calc(100% - 140px);
+  max-height: calc(100cqh - 140px);
   overflow-y: auto;
   margin: 0;
   padding: 4px 0;

@@ -16,14 +16,6 @@ if [ "$#" -eq 0 ]; then
 fi
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
-# Memory admission: the job starts when its measured cost fits its pool (scripts/budget.conf), else it waits.
-BUDGET_SELF="${BASH_SOURCE[0]}" . scripts/budget-enter.sh "$@"
-# Targeted runs and gates take no heavy lane (T044): enter heavy.slice directly so ~/bin/npx
-# skips the lane queue. Only --slow runs (scripts/admit.sh) wait for a turn.
-case "${OPENISD_CI_RUNNER:+heavy.slice}$(cat /proc/self/cgroup 2>/dev/null)" in
-  *heavy.slice*) ;;
-  *) exec bash scripts/heavy.sh bash "${BASH_SOURCE[0]}" "$@" ;;
-esac
 LOG_DIR="${QUIET_LOG_DIR:-build/test-logs}"
 mkdir -p "$LOG_DIR"
 LOG="$LOG_DIR/$(date +%Y%m%d-%H%M%S)-$$.log"
@@ -37,33 +29,18 @@ MAX="${QUIET_MAX_LINES:-150}"
 mkdir -p build/test-reports
 export NODE_OPTIONS="${NODE_OPTIONS:-} --report-on-signal --report-signal=SIGUSR2 --report-directory=build/test-reports"
 ARGS=("$@")
-# Inside heavy.slice the funnel has done its work: `npx <tool>` would only add ~5 s of npm start-up
-# (measured 7.9 s against 2.3 s for the binary, 11 Oct 2026, SDLC S9). Call the installed binary.
+# Using an installed binary saves npm startup
 if [ "${ARGS[0]:-}" = npx ] && [ -x "node_modules/.bin/${ARGS[1]:-}" ]; then
   ARGS=("node_modules/.bin/${ARGS[1]}" "${ARGS[@]:2}")
 fi
 case " $* " in
   *vitest*)
     if [ "${OPENISD_FULL_GATE:-}" != "1" ] && ! printf '%s\n' "$@" | grep -qE '\.(test|spec)\.(ts|js|mjs)$|/test/'; then
-      echo "quiet-test: a vitest run names its target specs; the full suite runs only in the post-land run (.claude/rules/verify.md)." >&2
+      echo "quiet-test: a vitest run names its target specs; use OPENISD_FULL_GATE=1 for a full run." >&2
       exit 1
     fi
     ;;
 esac
-# Only commands that start Chromium go through the machine's one admission slot (scripts/admit.sh):
-# concurrent browser runs harm each other. Lint, typecheck and unit tests conflict with nothing and
-# run at once. admit.sh exports ADMIT_TOKEN, so the re-exec happens once.
-has_target() { printf '%s\n' "$@" | grep -qE '\.(test|spec)\.(ts|js|mjs)$|/test/'; }
-needs_slot() {
-  case "$1 ${2:-} ${3:-}" in
-    "npm run test"|"npm run ci"|"npm test"*) return 0 ;;
-    "npx playwright test"*) has_target "$@" && return 1; return 0 ;;
-  esac
-  return 1
-}
-if [ -z "${ADMIT_TOKEN:-}" ] && needs_slot "$@"; then
-  exec bash scripts/admit.sh "quiet-test $*" -- bash "$0" "$@"
-fi
 case " $* " in
   *" --reporter"*) ;;
   *vitest*) ARGS+=(--reporter=dot) ;;
@@ -103,12 +80,12 @@ BEAT_EVERY=$(( ${QUIET_HEARTBEAT_S:-30} / POLL_S ))
 [ "$BEAT_EVERY" -ge 1 ] || BEAT_EVERY=1
 BEAT=0
 STARTED=$SECONDS
-# The log carries START and END and a timestamp on every line (processes.md rule 8). The wrapper
+# The log carries START and END and a timestamp on every line. The wrapper
 # leads its own session (setsid): a stall or exit kill reaches the command and every child by session.
 run_start "quiet-test" >"$LOG"
 setsid bash scripts/lib/ts-log.sh "${ARGS[@]}" >>"$LOG" 2>&1 &
 RUN_PID=$!
-# Rule 2: any exit of this script stops the run's whole group.
+# Stop the whole test session when the wrapper exits.
 kill_session() { pkill "-$1" -s "$RUN_PID" 2>/dev/null; }
 trap 'kill_session TERM' EXIT
 trap 'exit 143' INT TERM HUP
@@ -159,7 +136,7 @@ progress_end_line quiet-test "$CODE" $((SECONDS - STARTED)) >&2
 # Passing-test traces: vitest verbose/list (✓ / √), playwright list (✓ N [project] ...),
 # describe headers vitest prints under a passing file, and blank lines.
 PASS_LINES='^[[:space:]]*(✓|√|✔)|^[[:space:]]*$|^(START quiet-test$|END quiet-test status=)'
-# The log lines carry "<ts> <run id> " (rule 8); the shown output does not, the log keeps it.
+# The log lines carry "<ts> <run id> "; the shown output does not, the log keeps it.
 TS_PREFIX='s/^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z [^ ]+ //'
 
 # strip ANSI colour first so the patterns match

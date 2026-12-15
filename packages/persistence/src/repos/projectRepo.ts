@@ -4,7 +4,7 @@
  *  validation and reconstruction are entirely `@openisd/design`'s
  *  (`OpenISDProject.fromOwprText()` — QO116: one whole-record `.safeParse()` at the load
  *  boundary). This file supplies no shape of its own and never holds the project's record. */
-import {OpenISDProject, ProjectSummary, withMovedChamberQicl, type FieldPath, type OpenedProject} from '@openisd/design';
+import {OpenISDProject, ProjectSummary, withMovedChamberQicl, type FieldPath} from '@openisd/design';
 import type {Engine} from '@openisd/design/engine';
 import {stringifyWithOverflow} from '@openisd/design/json';
 import type {FileStorage, SaveResult} from '../storage/fileStorage.js';
@@ -15,11 +15,12 @@ import {createProjectSchemaUpgrade} from './projectSchemaUpgrade.js';
 import {createStoredDataFault} from './storedDataFault.js';
 import type {ExportedFiles} from './exportedFile.js';
 import {parseLayout} from './storageSnapshot.js';
-import {setProjectNameInBody} from '@openisd/design/cloud';
+import {parseChartView} from './viewStateRepo.js';
+import {setProjectNameInBody, sha256} from '@openisd/design/cloud';
 
 export interface FileNaming { suggestedName: string; mime: string; label: string; ext: string }
 
-/** View/UI preferences a share link carries ALONGSIDE the project (a link is a complete description of the session, stripped of nothing) — panel/unit
+/** View/UI preferences a share link carries ALONGSIDE the project (all of them but the person's own, `NOT_SHARED_UI_KEYS`) — panel/unit
  *  preferences and layout, nothing project-shaped. Not part of `openISDProjectJsonSchema`
  *  (QO90: a saved `.owpr`/autosave carries only the project; view state persists under its own
  *  storage key, independent of the project) so it travels as a sibling field in the share-link
@@ -62,13 +63,10 @@ export interface ProjectRepo {
   stateToUrl(project: OpenISDProject, view: ViewSnapshot): Promise<string>;
   /** The session in the current location hash, or null when the hash carries none, or the
    *  problems the project record failed validation with. */
-  loadFromHash(): Promise<{ project: OpenISDProject; view: ViewSnapshot } | string[] | null>;
+  loadFromHash(): Promise<{ project: OpenISDProject; view: ViewSnapshot; shareRevision?: string } | string[] | null>;
   /** A design parsed from opened file TEXT — File → Open's JSON branch. Project only (QO90);
    *  same validator every other door uses, so a payload another door wrote loads identically. */
   readProjectText(text: string): OpenISDProject | string[];
-  /** `readProjectText`, with every value the load repaired, one line each for the opening message
-   *  (QO953.c31): File → Open of a project file. */
-  openProjectText(text: string): OpenedProject | string[];
   /** Write to the previously-picked file (first save prompts). `naming` carries the
    *  suggested filename and the picker's format bits. */
   saveToFile(project: OpenISDProject, naming: FileNaming): Promise<SaveResult>;
@@ -87,6 +85,8 @@ export interface ProjectRepo {
   storeNew(project: OpenISDProject): StorageSaveResult;
   /** Save `project` to browser storage as the stored project `id` (a new id makes a new entry). */
   saveToStorageAs(project: OpenISDProject, id: string): StorageSaveResult;
+  /** Save chart-only state without changing the saved design's timestamp or sync lineage. */
+  saveChartView(project: OpenISDProject, id: string): StorageSaveResult;
   /** Imports projects from an archive, merging by unique name. */
   importArchive(imported: readonly OpenISDProject[]): { added: number };
   /** Restore the committed project from browser storage, or return null when none exists. */
@@ -97,7 +97,7 @@ export interface ProjectRepo {
   loadStoredProject(id: string): OpenISDProject | string[];
   /** Persist the current open-project session for refresh recovery, with which of its projects
    *  have their trace hidden on the charts. */
-  saveOpenProjects(projects: readonly OpenISDProject[], focused: OpenISDProject | null, traceHidden: ReadonlySet<OpenISDProject>): void;
+  saveOpenProjects(projects: readonly OpenISDProject[], focused: OpenISDProject | null, traceHidden: ReadonlySet<OpenISDProject>, shared?: ReadonlyMap<OpenISDProject, string>): void;
   /** Whether the stored session holds what this tab last saved or adopted, so a reload brings every edit
    *  back. False when the last write did not reach the store (full, disabled). */
   openSessionIsStored(): boolean;
@@ -134,6 +134,11 @@ export interface ProjectRepo {
   /** The `modified` stamp of saved entry `id`, or null when there is none. A Save, a pull and a conflict copy
    *  give it a new one; the unsaved-layer writes keep it, so every tab of this browser shares one lineage. */
   savedStampOf(id: string): string | null;
+  /** Saved entry `id` exactly as held now (text and stamp), or null when there is none. */
+  storedEntryOf(id: string): StoredProjectEntry | null;
+  /** Put `entry` back in place of the saved entry with its id, text and stamp as given: undoes a save whose
+   *  follow-up step was refused. 'notStored' when no entry has that id. */
+  restoreStoredEntry(entry: StoredProjectEntry): 'done' | 'notStored' | 'refused';
   /** The saved entry `id` without its unsaved layer: what closing a project without saving leaves. */
   dropUnsavedLayer(id: string): 'written' | 'same' | 'notStored' | 'refused';
 }
@@ -159,19 +164,10 @@ export type StoredDocsResult =
 export interface ProjectRepairReport {
   readonly projectName: string;
   readonly repaired: readonly FieldPath[];
+  /** The subset of repairs that left a malformed number blank. */
+  readonly blanked?: readonly FieldPath[];
   readonly backupKey: string | null;
 }
-
-/** A project whose values the load repaired on opening (a series resistance below 0 Ω set to 0 Ω,
- *  `OpenISDProject.openSession`): the user is told by a toast, one line per repair (QO953.c31). */
-export interface LoadRepairReport {
-  readonly projectName: string;
-  readonly lines: readonly string[];
-}
-
-/** Who tells the user about a load repair: this repo ('tell'), the caller that shows them itself
- *  ('caller'), or nobody, for a read that opens nothing ('silent'). */
-type LoadRepairTelling = 'tell' | 'caller' | 'silent';
 
 /** One project saved in browser storage, as the Open project list shows it. An entry whose text
  *  would not read even after repair is `unreadable`: it has a name but no summary. */
@@ -218,6 +214,8 @@ export interface OpenProjectSession {
   readonly refusedEntries: readonly RefusedEntry[];
   /** The restored projects whose trace was hidden on the charts. Every other one is shown. */
   readonly traceHidden: ReadonlySet<OpenISDProject>;
+  /** Projects opened from a share link and the fingerprints of the received designs. */
+  readonly shared?: ReadonlyMap<OpenISDProject, string>;
 }
 
 /** The project's name as its stored text states it; '' when the text will not parse. */
@@ -250,6 +248,7 @@ export interface StoredProjectsPayload {
 /** One open project as the session stores it: its record, and whether its trace is hidden. */
 interface OpenSessionEntry extends StoredProjectEntry {
   traceHidden: boolean;
+  shared?: string | true;
 }
 
 interface OpenSessionPayload {
@@ -286,7 +285,8 @@ function openSessionPayload(value: unknown): OpenSessionPayload | null {
     if (!('text' in entry) || typeof entry.text !== 'string') return null;
     // Absent in a session saved before visibility was stored: the trace is shown.
     const traceHidden = 'traceHidden' in entry && entry.traceHidden === true;
-    entries.push({ id: entry.id, text: entry.text, modified: '', traceHidden });
+    const shared = 'shared' in entry && (typeof entry.shared === 'string' || entry.shared === true) ? entry.shared : undefined;
+    entries.push({ id: entry.id, text: entry.text, modified: '', traceHidden, ...(shared !== undefined && {shared}) });
   }
   return { entries, focusedId: value.focusedId };
 }
@@ -304,13 +304,34 @@ async function gzipEncodeBase64Url(json: string): Promise<string> {
   return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
+/** The most decoded bytes a share link may expand to. A project file is well under a megabyte;
+ *  this stops a small crafted link from expanding until the browser runs out of memory. */
+const MAX_SHARE_DECODED_BYTES = 32 * 1024 * 1024;
+
+class ShareLinkTooLarge extends Error {}
+
 async function gzipDecodeBase64Url(encoded: string): Promise<string> {
   const binary = atob(encoded.replace(/-/g, '+').replace(/_/g, '/'));
   const bytes = new Uint8Array(binary.length);
   for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
   const decompressed = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
-  const buf = await new Response(decompressed).arrayBuffer();
-  return new TextDecoder().decode(buf);
+  const reader = decompressed.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const {done, value} = await reader.read();
+    if (done) break;
+    total += value.length;
+    if (total > MAX_SHARE_DECODED_BYTES) {
+      await reader.cancel();
+      throw new ShareLinkTooLarge();
+    }
+    chunks.push(value);
+  }
+  const whole = new Uint8Array(total);
+  let at = 0;
+  for (const chunk of chunks) { whole.set(chunk, at); at += chunk.length; }
+  return new TextDecoder().decode(whole);
 }
 
 /** A stored record a project is read from, and where its pre-repair text is kept. */
@@ -332,7 +353,6 @@ export function createProjectRepo(
   exportedFiles: ExportedFiles,
   onRepaired: (report: ProjectRepairReport) => void,
   onSaved: () => void,
-  onLoadRepaired: (report: LoadRepairReport) => void,
 ): ProjectRepo {
   const upgrade = createProjectSchemaUpgrade(engine);
   let lastSavedAt = 0;
@@ -340,16 +360,7 @@ export function createProjectRepo(
   /** Upgrade and parse `text`, resetting any field the schema refuses. When a field was reset,
    *  the stored record it came from is backed up (before anything can write over it) and the
    *  repair is reported. `source` is null for a file or a link, which still hold the original. */
-  function readRepairing(text: string, source: StoredSource | null, tell: LoadRepairTelling): OpenISDProject | string[] {
-    const opened = openRepairing(text, source, tell);
-    return Array.isArray(opened) ? opened : opened.project;
-  }
-
-  /** `readRepairing`, with every value the load repair pass set (`OpenISDProject.openSession`). With
-   *  `tell` 'tell', those repairs are reported through `onLoadRepaired` (QO953.c31: a repair on opening is
-   *  told by a toast); 'caller' leaves them to the caller, which shows them itself; 'silent' is for a read
-   *  that opens nothing (a listing, an id check). */
-  function openRepairing(text: string, source: StoredSource | null, tell: LoadRepairTelling): OpenedProject | string[] {
+  function readRepairing(text: string, source: StoredSource | null, reportWithoutStoredSource = false): OpenISDProject | string[] {
     let parsed: unknown;
     try { parsed = JSON.parse(text); } catch { return ['not valid JSON']; }
     // The same upgrade every door applies, so a design saved by an older build opens anywhere.
@@ -357,37 +368,41 @@ export function createProjectRepo(
     if (Array.isArray(current)) return current;
     const result = OpenISDProject.fromOwprTextRepairing(current, engine);
     if (Array.isArray(result)) return result;
-    if (result.repaired.length > 0 && source !== null) {
-      const original = storage.get(source.key);
-      if (original !== null) backup.guard('repair', () => backup.keepPreRepairCopy(source.copy, original));
+    if (result.repaired.length > 0 && (source !== null || reportWithoutStoredSource)) {
+      const original = source === null ? null : storage.get(source.key);
+      if (source !== null && original !== null) backup.guard('repair', () => backup.keepPreRepairCopy(source.copy, original));
       onRepaired({
         projectName: result.project.name.value,
         repaired: result.repaired,
-        backupKey: original === null ? null : source.backupKey,
+        ...(result.blanked.length > 0 ? {blanked: result.blanked} : {}),
+        backupKey: source === null || original === null ? null : source.backupKey,
       });
     }
-    if (tell === 'tell' && result.loadRepairs.length > 0) {
-      onLoadRepaired({projectName: result.project.name.value, lines: result.loadRepairs.map(repair => repair.text)});
-    }
-    return result;
+    return result.project;
   }
 
   /** A design read from opened file text (a file, a backup being restored, an archive entry). */
-  function openExportedText(text: string, tell: LoadRepairTelling): OpenedProject | string[] {
+  function openExportedText(text: string): OpenISDProject | string[] {
     const opened = exportedFiles.open(text);
     if (opened.kind === 'newer') {
       return [`this file was saved by a newer OpenISD (its layout ${opened.layout}; this OpenISD reads up to layout ${opened.reads}). The file is unchanged: reload this page to get the latest OpenISD, then open it again`];
     }
-    const result = openRepairing(opened.text, null, tell);
-    if (!Array.isArray(result)) claimId(result.project);
+    const result = readRepairing(opened.text, null, true);
+    if (!Array.isArray(result)) claimId(result);
     return result;
   }
 
   /** The last session write reached the store; a session read from it is held by definition. */
   let sessionHeld = true;
 
-  function sessionEntriesOf(projects: readonly OpenISDProject[], traceHidden: ReadonlySet<OpenISDProject>): OpenSessionEntry[] {
-    return projects.map((project): OpenSessionEntry => ({ id: project.uuid(), text: project.toStoredText(), modified: '', traceHidden: traceHidden.has(project) }));
+  function sessionEntriesOf(projects: readonly OpenISDProject[], traceHidden: ReadonlySet<OpenISDProject>, shared: ReadonlyMap<OpenISDProject, string> | undefined): OpenSessionEntry[] {
+    return projects.map((project): OpenSessionEntry => {
+      const revision = shared?.get(project);
+      return {
+        id: project.uuid(), text: project.toStoredText(), modified: '', traceHidden: traceHidden.has(project),
+        ...(revision !== undefined && {shared: revision || true}),
+      };
+    });
   }
 
   /** Whether the stored open session already holds `entries` focused on `focusedId`. */
@@ -399,7 +414,7 @@ export function createProjectRepo(
     const stored = openSessionPayload(parsed);
     if (!stored || stored.focusedId !== focusedId || stored.entries.length !== entries.length) return false;
     return stored.entries.every((e, i) => e.id === entries[i].id && e.traceHidden === entries[i].traceHidden
-      && e.text === entries[i].text);
+      && e.shared === entries[i].shared && e.text === entries[i].text);
   }
 
 function projectNameOf(text: string): string | null {
@@ -591,7 +606,7 @@ function migrateEntries<T extends { text: string }>(entries: readonly T[]): { en
   function claimId(project: OpenISDProject): void {
     const held = readStoredEntries().find(entry => entry.id === project.uuid());
     if (held === undefined) return;
-    const stored = readRepairing(held.text, null, 'silent');
+    const stored = readRepairing(held.text, null);
     if (Array.isArray(stored) || designOf(stored) !== designOf(project)) project.assignNewId();
   }
 
@@ -655,9 +670,9 @@ function migrateEntries<T extends { text: string }>(entries: readonly T[]): { en
     
     try {
       writeStoredEntries([entry, ...entries.filter(candidate => candidate.id !== id)]);
-      if (!backup.write(PROJECT_STORAGE_KEY, entry.text)) {
-        throw new Error('browser storage is full');
-      }
+      // The saved-project list is the user's requested save. The autosave copy is a convenience;
+      // storage may have room for the list but not both copies.
+      backup.write(PROJECT_STORAGE_KEY, entry.text);
     } catch (e) {
       return { kind: 'failed', reason: String(e) };
     }
@@ -672,16 +687,21 @@ function migrateEntries<T extends { text: string }>(entries: readonly T[]): { en
     async stateToUrl(project: OpenISDProject, view: ViewSnapshot): Promise<string> {
       // The project travels as `.owpr` TEXT, exactly as it does to a file — one serialised form
       // for every door, so a share link and a saved file hold the same bytes for the same design.
-      const payload: SharePayload = { project: project.toOwprText(), view };
+      const payload: SharePayload = { project: project.toOwprText(), view: {...view, ui: sharedUi(view.ui)} };
       const encoded = await gzipEncodeBase64Url(JSON.stringify(payload));
       return location.origin + location.pathname + '#s=' + encoded;
     },
 
-    async loadFromHash(): Promise<{ project: OpenISDProject; view: ViewSnapshot } | string[] | null> {
+    async loadFromHash(): Promise<{ project: OpenISDProject; view: ViewSnapshot; shareRevision: string } | string[] | null> {
       const m = (location.hash || '').match(/[#&]s=([^&]+)/);
       if (!m) return null;
       let parsed: unknown;
-      try { parsed = JSON.parse(await gzipDecodeBase64Url(m[1])); } catch { return null; }
+      try { parsed = JSON.parse(await gzipDecodeBase64Url(m[1])); } catch (e) {
+        // A link was supplied but cannot be read: say so. Null is only for no link at all.
+        return [e instanceof ShareLinkTooLarge
+          ? 'share link is too large to open'
+          : 'share link is damaged or incomplete'];
+      }
       // Every reader upgrades (bugs/BUG_20260822_share_links_and_file_imports_bypass_the_
       // schema_upgrade.md). A payload already at the current schema passes through unchanged,
       // so `sharePayload()` below stays the one validator for the current shape.
@@ -691,19 +711,14 @@ function migrateEntries<T extends { text: string }>(entries: readonly T[]): { en
       const payload = sharePayload(current.payload);
       if (!payload) return ['share link is not a recognised session payload'];
 
-      const result = readRepairing(payload.project, null, 'tell');
+      const result = readRepairing(payload.project, null);
       if (Array.isArray(result)) return result;
       claimId(result);
-      return { project: result, view: payload.view };
+      return { project: result, view: payload.view, shareRevision: sha256(payload.project) };
     },
 
     readProjectText(text: string): OpenISDProject | string[] {
-      const opened = openExportedText(text, 'tell');
-      return Array.isArray(opened) ? opened : opened.project;
-    },
-
-    openProjectText(text: string): OpenedProject | string[] {
-      return openExportedText(text, 'caller');
+      return openExportedText(text);
     },
 
     saveToFile(project: OpenISDProject, naming: FileNaming): Promise<SaveResult> {
@@ -729,6 +744,16 @@ function migrateEntries<T extends { text: string }>(entries: readonly T[]): { en
 
     saveToStorageAs(project: OpenISDProject, id: string): StorageSaveResult {
       return saveToStorage(asEntry(project, id));
+    },
+
+    saveChartView(project: OpenISDProject, id: string): StorageSaveResult {
+      if (project.uuid() !== id) return {kind: 'failed', reason: 'project id does not match the stored entry'};
+      const result = rewriteEntry(id, project.toStoredText());
+      if (result === 'written') {
+        onSaved();
+        return {kind: 'saved'};
+      }
+      return {kind: 'failed', reason: result === 'notStored' ? 'saved project no longer exists' : 'browser storage refused the write'};
     },
 
     importArchive(imported: readonly OpenISDProject[]): { added: number } {
@@ -761,13 +786,13 @@ function migrateEntries<T extends { text: string }>(entries: readonly T[]): { en
       const source = storage.get(PROJECT_STORAGE_KEY) !== null ? AUTOSAVE_SOURCE : LEGACY_AUTOSAVE_SOURCE;
       const text = storage.get(source.key);
       if (text === null) return null;
-      const project = readRepairing(text, source, 'tell');
+      const project = readRepairing(text, source);
       if (Array.isArray(project)) return project;
       return project;
     },
     listStoredProjects(): StoredProjectListing[] {
       return readStoredEntries().map((entry): StoredProjectListing => {
-        const project = readRepairing(entry.text, null, 'silent');
+        const project = readRepairing(entry.text, null);
         return Array.isArray(project)
           ? { kind: 'unreadable', id: entry.id, name: 'Unreadable project', modified: entry.modified, bytes: textBytes(entry.text) }
           : { kind: 'readable', id: entry.id, name: project.name.value, modified: entry.modified, bytes: textBytes(entry.text), summary: ProjectSummary.of(project) };
@@ -776,11 +801,11 @@ function migrateEntries<T extends { text: string }>(entries: readonly T[]): { en
     loadStoredProject(id: string): OpenISDProject | string[] {
       const entry = readStoredEntries().find(candidate => candidate.id === id);
       if (entry === undefined) return ['saved project not found'];
-      const project = readRepairing(entry.text, SAVED_PROJECTS_SOURCE, 'tell');
+      const project = readRepairing(entry.text, SAVED_PROJECTS_SOURCE);
       return Array.isArray(project) ? project : asEntry(project, id);
     },
-    saveOpenProjects(projects: readonly OpenISDProject[], focused: OpenISDProject | null, traceHidden: ReadonlySet<OpenISDProject>): void {
-      const entries = sessionEntriesOf(projects, traceHidden);
+    saveOpenProjects(projects: readonly OpenISDProject[], focused: OpenISDProject | null, traceHidden: ReadonlySet<OpenISDProject>, shared?: ReadonlyMap<OpenISDProject, string>): void {
+      const entries = sessionEntriesOf(projects, traceHidden, shared);
       const focusedId = focused === null ? null : focused.uuid();
       // Writing the session already stored would change nothing, and every other tab would rebuild all its projects.
       if (storesSameSession(entries, focusedId)) { sessionHeld = true; return; }
@@ -804,9 +829,10 @@ function migrateEntries<T extends { text: string }>(entries: readonly T[]): { en
       const refused: string[] = [];
       const refusedEntries: RefusedEntry[] = [];
       const traceHidden = new Set<OpenISDProject>();
+      const shared = new Map<OpenISDProject, string>();
       let focusedIndex = 0;
       for (const entry of payload.entries) {
-        const project = readRepairing(entry.text, OPEN_SESSION_SOURCE, 'tell');
+        const project = readRepairing(entry.text, OPEN_SESSION_SOURCE);
         if (Array.isArray(project)) {
           refused.push(`entry ${entry.id}: ${project.join('; ')}`);
           refusedEntries.push({ id: entry.id, text: entry.text });
@@ -814,10 +840,11 @@ function migrateEntries<T extends { text: string }>(entries: readonly T[]): { en
         }
         asEntry(project, entry.id);
         if (entry.traceHidden) traceHidden.add(project);
+        if (entry.shared !== undefined) shared.set(project, entry.shared === true ? '' : entry.shared);
         if (entry.id === payload.focusedId) focusedIndex = projects.length;
         projects.push(project);
       }
-      return { projects, focusedIndex, refused, refusedEntries, traceHidden };
+      return { projects, focusedIndex, refused, refusedEntries, traceHidden, shared };
     },
     watchOpenProjects(onChange: () => void): () => void {
       return storage.watch(OPEN_SESSION_STORAGE_KEY, onChange);
@@ -920,6 +947,22 @@ function migrateEntries<T extends { text: string }>(entries: readonly T[]): { en
       const written = rewriteEntry(id, text);
       return written === 'written' ? {kind: 'written', stamp} : {kind: written};
     },
+    storedEntryOf(id: string): StoredProjectEntry | null {
+      return heldEntry(id);
+    },
+    restoreStoredEntry(entry: StoredProjectEntry): 'done' | 'notStored' | 'refused' {
+      const entries = readStoredEntries();
+      const index = entries.findIndex(held => held.id === entry.id);
+      if (index < 0) return 'notStored';
+      const restored = entries.slice();
+      restored[index] = {...entry};
+      try {
+        writeStoredEntries(restored);
+      } catch {
+        return 'refused';
+      }
+      return 'done';
+    },
     savedStampOf(id: string): string | null {
       return heldEntry(id)?.modified ?? null;
     },
@@ -988,14 +1031,25 @@ function sharePayload(value: unknown): SharePayload | null {
   return { project: value.project, view };
 }
 
-/** `value` as a `ViewSnapshot`, or null when it is not one. */
+/** The view settings that are the person's own and not part of what is shared: a link neither carries them nor,
+ *  when it holds one, puts it over the recipient's. */
+const NOT_SHARED_UI_KEYS: ReadonlySet<string> = new Set(['username']);
+
+/** `ui` without the settings a share link does not carry. */
+function sharedUi(ui: object): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(ui).filter(([key]) => !NOT_SHARED_UI_KEYS.has(key)));
+}
+
+/** `value` as the `ViewSnapshot` a share link carries, or null when it is not one. A chart view that will not
+ *  read is left out, so the recipient keeps their own. */
 function viewSnapshot(value: unknown): ViewSnapshot | null {
   if (!value || typeof value !== 'object') return null;
 
   const ui = 'ui' in value ? value.ui : null;
   if (!ui || typeof ui !== 'object') return null;
 
-  return { ui: {...ui} };
+  const chart = 'chart' in value ? parseChartView(value.chart) : null;
+  return chart === null ? { ui: sharedUi(ui) } : { ui: sharedUi(ui), chart };
 }
 
 /**

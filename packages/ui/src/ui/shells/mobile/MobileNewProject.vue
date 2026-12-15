@@ -109,7 +109,7 @@ const helpOpen = ref(false);
 useEscToClose(() => helpOpen.value, () => { helpOpen.value = false; });
 const ebpText = computed(() => ReadoutFormat.EBP.text(ebp.value, '--'));
 const ebpBadge = computed(() => PhoneWizardText.ebpBadge(ebpSuitability.value));
-const {infoCard, openPlacementInfo, openEbpInfo, closeInfo} = createWizardInfo(ebpText);
+const {infoCard, openPlacementInfo, openEbpInfo, openVentedAlignmentInfo, closeInfo} = createWizardInfo(ebpText);
 const boxLabel = computed(() => BOX_OPTIONS.find(o => o.value === boxType.value)?.label ?? '');
 /** The banner's second line: the driver's figures, its EBP, or the box and driver count, by step. */
 const bannerSub = computed(() => {
@@ -206,36 +206,35 @@ function handleCreate() {
           <div class="mob-np-pic"><BoxTypeDiagram :box-type="boxType" /></div>
         </template>
 
-        <!-- Step 4: Sealed Alignment -->
-        <template v-else-if="isBoxDetailsStep && isSealed">
-          <div class="mob-band"><span class="mob-band-title">{{ PhoneWizardText.BAND_ALIGNMENT }}</span></div>
+        <!-- Step 4: Sealed or Vented Alignment -->
+        <template v-else-if="isBoxDetailsStep && (isSealed || isVented)">
+          <div class="mob-band">
+            <span class="mob-band-title">{{ PhoneWizardText.BAND_ALIGNMENT }}</span>
+            <WizardInfoButton v-if="isVented" label="About vented alignment" @click="openVentedAlignmentInfo" />
+          </div>
           <div class="mob-crow mob-crow-stack">
-            <label class="mob-crow-label" for="np-alignment">{{ PhoneWizardText.ALIGNMENT_LABEL }}</label>
-            <select id="np-alignment" class="mob-cselect mob-cselect-wide" :value="targetQtc" @change="e => { const q = selectedOption(e, SEALED_ALIGNMENT_OPTIONS); if (q !== null) selectSealedAlignment(q); }">
+            <label class="mob-crow-label" :for="isSealed ? 'np-alignment' : 'np-vented-alignment'">{{ PhoneWizardText.ALIGNMENT_LABEL }}</label>
+            <select v-if="isSealed" id="np-alignment" class="mob-cselect mob-cselect-wide" :value="targetQtc" @change="e => { const q = selectedOption(e, SEALED_ALIGNMENT_OPTIONS); if (q !== null) selectSealedAlignment(q); }">
               <option v-for="o in SEALED_ALIGNMENT_OPTIONS" :key="o.value" :value="o.value">{{ o.label }}</option>
             </select>
-          </div>
-          <UIFixedField class="mob-ui-field" input-id="np-sealed-volume" :label="PhoneWizardText.BOX_VOLUME_LABEL" :field="NumberField.BOX_VB_L" :value="sealedVolume_m3" @update:value="setSealedVolume_m3" />
-          <div class="mob-band"><span class="mob-band-title">{{ PhoneWizardText.BAND_KEY_FIGURES }}</span></div>
-          <UIFixedField class="mob-ui-field" :label="PhoneWizardText.CALCULATED_QTC_LABEL" :field="NumberField.BOX_QTC_VALUE" :value="qtc" :deviation="sealedPickerDeviationShown ? WinisdDeviation.SEALED_PICKER : undefined" readonly plain />
-          <UIFixedField class="mob-ui-field" :label="PhoneWizardText.BOX_RESONANCE_LABEL" :field="NumberField.BOX_FSC_HZ" :value="sealedFsc_hz" readonly plain />
-          <div class="mob-np-pic"><BoxTypeDiagram :box-type="boxType" /></div>
-        </template>
-
-        <!-- Step 4: Vented Alignment -->
-        <template v-else-if="isBoxDetailsStep && isVented">
-          <div class="mob-band"><span class="mob-band-title">{{ PhoneWizardText.BAND_ALIGNMENT }}</span></div>
-          <div class="mob-crow mob-crow-stack">
-            <label class="mob-crow-label" for="np-vented-alignment">{{ PhoneWizardText.ALIGNMENT_LABEL }}</label>
-            <select id="np-vented-alignment" class="mob-cselect mob-cselect-wide" :value="selectedVentedAlignment" @change="e => { const a = selectedOption(e, VENTED_ALIGNMENT_OPTIONS); if (a !== null) selectVentedAlignment(a); }">
+            <select v-else id="np-vented-alignment" class="mob-cselect mob-cselect-wide" :value="selectedVentedAlignment" @change="e => { const a = selectedOption(e, VENTED_ALIGNMENT_OPTIONS); if (a !== null) selectVentedAlignment(a); }">
               <option v-for="o in VENTED_ALIGNMENT_OPTIONS" :key="o.value" :value="o.value">{{ o.label }}</option>
             </select>
           </div>
-          <UIFixedField class="mob-ui-field" input-id="np-vented-volume" :label="PhoneWizardText.BOX_VOLUME_LABEL" :field="NumberField.BOX_VB_L" :value="ventedVolume_m3" @update:value="setVentedVolume_m3" />
-          <div v-if="ventedVolumeWarning" class="mob-chint mob-chint-warn" role="alert" aria-live="polite" data-testid="np-vented-volume-warning">{{ ventedVolumeWarning }}</div>
-          <UIFixedField class="mob-ui-field" input-id="np-vented-tuning" :label="PhoneWizardText.TUNING_FREQUENCY_LABEL" :field="NumberField.BOX_FB_HZ" :value="ventedTuning_hz" @update:value="setVentedTuning_hz" />
-          <div v-if="ventedTuningWarning" class="mob-chint mob-chint-warn" role="alert" aria-live="polite" data-testid="np-vented-tuning-warning">{{ ventedTuningWarning }}</div>
-          <div class="mob-np-pic"><BoxTypeDiagram :box-type="boxType" /></div>
+          <template v-if="isSealed">
+            <UIFixedField class="mob-ui-field" input-id="np-sealed-volume" :label="PhoneWizardText.BOX_VOLUME_LABEL" :field="NumberField.BOX_VB_L" :value="sealedVolume_m3" @update:value="setSealedVolume_m3" />
+            <div class="mob-band"><span class="mob-band-title">{{ PhoneWizardText.BAND_KEY_FIGURES }}</span></div>
+            <UIFixedField class="mob-ui-field" :label="PhoneWizardText.CALCULATED_QTC_LABEL" :field="NumberField.BOX_QTC_VALUE" :value="qtc" :deviation="sealedPickerDeviationShown ? WinisdDeviation.SEALED_PICKER : undefined" readonly plain />
+            <UIFixedField class="mob-ui-field" :label="PhoneWizardText.BOX_RESONANCE_LABEL" :field="NumberField.BOX_FSC_HZ" :value="sealedFsc_hz" readonly plain />
+            <div class="mob-np-pic"><BoxTypeDiagram :box-type="boxType" /></div>
+          </template>
+          <template v-else>
+            <UIFixedField class="mob-ui-field" input-id="np-vented-volume" :label="PhoneWizardText.BOX_VOLUME_LABEL" :field="NumberField.BOX_VB_L" :value="ventedVolume_m3" @update:value="setVentedVolume_m3" />
+            <div v-if="ventedVolumeWarning" class="mob-chint mob-chint-warn" role="alert" aria-live="polite" data-testid="np-vented-volume-warning">{{ ventedVolumeWarning }}</div>
+            <UIFixedField class="mob-ui-field" input-id="np-vented-tuning" :label="PhoneWizardText.TUNING_FREQUENCY_LABEL" :field="NumberField.BOX_FB_HZ" :value="ventedTuning_hz" @update:value="setVentedTuning_hz" />
+            <div v-if="ventedTuningWarning" class="mob-chint mob-chint-warn" role="alert" aria-live="polite" data-testid="np-vented-tuning-warning">{{ ventedTuningWarning }}</div>
+            <div class="mob-np-pic"><BoxTypeDiagram :box-type="boxType" /></div>
+          </template>
         </template>
 
         <!-- Step 4: Passive Radiator (WinISD's own wizard step: the radiator and its Vas / Qms / Fs / Sd / Xmax) -->
@@ -305,7 +304,11 @@ function handleCreate() {
   padding: 0 48px 0 16px; background: #f7f8f9; border-bottom: 1px solid #e2e8f0; font-size: 13px; font-weight: 600; color: #444;
 }
 .np-step { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.mob-np-help { position: absolute; right: 4px; top: 50%; margin-top: -22px; width: 44px; height: 44px; padding: 0; border: none; background: none; color: var(--acc); display: grid; place-items: center; cursor: pointer; z-index: 2; }
+/* The Help hit area extends into the static legend above the step, clear of the controls below. */
+.mob-np-help {
+  position: absolute; right: 4px; bottom: 0; box-sizing: border-box; width: 44px; height: 44px; padding: 12px 0 0;
+  border: none; background: none; color: var(--acc); display: grid; place-items: center; cursor: pointer;
+}
 .mob-np-body { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; display: flex; flex-direction: column; background: #fff; }
 .mob-np-body > :deep(.mob-classic) { flex: 1 0 auto; }
 .mob-np-library-wrap { display: flex; flex-direction: column; flex: 1; min-height: 0; padding: 0; background: var(--m-bg, #EEF1F0); }
@@ -325,7 +328,7 @@ function handleCreate() {
 .mob-np-pic-note { flex-direction: column; gap: 4px; }
 .mob-np-pic-caption { font-size: 13px; color: #666; }
 
-/* Alignment: prod's option names are long, so the label sits above a full-width select */
+/* Give the long alignment names the full row width on phones. */
 .mob-classic .mob-crow-stack { flex-direction: column; align-items: stretch; height: auto; padding: 0 var(--mob-edge) 8px; }
 .mob-classic .mob-crow-stack .mob-crow-label { width: auto; height: 28px; display: flex; align-items: flex-end; padding: 0 0 4px; }
 

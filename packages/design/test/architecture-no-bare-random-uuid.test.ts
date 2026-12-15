@@ -3,7 +3,7 @@
 //
 // Browsers define `crypto.randomUUID` only in a secure context: https, or localhost. A bare call
 // throws "crypto.randomUUID is not a function" on any plain-http host, which is how the app hung on
-// its loading screen at http://lap:4000 (BUG_20261013_app-hangs-on-plain-http-host). `newUuid()` in
+// its loading screen on a plain-http address (BUG_20261013_app-hangs-on-plain-http-host). `newUuid()` in
 // packages/design/domain/newUuid.ts guards the call and falls back; it is the only place allowed
 // to name `crypto.randomUUID`.
 import {describe, it} from 'vitest';

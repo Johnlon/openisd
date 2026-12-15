@@ -8,7 +8,8 @@ import {
   wrapDoc,
   unwrapDoc,
 } from '@openisd/design/cloud';
-import type { KeptCopy, LocalDoc, LocalDocs, LocalRead } from '../localDocs.js';
+import { keepPreparedCopy } from './projectDocs.js';
+import type { KeptCopy, LocalDoc, LocalDocs, LocalRead, PreparedConflict } from '../localDocs.js';
 import type { SavedEntries } from '../../repos/savedEntries.js';
 import { createLayoutMigrator, type LayoutRules, type StoreData } from '../../repos/layoutMigration.js';
 import { OPENISD_MY_DRIVERS_KEY, OPENISD_MY_PASSIVE_RADIATORS_KEY } from '../../repos/storageKeys.js';
@@ -45,7 +46,7 @@ export function createSavedEntryDocs(deps: SavedEntryDocsDeps): LocalDocs {
       return 'refused';
     }
     const res = repo.upsert(record, doc.id.uuid);
-    return res !== null ? 'done' : 'refused';
+    return typeof res === 'string' ? 'refused' : 'done';
   }
 
   function remove(id: DocId): 'done' | 'refused' {
@@ -64,14 +65,21 @@ export function createSavedEntryDocs(deps: SavedEntryDocsDeps): LocalDocs {
     return unwrapDoc(storeKey, doc.id, migrated);
   }
 
-  function putConflictCopy(doc: LocalDoc, from: DeviceName, at_ms: number): KeptCopy | 'refused' {
-    if (doc.id.kind !== kind) return 'refused';
+  function prepareConflictCopy(doc: LocalDoc, from: DeviceName, at_ms: number): PreparedConflict | null {
+    if (doc.id.kind !== kind) return null;
     const item = deviceNameOfBody(doc.body) ?? (kind === 'driver' ? 'Driver' : 'Passive radiator');
     const name = conflictCopyName(item, from, at_ms);
     const body = setDeviceModelInBody(doc.body, name);
     const id: DocId = { kind, uuid: newUuid() };
-    if (put({ id, body, layout: rules.layout }) === 'refused') return 'refused';
-    return { id, body, item, name };
+    return {
+      copy: { id, body, item, name },
+      save: () => put({ id, body, layout: rules.layout }),
+      kept() {},
+    };
+  }
+
+  function putConflictCopy(doc: LocalDoc, from: DeviceName, at_ms: number): KeptCopy | 'refused' {
+    return keepPreparedCopy(prepareConflictCopy(doc, from, at_ms));
   }
 
   return {
@@ -81,6 +89,7 @@ export function createSavedEntryDocs(deps: SavedEntryDocsDeps): LocalDocs {
     put,
     remove,
     migrate,
+    prepareConflictCopy,
     putConflictCopy,
   };
 }

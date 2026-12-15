@@ -82,6 +82,14 @@ describe('the sealed readout agrees with the chart model for 1, 2 and 4 drivers'
     });
   }
 
+  it('a Qtc typed gives the volume whose chart readout reads it back', () => {
+    const p = sealedW5(1, 0.00448, 10, 100);
+    p.box.sealed.q_tc.set(0.8);
+    const vb = p.box.sealed.volume_m3.value!;
+    p.box.sealed.volume_m3.set(vb);
+    expect(p.box.sealed.q_tc.value!).toBeCloseTo(0.8, 3);
+  });
+
   it('the same box gives the same readout whatever the count when each driver has its own 4.48 L', () => {
     const f1 = sealedW5(1, 0.00448, 10, 100).box.sealed;
     for (const n of [2, 4]) {

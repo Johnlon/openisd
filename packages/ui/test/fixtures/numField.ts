@@ -86,6 +86,18 @@ export async function fillAndBlur(input: Locator, value: string): Promise<void> 
   if (value === '') await clearWithKeyboard(input); else await input.fill(value);
   await input.blur();
 }
+
+/** Paste through the same clipboard event that a keyboard paste sends to a number field. */
+export async function pasteNumber(input: Locator, text: string): Promise<void> {
+  await input.focus();
+  await input.evaluate((el, value) => {
+    if (!(el instanceof HTMLInputElement)) throw new Error('Expected a numeric input');
+    el.select();
+    const clipboardData = new DataTransfer();
+    clipboardData.setData('text/plain', value);
+    el.dispatchEvent(new ClipboardEvent('paste', {clipboardData, bubbles: true, cancelable: true}));
+  }, text);
+}
 /** Paste `text` into a field at its caret or selection, as a real paste event (no clipboard permission needed). */
 export async function pasteInto(input: Locator, text: string): Promise<void> {
   await input.evaluate((el, pasted) => {

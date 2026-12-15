@@ -10,7 +10,10 @@ import {fileURLToPath} from 'node:url';
 import {compactedStoredText} from '@openisd/design';
 import {createEngine} from '@openisd/design/engine';
 import {createStoredTextCompaction} from '../src/repos/storedTextCompaction.js';
-import {OPENISD_BACKUP_PREFIX, OPENISD_MY_DRIVERS_KEY, OPENISD_OPEN_SESSIONS_KEY, OPENISD_PROJECTS_KEY, OPENISD_QUARANTINE_SESSION_KEY, OPENISD_STATE_KEY} from '../src/repos/storageKeys.js';
+import {OPENISD_BACKUP_PREFIX, OPENISD_MY_DRIVERS_KEY, OPENISD_OPEN_SESSIONS_KEY, OPENISD_PROJECT_BIN_KEY, OPENISD_PROJECTS_KEY, OPENISD_QUARANTINE_SESSION_KEY, OPENISD_STATE_KEY} from '../src/repos/storageKeys.js';
+import {bodyHashOf} from '@openisd/design/cloud';
+import {createProjectBin} from '../src/repos/projectBin.js';
+import {createProjectBinMarks} from '../src/repos/projectBinMarks.js';
 import {createMemoryStorage, type ListableStorage} from '../src/storage/keyValueStorage.js';
 import {createQuotaStorage} from './fixtures/quotaStorage.js';
 import {backupOn, projectRepoOn} from './fixtures/repoOn.js';
@@ -67,7 +70,7 @@ describe('run', () => {
     const storage = createMemoryStorage({[OPENISD_STATE_KEY]: JSON.stringify({id: 'p1', ...JSON.parse(saved)})});
     const compaction = createStoredTextCompaction(storage, backupOn(storage), () => undefined);
     assert.equal(compaction.run().kind, 'rewritten');
-    assert.match(storage.get(OPENISD_STATE_KEY) ?? '', /"schemaVersion":6,/);
+    assert.match(storage.get(OPENISD_STATE_KEY) ?? '', /"schemaVersion":7,/);
     assert.deepEqual(compaction.run(), {kind: 'nothingToDo'});
   });
 
@@ -156,7 +159,7 @@ describe.each([0.4, 0.46, 0.6])('a store of version-3 projects at %s of capacity
     const after = entriesIn(storage.get(OPENISD_PROJECTS_KEY) ?? '');
     assert.deepEqual(after.map(e => e.id), list.map(e => e.id));
     for (const [i, entry] of after.entries()) {
-      assert.match(entry.text, /"schemaVersion":6,/, entry.id);
+      assert.match(entry.text, /"schemaVersion":7,/, entry.id);
       assert.equal(entry.text, compactedStoredText(list[i].text), entry.id);
     }
     const keys = backupKeys(storage);
@@ -187,5 +190,38 @@ describe('a store whose backup cannot fit even compressed', () => {
     const storage = createQuotaStorage(usedBy(createMemoryStorage({[OPENISD_PROJECTS_KEY]: bucket})) + 50, {[OPENISD_PROJECTS_KEY]: bucket});
     assert.deepEqual(createStoredTextCompaction(storage, backupOn(storage), () => undefined).run(), {kind: 'refused'});
     assert.equal(storage.get(OPENISD_PROJECTS_KEY), bucket);
+  });
+});
+
+describe('a project in the Bin whose stored text is rewritten', () => {
+  const hashOf = (text: string): string => bodyHashOf(text)?.value ?? '';
+  const marks = (hash: string) => JSON.stringify({entries: [{id: 'a', mark: {at_ms: 1, by: 'Chrome on Windows', hash}}]});
+
+  function binOn(storage: ListableStorage) {
+    const backup = backupOn(storage);
+    return createProjectBin({
+      projects: projectRepoOn(createEngine(), noFiles, storage, 'http://localhost'), marks: createProjectBinMarks(storage, backup), backup,
+      device: () => 'Chrome on Windows', now: () => 2, onSaved: () => undefined,
+    });
+  }
+
+  it('stays in the Bin: its mark follows the text to the rewritten one', () => {
+    assert.notEqual(hashOf(pretty), hashOf(compact), 'the rewrite changes what the mark is a hash of');
+    const storage = createMemoryStorage({[OPENISD_PROJECTS_KEY]: entries(pretty), [OPENISD_PROJECT_BIN_KEY]: marks(hashOf(pretty))});
+    assert.equal(binOn(storage).isBinned('a'), true);
+
+    createStoredTextCompaction(storage, backupOn(storage), () => undefined).run();
+
+    assert.equal(storage.get(OPENISD_PROJECT_BIN_KEY), marks(hashOf(compact)));
+    assert.equal(binOn(storage).isBinned('a'), true);
+  });
+
+  it('a mark that no longer held (the project was edited after it was binned) is left as it is', () => {
+    const storage = createMemoryStorage({[OPENISD_PROJECTS_KEY]: entries(pretty), [OPENISD_PROJECT_BIN_KEY]: marks('some-other-hash')});
+
+    createStoredTextCompaction(storage, backupOn(storage), () => undefined).run();
+
+    assert.equal(storage.get(OPENISD_PROJECT_BIN_KEY), marks('some-other-hash'));
+    assert.equal(binOn(storage).isBinned('a'), false);
   });
 });

@@ -13,6 +13,8 @@ defineProps<{
   /** True while the content pane above has more to scroll down to — shows as a shadow on this
    *  bar's own top edge (MobileShell-hooks.ts's `canScrollDown`). */
   shadowAbove?: boolean;
+  /** The destinations holding a caution or a note: each name gets a small amber dot, never a number. */
+  noted?: ReadonlySet<MobileDestination>;
 }>();
 defineEmits<{ 'update:modelValue': [value: MobileDestination] }>();
 
@@ -34,11 +36,12 @@ const DESTINATIONS = computed<{ id: MobileDestination; label: string }[]>(() => 
       class="mob-tab"
       :class="{ active: modelValue === d.id }"
       @click="$emit('update:modelValue', d.id)"
-    >{{ d.label }}</button>
+    >{{ d.label }}<span v-if="noted?.has(d.id)" class="mob-tab-note-dot" role="img" aria-label="has notes"></span></button>
   </nav>
 </template>
 
 <style scoped>
+.mob-tab-note-dot { display: inline-block; width: 7px; height: 7px; margin-left: 4px; border-radius: 50%; background: #d68a00; vertical-align: middle; }
 .mob-tabbar {
   display: flex;
   flex-shrink: 0;

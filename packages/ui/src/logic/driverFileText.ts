@@ -20,7 +20,7 @@ import {DriverFileFormat, type FileFormat, isLegacyWinisdFormat, ProjectFileForm
 /** `bytes` decoded to text, gated by `format`: `.wdr`/`.wpr` may legitimately fall back to
  *  CP1252 (QO62); every other format (or an unrecognised/absent one) is OpenISD's own UTF-8
  *  output, so a CP1252 result there is corruption and throws rather than silently losing data.
- *  Takes the format DIRECTLY — never a filename to reverse-engineer it from — so a caller that
+ *  Takes the format DIRECTLY — never a filename to work it out from — so a caller that
  *  already knows the format (or has none to offer) never has to fabricate a filename just to
  *  route through this gate. */
 export function decodeDriverFileBytes(bytes: Uint8Array, format: FileFormat | undefined): WinisdDecodedText {

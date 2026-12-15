@@ -29,14 +29,15 @@ import type {VentIssue} from '../vent/VentEngine.js';
 import {hotRe, isobarikPair, withAddedMass} from '../solvers/driverQuantities.js';
 import {isobarikImpedanceScale, isobarikMotorScale, physicalPairWiring, wiredIsobarikPair} from '../solvers/isobarikWiring.js';
 import {applyFilters} from '../filters.js';
+import {enabledFilterOrderIssues, type FilterOrderIssue} from '../filters/FilterEngine.js';
 import {driveFromVoltage} from '../signal/SignalEngine.js';
 import type {DriverDrive} from '../array/driverWiring.js';
 import {arrayPowerHandling, DEFAULT_DRIVER_WIRING, combinedOfN, driverDrive, oneBoxOfN, withStatedRadiatorCount} from '../array/driverWiring.js';
 import type {BoxType, DriverError, EnclosureParams, MaxCurvesResult, SweepParams, SweepPeaks, SweepResult, WinisdFilterErrors} from '../types.js';
 import type {DriverValues, SweepDriver} from '../solverTypes.js';
 import type {BoxParamsIssue, BoxParamsQuantityName, BoxParamsSolveResult, SweepSettingIssue, SweepSettingsSolveResult} from '../params.js';
-import {requiredParamsFor, sweepSettingRules} from '../params.js';
-import type {SolveRoute} from '../consistency.js';
+import {requiredParamSentence, requiredParamsFor, sweepSettingRules} from '../params.js';
+import type {CalculationIssue, SolveRoute} from '../consistency.js';
 import type {SignalIssue} from '../signal/SignalEngine.js';
 import {DEFAULT_SWEEP_POINTS} from '../../fields/defaults.js';
 import {NumberField} from '../../fields/field.js';
@@ -55,8 +56,14 @@ import {nonFiniteResult, type NonFiniteResultIssue} from '../../calculatedResult
  *  instead), or a calculated output refused at publication. */
 export type SweepIssue =
   | DriverIssue | DriverCircuitIssue | AirIssue | BoxParamsIssue | SweepSettingIssue
-  | VentIssue | PrIssue | SignalIssue
+  | VentIssue | PrIssue | SignalIssue | ApproximateLossIssue
+  | Extract<CalculationIssue<'filters' | 'numeric-entry'>, {kind: 'approximate-charts'}>
+  | FilterOrderIssue
   | NonFiniteResultIssue<keyof SweepResult | `maxCurves:${keyof MaxCurvesResult}`>;
+
+/** A stated box loss (leakage, absorption, port or interchamber), port tuning, intra-port length, radiator count or
+ *  added mass that no design can use: the sweep ran with a working value for it instead, and `text` says which. */
+export type ApproximateLossIssue = Extract<CalculationIssue<'nDrivers' | 'Rs' | 'prMmd_kg' | 'prNum' | 'prMadd' | 'Fb' | 'Ff' | 'Fr' | 'LeffIntra' | 'Ql' | 'Qa' | 'Qp' | 'Qicl' | 'Qlr' | 'Qar' | 'Qpr' | 'Qlf' | 'Qaf' | 'Qpf' | 'Qiclfr'>, {kind: 'approximate-charts'}>;
 
 /** The unified sweep result: the curves (or null if nothing could be derived), and why. */
 export interface SweepSolveResult {
@@ -91,7 +98,8 @@ function resultIssues<T extends string, Prefix extends string>(
 ): NonFiniteResultIssue<`${Prefix}${T}`>[] {
   const issues: NonFiniteResultIssue<`${Prefix}${T}`>[] = [];
   for (const key in labels) {
-    const issue = nonFiniteResult(`${prefix}${key}`, labels[key], values[key]);
+    // One chart output after another can fail for the one cause; the same sentence for each lets the bar say it once.
+    const issue = nonFiniteResult(`${prefix}${key}`, '', values[key]);
     if (issue !== null) issues.push(issue);
   }
   return issues;
@@ -107,6 +115,13 @@ const MAX_OUTPUT_LABELS: Readonly<Record<keyof MaxCurvesResult, string>> = Objec
 const SILENCE_DB = -200;
 
 /** Whether `v` is the silence sentinel, not a real level. */
+/** The drive voltage at which a cone moving `excAt283` metres at 2.83 V reaches its travel limit `xmax_m`; Infinity when the
+ *  limit is not usable or the cone does not move. */
+function voltageAtTravelLimit(excAt283: number, xmaxUsable: boolean, drvXmax_m: number | null | undefined): number {
+  const vXmax = (excAt283 > 0 && xmaxUsable) ? 2.83 * (drvXmax_m! / excAt283) : Infinity;
+  return vXmax;
+}
+
 function isSilence(v: number): boolean {
   return v === SILENCE_DB;
 }
@@ -233,10 +248,14 @@ function oneDriverOfArray(P: SweepParams, box: BoxType, n: number, drive: Driver
 /** `q` is the driver the circuit runs on (the pair under Iso-Barik loading); `one` is one driver of
  *  it, whose BL is the motor's push when no BL is typed. */
 function circuitQuantities(q: ReturnType<typeof withAddedMass> & ReadyCircuitReadings, one: ReturnType<typeof withAddedMass>, Le_H: number | undefined, BL_typed_Tm: number | null, pushScale: number): CircuitQuantities {
+  const BL_Qes_Tm = blFromQes(q.Re_terminal_ohm, q.Cms_m_per_N, q.Fs_hz, q.Qes);
+  // "Two-BL driver" (WinISD's bug, BL_typed_Tm given): the damping runs on the BL Qes implies, the push on the typed BL.
+  // The single-BL circuit uses the BL derived from Qes.
+  const twoBL = BL_typed_Tm !== null && BL_typed_Tm > 0 && BL_Qes_Tm !== undefined;
   return {
-    Sd_m2: q.Sd_m2, Re_terminal_ohm: q.Re_terminal_ohm, BL_terminal_Tm: q.BL_terminal_Tm,
+    Sd_m2: q.Sd_m2, Re_terminal_ohm: q.Re_terminal_ohm, BL_terminal_Tm: twoBL ? BL_Qes_Tm : q.BL_terminal_Tm,
     Cms_m_per_N: q.Cms_m_per_N, Mms_kg: q.Mms_kg, Rms_kg_per_s: q.Rms_kg_per_s, Le_H,
-    BL_Qes_Tm: blFromQes(q.Re_terminal_ohm, q.Cms_m_per_N, q.Fs_hz, q.Qes),
+    BL_Qes_Tm,
     BL_entered_Tm: enteredTerminalBL_Tm(one, BL_typed_Tm) * pushScale,
   };
 }
@@ -437,11 +456,14 @@ export class SimulationEngineImpl implements SimulationEngine {
   }
 
   /**
-   * First frequency (low→high, Hz) where SPL reaches within `dropDb` of the passband peak.
+   * First frequency (low→high, Hz) where SPL rises to within `dropDb` of the passband peak.
+   * Null when no level crossing happens inside the swept range: if the first point is already
+   * within `dropDb` of the peak, the sweep's left edge is not a cutoff.
    */
   rolloffFreq(sw: SweepResult, dropDb: number): number | null {
     const ref = this.passbandRef(sw.spl);
-    for (let i = 0; i < sw.fs.length; i++) {
+    if (sw.spl.length > 0 && sw.spl[0] >= ref - dropDb) return null;
+    for (let i = 1; i < sw.fs.length; i++) {
       if (sw.spl[i] >= ref - dropDb) return sw.fs[i];
     }
     return null;
@@ -476,10 +498,10 @@ export class SimulationEngineImpl implements SimulationEngine {
       // value that is itself already the poison this guard exists to stop.
       if (typeof v === 'number' && Number.isFinite(v) && v > 0) continue;
       const route: SolveRoute<BoxParamsQuantityName> = {
-        formula: `${p.label} must be greater than zero — ${p.consequence}.`,
+        formula: requiredParamSentence(p, v),
         required: [p.field], missing: [p.field],
       };
-      issues.push(missingDependencies(p.field, [route]));
+      issues.push({...missingDependencies(p.field, [route]), text: route.formula});
     }
     return { values: issues.length === 0 ? P : null, issues };
   }
@@ -493,12 +515,14 @@ export class SimulationEngineImpl implements SimulationEngine {
       if (!rule.boxes.includes(box)) continue;
       const v = rule.read(P);
       if (v === null ? !rule.required : rule.usable(v)) continue;
-      issues.push({kind: 'result-refused', target: rule.field, fields: [rule.field], text: rule.text});
+      issues.push({kind: 'result-refused', target: rule.field, fields: [rule.field], text: rule.text(v)});
     }
     return {values: issues.length === 0 ? P : null, issues};
   }
 
   sweep(drv: SweepDriver, Le_H: number | undefined, box: BoxType, P: SweepParams): SweepSolveResult {
+    const issues = enabledFilterOrderIssues(P.filters);
+    if (issues.length) return {values: null, issues};
     const n = P.nDrivers || 1;
     if (winisdCountsDrivers(P)) {
       // WinISD: one driver in Vb/N at eg, the voltage each driver gets (P/N each); N of them sum to +20·log10(N) on its SPL and
@@ -523,8 +547,8 @@ export class SimulationEngineImpl implements SimulationEngine {
     }
     // Driver-side added mass (docs/research/WINISD_PARITY.md) shifts Mms/Fs/Q's before the circuit sees it.
     // 0/absent → withAddedMass returns the driver unchanged, so goldens are byte-identical.
-    // The circuit runs on Fs, Vas, Qes, Qms, Re, Sd, BL and Le as WinISD's does; the stated Cms, Mms and Rms are not read.
-    const resolved = this.driver.circuitValues(drv.values, P.air);
+    // Resolve the circuit from the WinISD starting figures.
+    const resolved = this.driver.winisdCircuitValues(drv.values, P.air);
     const single = withAddedMass(driverValues(resolved), P.driverAddedMass ?? 0);
     const wiring = physicalPairWiring(P);
     const d = wiring !== null ? wiredIsobarikPair(single, wiring) : P.loading === 'isobaric' ? isobarikPair(single) : single;
@@ -598,7 +622,7 @@ export class SimulationEngineImpl implements SimulationEngine {
       spl.push(pm === 0 ? SILENCE_DB : 20 * Math.log10(pm / P0));
       phase.push(cArg(Hc));
       // The radiator's OWN pressure, jω·Upr, on the same 0 dB reference as `Hc` above — but,
-      // unlike `Hc`, NOT multiplied by `Hf` (winisd_research/archive/GHIDRA_FINDINGS.md "Passive
+      // unlike `Hc`, NOT multiplied by `Hf` (winisd_research/archive/TECH_FINDINGS.md "Passive
       // radiator box", "Radiator transfer function" bullet). `s.UP` here is the raw box-solve
       // output, before the loop's own filtered `UP` local shadows it.
       const Hpr = cScale(cMul(cx(0, w), s.UP), rho / (2 * Math.PI * r));
@@ -656,7 +680,7 @@ export class SimulationEngineImpl implements SimulationEngine {
     const pressure = (f: number): Complex =>
       cMul(cMul(cx(0, 2 * Math.PI * f), solve(f, cq, box, P).U0), applyFilters(f, P.filters, filterErrors));
     const filterChain = (f: number): Complex => applyFilters(f, P.filters, filterErrors);
-    // WinISD's ABC group delay (winisd_research/archive/GHIDRA_FINDINGS.md "Group delay of the 6th-order
+    // WinISD's ABC group delay (winisd_research/archive/TECH_FINDINGS.md "Group delay of the 6th-order
     // bandpass and ABC"): the box at the stepped f', the driver part and jω held at the chart f.
     const winisdAbcGd = box === 'abc' && P.winisdAbcGroupDelay === true;
     const pressureDriverAt = (fd: number) => (f: number): Complex =>
@@ -683,7 +707,8 @@ export class SimulationEngineImpl implements SimulationEngine {
         const want = ref - spl[i];
         if (want <= 0 && !winisd) continue;
         const gDb = Math.min(want, maxBoost);
-        if (want > maxBoost && flatClamped === null) flatClamped = fs[i];
+        // The highest frequency the ceiling bound at: the warning says the response is short of flat below it (TASK-2958).
+        if (want > maxBoost) flatClamped = flatClamped === null ? fs[i] : Math.max(flatClamped, fs[i]);
         const a = Math.pow(10, gDb / 20);
         spl[i]  += gDb;
         exc[i]   *= a;
@@ -695,6 +720,8 @@ export class SimulationEngineImpl implements SimulationEngine {
         portGainSpl[i] += gDb; // ...and the vented/bandpass4 port branch, same reasoning
         rearGainSpl[i] += gDb; // ...and the bandpass6/abc rear port
         H[i] = cScale(H[i], a);
+        // Conventional amplifier power follows the applied voltage gain squared; WinISD's own model leaves it out.
+        if (!winisdVa) va[i] *= a * a;
       }
     }
 
@@ -748,15 +775,17 @@ export class SimulationEngineImpl implements SimulationEngine {
   }
 
   /**
-   * Maximum SPL and power curves — sweep at 2.83 V then scale to Xmax and Pe limits.
+   * Maximum SPL and power curves — sweep at 2.83 V then scale to driver and radiator Xmax and Pe limits.
    * Voltage limit: v_Xmax = 2.83 · (Xmax / x_at_2.83V)
    * Power limit:   v_Pe   = √(Pe · Re)  — Pe is thermal power into Re, per T/S definition.
    *   https://en.wikipedia.org/wiki/Thiele/Small_parameters#Other_parameters
    */
   maxCurves(drv: SweepDriver, Le_H: number | undefined, box: BoxType, stated: SweepParams): MaxCurvesSolveResult {
+    const issues = enabledFilterOrderIssues(stated.filters);
+    if (issues.length) return {values: null, issues, driverPrerequisites: []};
     // Force flat response is left out: WinISD's sealed chart routine f_4618f0 never reads
     // FlatResponse for chart bytes 11 (Maximum power) and 14 (Maximum SPL)
-    // (winisd_research/re_ghidra/dumps/chart_point_4619e0.out); the EQ sits before the amplifier
+    // (winisd_research/tech_dumps/dumps/chart_point_4619e0.out); the EQ sits before the amplifier
     // and cannot change what the driver can take. BUG_20261119_max-curves-include-force-flat-gain.
     const P: SweepParams = Object.assign({}, stated, { forceFlatResponse: false });
     const n = P.nDrivers || 1;
@@ -786,19 +815,24 @@ export class SimulationEngineImpl implements SimulationEngine {
     const Re = hotRe(drv.values.Re_terminal_ohm!, P.alfaVC ?? 0, P.vcTempRise ?? 0) * isobarikImpedanceScale(physicalPairWiring(P)) + (P.Rs != null && P.Rs > 0 ? P.Rs : 0);
     const drvXmax_m = drv.values.Xmax_m;
     const xmaxUsable = drvXmax_m != null && drvXmax_m > 0;
+    const prXmax = P.prXmax;
+    const prXmaxUsable = box === 'box-passive-radiator' && prXmax !== undefined && Number.isFinite(prXmax) && prXmax > 0;
     const maxspl: number[] = [], maxpwr: number[] = [], xlim: boolean[] = [];
     for (let i = 0; i < base.fs.length; i++) {
       const excAt283 = base.exc[i] / 1000;
-      const vXmax = (excAt283 > 0 && xmaxUsable) ? 2.83 * (drvXmax_m! / excAt283) : Infinity;
+      const vXmax = voltageAtTravelLimit(excAt283, xmaxUsable, drvXmax_m);
+      const prExcAt283 = NumberField.XMAX_M.toSI(base.excPR[i], 'mm');
+      const vPrXmax = voltageAtTravelLimit(prExcAt283, prXmaxUsable, prXmax);
+      const vTravel = Math.min(vXmax, vPrXmax);
       const vPe   = Pe != null ? Math.sqrt(Pe * Re) : Infinity;
-      const vUse  = Math.min(vXmax, vPe);
+      const vUse  = Math.min(vTravel, vPe);
       maxspl.push(base.spl[i] + 20 * Math.log10(vUse / 2.83));
       maxpwr.push(vUse * vUse / Re);
-      xlim.push(vXmax < vPe);
+      xlim.push(vTravel < vPe);
     }
     // Neither limit stated → vUse is Infinity at every point: a correct answer (unbounded), not a
     // gap, so it is never reported through `issues` — only as this advisory (QO143).
-    const unbounded = Pe == null && !xmaxUsable;
+    const unbounded = Pe == null && !xmaxUsable && !prXmaxUsable;
     const driverPrerequisites: DriverPrerequisite[] = unbounded
       ? [
           { output: 'maxspl', missing: ['Pe_W', 'Xmax_m'] },

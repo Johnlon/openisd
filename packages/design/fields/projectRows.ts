@@ -49,7 +49,8 @@ export type ProjectOpenState =
       readonly kind: 'open';
       /** The project the tabs edit. */
       readonly active: boolean;
-      /** Its trace is drawn on the charts. */
+      /** Its trace is drawn on the charts. On a row, always true for the active project: the
+       *  charts always draw the project being worked on (see `chartSeries` in chart/series.ts). */
       readonly shown: boolean;
       /** It has changes not saved yet. */
       readonly unsaved: boolean;
@@ -129,6 +130,9 @@ export interface ProjectRow<H> {
   /** "22 KB". */
   readonly size: string;
   readonly open: ProjectOpenState;
+  /** The show-on-graphs box is ticked and cannot be changed: the active project is always drawn,
+   *  so only the other open projects' traces can be hidden. */
+  readonly traceLocked: boolean;
   /** The sync mark; null when cloud sync is off. */
   readonly sync: {readonly mark: Exclude<ProjectSyncMark, 'off'>; readonly glyph: string; readonly text: string} | null;
   /** The row's menu, in the order it is shown. */
@@ -157,6 +161,7 @@ export const PROJECT_LIST_TEXT = {
   OPEN_MARK: 'Open',
   UNSAVED_MARK: 'Unsaved',
   TRACE_CHECKBOX_TITLE: "Show/hide this project's trace on the graph",
+  TRACE_ALWAYS_SHOWN_TITLE: 'The project you are working on is always drawn on the graph',
   RENAME_ARIA: 'Rename project',
   SCOPE_ARIA: 'Which projects to list',
 } as const;
@@ -186,15 +191,15 @@ export function scopeProjectRows<H>(rows: readonly ProjectRow<H>[], scope: Proje
 }
 
 
-function rowMenu(source: ProjectRowSource<unknown>, conflict: boolean): readonly ProjectRowAction[] {
+function rowMenu(source: ProjectRowSource<unknown>, open: ProjectOpenState, conflict: boolean): readonly ProjectRowAction[] {
   if (!source.saved.readable) return ['export', 'delete'];
-  const open = source.open;
   const actions: ProjectRowAction[] = [];
   if (open.kind === 'closed') {
     actions.push('open');
+  } else if (open.active) {
+    actions.push('close', 'colour');
   } else {
-    if (!open.active) actions.push('makeActive');
-    actions.push('close', open.shown ? 'hide' : 'show', 'colour');
+    actions.push('makeActive', 'close', open.shown ? 'hide' : 'show', 'colour');
   }
   actions.push('rename', 'duplicate', 'export');
   actions.push('delete');
@@ -208,9 +213,11 @@ export function projectRow<H>(source: ProjectRowSource<H>): ProjectRow<H> {
   if (tag !== null) tags.push({kind: 'conflict', text: tag});
   const saved = source.saved;
   if (!saved.readable) tags.push({kind: 'unreadable', text: 'Could not read'});
-  if (source.open.kind === 'open' && !source.open.shown) tags.push({kind: 'hidden', text: 'Hidden'});
-  const sync = source.sync === 'off' ? null : {mark: source.sync, ...SYNC_SHOWN[source.sync]};
   const active = source.open.kind === 'open' && source.open.active;
+  // The charts always draw the active project, whatever its stored hidden flag: the row says so.
+  const open: ProjectOpenState = active && source.open.kind === 'open' ? {...source.open, shown: true} : source.open;
+  if (open.kind === 'open' && !open.shown) tags.push({kind: 'hidden', text: 'Hidden'});
+  const sync = source.sync === 'off' ? null : {mark: source.sync, ...SYNC_SHOWN[source.sync]};
   return {
     handle: source.handle,
     key: source.key,
@@ -222,9 +229,10 @@ export function projectRow<H>(source: ProjectRowSource<H>): ProjectRow<H> {
     phoneSummary: source.phoneSummary,
     edited: formatDateTime(new Date(saved.modifiedMs)),
     size: formatByteSize(saved.bytes),
-    open: source.open,
+    open,
+    traceLocked: active,
     sync,
-    menu: rowMenu(source, tag !== null).map(action => ({action, label: ACTION_LABELS[action]})),
+    menu: rowMenu(source, open, tag !== null).map(action => ({action, label: ACTION_LABELS[action]})),
     sortKeys: {
       stem,
       isCopy: tag !== null,

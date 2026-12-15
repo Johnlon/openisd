@@ -10,10 +10,18 @@
  * messages; this module owns the format conversion. Nothing here touches app state or the
  * DOM.
  */
-import {OpenISDDriver, type OpenISDDriverStandalone, OpenISDPassiveRadiatorStandalone, OpenISDProject, DriverRecordConverter, WinIsdProjectConverter, type LoadRepairNote} from '@openisd/design';
+import {OpenISDDriver, type OpenISDDriverStandalone, OpenISDPassiveRadiatorStandalone, OpenISDProject, DriverRecordConverter, WinIsdProjectConverter} from '@openisd/design';
+import {winisdTextToBytes} from '@openisd/design/winisd';
 import {DriverFileFormat, ProjectFileFormat} from '../fileFormat.js';
 import type {DriverError, Engine} from '@openisd/design/engine';
 import type {ExportedFiles, ProjectRepo} from '@openisd/persistence';
+
+/** What a driver or radiator file import that worked tells the user about the values it could not
+ *  read — every format's notes (a `.wdr` row left out, an `.owdr` field left blank), or ''. */
+export function driverImportNote(notes: readonly DriverError[]): string {
+  if (notes.length === 0) return '';
+  return ' ' + notes.map(note => note.message).join(' ');
+}
 
 export interface Bytes {
   value: Uint8Array<ArrayBuffer> | null;
@@ -26,7 +34,7 @@ const utf8 = (text: string): Uint8Array<ArrayBuffer> => new TextEncoder().encode
  *  incomplete for WinISD's format — the first `errors` entry says which field. */
 export function driverToWdrBytes(driver: OpenISDDriver): Bytes {
   const { value, errors } = driver.toWdrIniText();
-  return { value: value === null ? null : utf8(value), errors };
+  return { value: value === null ? null : winisdTextToBytes(value), errors };
 }
 
 /** Reads every driver/project file format into a domain object, with the one engine the
@@ -55,11 +63,12 @@ export class DesignFiles {
     return utf8(this.exportedFiles.stamp(pr.toOwdrText()));
   }
 
-  /** `.owdr` text → a passive radiator, or the reasons it could not be read (a driver's file among them). */
-  passiveRadiatorFromText(text: string): OpenISDPassiveRadiatorStandalone | string[] {
+  /** `.owdr` text → a passive radiator with a note for each number field left blank, or the
+   *  reasons it could not be read (a driver's file among them). */
+  passiveRadiatorFromText(text: string): {radiator: OpenISDPassiveRadiatorStandalone; notes: DriverError[]} | string[] {
     const opened = this.exportedFiles.open(text);
     if (opened.kind === 'newer') return [`this file was saved by a newer OpenISD (its layout ${opened.layout}; this OpenISD reads up to layout ${opened.reads}). Reload this page to get the latest OpenISD, then import it again`];
-    return OpenISDPassiveRadiatorStandalone.fromOwdrText(opened.text);
+    return OpenISDPassiveRadiatorStandalone.readOwdrText(opened.text);
   }
 
   /** The project as the app saves it to a `.owpr` file (JSON text, stamped with the storage layout). */
@@ -71,7 +80,7 @@ export class DesignFiles {
    *  expressed in WinISD's format. */
   projectToWprBytes(project: OpenISDProject): Bytes {
     const { value: wpr, errors } = this.#projects.openIsdProjectToWinIsdProject(project);
-    return { value: wpr === null ? null : utf8(wpr.toWpr()), errors };
+    return { value: wpr === null ? null : winisdTextToBytes(wpr.toWpr()), errors };
   }
 
   /** Driver file text → a standalone driver, or the reasons it could not be read. A `.wdr`
@@ -83,22 +92,22 @@ export class DesignFiles {
       const message = `this file was saved by a newer OpenISD (its layout ${opened.layout}; this OpenISD reads up to layout ${opened.reads}). The file is unchanged: reload this page to get the latest OpenISD, then open it again`;
       return { value: null, errors: [{ level: 'error', field: 'driver', message }] };
     }
-    const result = OpenISDDriver.fromOwdrText(opened.text, this.engine);
+    const result = OpenISDDriver.readOwdrText(opened.text, this.engine);
     if (Array.isArray(result)) {
       return { value: null, errors: result.map(message => ({ level: 'error', field: 'driver', message })) };
     }
-    return { value: result, errors: [] };
+    return { value: result.driver, errors: result.notes };
   }
 
   /** Project file text → a project, or the reasons it could not be read. A `.wpr` goes
    *  through the WinISD converter; an `.owpr` is brought up to the current schema by the
-   *  persistence layer. `loadRepairs` is every value the load repaired, for the opening message. */
-  projectFromText(text: string, format: ProjectFileFormat): { value: OpenISDProject | null; errors: DriverError[]; loadRepairs: readonly LoadRepairNote[]; notes?: readonly string[] } {
+   *  persistence layer. */
+  projectFromText(text: string, format: ProjectFileFormat): { value: OpenISDProject | null; errors: DriverError[] } {
     if (format === ProjectFileFormat.Wpr) return this.#projects.winIsdProjectToOpenIsdProject(text);
-    const result = this.projectRepo.openProjectText(text);
+    const result = this.projectRepo.readProjectText(text);
     if (Array.isArray(result)) {
-      return { value: null, errors: result.map(message => ({ level: 'error', field: 'project', message })), loadRepairs: [] };
+      return { value: null, errors: result.map(message => ({ level: 'error', field: 'project', message })) };
     }
-    return { value: result.project, errors: [], loadRepairs: result.loadRepairs };
+    return { value: result, errors: [] };
   }
 }

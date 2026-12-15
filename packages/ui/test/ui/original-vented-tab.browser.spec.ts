@@ -1,6 +1,7 @@
 import {expect, openAProject, setFocusedBoxType, setFocusedVentedDesign, test} from '../fixtures.js';
 import type {Page} from '@playwright/test';
 import {fillAndBlur, fillAndCommit, numInputByLabel, PageOps, setNumField} from '../fixtures/numField.js';
+import {expectProblemBox, problemBarText} from '../fixtures/problemBar.js';
 
 /**
  * The Original shell's Vented tab (the dynamic enclosure tab of a vented box): the vent group
@@ -121,11 +122,10 @@ test.describe('Original Vented tab', () => {
       // negative length, which is not a length, so the readout is left unavailable, marked with
       // the row's ⚠, and the DQ flag is genuinely set in the model.
       await expect(page.locator('#og-vent-length')).toHaveValue('');
-      await expect(page.locator('.ui-field', { has: page.locator('#og-vent-length') }).locator('.ui-field-dq-btn')).toBeVisible();
-      // The mark sits on the field the solve FAILED to produce — the vent's own length — not on
+      await expectProblemBox(page.locator('#og-vent-length'));
+      // The bar says so on the field the solve FAILED to produce — the vent's own length — not on
       // the target that was asked for.
-      await expect(page.locator('.ui-field', { has: page.locator('#og-vent-length') }).locator('.ui-field-dq-btn'))
-        .toHaveAttribute('title', /This port can't reach that tuning/);
+      await expect(problemBarText(page)).toContainText("This port can't reach that tuning. The highest it can reach is 134 Hz.");
     });
 
     // Clearing the entered target tuning keeps the vent length at its value as

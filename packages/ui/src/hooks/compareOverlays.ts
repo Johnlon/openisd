@@ -7,6 +7,7 @@
  * Re-sweeps an overlay project only when its own sweep job changes: editing the focused project
  * re-runs this computed, and re-sweeping every other project per spinner step blocked the page.
  */
+import {workingFrequencyRange} from '../logic/plotWindow.js';
 import {computed, type ComputedRef} from 'vue';
 import type {OpenISDProject} from '@openisd/design';
 import type {SimulationEngine} from '@openisd/design/engine';
@@ -14,6 +15,7 @@ import type {AppState} from '../logic/appState.js';
 import type {PresentationState} from '../logic/presentationState.js';
 import {traceColor} from '../logic/presentationState.js';
 import {SweepCache} from '../logic/sweepCache.js';
+import {isStandInIssue} from '../logic/sweepIssueMessage.js';
 import {SweepComputer} from '../logic/sweepRequest.js';
 import type {Design, PlotParams} from '@openisd/design/chart';
 
@@ -36,11 +38,11 @@ export function useCompareOverlays(
       const box = p.box.boxType.value;
       if (!boxTypeIsSimulatable(box)) continue;
       const prXmax = box === 'box-passive-radiator'
-        ? (p.box.passiveRadiator.radiator.spec.Xmax_m.value ?? undefined)
+        ? (p.passiveRadiatorOneWayXmax_m ?? undefined)
         : undefined;
       const P: PlotParams = {
-        fmin: presentationState.sweepRange.min,
-        fmax: presentationState.sweepRange.max,
+        fmin: workingFrequencyRange(presentationState.sweepRange).min,
+        fmax: workingFrequencyRange(presentationState.sweepRange).max,
         splXmaxLimited: p.splGraphIsXmaxLimited.value,
         prXmax,
         portVelocityLimit_m_per_s: p.portVelocityLimit_m_per_s.value,
@@ -54,6 +56,7 @@ export function useCompareOverlays(
         P,
         curves: sw.values,
         maxCurves: mx?.values ?? undefined,
+        standIn: sw.issues.some(isStandInIssue),
         name: projectDisplayName(p),
         color: traceColor(p),
         visible: isTraceVisible(p),

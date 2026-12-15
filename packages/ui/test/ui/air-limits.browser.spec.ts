@@ -1,7 +1,8 @@
 /**
  * The Advanced tab's air boxes on each shell (T924; QO953.c14: refuse
  * impossible, warn odd; c28, c30, c31 for a loaded value).
- *  - Typed impossible: relative humidity above 100 % or below 0 %, and a temperature at or below 0 K,
+ *  - Typed impossible: relative humidity above 100 %, and a temperature at or below 0 K. A humidity below
+ *    0 % is a negative, which the box refuses by key and by paste alike, so it arrives from a file,
  *    are refused: the box goes red with a note saying what to enter, and nothing is stored.
  *  - Typed odd: an air pressure of 5000 Pa or a temperature of 400 K is kept and used, and the box
  *    carries a ⚠ warning that names the normal band.
@@ -13,16 +14,17 @@
 import {writeFileSync} from 'node:fs';
 import type {Locator, Page, TestInfo} from '@playwright/test';
 import {expect, openAMobileProject, openAProject, test} from '../fixtures.js';
+import {expectProblemBox, problemBar, problemBarText} from '../fixtures/problemBar.js';
 import {fillAndBlur} from '../fixtures/numField.js';
 import {forceMobileSkin, mobileFieldRow} from '../fixtures/mobileSkin.js';
 import {PIXEL_9} from '../fixtures/phoneSizes.js';
-import {readSampleProject, SAMPLE_PROJECT_OWPR} from '../fixtures/sampleProject.js';
+import {readSampleProject, SAMPLE_PROJECT_OWPR, writeEditedProject} from '../fixtures/sampleProject.js';
 
 type Shell = 'desktop' | 'phone';
 
-const HUMIDITY_NOTE_ABOVE = /^Relative humidity is above its maximum — enter a value between 0(\.00)? and 100(\.00)? %\.$/;
-const HUMIDITY_NOTE_BELOW = /^Relative humidity is below its minimum — enter a value between 0(\.00)? and 100(\.00)? %\.$/;
-const TEMPERATURE_NOTE = /^Temperature must be greater than 0 — enter a value above 0 K\.$/;
+const HUMIDITY_NOTE_ABOVE = /^Relative humidity must be at (?:most 100|least 0) %$/;
+const HUMIDITY_NOTE_BELOW = /^Relative humidity must be at (?:most 100|least 0) %$/;
+const TEMPERATURE_NOTE = /Temperature must be greater than 0/;
 /** A band warning conflicts with nothing, so its ⚠ says only the warning, with no conflict prefix. */
 const PRESSURE_WARNING = 'Air pressure 5000 Pa is outside the sane range for air (30000 Pa to 110000 Pa). It is kept and used; check it.';
 const TEMPERATURE_WARNING = 'Temperature 400.00 K is outside the sane range for air (174.00 K to 373.00 K). It is kept and used; check it.';
@@ -87,24 +89,24 @@ async function expectInside(page: Page, el: Locator): Promise<void> {
   expect(await el.evaluate(e => e.scrollWidth <= e.clientWidth + 1 && e.scrollHeight <= e.clientHeight + 1)).toBe(true);
 }
 
-/** Types `text`; the box stays red with the ⚠ note `note`, shown whole, and nothing is stored. */
-async function expectRefused(page: Page, field: Locator, text: string, note: RegExp, picture: string): Promise<void> {
+/** Types `text`; it is stored as typed, the box stays red and outlined with no mark of its own, and the bottom bar is the sentence `note`, shown whole, also after leaving the box again. */
+async function expectKeptAndFlagged(page: Page, field: Locator, text: string, note: RegExp, picture: string): Promise<void> {
   const input = field.locator('input').first();
   await fillAndBlur(input, text);
   await expect(input).toHaveValue(text);
   await expect(input).toHaveClass(/inp-bad/);
-  const mark = field.locator('.ui-field-dq-btn');
-  await expect(mark).toHaveAttribute('title', note);
-  await mark.click();
-  const shown = field.locator('.ui-field-note');
-  await expect(shown).toHaveText(note);
-  await expectInside(page, shown);
+  await expectProblemBox(input);
+  await expect(field.locator('.ui-field-note')).toHaveCount(0);
+  const sentence = problemBarText(page);
+  // The bar names the field and its value, then says what the box's own note used to say.
+  await expect(sentence).toContainText(new RegExp(note.source.replace(/^\^/, '').replace(/\$$/, '')));
+  await expectInside(page, problemBar(page));
   await page.screenshot({path: picture});
-  await mark.click();
-  await expect(shown).toHaveCount(0);
   await input.focus();
-  await input.press('Escape');
-  await expect(input).not.toHaveClass(/inp-bad/);
+  await input.blur();
+  await expect(input).toHaveValue(new RegExp(`^${text}(\\.0+)?$`));
+  await expect(input).toHaveClass(/inp-bad/);
+  await expectProblemBox(input);
 }
 
 /** Types `text`; it is stored and the box carries the ⚠ warning `warning`, shown whole in an amber
@@ -130,18 +132,34 @@ async function expectWarned(page: Page, field: Locator, text: string, warning: s
 }
 
 for (const shell of ['desktop', 'phone'] as const) {
-  test(`${shell}: humidity above 100 % or below 0 %, and a temperature of 0 K or below, are refused with a note`, async ({page}, testInfo) => {
+  test(`${shell}: humidity above 100 % and a temperature of 0 K are kept as typed and flagged with a note; a typed -5 % is refused`, async ({page}, testInfo) => {
     await open(page, shell, SAMPLE_PROJECT_OWPR);
     await expect(openingMessage(page, shell)).toBeHidden();
     await openAdvanced(page, shell);
     const humidity = row(page, shell, 'Relative humidity');
     await expect(humidity).toBeVisible();
-    const before = await humidity.locator('input').first().inputValue();
-    await expectRefused(page, humidity, '101', HUMIDITY_NOTE_ABOVE, testInfo.outputPath(`${shell}-humidity-101-refused.png`));
-    await expectRefused(page, humidity, '-5', HUMIDITY_NOTE_BELOW, testInfo.outputPath(`${shell}-humidity-minus5-refused.png`));
-    await expect(humidity.locator('input').first(), 'nothing was stored').toHaveValue(before);
+    await expectKeptAndFlagged(page, humidity, '101', HUMIDITY_NOTE_ABOVE, testInfo.outputPath(`${shell}-humidity-101-kept.png`));
+    const humidityInput = humidity.locator('input').first();
+    await fillAndBlur(humidityInput, '-5');
+    await expect(humidityInput).toHaveValue(/^101(?:\.0+)?$/);
     const temperature = row(page, shell, 'Temperature');
-    await expectRefused(page, temperature, '0', TEMPERATURE_NOTE, testInfo.outputPath(`${shell}-temperature-0K-refused.png`));
+    await expectKeptAndFlagged(page, temperature, '0', TEMPERATURE_NOTE, testInfo.outputPath(`${shell}-temperature-0K-kept.png`));
+  });
+
+  test(`${shell}: a humidity of -5 % from a file is kept as saved and flagged with a note`, async ({page}, testInfo) => {
+    const project = writeEditedProject(testInfo.outputPath('humidity-minus-5.owpr'), readSampleProject(), session => {
+      session.saved.environment.humidity_pct = {state: 'E', value: -5};
+    });
+    await open(page, shell, project);
+    await openAdvanced(page, shell);
+    const humidity = row(page, shell, 'Relative humidity');
+    const input = humidity.locator('input').first();
+    await expect(input).toHaveValue(/^-5(?:\.0+)?$/);
+    await expect(input).toHaveClass(/inp-bad/);
+    await expectProblemBox(input);
+    await expect(problemBarText(page)).toContainText(new RegExp(HUMIDITY_NOTE_BELOW.source.replace(/^\^/, '').replace(/\$$/, '')));
+    await expectInside(page, problemBar(page));
+    await page.screenshot({path: testInfo.outputPath(`${shell}-humidity-minus5-opened.png`)});
   });
 
   test(`${shell}: an air pressure of 5000 Pa and a temperature of 400 K are kept with a warning naming the normal band`, async ({page}, testInfo) => {
@@ -156,11 +174,13 @@ for (const shell of ['desktop', 'phone'] as const) {
     await open(page, shell, impossibleAirProject(testInfo));
     await expect(openingMessage(page, shell)).not.toContainText('in the file:');
     await openAdvanced(page, shell);
-    for (const [label, stated] of [['Relative humidity', 150], ['Air pressure', 0], ['Sound velocity', 0]] as const) {
-      const field = row(page, shell, label);
-      await expect(field.locator('input').first(), `${label} shows what the file states`).toHaveValue(new RegExp(`^${stated}(\\.0+)?$`));
-      await expect(field.locator('.ui-field-dq-btn'), `${label}: a ⚠ on the stated value`).toHaveCount(1);
+    // A loaded impossible value is an error like a typed one: red outline, no mark of its own.
+    for (const label of ['Relative humidity', 'Air pressure', 'Sound velocity']) {
+      const input = row(page, shell, label).locator('input').first();
+      await expect(input, `${label} shows what the file states`).toHaveValue(label === 'Relative humidity' ? /^150(\.0+)?$/ : /^0(\.0+)?$/);
+      await expectProblemBox(input);
     }
+    await expect(problemBar(page)).toBeVisible();
     await page.screenshot({path: testInfo.outputPath(`${shell}-opened-impossible-air-advanced.png`)});
   });
 }

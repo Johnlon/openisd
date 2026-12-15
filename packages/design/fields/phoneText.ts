@@ -1,5 +1,6 @@
 import type {BoxType, FilterType} from '../engine/index.js';
-import {NumberField, ToggleField} from './field.js';
+import {ChartInputs} from './chartInputs.js';
+import {EnumField, NumberField, ToggleField} from './field.js';
 import {WinisdDeviation, WinisdFilterDeviation} from './winisdDeviation.js';
 import {WinisdDifference} from './winisdDifference.js';
 import {WinisdOption} from './winisdOption.js';
@@ -50,6 +51,7 @@ export class PhoneLabels {
   static readonly PR_ADDED_MASS = 'Added mass';
   static readonly PR_FPR_MASS = 'Fpr with mass';
   static readonly DRIVERS = 'Drivers';
+  static readonly ISOBARIK_PAIRS = 'Iso-Barik pairs';
   static readonly POWER = 'Power';
   static readonly VOLTS = 'Volts';
   static readonly RS = 'Rs';
@@ -93,8 +95,8 @@ export class PhoneBoxText {
   /** The line under the radiator's Key figures: the "2×" rule of thumb as a count of this
    *  radiator. `required_m3` is twice the drivers' displacement; `count` the engine's smallest count reaching it. */
   static twoTimesRule(required_m3: number, count: number): string {
-    const need = `2× rule: radiators need ≥ ${Math.round(required_m3 * 1e6)} cm³`;
-    return count <= 1 ? `${need} — 1 of these is enough` : `${need} — needs ${count} of these`;
+    const need = `2× guideline at driver Xmax: radiators need ≥ ${Math.round(NumberField.VD_M3.toDisplay(required_m3, 'cm3'))} cm³`;
+    return `${need} — ${count} ${count === 1 ? 'radiator' : 'radiators'}`;
   }
 }
 
@@ -154,6 +156,7 @@ export class PhoneHelpRows {
   static readonly PR_FS: PhoneHelpRow = {label: 'Fs', text: 'the frequency at which the passive radiator vibrates most freely, out of a box.'};
   static readonly PR_QMS: PhoneHelpRow = {label: 'Qms', text: 'how sharply the passive radiator resonates, from its suspension.'};
   static readonly PR_VAS: PhoneHelpRow = {label: 'Vas', text: 'the volume of air that is as easy to compress as the passive radiator\'s suspension is to stretch.'};
+  static readonly PR_DRIVING: PhoneHelpRow = {label: `${ChartInputs.DOT_COLOUR_NAME} dot`, text: `${ChartInputs.DOT_COLOUR_NAME} dots mark Sd, Fs, Vas and Qms, the starting figures used for the charts. A value you type is never overwritten; boxes that disagree are marked.`};
   static readonly PR_XMAX: PhoneHelpRow = {label: 'Xmax', text: 'how far the passive radiator can move each way before it distorts.'};
   static readonly PR_COUNT: PhoneHelpRow = {label: 'Num. of PRs', text: 'the number of passive radiators.'};
   static readonly PR_FP: PhoneHelpRow = {label: 'Fp (frequency, passive)', text: 'the tuning you want. The app adds mass to the radiator to reach it.'};
@@ -161,10 +164,17 @@ export class PhoneHelpRows {
   static readonly PR_RESONANCE_WITH_MASS: PhoneHelpRow = {label: 'Resonance with mass', text: 'the frequency at which the passive radiator vibrates most freely, with the added mass.'};
   static readonly VELOCITY_LIMIT: PhoneHelpRow = {label: 'Velocity limit', text: 'the air speed above which the charts mark the vent as likely to be noisy.'};
   static readonly DRIVERS: PhoneHelpRow = {label: 'Drivers', text: 'the number of drivers in the box.'};
+  static readonly ISOBARIK: PhoneHelpRow = {
+    label: 'Iso-Barik',
+    text: 'Choose this when two identical drivers are mounted with a small sealed air space between them so their cones move together. Only one cone radiates sound into the room. One pair needs about half the net box volume of one driver in Standard for the same bass response. OpenISD models the pair without changing the saved driver data. At the same amplifier voltage, compared with one driver in twice the box volume, a parallel pair has half the impedance and about the same SPL and cone travel. A series pair has twice the impedance, about 6 dB less SPL and half the cone travel.',
+  };
+  static readonly ISOBARIK_PAIRS: PhoneHelpRow = {label: PhoneLabels.ISOBARIK_PAIRS, text: 'Each pair contains two drivers. OpenISD uses the wiring you choose here unless you enable “Iso-Barik ignores pair wiring” under Advanced → Enable WinISD bugs.'};
   /** The project's Driver wiring: the approved help (`EnumField.PROJECT_DRIVERWIRING`), the body of the text after its title line; a test keeps them one text. */
-  static readonly DRIVER_WIRING: PhoneHelpRow = {label: 'Driver wiring', text: 'how the drivers are connected to the amplifier. Parallel: each driver gets the full amplifier voltage; the load is one driver\'s impedance divided by the number of drivers (4 × 8 Ω → 2 Ω). Series: the voltage is split between the drivers; the load is the impedance times the number (4 × 8 Ω → 32 Ω). This changes the impedance chart, the SPL and excursion for a given amplifier voltage, and how Rg acts. Not the same as Coil wiring, which connects the voice coils inside one driver.'};
-  /** The project's Coil wiring: the same words as `EnumField.PROJECT_VCCON`'s help (the test coil-wiring-help.test.ts keeps them one text). */
-  static readonly COIL_WIRING: PhoneHelpRow = {label: 'Coil wiring', text: 'how you wire this driver\'s voice coils in this project. If it differs from how the driver was measured, the calculations use the figures for your wiring (for 2 coils, Series gives Re, Le and nominal impedance ×4 and BL ×2 compared with Parallel; Fs, Q, Vas and Mms do not change). The driver\'s own figures are never changed. It can be changed only for a driver with 2 or more coils whose measured wiring is stated.'};
+  static readonly DRIVER_WIRING: PhoneHelpRow = {label: 'Driver wiring', text: "applies when the box has more than one driver. It says whether the drivers are connected to each other in parallel or in series. In parallel, each driver is across the amplifier output and the load is the impedance of one driver divided by the number of drivers (4 × 6.8 Ω → 1.7 Ω). In series, the amplifier's voltage is shared among the drivers and their impedances add up (4 × 6.8 Ω → 27 Ω). Driver wiring changes the impedance, SPL and excursion charts and the effect of Rg. Coil wiring, below, is about the coils inside one driver. Warning: parallel wiring lowers the load; make sure it stays above the lowest impedance your amplifier can drive."};
+  static readonly COIL_WIRING: PhoneHelpRow = {
+    label: EnumField.PROJECT_VCCON.label,
+    text: EnumField.PROJECT_VCCON.description.replace(/^.*\n([A-Z])/, (_, first: string) => first.toLowerCase()),
+  };
   static readonly POWER: PhoneHelpRow = {label: 'Power', text: 'the amplifier power, measured into the driver\'s rated load in ohms.'};
   static readonly VOLTS: PhoneHelpRow = {label: 'Volts', text: 'the voltage at your amplifier\'s output. Power and Volts set each other.'};
   static readonly RS: PhoneHelpRow = {label: 'Rs', text: 'the resistance of the cable and amplifier between the amplifier and the driver.'};
@@ -224,6 +234,7 @@ export class PhoneHelp {
     PhoneHelpRows.PR_SD,
     PhoneHelpRows.PR_XMAX,
     PhoneHelpRows.PR_VD,
+    PhoneHelpRows.PR_DRIVING,
   ]);
   static readonly USER_OPTIONS = new PhoneHelpSection('User options', 'The number of passive radiators and any mass added to them.', [
     PhoneHelpRows.PR_COUNT,
@@ -239,17 +250,17 @@ export class PhoneHelp {
     {label: 'Select driver', text: 'picks a driver from the library.'},
     {label: 'Edit', text: 'opens the driver\'s parameters.'},
     PhoneHelpRows.DRIVERS,
+    PhoneHelpRows.ISOBARIK,
     PhoneHelpRows.DRIVER_WIRING,
     PhoneHelpRows.COIL_WIRING,
   ]);
 
   /**
-   * The Driver tab's help for the project as it is on screen: "Driver wiring" is drawn only with 2 or more drivers,
-   * so its line is listed only then (help lists what the user can see, T882; desktop twin: DesktopHelp.placement).
+   * The Driver tab help follows the count units and whether the wiring control applies.
    */
-  static driver(driverWiringApplies: boolean): PhoneHelpSection {
+  static driver(driverWiringApplies: boolean, isobarik = false): PhoneHelpSection {
     const rows = driverWiringApplies ? PhoneHelp.DRIVER.rows : PhoneHelp.DRIVER.rows.filter(r => r !== PhoneHelpRows.DRIVER_WIRING);
-    return new PhoneHelpSection(PhoneHelp.DRIVER.title, PhoneHelp.DRIVER.intro, rows);
+    return new PhoneHelpSection(PhoneHelp.DRIVER.title, PhoneHelp.DRIVER.intro, rows.map(row => isobarik && row === PhoneHelpRows.DRIVERS ? PhoneHelpRows.ISOBARIK_PAIRS : row));
   }
   static readonly KEY_FIGURES = new PhoneHelpSection('Key figures', 'The driver\'s main parameters, for reference. Tap one to edit the driver.', [
     {label: 'Fs', text: 'the frequency at which the driver vibrates most freely, out of a box. Lower Fs can reach lower bass.'},
@@ -283,6 +294,7 @@ export class PhoneHelp {
     {label:'Core requirements', text:'Fs, Vas, Re and Sd must be available, together with enough Q information. Thick borders mark required fields; red highlights missing required data. Green numbers are entered; blue numbers are calculated.'},
     {label:'Xmax — optional', text:'Not a core requirement. It supplies the limit line on the cone-excursion chart and contributes to excursion-limited maximum-output calculations. Without it, the cone-excursion curve can still be shown, but its Xmax limit line is absent.'},
     {label:'Pe — optional', text:'The thermal power rating contributes to power-limited maximum-output calculations. A missing rating does not prevent basic response calculations.'},
+    {label:`${ChartInputs.DOT_COLOUR_NAME} dot`, text:`${ChartInputs.DOT_COLOUR_NAME} dots mark Sd, Fs, Vas, Qms, Qes, Re and Le, the starting figures used for the charts. Missing figures are calculated where possible. Fields that disagree carry a warning.`},
     {label:'Other fields', text:'Additional parameters support their associated calculations. Missing or conflicting data are explained by the field’s warning or provenance information.'},
   ]);
 
@@ -295,7 +307,7 @@ export class PhoneHelp {
   static readonly EDITOR_ELECTRO_MECHANICAL = new PhoneHelpSection("Electro-mechanical parameters", "Re and Sd are core simulation data. Other values describe the same physical driver and may be derived; the editor reports missing relationships rather than requiring every box to be typed.", [
     {"label": "Re — core", "text": "Voice-coil DC resistance, in ohms. Used for the electrical load and drive calculations. This is not the nominal impedance rating."},
     {"label": "Sd — core", "text": "Effective radiating cone area, normally in cm². Used to relate cone motion to air displacement and sound output."},
-    {"label": "Mms, Cms, Rms", "text": "Moving mass, suspension compliance and mechanical damping. They link to Fs, Vas and the Q values; calculated values are shown in blue."},
+    {"label": "Mms, Cms, Rms", "text": "Moving mass, suspension compliance and mechanical damping. They link to Fs, Vas and the Q values; calculated values are shown in blue. The charts derive Mms, Cms, Rms and BL from the starting figures when those figures are available. A value you type is never overwritten; when the boxes disagree, each one in the disagreeing set has a warning that says what the maths gives."},
     {"label": "BL and Dd", "text": "BL is motor force factor. Dd is effective cone diameter and can provide Sd; it is not the outside basket diameter."},
     {"label": "Le, fLe and KLe — model-specific", "text": "Voice-coil inductance, its measurement frequency and the frequency-dependent inductance coefficient. These support inductance modelling and affect the electrical impedance/response when that model is enabled. They are not the same kind of core requirement as Re and Sd."},
   ]);
@@ -359,14 +371,15 @@ export class PhoneHelp {
     {label: ToggleField.ADV_RGATDRIVERSIDE.label, text: 'ticked: each driver gets its own series resistance Rg. Unticked: Rg sits once, at the amplifier.'},
     {label: ToggleField.ADV_SPLXMAXLIMITED.label, text: 'holds the SPL curve down where the cone would move past Xmax.'},
   ]);
-  static readonly ADVANCED_WINISD_STYLE = new PhoneHelpSection('Enable WinISD-style', 'Places where WinISD calculates in its own way. OpenISD copies it by default. Untick a switch for the other form.', [
+  static readonly ADVANCED_WINISD_STYLE = new PhoneHelpSection('Enable WinISD-style', 'Places where WinISD calculates in its own way. OpenISD copies it by default, except where a switch says it starts unticked. Untick a switch for the other form.', [
     styleLine(WinisdOption.WRAP_PHASE, 'WinISD wraps phase at ±180°, which makes smooth curves jump. OpenISD wraps by default, as WinISD does. Untick for smooth.'),
     styleLine(WinisdOption.FLAT_MODEL, 'WinISD\'s Force flat response cuts and boosts without limit, so the boost can be huge. OpenISD does the same by default. Untick for boost only, 20 dB at most.'),
     styleLine(WinisdOption.ABC_INTRA_PORT_VELOCITY, 'WinISD drops a small leak term from the ABC intra-port velocity, so it is slightly off (up to 1.35 dB). OpenISD drops it too by default. Untick for the exact velocity.'),
     styleLine(WinisdOption.ONE_DRIVER_IMPEDANCE, 'WinISD sizes the sound for drivers in parallel but draws only ONE driver\'s impedance, not the load the amplifier sees (4 × 8 Ω is 2 Ω). OpenISD draws the load for your Driver wiring. Tick for one driver\'s, as WinISD.'),
   ]);
   static readonly ADVANCED_WINISD_BUGS = new PhoneHelpSection('Enable WinISD bugs', 'Mistakes in WinISD\'s maths. OpenISD gets them right. A yellow switch brings WinISD\'s result back. A switch greyed out does nothing for this box.', [
-    bugLine(ToggleField.ADV_WINISDDRIVERMODEL, 'WinISD uses two BLs for one driver, so its charts show a driver that cannot exist. OpenISD uses one. Tick for WinISD\'s.', WinisdDeviation.DRIVER_MODEL),
+    bugLine(ToggleField.ADV_WINISDISOBARIK, 'Tick to reproduce the WinISD calculation bug: WinISD shows one driver’s impedance regardless of the wiring within an Iso-Barik pair. Unticked (the default), the charts follow Driver wiring.', WinisdDeviation.ISOBARIK_WIRING),
+    bugLine(ToggleField.ADV_WINISDDRIVERMODEL, 'WinISD splits damping and loudness between two BLs. OpenISD charts both from the BL implied by Re, Fs, Qes and Vas. Tick for WinISD\'s split.', WinisdDeviation.DRIVER_MODEL),
     bugLine(ToggleField.ADV_WINISDVAMODEL, 'WinISD leaves Rg out of the amplifier load, so the VA chart is low (23 % at Re 3.4 Ω, Rg 1 Ω). OpenISD counts it. Tick for WinISD\'s.', WinisdDeviation.VA_MODEL),
     bugLine(ToggleField.ADV_WINISDPRNPRRESONANCE, 'With 2 or more radiators WinISD takes the box losses at a frequency that is Npr times too low. OpenISD uses the true tuning. Tick for WinISD\'s.', WinisdDeviation.PR_NPR_RESONANCE),
     bugLine(ToggleField.ADV_WINISDBESSELHIGHPASS, 'WinISD\'s Bessel high-pass is not the mirror of its low-pass, so its shape is wrong (up to 6 % at order 4). OpenISD mirrors it. Tick for WinISD\'s.', WinisdFilterDeviation.BESSEL_HIGHPASS),
@@ -498,7 +511,7 @@ export class PhoneEditorText {
   static readonly FX_MARK = 'ƒ';
   /** The More menu's two hint lines. */
   static readonly HINT_UNIT = 'Tap a unit to change it.';
-  static readonly HINT_SPIN = 'Arrow keys spin a value.';
+  static readonly HINT_SPIN = 'Tap + or − to change a value.';
 
   /** What a tap on the bar says while the inspector is open (the list would sit on the card). */
   static readonly CLOSE_PROVENANCE_FIRST = 'Close provenance to open this list';

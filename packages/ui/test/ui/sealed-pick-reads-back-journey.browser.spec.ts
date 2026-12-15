@@ -16,9 +16,6 @@ import {forceMobileSkin, mobileFieldRow} from '../fixtures/mobileSkin.js';
 const DRIVER = 'W5-1138SMF';
 const PICKS = [0.577, 0.707, 0.8, 0.9, 1, 1.1, 1.2, 1.5] as const;
 
-/** Journeys that fail because of an app bug: the bug file, red until fixed (`test.fail`). Key: the test's title. */
-const KNOWN: ReadonlyMap<string, string> = new Map([]);
-
 interface Skin {
   newProject(page: Page): Promise<Locator>;
   next(page: Page): Locator;
@@ -65,7 +62,6 @@ test.describe('Journey: the Box tab shows the Qtc the wizard picked', () => {
     const name = `desktop: pick ${pick}`;
 
     test(name, async ({appPage: page}) => {
-      test.fail(KNOWN.has(name), KNOWN.get(name) ?? '');
       const shown = await pickAndRead(desktop, page, pick);
       expect(Number(shown), `picked Qtc ${pick}, the Box tab reads ${shown}`).toBe(pick);
     });
@@ -78,7 +74,6 @@ test.describe('Journey: the Box tab shows the Qtc the wizard picked', () => {
       const name = `phone: pick ${pick}`;
 
       test(name, async ({page}) => {
-        test.fail(KNOWN.has(name), KNOWN.get(name) ?? '');
         await forceMobileSkin(page);
         await page.goto('/');
         const shown = await pickAndRead(phone, page, pick);

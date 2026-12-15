@@ -12,17 +12,23 @@ const engine = createEngine();
  *  `solveDriver`, same as every other node's solve+check pair). `checkConsistency` here is
  *  `testSolver.ts`'s own wrapper for that call (see its doc comment), matching
  *  `driver-solve.test.ts`'s own precedent for testing the driver solve's issue channel. */
+/** The out-of-range issue `field`'s own band raises for `value`. */
+function outOfRangeOf(field: string, value: number, side: 'below' | 'above'): OutOfRangeIssue {
+  const {min, max} = NumberField.named(field)!.plausible;
+  return engine.issues.outOfRange(field, value, min, max, side);
+}
+
 function rangeIssues(d: Parameters<typeof driverParams>[0]): readonly OutOfRangeIssue[] {
   return checkConsistency(d).filter((i): i is OutOfRangeIssue => i.kind === 'out-of-range');
 }
 
 describe('checkRange (D5/O4)', () => {
   it('reports below when an entered field falls under its band', () => {
-    expect(rangeIssues({ Qts: 0.001 })).toEqual([engine.issues.outOfRange('Qts', 0.001, 0.01, 'below')]);
+    expect(rangeIssues({ Qts: 0.001 })).toEqual([outOfRangeOf('Qts', 0.001, 'below')]);
   });
 
   it('reports above when an entered field rises over its band', () => {
-    expect(rangeIssues({ Fs_hz: 9000 })).toEqual([engine.issues.outOfRange('Fs_hz', 9000, 5000, 'above')]);
+    expect(rangeIssues({ Fs_hz: 9000 })).toEqual([outOfRangeOf('Fs_hz', 9000, 'above')]);
   });
 
   it('reports nothing for a value inside its band', () => {
@@ -40,7 +46,7 @@ describe('checkRange (D5/O4)', () => {
       expect(engine.driver.isPhysicallyPlausible(field.value, value)).toBe(false);
     }
     expect(engine.driver.rangeIssue(field.value, 0.61)).toBeUndefined();
-    expect(engine.driver.rangeIssue(field.value, 0.75)).toMatchObject({limit: 0.61, side: 'above'});
+    expect(engine.driver.rangeIssue(field.value, 0.75)).toMatchObject({lo: 0.01, hi: 0.61, side: 'above'});
   });
 
   it('accepts high finite electrical Q values without an arbitrary upper plausibility cap', () => {
@@ -52,7 +58,7 @@ describe('checkRange (D5/O4)', () => {
   });
 
   it('keeps the positive lower plausibility bound for Qes', () => {
-    expect(rangeIssues({Qes: 0.009})).toEqual([engine.issues.outOfRange('Qes', 0.009, 0.01, 'below')]);
+    expect(rangeIssues({Qes: 0.009})).toEqual([outOfRangeOf('Qes', 0.009, 'below')]);
   });
 
   it('accepts a published sub-watt continuous power rating', () => {
@@ -64,21 +70,21 @@ describe('checkRange (D5/O4)', () => {
   // entry band IS the plausible band, so there is no "checked against nothing" case left. A
   // field the scraper never researched is still held to what the input would accept.
   it('holds a field with no researched band to the one its input enforces', () => {
-    expect(rangeIssues({ Gloss: -50 })).toEqual([engine.issues.outOfRange('Gloss', -50, 0, 'below')]);
+    expect(rangeIssues({ Gloss: -50 })).toEqual([outOfRangeOf('Gloss', -50, 'below')]);
   });
 
   // Bands the scraper's deleted `semantic_dq` held that openisd lacked
   // (winisd_tools BUG_20260823_f4-deleted-semantic-dq-range-calc-marks-no-longer-stamped).
   it('holds an entered speed of sound to 300 - 360 m/s', () => {
-    expect(rangeIssues({ c_m_per_s: 250 })).toEqual([engine.issues.outOfRange('c_m_per_s', 250, 300, 'below')]);
+    expect(rangeIssues({ c_m_per_s: 250 })).toEqual([outOfRangeOf('c_m_per_s', 250, 'below')]);
   });
 
   it('holds an entered air density to 0.9 - 1.5 kg/m³', () => {
-    expect(rangeIssues({ roo_kg_per_m3: 2 })).toEqual([engine.issues.outOfRange('roo_kg_per_m3', 2, 1.5, 'above')]);
+    expect(rangeIssues({ roo_kg_per_m3: 2 })).toEqual([outOfRangeOf('roo_kg_per_m3', 2, 'above')]);
   });
 
   it('holds an entered reference efficiency to a fraction no greater than 1', () => {
-    expect(rangeIssues({ no: 3 })).toEqual([engine.issues.outOfRange('no', 3, 1, 'above')]);
+    expect(rangeIssues({ no: 3 })).toEqual([outOfRangeOf('no', 3, 'above')]);
   });
 
   it('skips zero — the .wdr not-present sentinel, never a real physical value', () => {

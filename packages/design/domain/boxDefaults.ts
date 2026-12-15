@@ -44,10 +44,9 @@ const NO_SEALED_CHAMBER =
 const NO_VENTED_CHAMBER: ChamberJson =
     Object.freeze({volume_m3: 0, losses: NO_VENTED_LOSSES});
 
-/** A box with nothing designed yet — every box type present and inert, matching the
- *  dormant-data rule (the box holds EVERY box type at once and names which is active, rather
- *  than leaving callers to honour that themselves). */
-export function emptyBoxJson(radiator: RadiatorDeviceJson): OpenISDBoxJson {
+/** `emptyBoxJson` without the radiator's own record, which only its caller can supply: the value every
+ *  required box field starts from, so a loaded record that lacks one can be given it. */
+export function emptyBoxFieldsJson(): Omit<OpenISDBoxJson, 'passiveRadiator'> & {passiveRadiator: Omit<OpenISDBoxJson['passiveRadiator'], 'component'>} {
     return {
         boxType: 'sealed',
         sealed: {volume_m3: 0, losses: NO_SEALED_LOSSES},
@@ -74,7 +73,14 @@ export function emptyBoxJson(radiator: RadiatorDeviceJson): OpenISDBoxJson {
             // "not-available" is the key missing.
             count: 1,
             losses: NO_SEALED_LOSSES,
-            component: radiator,
         },
     };
+}
+
+/** A box with nothing designed yet — every box type present and inert, matching the
+ *  dormant-data rule (the box holds EVERY box type at once and names which is active, rather
+ *  than leaving callers to honour that themselves). */
+export function emptyBoxJson(radiator: RadiatorDeviceJson): OpenISDBoxJson {
+    const fields = emptyBoxFieldsJson();
+    return {...fields, passiveRadiator: {...fields.passiveRadiator, component: radiator}};
 }

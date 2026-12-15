@@ -4,7 +4,7 @@ import {NumberField} from '@openisd/design/fields';
 import {ensureSampleProject, SAMPLE_PROJECT_OWPR} from './sampleProject.js';
 import {standInForSnapshotsSite} from './snapshotsSite.js';
 import {fillAndCommit} from './numField.js';
-import {openAMobileProject, openAProject, setFocusedBoxType} from '../fixtures.js';
+import {openAMobileProject, openAProject, seedNewVisitorFeedback, setFocusedBoxType} from '../fixtures.js';
 import {forceMobileSkin} from './mobileSkin.js';
 
 /**
@@ -148,6 +148,7 @@ export async function newReferencePage(browser: Browser, baseURL: string, viewpo
   const context = await browser.newContext({baseURL, viewport: viewport === 'phone' ? PHONE : {width: 1280, height: 720}});
   await standInForSnapshotsSite(context);
   const page = await context.newPage();
+  await seedNewVisitorFeedback(page);
   await page.addInitScript(skin => {
     try { localStorage.setItem('openisd_view', JSON.stringify({ui: skin === 'phone' ? {splashSeen: true, skinOverride: 'mobile'} : {splashSeen: true}})); } catch { /* storage disabled */ }
     try { localStorage.setItem('openisd_persist_warning_dismissed', '1'); } catch { /* storage disabled */ }
@@ -171,6 +172,14 @@ export async function freshProjectReadings(
   browser: Browser, baseURL: string, viewport: SweepViewport, type: SweepBoxType,
   screens: readonly SweepScreen[], input: SweepInput, text: string,
 ): Promise<BoxReadings> {
+  return freshProjectReadingsAfter(browser, baseURL, viewport, type, screens, input, [box => enterText(box, text)]);
+}
+
+/** As freshProjectReadings, with each of `actions` done to the one input in turn, as the journey did them. */
+export async function freshProjectReadingsAfter(
+  browser: Browser, baseURL: string, viewport: SweepViewport, type: SweepBoxType,
+  screens: readonly SweepScreen[], input: SweepInput, actions: readonly ((box: Locator) => Promise<void>)[],
+): Promise<BoxReadings> {
   const page = await newReferencePage(browser, baseURL, viewport);
   try {
     await page.goto('/');
@@ -179,7 +188,16 @@ export async function freshProjectReadings(
     await openScreen(page, viewport, {name: 'Box', tab: /^Box$/});
     await page.locator('#og-box-type, #mob-box-type').selectOption(type);
     await openScreen(page, viewport, screens.find(s => s.name === input.screen) ?? screens[0]!);
-    await enterText(input.locate(page), text);
+    const home = screens.find(s => s.name === input.screen) ?? screens[0]!;
+    // After each action every box is read, screen by screen, as the journey reads them after each step; the box redraws
+    // from what it stores when its screen is left and opened again.
+    for (const [i, act] of actions.entries()) {
+      if (i > 0) {
+        await readAllBoxes(page, viewport, screens);
+        await openScreen(page, viewport, home);
+      }
+      await act(input.locate(page));
+    }
     return await readAllBoxes(page, viewport, screens);
   } finally {
     await page.context().close();
@@ -236,24 +254,6 @@ export async function openSweepProject(page: Page, viewport: SweepViewport, type
     await openAProject(page);
   }
   await setFocusedBoxType(page, type);
-}
-
-/**
- * What every box must show after `text` is typed. A refused entry leaves the last accepted value in force, so the
- * boxes follow the clean project holding that value (never the whole history, which would repeat a latch instead of
- * catching it); the refused box itself shows what the clean project shows for the typed text.
- */
-export function expectedAfterEntry(typed: BoxReadings, lastAccepted: BoxReadings): BoxReadings {
-  const refusedKeys = typed.filter(r => r.refused).map(r => r.key);
-  if (refusedKeys.length === 0) return typed;
-  const kept = lastAccepted.filter(r => !refusedKeys.includes(r.key));
-  const shown = typed.filter(r => refusedKeys.includes(r.key)).map(r => ({...r, calculated: lastAccepted.find(a => a.key === r.key)?.calculated ?? r.calculated}));
-  return [...kept, ...shown];
-}
-
-/** The readings of the last accepted entry: the new ones unless the entry was refused. */
-export function acceptedAfterEntry(typed: BoxReadings, lastAccepted: BoxReadings): BoxReadings {
-  return typed.some(r => r.refused) ? lastAccepted : typed;
 }
 
 /** What is still wrong once an input has its shown starting text typed back: held to the start within the rounding the

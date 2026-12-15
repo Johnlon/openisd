@@ -147,6 +147,14 @@ describe('Coil wiring: parallel for the series-measured MX6-22', () => {
     expectSame(curves(back), curves(project));
   });
 
+  it("applying the project's driver draft keeps the project's coil wiring", () => {
+    const project = projectOf(MX6_22);
+    project.coilWiring.choose('parallel');
+    const draft = project.driver.detach();
+    project.applyDriverEdit(draft);
+    expect(project.coilWiring.mine).toBe('parallel');
+  });
+
   it('a different driver resets the choice to that driver\'s measured wiring', () => {
     const project = projectOf(MX6_22);
     project.coilWiring.choose('parallel');

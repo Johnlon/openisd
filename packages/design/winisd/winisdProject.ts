@@ -26,6 +26,7 @@
  * defaults below match WinISD's own, so a produced file round-trips through WinISD unchanged.
  */
 import {type Ini, parseIni, stringifyIni} from '../ini/index.js';
+import {decodeWinisdValueNewlines, encodeWinisdValueNewlines} from './winisdValueNewlines.js';
 
 /** Every key of every section, in WinISD's own order, with WinISD's own default. A `null`
  *  default means the key is written only when the builder supplies it. */
@@ -60,10 +61,17 @@ const TEMPLATE: ReadonlyArray<readonly [string, ReadonlyArray<readonly [string, 
     ['SignalSource', [['Rg', '0.1'], ['P', '0']]],
     ['Filters', [['Count', '0']]],
     // Body only when a radiator is supplied; otherwise the bare section header.
-    ['PassiveRadiator', [['Vas', null], ['Qms', null], ['Fs', null], ['Sd', null], ['Xmax', null], ['Me', null]]],
+    ['PassiveRadiator', [['Vas', null], ['Qms', null], ['Fs', null], ['Sd', null], ['Xmax', null], ['Me', null], ['Comment', null]]],
     ['SimulatorOptions', [['VCInd', '0'], ['FlatResponse', '0'], ['TLPorts', '0']]],
   ];
 })();
+
+/** The free-text values: kept verbatim, with the file's newline marker expanded. */
+function isFreeText(section: string, key: string): boolean {
+  const s = section.toLowerCase();
+  const k = key.toLowerCase();
+  return (s === 'projectinfo' && k === 'description') || (s === 'passiveradiator' && k === 'comment');
+}
 
 export class WinISDProject {
   /** The `[Driver]` block, verbatim — its own `.wdr` text, readable by `WinISDDriver`. */
@@ -110,36 +118,34 @@ export class WinISDProject {
 
   /** Read a file WinISD (or we) wrote earlier. Every key of every section is kept. */
   static fromWprIni(text: string): WinISDProject {
-    // The `[Driver]` block is a whole `.wdr` embedded verbatim — its `Comment=` can carry
-    // newlines and exact padding that a key/value parse would flatten. Cut it out by line
-    // range (`[Driver]` header to the next `[Section]` header or EOF) and keep it as text;
-    // `parseIni` then handles only the plain `key=value` sections around it.
-    const lines = text.split(/\r?\n/);
-    const driverStart = lines.findIndex(l => l.trim() === '[Driver]');
+    // Keep the embedded driver as text so its own parser can read free-text padding
+    // and apply duplicate-key precedence across repeated driver headings.
     const driverLines: string[] = [];
     const rest: string[] = [];
-    if (driverStart === -1) {
-      rest.push(...lines);
-    } else {
-      rest.push(...lines.slice(0, driverStart));
-      let i = driverStart;
-      driverLines.push(lines[i].trim());
-      for (i = driverStart + 1; i < lines.length; i++) {
-        const t = lines[i].trim();
-        if (t.startsWith('[') && t.endsWith(']')) break;
-        driverLines.push(lines[i]);
+    let inDriver = false;
+    for (const line of text.split(/\r?\n/)) {
+      const trimmed = line.trim();
+      if (trimmed.startsWith('[') && trimmed.endsWith(']')) {
+        inDriver = trimmed.toLowerCase() === '[driver]';
+        if (inDriver) {
+          // Match the first header's spelling so parseIni sees one repeated section.
+          driverLines.push(driverLines[0] ?? trimmed);
+          continue;
+        }
       }
-      rest.push(...lines.slice(i));
+      (inDriver ? driverLines : rest).push(line);
     }
 
     // `parseIni` keeps section and key order and every key the file states, known or not.
-    // Values come back verbatim; trim to match what `number()`/`value()` have always returned
-    // (WinISD writes no padding, so this is a no-op on a real file — it guards a hand-edited one).
+    // Keep the description verbatim, including whitespace in its free text. Trim the other
+    // fields to match what `number()` and `value()` have always returned.
     const sections = new Map<string, Map<string, string>>();
     for (const [name, entries] of Object.entries(parseIni(rest.join('\n')))) {
       if (name === '') continue; // a `.wpr` has no section-less keys
       const m = new Map<string, string>();
-      for (const [k, v] of Object.entries(entries)) m.set(k, v.trim());
+      for (const [key, value] of Object.entries(entries)) {
+        m.set(key, isFreeText(name, key) ? decodeWinisdValueNewlines(value) : value.trim());
+      }
       sections.set(name, m);
     }
     return new WinISDProject(driverLines.join('\r\n'), sections, text);
@@ -150,7 +156,16 @@ export class WinISDProject {
 
   /** One value, as the file states it. `undefined` when the section or key is absent. */
   value(section: string, key: string): string | undefined {
-    return this.#sections.get(section)?.get(key);
+    const exact = this.#sections.get(section)?.get(key);
+    if (exact !== undefined) return exact;
+    // Windows profile files ignore capital letters in section and key names.
+    const wantSection = section.toLowerCase();
+    const wantKey = key.toLowerCase();
+    for (const [name, entries] of this.#sections) {
+      if (name.toLowerCase() !== wantSection) continue;
+      for (const [k, v] of entries) if (k.toLowerCase() === wantKey) return v;
+    }
+    return undefined;
   }
 
   /** One numeric value. `undefined` when absent, empty, or not a number — never fabricated. */
@@ -177,7 +192,7 @@ export class WinISDProject {
       for (const [key, def] of keys) {
         const v = supplied?.get(key) ?? def;
         if (v == null) continue; // omit-unless-supplied key, not supplied
-        entries[key] = v;
+        entries[key] = isFreeText(name, key) ? encodeWinisdValueNewlines(v) : v;
       }
       if (supplied) {
         for (const [key, v] of supplied) {

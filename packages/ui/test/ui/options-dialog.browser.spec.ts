@@ -222,16 +222,42 @@ test.describe('Options dialog', () => {
         expect(siBefore).toBeCloseTo(0.075, 6);
 
         await page.locator('.tb-btn[title="Options"]').click();
-        await expect(page.locator('.opt-modal')).toBeVisible();
+        const options = page.locator('.opt-modal');
+        await expect(options).toBeVisible();
+        await expect(options.getByRole('button', { name: /Reset to Metric/ })).toHaveCount(0);
+        await options.getByRole('button', { name: 'Units & conventions' }).click();
+        await expect(options.getByLabel('Default excursion convention')).toBeInViewport({ratio: 1});
         await page.getByRole('button', { name: 'Reset to Metric (l, mm, …)' }).click();
         await expect(unit).toHaveText('g');             // reverted at once, before OK
         await page.locator('.opt-modal').getByRole('button', { name: 'Cancel' }).click();
 
-        await expect(unit).toHaveText('g');             // Cancel does not bring the old unit back
-        // The stored value is untouched by the unit switch and the metric reset: flip back to kg and the
-        // same number is there. A reset changes which unit is SHOWN, never what is held.
-        await unit.click(); // flip back to kg
+        await expect(unit).toHaveText('kg');            // Cancel restores the saved unit choice
+        // The stored value is untouched by the unit switch and the metric reset.
         expect(await readMaddSi()).toBeCloseTo(siBefore, 6);
+
+        await page.locator('.tb-btn[title="Options"]').click();
+        await options.getByRole('button', { name: 'Units & conventions' }).click();
+        await page.getByRole('button', { name: 'Reset to Metric (l, mm, …)' }).click();
+        await page.locator('[data-testid="settings-apply"]').click();
+        await expect(unit).toHaveText('g');
+        expect(Number(await amc.inputValue())).toBe(75);
+      });
+
+      test('backdrop dismissal follows Cancel and only a press that starts and ends on the backdrop closes', async ({ page }) => {
+        await page.locator('.tb-btn[title="Options"]').click();
+        await page.locator('.opt-input').fill('Draft only');
+        const box = (await page.locator('.opt-modal').boundingBox())!;
+        await page.mouse.move(box.x + 10, box.y + 10);
+        await page.mouse.down();
+        await page.mouse.move(2, 2);
+        await page.mouse.up();
+        await expect(page.locator('.opt-modal')).toBeVisible();
+
+        await page.locator('.opt-input').fill('Discard me');
+        await page.mouse.click(2, 2);
+        await expect(page.locator('.opt-modal')).toHaveCount(0);
+        await page.locator('.tb-btn[title="Options"]').click();
+        await expect(page.locator('.opt-input')).not.toHaveValue('Discard me');
       });
     });
 
@@ -361,14 +387,20 @@ test.describe('Options dialog', () => {
         await expect(okButton(page)).toBeEnabled();
       });
 
-      test('OK refuses an inverted frequency range', async ({ page }) => {
+      test('OK keeps an inverted frequency range and reports the working range', async ({ page }) => {
         await openPlotWindow(page);
 
         await fillAndBlur(freqRow(page).nth(0), '20000');
         await fillAndBlur(freqRow(page).nth(1), '20');
 
-        await expect(okButton(page)).toBeDisabled();
+        await expect(okButton(page)).toBeEnabled();
         await expect(page.getByTestId('settings-error')).toBeVisible();
+        await okButton(page).click();
+        await expect(page.locator('.bar-note')).toContainText(/The stated frequency range is 20000 to 20 Hz. The charts use 10 to 1000 Hz./);
+        await page.reload();
+        await openPlotWindow(page);
+        expect(Number(await freqRow(page).nth(0).inputValue())).toBe(20000);
+        expect(Number(await freqRow(page).nth(1).inputValue())).toBe(20);
       });
     });
   });
@@ -389,14 +421,19 @@ test.describe('Options dialog', () => {
         await expect(page.locator('#set-max-tuning')).toHaveValue('150.00');
       });
 
-      test('an inside-out band is refused, and OK stays dead until it is a band', async ({ page }) => {
+      test('an inside-out band is flagged and saved, and correcting it clears the flag', async ({ page }) => {
         await openOptions(page);
 
         await fillAndBlur(page.locator('#set-min-volume'), '900');
         await fillAndBlur(page.locator('#set-max-volume'), '5');
         await expect(page.locator('[data-testid="settings-error"]'))
           .toContainText('Minimum volume must be below maximum volume');
-        await expect(page.locator('[data-testid="settings-apply"]')).toBeDisabled();
+        await expect(page.getByTestId('settings-apply')).toBeEnabled();
+        await page.getByTestId('settings-apply').click();
+        await page.reload();
+        await openOptions(page);
+        expect(Number(await page.locator('#set-min-volume').inputValue())).toBe(900);
+        expect(Number(await page.locator('#set-max-volume').inputValue())).toBe(5);
 
         await fillAndBlur(page.locator('#set-max-volume'), '1200');
         await expect(page.locator('[data-testid="settings-error"]')).toHaveCount(0);

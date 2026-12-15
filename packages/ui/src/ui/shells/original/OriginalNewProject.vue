@@ -104,7 +104,7 @@ function handleCancel() {
 useEscToClose(() => true, handleCancel);
 // Registered after the dialog's own Escape, so Escape closes the popup first.
 const ebpText = computed(() => ReadoutFormat.EBP.text(ebp.value, '--'));
-const { infoCard, openPlacementInfo, openEbpInfo, closeInfo } = createWizardInfo(ebpText);
+const { infoCard, openPlacementInfo, openEbpInfo, openVentedAlignmentInfo, closeInfo } = createWizardInfo(ebpText);
 
 // Step 1 IS the driver library (FIX_WIZARD_SEALED Q1): choosing a driver hands it to the wizard
 // for as long as the wizard is open; closing the wizard disarms that handoff.
@@ -216,6 +216,7 @@ function handleCreate() {
                 <option v-for="o in VENTED_ALIGNMENT_OPTIONS" :key="o.value" :value="o.value">{{ o.label }}</option>
               </select>
             </UIPickField>
+            <WizardInfoButton question label="About vented alignment" @click="openVentedAlignmentInfo" />
           </div>
 
           <!-- The alignment fills the volume and tuning; both stay typeable. The warnings say when a

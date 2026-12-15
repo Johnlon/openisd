@@ -38,6 +38,27 @@ describe('parseRepairing', () => {
         expect(result.repaired).toEqual([]);
     });
 
+    it('a bad or missing field that has a default is given it, and its parent is kept', () => {
+        const defaults = (path: readonly (string | number)[]): {value: unknown} | null =>
+            path.join('.') === 'vent.length_m' ? {value: 0} : path.join('.') === 'name' ? {value: ''} : null;
+        const bad = parseRepairing(schema, {name: 'a', vent: {diameter_m: 0.1, length_m: 'long'}, filters: []}, defaults);
+        if (Array.isArray(bad)) throw new Error(bad.join('; '));
+        expect(bad.value).toEqual({name: 'a', vent: {diameter_m: 0.1, length_m: 0}, filters: []});
+        expect(bad.repaired).toEqual([['vent', 'length_m']]);
+
+        const missing = parseRepairing(schema, {vent: {diameter_m: 0.1}, filters: []}, defaults);
+        if (Array.isArray(missing)) throw new Error(missing.join('; '));
+        expect(missing.value).toEqual({name: '', vent: {diameter_m: 0.1, length_m: 0}, filters: []});
+        expect(missing.repaired).toEqual([['name'], ['vent', 'length_m']]);
+    });
+
+    it('a default that itself fails is written once, then the field is removed as before', () => {
+        const result = parseRepairing(schema, {name: 'a', vent: {diameter_m: 0.1, length_m: 'long'}, filters: []},
+            () => ({value: 'still not a number'}));
+        if (Array.isArray(result)) throw new Error(result.join('; '));
+        expect(result.value).toEqual({name: 'a', filters: []});
+    });
+
     it('leaves the input untouched', () => {
         const input = {name: 'a', limit: 'x', filters: []};
         parseRepairing(schema, input);

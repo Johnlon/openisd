@@ -1,5 +1,31 @@
 const ANNOUNCEMENTS = [
   {
+    id: 'openisd-7.0.963',
+    version: '7.0.963',
+    published: '2026-12-07',
+    title: "929 more drivers and 11 new driver makers",
+    summary: "Rockford Fosgate (290), Ciare (185), SICA (101), Fane (84), RCF (81), STX (61), SB Audience (44), B2 Audio (28), Eton (26), AudioTechnology (18), and CSS (5). Volt adds 6 more drivers on net.",
+    body: [
+      "One-way and peak-to-peak excursion. Xmax and Xlim keep the published figure and its convention. Charts use the corresponding one-way travel.",
+      "See which values the charts use. Dots mark those fields. Curves calculated with stand-in values are grey and dashed.",
+      "Set a default excursion convention. Choose how to interpret figures whose convention is unspecified. OpenISD starts with one-way, matching WinISD.",
+      "Easier number entry. Paste numbers in scientific notation or with a typographic minus. The chart cursor field accepts a decimal comma.",
+      "Rename a project from its title on a phone. Tap the title to edit it, or tap Suggest for a name based on the driver and box type.",
+      "More room to edit on a phone. Scroll between fields with the keyboard open. Tap Done to bring back the driver editor controls.",
+    ],
+    href: 'https://openisd.app/',
+  },
+  {
+    id: 'openisd-7.0.962',
+    version: '7.0.962',
+    unpublished: true, // a bug-fix release publishes no announcement of its own
+    published: '2026-11-30',
+    title: 'More room for your project',
+    summary: 'Project messages take up less space and have a close button.',
+    body: ['Scroll within a message to read longer notes.'],
+    href: 'https://openisd.app/',
+  },
+  {
     id: 'openisd-7.0.961',
     version: '7.0.961',
     published: '2026-11-19',
@@ -101,8 +127,10 @@ function escapeHtml(value) {
   })[character]);
 }
 
+const PUBLISHED = ANNOUNCEMENTS.filter(item => !item.unpublished);
+
 function reviewPage(refreshUrl) {
-  const cards = ANNOUNCEMENTS.map(item =>
+  const cards = PUBLISHED.map(item =>
     '<article><p class="date">' + escapeHtml(item.published) + ' | OpenISD ' + escapeHtml(item.version) + '</p>'
     + '<h2>' + escapeHtml(item.title) + '</h2><p>' + escapeHtml(item.summary) + '</p><ul>'
     + item.body.map(line => '<li>' + escapeHtml(line) + '</li>').join('')
@@ -138,7 +166,7 @@ export default {
     }
 
     if (url.pathname === '/announcements' || url.pathname === '/announcements/') {
-      const body = JSON.stringify({version: 1, announcements: ANNOUNCEMENTS});
+      const body = JSON.stringify({version: 1, announcements: PUBLISHED});
       return new Response(request.method === 'HEAD' ? null : body, {headers});
     }
 

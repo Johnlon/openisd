@@ -22,6 +22,7 @@ const TONE_VARS: Record<SyncTone, string> = {
   good: 'var(--good)',
   warn: 'var(--acc2)',
   bad: 'var(--bad)',
+  paused: '#c00016',
 };
 </script>
 

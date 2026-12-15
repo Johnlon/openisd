@@ -18,7 +18,7 @@ while [ $# -gt 0 ]; do
     *) echo "sync-driver-snapshot: unknown argument: $1" >&2; exit 2 ;;
   esac
 done
-[ -z "$DQ_RULING" ] || [[ "$DQ_RULING" =~ ^QO[0-9]+$ ]] || { echo "sync-driver-snapshot: refused: --dq-ruling must match QO<n>, got: $DQ_RULING" >&2; exit 1; }
+[ -z "$DQ_RULING" ] || [[ "$DQ_RULING" =~ ^(QO[0-9]+|TASK-[0-9]+)$ ]] || { echo "sync-driver-snapshot: refused: --dq-ruling must match QO<n> or TASK-<n>, got: $DQ_RULING" >&2; exit 1; }
 die() { echo "sync-driver-snapshot: refused: $*" >&2; exit 1; }
 
 [ -d "$CORPUS_ROOT" ] || die "$CORPUS_ROOT is not a git checkout (no such directory)"

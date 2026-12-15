@@ -18,6 +18,7 @@
 const { app, BrowserWindow, protocol, net, shell } = require('electron');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
+const { windowOpenHandler } = require('./windowOpen.cjs');
 
 const DIST = path.join(__dirname, '..', 'packages', 'ui', 'dist-electron');
 const ORIGIN = 'app://openisd';
@@ -49,11 +50,8 @@ function createWindow() {
   });
 
   // Datasheet and repository links are external — they open in the user's real browser
-  // instead of replacing the app window, which would leave no way back.
-  win.webContents.setWindowOpenHandler(({ url }) => {
-    shell.openExternal(url);
-    return { action: 'deny' };
-  });
+  // instead of replacing the app window, which would leave no way back. Web pages only.
+  win.webContents.setWindowOpenHandler(windowOpenHandler((url) => shell.openExternal(url)));
 
   win.loadURL(`${ORIGIN}/index.html`);
   return win;

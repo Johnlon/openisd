@@ -7,6 +7,7 @@ import {
     type OpenISDBoxJson,
     type OpenISDProjectJson,
 } from './openisdSchema.js';
+import {storedVolume} from './box/volumeEntry.js';
 import {emptyBoxJson} from './boxDefaults.js';
 import {enteredEntry} from './specEntry.js';
 import {displayedHalfWidth} from './precision.js';
@@ -16,16 +17,16 @@ import {OpenISDPassiveRadiatorStandalone} from './passiveRadiator/openISDPassive
 import {OpenISDProject} from './project/openISDProject.js';
 import {type Engine, type VentedAlignment} from '../engine/index.js';
 import {DEFAULT_ALFAVC_PER_K, DEFAULT_SOURCE_RESISTANCE_OHM, DEFAULT_VC_TEMP_RISE_K} from '../fields/defaults.js';
-import {type AppContext, dateStamp, realAppContext} from './appContext.js';
+import {type AppServices, dateStamp, realAppContext} from './appContext.js';
 
 // ── BUILDING A PROJECT — the wizard's path in, and the only way to make an `OpenISDProject` ──
 
 export class ProjectBuilder {
     readonly #driver: OpenISDDriver;
     readonly #engine: Engine;
-    readonly #appContext: AppContext;
+    readonly #appContext: AppServices;
 
-    constructor(driver: OpenISDDriver, engine: Engine, appContext: AppContext = realAppContext) {
+    constructor(driver: OpenISDDriver, engine: Engine, appContext: AppServices = realAppContext) {
         this.#driver = driver;
         this.#engine = engine;
         this.#appContext = appContext;
@@ -33,7 +34,7 @@ export class ProjectBuilder {
 
     /** A blank project: a blank driver in a sealed box of no volume. States no physical value
      *  of its own — the wizard repopulates the driver from the one the user picks. */
-    static empty(engine: Engine, appContext: AppContext = realAppContext): OpenISDProject {
+    static empty(engine: Engine, appContext: AppServices = realAppContext): OpenISDProject {
         return new ProjectBuilder(OpenISDDriver.empty(engine, appContext), engine, appContext).sealed().volume_m3(0).build();
     }
 
@@ -73,9 +74,9 @@ export abstract class BoxProjectBuilder {
     protected readonly engine: Engine;
     /** The project's fresh identity comes from here, not from a direct `newUuid()` call — see
      *  `appContext.ts`. */
-    protected readonly appContext: AppContext;
+    protected readonly appContext: AppServices;
 
-    protected constructor(driver: OpenISDDriver, engine: Engine, appContext: AppContext) {
+    protected constructor(driver: OpenISDDriver, engine: Engine, appContext: AppServices) {
         this.driver = driver;
         this.engine = engine;
         this.appContext = appContext;
@@ -105,6 +106,14 @@ export abstract class BoxProjectBuilder {
      *  goes in as it stands, so nothing the person typed is dropped. */
     editedRadiator(radiator: OpenISDPassiveRadiatorStandalone): this {
         this.placeRadiator = box => box.holdEditedPR(radiator);
+        return this;
+    }
+
+    #nDrivers = 1;
+
+    /** Set the driver count before the project calculates its starting box. */
+    driverCount(count: number): this {
+        this.#nDrivers = count;
         return this;
     }
 
@@ -160,7 +169,7 @@ export abstract class BoxProjectBuilder {
         return {
             driverEmbedding: {
                 device: {...driver},
-                nDrivers: 1,
+                nDrivers: this.#nDrivers,
                 vcTempRise_K: DEFAULT_VC_TEMP_RISE_K,
                 Rs_ohm: DEFAULT_SOURCE_RESISTANCE_OHM,
                 driverAddedMass_kg: 0,
@@ -207,7 +216,7 @@ class SealedProjectBuilder extends BoxProjectBuilder {
     #volume: number | null = null;
     #qtc: number | null = null;
 
-    constructor(driver: OpenISDDriver, engine: Engine, appContext: AppContext) {
+    constructor(driver: OpenISDDriver, engine: Engine, appContext: AppServices) {
         super(driver, engine, appContext);
     }
 
@@ -231,31 +240,35 @@ class SealedProjectBuilder extends BoxProjectBuilder {
             boxType: 'sealed',
             sealed: {
                 ...box.sealed,
-                volume_m3: fromQtc ? null : this.#volume ?? 0,
+                ...storedVolume(this.#volume, fromQtc ? null : 0),
                 ...(fromQtc && this.#qtc !== null ? {Qtc: enteredEntry(this.#qtc)} : {}),
             },
         };
     }
 }
 
-class VentedProjectBuilder extends BoxProjectBuilder {
-    #volume: number | null = null;
-    #tuning: number | null = null;
-    #alignment: VentedAlignment | null = null;
+/** A box built from a volume and a tuning (the vented and the passive-radiator box): the two figures it states, one place. */
+abstract class TunedBoxProjectBuilder extends BoxProjectBuilder {
+    protected volume: number | null = null;
+    protected tuning: number | null = null;
 
-    constructor(driver: OpenISDDriver, engine: Engine, appContext: AppContext) {
+    constructor(driver: OpenISDDriver, engine: Engine, appContext: AppServices) {
         super(driver, engine, appContext);
     }
 
     volume_m3(v: number): this {
-        this.#volume = v;
+        this.volume = v;
         return this;
     }
 
     tuning_goal_hz(v: number): this {
-        this.#tuning = v;
+        this.tuning = v;
         return this;
     }
+}
+
+class VentedProjectBuilder extends TunedBoxProjectBuilder {
+    #alignment: VentedAlignment | null = null;
 
     /** Volume and tuning from the named alignment, designed for the driver as the project drives
      *  it (its own Rs and Ql) — what the wizard's vented step chooses. An explicit `volume_m3`
@@ -266,7 +279,7 @@ class VentedProjectBuilder extends BoxProjectBuilder {
     }
 
     protected override afterWrap(project: OpenISDProject): void {
-        if (this.#alignment === null || this.#volume !== null) return;
+        if (this.#alignment === null || this.volume !== null) return;
         const design = project.driver.ventedDesign(this.#alignment, project.driveLoad, project.box.vented.losses.Ql.value);
         if (!design) return;
         project.box.vented.volume_m3.set(design.Vb);
@@ -282,8 +295,8 @@ class VentedProjectBuilder extends BoxProjectBuilder {
                 ...box.vented,
                 chamber: {
                     ...box.vented.chamber,
-                    volume_m3: this.#volume ?? 0,
-                    ...(this.#tuning === null ? {} : {tuning_goal_hz: enteredEntry(this.#tuning)}),
+                    ...storedVolume(this.volume, 0),
+                    ...(this.tuning === null ? {} : {tuning_goal_hz: enteredEntry(this.tuning)}),
                 },
             },
         };
@@ -297,7 +310,7 @@ class Bandpass4ProjectBuilder extends BoxProjectBuilder {
     #frontVolume: number | null = null;
     #frontTuning: number | null = null;
 
-    constructor(driver: OpenISDDriver, engine: Engine, appContext: AppContext) {
+    constructor(driver: OpenISDDriver, engine: Engine, appContext: AppServices) {
         super(driver, engine, appContext);
     }
 
@@ -323,10 +336,10 @@ class Bandpass4ProjectBuilder extends BoxProjectBuilder {
             boxType: 'bandpass4',
             bandpass4: {
                 ...box.bandpass4,
-                rear: {...box.bandpass4.rear, volume_m3: this.#rearVolume ?? 0},
+                rear: {...box.bandpass4.rear, ...storedVolume(this.#rearVolume, 0)},
                 front: {
                     ...box.bandpass4.front,
-                    volume_m3: this.#frontVolume ?? 0,
+                    ...storedVolume(this.#frontVolume, 0),
                     ...(this.#frontTuning === null ? {} : {tuning_goal_hz: enteredEntry(this.#frontTuning)}),
                 },
             },
@@ -344,7 +357,7 @@ class TwoChamberProjectBuilder extends BoxProjectBuilder {
     #frontVolume: number | null = null;
     #frontTuning: number | null = null;
 
-    constructor(driver: OpenISDDriver, engine: Engine, kind: 'bandpass6' | 'abc', appContext: AppContext) {
+    constructor(driver: OpenISDDriver, engine: Engine, kind: 'bandpass6' | 'abc', appContext: AppServices) {
         super(driver, engine, appContext);
         this.#kind = kind;
     }
@@ -375,12 +388,12 @@ class TwoChamberProjectBuilder extends BoxProjectBuilder {
         const chambers = {
             rear: {
                 ...box[k].rear,
-                volume_m3: this.#rearVolume ?? 0,
+                ...storedVolume(this.#rearVolume, 0),
                 ...(this.#rearTuning === null ? {} : {tuning_goal_hz: enteredEntry(this.#rearTuning)}),
             },
             front: {
                 ...box[k].front,
-                volume_m3: this.#frontVolume ?? 0,
+                ...storedVolume(this.#frontVolume, 0),
                 ...(this.#frontTuning === null ? {} : {tuning_goal_hz: enteredEntry(this.#frontTuning)}),
             },
         };
@@ -390,24 +403,8 @@ class TwoChamberProjectBuilder extends BoxProjectBuilder {
 
 /** A passive-radiator box cannot be valid without a RADIATOR — the one box type whose builder
  *  demands a second component, which is exactly why it has a builder of its own. */
-class PassiveRadiatorProjectBuilder extends BoxProjectBuilder {
-    #volume: number | null = null;
-    #tuning: number | null = null;
+class PassiveRadiatorProjectBuilder extends TunedBoxProjectBuilder {
     #count = 1;
-
-    constructor(driver: OpenISDDriver, engine: Engine, appContext: AppContext) {
-        super(driver, engine, appContext);
-    }
-
-    volume_m3(v: number): this {
-        this.#volume = v;
-        return this;
-    }
-
-    tuning_goal_hz(v: number): this {
-        this.#tuning = v;
-        return this;
-    }
 
     count(v: number): this {
         this.#count = v;
@@ -421,8 +418,8 @@ class PassiveRadiatorProjectBuilder extends BoxProjectBuilder {
             boxType: 'box-passive-radiator',
             passiveRadiator: {
                 ...box.passiveRadiator,
-                volume_m3: this.#volume ?? 0,
-                ...(this.#tuning === null ? {} : {tuning_goal_hz: enteredEntry(this.#tuning)}),
+                ...storedVolume(this.volume, 0),
+                ...(this.tuning === null ? {} : {tuning_goal_hz: enteredEntry(this.tuning)}),
                 count: this.#count,
             },
         };

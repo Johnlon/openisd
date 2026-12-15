@@ -16,7 +16,7 @@ import {CURRENT_SCHEMA_VERSION, upgradeToCurrent} from '../../domain/schemaVersi
 
 interface Entry {
   readonly state: 'E' | 'C' | 'N';
-  readonly value?: number;
+  readonly value?: number | 'series' | 'parallel';
   readonly precision?: number;
 }
 
@@ -47,8 +47,8 @@ function upgraded(value: unknown): unknown {
 const woofer = (v: unknown): unknown => at(v, 'specs', 'woofer');
 
 describe('schemaVersion 4: multi-coil Re and BL as published', () => {
-  it('the current version is 6 (4 was current until QO941; a version 4 file still upgrades through step 3 to 4)', () => {
-    expect(CURRENT_SCHEMA_VERSION).toBe(6);
+  it('the current version is 7 (4 was current until QO941; a version 4 file still upgrades through step 3 to 4)', () => {
+    expect(CURRENT_SCHEMA_VERSION).toBe(7);
   });
 
   it('VCCon entered series (Visaton GF 250, stored per coil 3.1 Ω / 6.5 Tm): 3.1×2 = 6.2 Ω, 6.5×2 = 13 Tm, precision kept', () => {
@@ -141,7 +141,7 @@ describe('schemaVersion 4: multi-coil Re and BL as published', () => {
       expect(at(w, 'BL_Tm', 'value')).toBe(13);
       expect(at(w, 'VCCon')).toEqual({state: 'E', value: 'series'});
     }
-    expect(at(out, 'schemaVersion')).toBe(6);
+    expect(at(out, 'schemaVersion')).toBe(7);
   });
 
   it('a version 2 file goes through 2 → 3 → 4', () => {
@@ -156,10 +156,23 @@ describe('schemaVersion 4: multi-coil Re and BL as published', () => {
     };
     const unversioned = Object.fromEntries(Object.entries(v2).filter(([key]) => key !== 'schemaVersion'));
     const out = upgraded(unversioned);
-    expect(at(out, 'schemaVersion')).toBe(6);
+    expect(at(out, 'schemaVersion')).toBe(7);
     expect(at(woofer(out), 'Re_ohm')).toEqual({state: 'E', value: 6.2, precision: 0.05});
     expect(at(woofer(out), 'BL_Tm')).toEqual({state: 'E', value: 13, precision: 0.5});
     expect(at(woofer(out), 'VCCon')).toEqual({state: 'E', value: 'series'});
+  });
+
+  it('a wiring an unversioned file already states by name is kept, Re and BL left as published', () => {
+    const {schemaVersion: _none, ...unversioned} = v3Driver({
+      numVC: {state: 'E', value: 2}, VCCon: {state: 'E', value: 'series'},
+      Re_ohm: {state: 'E', value: 6.2}, BL_Tm: {state: 'E', value: 13},
+    });
+    const out = upgraded(unversioned);
+    expect(at(woofer(out), 'VCCon')).toEqual({state: 'E', value: 'series'});
+    expect(at(woofer(out), 'Re_ohm', 'value')).toBe(6.2);
+    expect(at(woofer(out), 'BL_Tm', 'value')).toBe(13);
+    const parallel = upgraded(v3Driver({numVC: {state: 'E', value: 2}, VCCon: {state: 'E', value: 'parallel'}}));
+    expect(at(woofer(parallel), 'VCCon')).toEqual({state: 'E', value: 'parallel'});
   });
 
   it('a version 4 file is not upgraded again', () => {
@@ -170,8 +183,8 @@ describe('schemaVersion 4: multi-coil Re and BL as published', () => {
     expect(at(woofer(upgraded(v4)), 'VCCon')).toEqual({state: 'E', value: 'series'});
   });
 
-  it('a version 7 file is refused with the update message (6 is current since the driver wiring keys)', () => {
-    const result = upgradeToCurrent({...v3Driver({}), schemaVersion: 7});
+  it('a version 8 file is refused with the update message (7 is current since excursion conventions)', () => {
+    const result = upgradeToCurrent({...v3Driver({}), schemaVersion: 8});
     expect('refusal' in result && result.refusal).toMatch(/update the app/i);
   });
 });

@@ -36,6 +36,7 @@ function syncWithConflicts(): {sync: CloudSync; setConflicts(list: ConflictCopy[
     status: () => ({kind: 'off'}), conflicts: () => conflicts, activity: () => [], projectsNotOnDrive: () => new Set(),
     watch: onChange => { watcher = onChange; return () => undefined; },
     connect: () => undefined, reconnect: () => undefined, disconnect: async () => undefined, syncNow: async () => undefined,
+    startSyncing: async () => undefined,
     conflictSeen: () => undefined, onOutcome: () => undefined, runStarted: () => undefined, runMoved: () => undefined,
     runPushed: () => undefined, accountRefused: () => undefined, restoredFromBin: () => undefined,
     projectKeptBoth: () => undefined, diagnostics: unused,

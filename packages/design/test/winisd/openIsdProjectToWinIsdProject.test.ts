@@ -126,6 +126,18 @@ function withoutEntries(project: OpenISDProject, paths: readonly (readonly strin
 }
 
 describe('openIsdProjectToWinIsdProject', () => {
+  it('reports when series-wired drivers will export without their series connection', () => {
+    const project = aProject(p => p.sealed().volume_m3(0.02).build());
+    project.nDrivers.set(2);
+    project.driverWiring.set('series');
+
+    const {value: wpr, errors} = new WinIsdProjectConverter(createEngine()).openIsdProjectToWinIsdProject(project);
+    assert.ok(wpr, 'expected an exported WinISD project');
+    assert.equal(project.driverWiring.value, 'series', 'export leaves the OpenISD project wiring unchanged');
+    assert.equal(wpr.toWpr().includes('series'), false, 'WinISD project format has no series wiring setting');
+    assert.ok(errors.some(e => e.level === 'warn' && /series driver wiring/i.test(e.message)), JSON.stringify(errors));
+  });
+
   describe('openIsdProjectToWinIsdProject — [Box]/[SignalSource] match the WinISD-written goldens', () => {
     it('[Box] alfaVC and dTVC carry the project\'s own thermal values, not the template defaults', () => {
       // BUG_20260817 F3: both were emitted as WinISD's defaults (alfaVC=0.0039, dTVC=0), so a

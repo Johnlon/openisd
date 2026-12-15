@@ -25,7 +25,7 @@ test('desktop: Restore one project adds the project from a backup under a restor
   await openAProject(page);
   await page.locator('.tb-btn[title^="Save - "]').click();
   await page.getByRole('button', {name: 'Options'}).or(page.locator('.tb-btn[title="Options"]')).first().click();
-  await expect(page.locator('.opt-tab')).toHaveText(['General', 'Plot Window', 'Your data']);
+  await expect(page.locator('.opt-tab')).toHaveText(['General', 'Units & conventions', 'Plot Window', 'Your data']);
   await page.locator('.opt-tab', {hasText: 'Your data'}).click();
   await expect(page.locator('.su-used')).toHaveText(/^Using \d+(\.\d)? (B|KB|MB) of about 5 MB in this browser\.$/);
   await restoreOneFromNewBackup(page);

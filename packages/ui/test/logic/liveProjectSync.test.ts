@@ -25,6 +25,7 @@ import {createEngine} from '@openisd/design/engine';
 import {createCloudSyncWiring} from '../../src/logic/cloudSyncWiring.js';
 import {followPulledProjects, keepAsConflictCopy, type PulledProjectsDeps} from '../../src/logic/pulledProjects.js';
 import {startLiveProjectSync, type LiveProjectSync} from '../../src/logic/liveProjectSync.js';
+import {moveToBin} from '../../src/logic/projectBinActions.js';
 import {createAppStateFixture} from '../fixtures/appStateFixture.js';
 import {DriveEmulator} from '../fixtures/driveEmulator.js';
 
@@ -67,7 +68,7 @@ function deviceOn(drive: DriveEmulator, fill: number, userAgent: string) {
   const {appState} = createAppStateFixture(storage);
   const backup = createStorageBackup(storage, () => NOW);
   const rules: LayoutRules = {layout: STORAGE_LAYOUT, steps: createLayoutSteps(createEngine(), () => 'test-project-id')};
-  const projectRepo = createProjectRepo(appState.engine, noFiles, storage, 'http://localhost/', backup, createExportedFiles(rules), () => undefined, () => undefined, () => undefined);
+  const projectRepo = createProjectRepo(appState.engine, noFiles, storage, 'http://localhost/', backup, createExportedFiles(rules), () => undefined, () => undefined);
   const appSettingsRepo = createAppSettingsRepo(storage, backup, () => undefined, () => undefined, () => undefined);
   const deviceName = DeviceName.ofBrowser(userAgent, 0);
   const binMarks = createProjectBinMarks(storage, backup);
@@ -123,7 +124,7 @@ function deviceOn(drive: DriveEmulator, fill: number, userAgent: string) {
     return appState.openProjectOnce(project, {kind: 'stored', id});
   }
 
-  return {appState, projectRepo, wiring, timer, wait, open, openStored, sync: () => wiring.scheduler.syncNow()};
+  return {appState, projectRepo, projectBin, wiring, timer, wait, open, openStored, sync: () => wiring.scheduler.syncNow()};
 }
 
 /** Desktop saved "Sub 12" at a port limit of 17 m/s and synced it; the iPhone pulled it; both have it open. */
@@ -165,6 +166,28 @@ function onDrive(drive: DriveEmulator, side: 'saved' | 'edited'): unknown {
 }
 
 describe('an edit is sent with the project, unsaved', () => {
+  it('does not make a conflict copy when Cloud Sync follows a trace colour change', async () => {
+    const {drive, desk, id} = await bothOpen();
+    const open = desk.open();
+    open.traceColor.set('#123456');
+    const stored = desk.projectRepo.loadStoredProject(id);
+    if (Array.isArray(stored)) throw new Error(stored.join('; '));
+    stored.traceColor.set(open.traceColor.value);
+    // This is the chart-only write performed by the UI after the user changes a trace colour.
+    expect(desk.projectRepo.saveChartView(stored, id).kind).toBe('saved');
+
+    open.portVelocityLimit_m_per_s.set(20);
+    await desk.wait(SYNC_AFTER_EDIT_MS);
+
+    expect(desk.projectRepo.listStoredProjects()).toHaveLength(1);
+    expect(desk.wiring.cloudSync.conflicts()).toEqual([]);
+    expect(drive.bodyOf('project-')).toContain('#123456');
+    const saved = desk.projectRepo.loadStoredProject(id);
+    expect(Array.isArray(saved) ? null : saved.traceColor.value).toBe('#123456');
+    expect(Array.isArray(saved) ? null : saved.portVelocityLimit_m_per_s.value).toBe(20);
+    expect(open.portVelocityLimit_m_per_s.value).toBe(20);
+  });
+
   it('reaches Drive SYNC_AFTER_EDIT_MS after the last edit, the saved checkpoint unchanged and the edit as the unsaved layer', async () => {
     const {drive, desk} = await bothOpen();
     desk.open().portVelocityLimit_m_per_s.set(19);
@@ -324,7 +347,7 @@ describe('two tabs of one browser', () => {
   function tabOn(storage: ReturnType<typeof createMemoryStorage>) {
     const {appState} = createAppStateFixture(storage);
     const rules: LayoutRules = {layout: STORAGE_LAYOUT, steps: createLayoutSteps(createEngine(), () => 'test-project-id')};
-    const projectRepo = createProjectRepo(appState.engine, noFiles, storage, 'http://localhost/', createStorageBackup(storage, () => NOW), createExportedFiles(rules), () => undefined, () => undefined, () => undefined);
+    const projectRepo = createProjectRepo(appState.engine, noFiles, storage, 'http://localhost/', createStorageBackup(storage, () => NOW), createExportedFiles(rules), () => undefined, () => undefined);
     const timer = manualTimer();
     const keepBoth = vi.fn<(project: OpenISDProject) => void>();
     startLiveProjectSync({appState, projectRepo, timer, active: () => true, push: () => undefined, keepBoth});
@@ -368,5 +391,26 @@ describe('two tabs of one browser', () => {
     const stored = first.projectRepo.loadStoredProject(id);
     expect(Array.isArray(stored) ? null : stored.portVelocityLimit_m_per_s.value).toBe(24);
     expect(first.projectRepo.listStoredProjects()).toHaveLength(1);
+  });
+});
+
+describe('moving an open project with unsaved edits to the Bin', () => {
+  it('keeps it in the Bin, edits saved with it, after the project closes and a sync has run', async () => {
+    const {desk, id} = await bothOpen();
+    desk.open().portVelocityLimit_m_per_s.set(20);
+    await desk.wait(SYNC_AFTER_EDIT_MS);
+
+    const result = await moveToBin(desk.appState, desk.projectRepo, desk.projectBin, {ask: () => Promise.resolve(true)}, id, 'Sub 12');
+    await desk.wait(SYNC_AFTER_EDIT_MS);
+
+    expect(result).toBe('done');
+    expect(desk.appState.openProjects()).toHaveLength(0);
+    expect(desk.projectBin.isBinned(id)).toBe(true);
+    expect(desk.projectBin.activeProjects().map(p => p.id)).not.toContain(id);
+    const docs = desk.projectRepo.storedDocs();
+    if (docs.kind !== 'ok') throw new Error('the saved projects must read');
+    const body = docs.docs.find(d => d.id === id)?.body ?? '';
+    expect(limitIn(body, 'saved')).toBe(20);
+    expect(limitIn(body, 'edited')).toBeNull();
   });
 });

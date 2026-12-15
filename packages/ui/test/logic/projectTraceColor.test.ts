@@ -118,12 +118,11 @@ describe('project-list colour rotation', () => {
 it('copies independent chart definitions without changing the target design or colour', () => {
   appState.newProject(); const source = appState.openProjects().at(-1)!;
   appState.newProject(); const target = appState.openProjects().at(-1)!;
-  source.graphs.set(['SPL','Zmag']); source.sweepN.set(800);
+  source.graphs.set(['SPL','Zmag']);
   target.box.boxType.set('sealed'); target.box.volumeOf('sealed').set(0.033);
   const colour = traceColor(target), driver = target.driver.model.value;
   copyChartDefinition(source, target);
   assert.deepEqual(target.graphs.value, ['SPL','Zmag']);
-  assert.equal(target.sweepN.value, 800);
   assert.equal(target.box.volumeOf('sealed').value, 0.033);
   assert.equal(target.driver.model.value, driver);
   assert.equal(traceColor(target), colour);

@@ -25,7 +25,7 @@ async function standInCollector(page: Page): Promise<string[]> {
 }
 
 // This spec is about the question itself, so its browser starts as a new visitor's, not as one who has answered it.
-test.use({feedbackQuestionQuiet: false});
+test.use({feedbackQuestionQuiet: false, feedbackQuestionExistingUser: false});
 
 const feedbackBodies = (bodies: readonly string[]): string[] => bodies.filter(b => b.includes('"name":"feedback"'));
 
@@ -33,6 +33,11 @@ async function openFromDesktopInfoMenu(page: Page): Promise<void> {
   await page.getByTitle('Info', {exact: true}).first().click();
   await expect(page.getByText('Announcements', {exact: true}).first()).toBeVisible();
   await page.getByTestId('menu-send-feedback').click();
+}
+
+async function closeFirstVisitSplash(page: Page): Promise<void> {
+  const close = page.locator('.sp-x');
+  if (await close.count()) await close.click();
 }
 
 async function expectDialogFits(page: Page): Promise<void> {
@@ -60,12 +65,21 @@ async function expectDialogFits(page: Page): Promise<void> {
   expect(problems).toEqual({sideways: false, cut: [], outside: [], pageScrolls: false});
 }
 
+/** The prompt comes 2 s after the splash closes. A clock that runs in real time lets a slow run reach that
+ *  before the test's own clicks are done, so the dialog covers them; time moves here only with runFor. */
+async function frozenClock(page: Page): Promise<void> {
+  const start = new Date('2026-01-01T09:00:00Z');
+  await page.clock.install({time: start});
+  await page.clock.pauseAt(new Date(start.getTime() + 1000));
+}
+
 test.describe('desktop skin', () => {
   test.use({viewport: DESKTOP});
 
   test('Info > Send feedback: one tap sends; a comment follows; offline is saved, then sent when online', async ({page, context}) => {
     const bodies = await standInCollector(page);
     await page.goto('/');
+    await closeFirstVisitSplash(page);
     await expect(page.locator('.original-root')).toBeVisible();
 
     await openFromDesktopInfoMenu(page);
@@ -105,6 +119,7 @@ test.describe('desktop skin', () => {
   test('Not now, Escape and a tap outside each close it and send nothing', async ({page}) => {
     const bodies = await standInCollector(page);
     await page.goto('/');
+    await closeFirstVisitSplash(page);
     await expect(page.locator('.original-root')).toBeVisible();
     await openFromDesktopInfoMenu(page);
     await page.getByTestId('feedback-not-now').click();
@@ -120,8 +135,9 @@ test.describe('desktop skin', () => {
 
   test('the prompt is not offered on the 1st or 2nd launch, offers itself on the 3rd once the splash is closed, and a Not now keeps it quiet on the next launch', async ({page}) => {
     await standInCollector(page);
-    await page.clock.install();
+    await frozenClock(page);
     await page.goto('/');
+    await closeFirstVisitSplash(page);
     await openAProject(page);
     await page.clock.runFor(3000);
     await expect(page.getByTestId('feedback-dialog')).toBeHidden();
@@ -144,8 +160,9 @@ test.describe('desktop skin', () => {
 
   test('saving never offers the prompt', async ({page}) => {
     await standInCollector(page);
-    await page.clock.install();
+    await frozenClock(page);
     await page.goto('/');
+    await closeFirstVisitSplash(page);
     await openAProject(page);
     await page.getByRole('button', {name: 'Save', exact: true}).first().click();
     await page.clock.runFor(3000);
@@ -160,6 +177,7 @@ test.describe('phone skin', () => {
     const bodies = await standInCollector(page);
     await forceMobileSkin(page);
     await page.goto('/');
+    await closeFirstVisitSplash(page);
     await openAMobileProject(page);
 
     await tapMobileMenuItem(page, 'Send feedback');
@@ -189,6 +207,7 @@ test.describe('phone skin', () => {
     await standInCollector(page);
     await forceMobileSkin(page);
     await page.goto('/');
+    await closeFirstVisitSplash(page);
     await openAMobileProject(page);
     await expect(page.getByTestId('feedback-dialog')).toBeHidden();
     await page.reload();
@@ -198,5 +217,33 @@ test.describe('phone skin', () => {
     await openAMobileProject(page);
     await expect(page.getByTestId('feedback-dialog')).toBeVisible();
     await expectDialogFits(page);
+  });
+});
+
+test.describe('an existing user on the new build', () => {
+  test.use({feedbackQuestionQuiet: false, feedbackQuestionExistingUser: true});
+
+  test('is not asked on the 1st or 2nd load of the build, and is asked on the 3rd', async ({page}) => {
+    await standInCollector(page);
+    await frozenClock(page);
+    await page.addInitScript(() => {
+      if (sessionStorage.getItem('seeded') !== null) return;
+      sessionStorage.setItem('seeded', '1');
+      localStorage.setItem('openisd_view', JSON.stringify({ui: {splashSeen: true}}));
+      localStorage.removeItem('openisd_feedback_ask_v1');
+    });
+    await page.goto('/');
+    await closeFirstVisitSplash(page);
+    await openAProject(page);
+    await page.clock.runFor(3000);
+    await expect(page.getByTestId('feedback-dialog')).toBeHidden();
+    await page.reload();
+    await openAProject(page);
+    await page.clock.runFor(3000);
+    await expect(page.getByTestId('feedback-dialog')).toBeHidden();
+    await page.reload();
+    await openAProject(page);
+    await page.clock.runFor(3000);
+    await expect(page.getByTestId('feedback-dialog')).toBeVisible();
   });
 });

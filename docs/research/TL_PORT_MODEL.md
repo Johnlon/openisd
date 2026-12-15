@@ -30,7 +30,7 @@ group delay, phase.
 
 ## Evidence
 
-- Decompile (winisd_research `re_ghidra/dumps/tlports_*.out`):
+- Study of WinISD (winisd_research `tech_dumps/dumps/tlports_*.out`):
   - `0x4672f0` is the checkbox handler: stores the tick in project byte `+0x52`, then recalcs
     (`0x463e10`). `.wpr` loader `0x4538c0` reads `TLPorts` into the same byte.
   - Each box load reads that byte. Off: j·ω·Map. On: j·(ρc/S)·tan(2πf·L/c), L and S from the

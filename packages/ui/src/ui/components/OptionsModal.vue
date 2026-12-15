@@ -13,6 +13,9 @@
 //                      repo; unticked hides every ≠W cue (default: show).
 //   Vented design limits — the band a designed vented box is judged plausible against. Same
 //                      hook, same app settings repo. OpenISD's own, no WinISD counterpart.
+//
+// Units & conventions tab on desktop:
+//   Excursion      — app default applied when a driver uses the Default convention.
 //   Units           — WinISD's own "Reset to Metric (l, mm, …)" button: a one-click GLOBAL
 //                      unit-system reset, distinct from the per-field unit-cycling behaviour
 //                      (docs/research/WINISD_PARITY.md §14). presentationState.resetUnitTokens() clears presentationState.ui.unitTokens, so
@@ -43,9 +46,10 @@
 //             literally "set this chart's persisted default view", not a parallel concept, and
 //             an untouched row still auto-scales exactly as it does today. The rows are
 //             `LIMIT_ROWS` in OptionsModal-hooks.ts, keyed by `ChartId`.
+import {usableLevelRange} from '../../logic/plotWindow.js';
 import {ImportChoiceText, NumberField, PhoneDialogHelp} from '@openisd/design/fields';
 import {computed, reactive, ref} from 'vue';
-import {useEscToClose} from '../../logic/useEscToClose.js';
+import {useModalClose} from '../../logic/modalClose.js';
 import {LIMIT_ROWS, type LimitRow, useOptionsModal} from '../../hooks/OptionsModal-hooks.js';
 import {useBackupSettings} from '../../hooks/useBackupSettings.js';
 import {useApp} from '../../logic/app.js';
@@ -53,21 +57,26 @@ import type {ChartId} from '@openisd/design/engine';
 import type {ChartColorKey} from '@openisd/design/chart';
 import PhoneDialogPage from './PhoneDialogPage.vue';
 import StorageHistory from './StorageHistory.vue';
+import ExcursionDefaultOption from './ExcursionDefaultOption.vue';
 import UIFixedField from './UIFixedField.vue';
 import MobilePaneDialog from '../shells/mobile/MobilePaneDialog.vue';
 import PhoneBand from '../shells/mobile/PhoneBand.vue';
 import {inputValue} from '../../logic/domEvents.js';
 
 const emit = defineEmits<{ close: [] }>();
-function close() { emit('close'); }
-function onBackdrop(e: MouseEvent) { if (e.target === e.currentTarget) close(); }
-useEscToClose(() => true, close);
+const app = useApp();
+const { resetUnitTokens } = app.presentation;
+const savedUnitTokens = { ...app.presentation.ui.unitTokens };
+function cancel() {
+  app.presentation.ui.unitTokens = { ...savedUnitTokens };
+  emit('close');
+}
+const modalClose = useModalClose(() => true, cancel);
 
 const { confirmPort, presentation: presentationState } = useApp();
 /** The phone draws this dialog as a classic full-screen dialog (PHONE_CLASSIC_BUILD_SPEC row 20); the desktop is unchanged. */
 /** The label column the dialogs' rows use (their labels are longer than a project page's). */
 const phone = computed(() => presentationState.shownSkin() === 'mobile');
-const { resetUnitTokens } = presentationState;
 const { downloadBackup, restoreFromFile } = useBackupSettings();
 const backupFileInput = ref<HTMLInputElement | null>(null);
 // Off by default: a restore keeps whatever the file does not hold. Ticked, the browser becomes
@@ -102,14 +111,14 @@ async function onBackupFile(e: Event) {
 // (BUG_20261001 options-frequency-range-unvalidated-empty-inverted).
 const {
   tempK, humidityPct, pressurePa, defaultAir, envIsFactory, resetEnv,
-  differenceCuesShown, resetDifferenceCues,
-  minVolume_m3, maxVolume_m3, minTuning_hz, maxTuning_hz, error: limitsError, limitsAreFactory, resetLimits,
+  differenceCuesShown, resetDifferenceCues, defaultExcursionConvention,
+  minVolume_m3, maxVolume_m3, minTuning_hz, maxTuning_hz, error: limitsError, limitMarks, limitsAreFactory, resetLimits,
   setFreqRange,
-  canApply, apply: applyAppSettings,
+  canApply, freqError, apply: applyAppSettings,
   colorRows, colorDefault,
 } = useOptionsModal();
 
-type Tab = 'General' | 'Plot Window' | 'Your data';
+type Tab = 'General' | 'Units & conventions' | 'Plot Window' | 'Your data';
 const limitsMoreOpen = ref(false);
 const tab = reactive<{ v: Tab }>({ v: 'General' });
 
@@ -131,8 +140,6 @@ function onFreqChange() {
   setFreqRange(draft.P.fmin, draft.P.fmax);
 }
 
-const unitsResetPending = ref(false);
-
 function resetUnitsDraft() {
   draft.unitTokens = {};
   resetUnitTokens();
@@ -143,12 +150,13 @@ function restoreDefaults() {
   resetEnv();
   resetLimits();
   resetDifferenceCues();
+  defaultExcursionConvention.value = 'one-way';
   draft.chartColors = {};
   draft.unitTokens = {};
   draft.yRanges = {};
   draft.P = { fmin: NumberField.PLOT_RANGE_DEFAULT_HZ.min, fmax: NumberField.PLOT_RANGE_DEFAULT_HZ.max };
   onFreqChange();
-  unitsResetPending.value = true;
+  resetUnitTokens();
 }
 
 function saveAndClose() {
@@ -156,13 +164,9 @@ function saveAndClose() {
   applyAppSettings();
   presentationState.ui.username = draft.username;
   presentationState.ui.chartColors = { ...draft.chartColors };
-  presentationState.ui.unitTokens = { ...draft.unitTokens };
   presentationState.yRanges = { ...draft.yRanges };
   presentationState.sweepRange = { min: draft.P.fmin, max: draft.P.fmax };
-  if (unitsResetPending.value) {
-    resetUnitTokens();
-  }
-  close();
+  emit('close');
 }
 
 function colorValue(key: ChartColorKey): string {
@@ -188,13 +192,12 @@ function setLimit(chartId: ChartId, key: 'min' | 'max', v: number) {
   if (row && stored) {
     if (!isFinite(stored.min)) stored.min = row.start;
     if (!isFinite(stored.max)) stored.max = row.end;
-    if (stored.min >= stored.max) {
-      // An inverted pair would be silently dropped by the chart too; order it from the
-      // placeholder so the row stays meaningful.
-      stored.min = Math.min(row.start, row.end);
-      stored.max = Math.max(row.start, row.end);
-    }
+
   }
+}
+function levelNotes(row: LimitRow): readonly string[] {
+  const range = draft.yRanges[row.tab];
+  return range && !usableLevelRange(row.tab, range) ? ['The chart uses its automatic scale for this range.'] : [];
 }
 function resetLimit(chartId: ChartId) { delete draft.yRanges[chartId]; }
 function resetFreqRange() { draft.P = { fmin: NumberField.PLOT_RANGE_DEFAULT_HZ.min, fmax: NumberField.PLOT_RANGE_DEFAULT_HZ.max }; onFreqChange(); }
@@ -207,12 +210,12 @@ function limitShown(row: LimitRow, key: 'min' | 'max'): number {
 </script>
 
 <template>
-  <MobilePaneDialog v-if="phone" title="Options" class="opt-phone" @close="close">
+  <MobilePaneDialog v-if="phone" title="Options" class="opt-phone" @close="modalClose.close">
     <template #sub>
       <div class="opt-phone-tabs" role="tablist">
         <button v-for="t in (['General', 'Plot Window', 'Your data'] as const)" :key="t" type="button" role="tab" :aria-selected="tab.v === t" :class="{ on: tab.v === t }" @click="tab.v = t">{{ t }}</button>
       </div>
-      <div v-if="!canApply" class="opt-error opt-phone-error" data-testid="settings-error">{{ limitsError ?? 'The frequency range needs both a start and an end, with the start below the end.' }}</div>
+      <div v-if="limitsError || freqError" class="opt-error opt-phone-error" data-testid="settings-error">{{ limitsError ?? freqError }}</div>
     </template>
     <PhoneDialogPage>
       <template v-if="tab.v === 'General'">
@@ -241,10 +244,10 @@ function limitShown(row: LimitRow, key: 'min' | 'max'): number {
           <p>OpenISD gives the same answer, so its results match WinISD.</p>
           <p>If a design falls outside the limits below, OpenISD shows it exactly as designed and marks it.</p>
         </div>
-        <UIFixedField class="mob-ui-field" label="Min box volume" :field="NumberField.BOX_VB_L" :value="minVolume_m3" stepper @update:value="v => minVolume_m3 = v" />
-        <UIFixedField class="mob-ui-field" label="Min tuning" :field="NumberField.BOX_FB_HZ" :value="minTuning_hz" stepper @update:value="v => minTuning_hz = v" />
-        <UIFixedField class="mob-ui-field" label="Max box volume" :field="NumberField.BOX_VB_L" :value="maxVolume_m3" stepper @update:value="v => maxVolume_m3 = v" />
-        <UIFixedField class="mob-ui-field" label="Max tuning" :field="NumberField.BOX_FB_HZ" :value="maxTuning_hz" stepper @update:value="v => maxTuning_hz = v" />
+        <UIFixedField class="mob-ui-field" label="Min box volume" :field="NumberField.BOX_VB_L" :value="minVolume_m3" :dq="limitMarks('volume')" stepper @update:value="v => minVolume_m3 = v" />
+        <UIFixedField class="mob-ui-field" label="Min tuning" :field="NumberField.BOX_FB_HZ" :value="minTuning_hz" :dq="limitMarks('tuning')" stepper @update:value="v => minTuning_hz = v" />
+        <UIFixedField class="mob-ui-field" label="Max box volume" :field="NumberField.BOX_VB_L" :value="maxVolume_m3" :dq="limitMarks('volume')" stepper @update:value="v => maxVolume_m3 = v" />
+        <UIFixedField class="mob-ui-field" label="Max tuning" :field="NumberField.BOX_FB_HZ" :value="maxTuning_hz" :dq="limitMarks('tuning')" stepper @update:value="v => maxTuning_hz = v" />
         <div class="mob-cbtns mob-dbtns-one">
           <button type="button" data-testid="settings-reset" :disabled="limitsAreFactory" @click="resetLimits">Reset to defaults</button>
         </div>
@@ -253,6 +256,7 @@ function limitShown(row: LimitRow, key: 'min' | 'max'): number {
           <input type="checkbox" v-model="differenceCuesShown" />
           <span>Show WinISD difference markers (≠W)</span>
         </label>
+        <ExcursionDefaultOption v-model="defaultExcursionConvention" />
         <PhoneBand :section="PhoneDialogHelp.OPTIONS_UNITS" />
         <div class="mob-cbtns mob-dbtns-one">
           <button type="button" @click="resetUnitsDraft">Reset to Metric (l, mm, …)</button>
@@ -273,16 +277,16 @@ function limitShown(row: LimitRow, key: 'min' | 'max'): number {
             <span class="mob-crow-label">Frequency range</span>
             <button type="button" class="mob-dreset" aria-label="Reset Frequency range" title="Back to the default" @click="resetFreqRange()">↺</button>
           </div>
-          <UIFixedField class="mob-ui-field" input-id="opt-phone-lim-fmin" label="Start" :field="NumberField.PLOT_FMIN_HZ" :value="draft.P.fmin" stepper @update:value="v => { draft.P.fmin = v; onFreqChange(); }" />
-          <UIFixedField class="mob-ui-field" input-id="opt-phone-lim-fmax" label="End" :field="NumberField.PLOT_FMAX_HZ" :value="draft.P.fmax" stepper @update:value="v => { draft.P.fmax = v; onFreqChange(); }" />
+          <UIFixedField class="mob-ui-field" input-id="opt-phone-lim-fmin" label="Start" :field="NumberField.PLOT_FMIN_HZ" :value="draft.P.fmin" :dq="freqError ? [freqError] : []" stepper @update:value="v => { draft.P.fmin = v; onFreqChange(); }" />
+          <UIFixedField class="mob-ui-field" input-id="opt-phone-lim-fmax" label="End" :field="NumberField.PLOT_FMAX_HZ" :value="draft.P.fmax" :dq="freqError ? [freqError] : []" stepper @update:value="v => { draft.P.fmax = v; onFreqChange(); }" />
         </div>
         <div v-for="row in LIMIT_ROWS" :key="row.tab" class="mob-dlim-block" role="group" :aria-label="row.label">
           <div class="mob-dlim">
             <span class="mob-crow-label">{{ row.label }}</span>
             <button type="button" class="mob-dreset" :aria-label="'Reset ' + row.label" title="Back to auto-scale" @click="resetLimit(row.tab)">↺</button>
           </div>
-          <UIFixedField class="mob-ui-field" :input-id="'opt-phone-lim-' + row.tab" :label="'Start'" :field="row.field" :value="limitShown(row, 'min')" stepper @update:value="v => setLimit(row.tab, 'min', v)" />
-          <UIFixedField class="mob-ui-field" :input-id="'opt-phone-lim-' + row.tab + '-max'" :label="'End'" :field="row.field" :value="limitShown(row, 'max')" stepper @update:value="v => setLimit(row.tab, 'max', v)" />
+          <UIFixedField class="mob-ui-field" :input-id="'opt-phone-lim-' + row.tab" :label="'Start'" :field="row.field" :value="limitShown(row, 'min')" :dq="levelNotes(row)" stepper @update:value="v => setLimit(row.tab, 'min', v)" />
+          <UIFixedField class="mob-ui-field" :input-id="'opt-phone-lim-' + row.tab + '-max'" :label="'End'" :field="row.field" :value="limitShown(row, 'max')" :dq="levelNotes(row)" stepper @update:value="v => setLimit(row.tab, 'max', v)" />
         </div>
       </template>
 
@@ -312,15 +316,16 @@ function limitShown(row: LimitRow, key: 'min' | 'max'): number {
       <button type="button" class="mob-dlg-btn" @click="restoreDefaults">Defaults</button>
       <span class="mob-dlg-spacer"></span>
       <button type="button" class="mob-dlg-btn pri" data-testid="settings-apply" :disabled="!canApply" :title="canApply ? 'Apply and close' : 'Resolve the error before applying'" @click="saveAndClose">OK</button>
-      <button type="button" class="mob-dlg-btn" @click="close">Cancel</button>
+      <button type="button" class="mob-dlg-btn" @click="modalClose.close">Cancel</button>
     </template>
   </MobilePaneDialog>
-  <div v-else class="opt-overlay" @click="onBackdrop">
+  <div v-else class="opt-overlay" @pointerdown="modalClose.onPointerDown" @pointerup="modalClose.onPointerUp">
     <div class="opt-modal">
-      <h2 class="opt-h2">Options<button class="opt-x" @click="close" title="Close">✕</button></h2>
+      <h2 class="opt-h2">Options<button class="opt-x" @click="modalClose.close" title="Close">✕</button></h2>
 
       <div class="opt-tabs">
         <button class="opt-tab" :class="{ on: tab.v === 'General' }" @click="tab.v = 'General'">General</button>
+        <button class="opt-tab" :class="{ on: tab.v === 'Units & conventions' }" @click="tab.v = 'Units & conventions'">Units &amp; conventions</button>
         <button class="opt-tab" :class="{ on: tab.v === 'Plot Window' }" @click="tab.v = 'Plot Window'">Plot Window</button>
         <button class="opt-tab" :class="{ on: tab.v === 'Your data' }" @click="tab.v = 'Your data'">Your data</button>
       </div>
@@ -360,10 +365,10 @@ function limitShown(row: LimitRow, key: 'min' | 'max'): number {
               <button type="button" class="opt-more-btn" @click="limitsMoreOpen = false">Close</button>
             </div>
             <div class="opt-env-grid">
-              <div class="opt-fld"><UIFixedField input-id="set-min-volume" label="Min box volume" :field="NumberField.BOX_VB_L" :value="minVolume_m3" @update:value="v => minVolume_m3 = v" /></div>
-              <div class="opt-fld"><UIFixedField input-id="set-min-tuning" label="Min tuning" :field="NumberField.BOX_FB_HZ" :value="minTuning_hz" @update:value="v => minTuning_hz = v" /></div>
-              <div class="opt-fld"><UIFixedField input-id="set-max-volume" label="Max box volume" :field="NumberField.BOX_VB_L" :value="maxVolume_m3" @update:value="v => maxVolume_m3 = v" /></div>
-              <div class="opt-fld"><UIFixedField input-id="set-max-tuning" label="Max tuning" :field="NumberField.BOX_FB_HZ" :value="maxTuning_hz" @update:value="v => maxTuning_hz = v" /></div>
+              <div class="opt-fld"><UIFixedField input-id="set-min-volume" label="Min box volume" :field="NumberField.BOX_VB_L" :value="minVolume_m3" :dq="limitMarks('volume')" @update:value="v => minVolume_m3 = v" /></div>
+              <div class="opt-fld"><UIFixedField input-id="set-min-tuning" label="Min tuning" :field="NumberField.BOX_FB_HZ" :value="minTuning_hz" :dq="limitMarks('tuning')" @update:value="v => minTuning_hz = v" /></div>
+              <div class="opt-fld"><UIFixedField input-id="set-max-volume" label="Max box volume" :field="NumberField.BOX_VB_L" :value="maxVolume_m3" :dq="limitMarks('volume')" @update:value="v => maxVolume_m3 = v" /></div>
+              <div class="opt-fld"><UIFixedField input-id="set-max-tuning" label="Max tuning" :field="NumberField.BOX_FB_HZ" :value="maxTuning_hz" :dq="limitMarks('tuning')" @update:value="v => maxTuning_hz = v" /></div>
             </div>
             <div v-if="limitsError" class="opt-error">{{ limitsError }}</div>
             <div class="opt-group-actions">
@@ -378,7 +383,10 @@ function limitShown(row: LimitRow, key: 'min' | 'max'): number {
               Show WinISD difference markers (≠W)
             </label>
           </fieldset>
+        </template>
 
+        <template v-else-if="tab.v === 'Units & conventions'">
+          <ExcursionDefaultOption v-model="defaultExcursionConvention" />
           <fieldset class="opt-group">
             <legend>Units</legend>
             <button class="opt-reset-btn" title="Reset every field's display unit back to its default (cm, L, g, Hz, K, Pa…) — undoes any unit clicking. The stored design is never affected." @click="resetUnitsDraft">
@@ -430,14 +438,14 @@ function limitShown(row: LimitRow, key: 'min' | 'max'): number {
               <tbody>
                 <tr>
                   <td>Frequency range</td>
-                  <td><UIFixedField class="opt-lim-field" label="Frequency range start" :field="NumberField.PLOT_FMIN_HZ" :value="draft.P.fmin" @update:value="v => { draft.P.fmin = v; onFreqChange(); }" /></td>
-                  <td><UIFixedField class="opt-lim-field" label="Frequency range end" :field="NumberField.PLOT_FMAX_HZ" :value="draft.P.fmax" @update:value="v => { draft.P.fmax = v; onFreqChange(); }" /></td>
+                  <td><UIFixedField class="opt-lim-field" label="Frequency range start" :field="NumberField.PLOT_FMIN_HZ" :value="draft.P.fmin" :dq="freqError ? [freqError] : []" @update:value="v => { draft.P.fmin = v; onFreqChange(); }" /></td>
+                  <td><UIFixedField class="opt-lim-field" label="Frequency range end" :field="NumberField.PLOT_FMAX_HZ" :value="draft.P.fmax" :dq="freqError ? [freqError] : []" @update:value="v => { draft.P.fmax = v; onFreqChange(); }" /></td>
                   <td><button class="opt-clear-btn" title="Reset to default" @click="resetFreqRange()">↺</button></td>
                 </tr>
                 <tr v-for="row in LIMIT_ROWS" :key="row.tab">
                   <td>{{ row.label }}</td>
-                  <td><UIFixedField class="opt-lim-field" :label="row.label + ' start'" :field="row.field" :value="limitShown(row, 'min')" @update:value="v => setLimit(row.tab, 'min', v)" /></td>
-                  <td><UIFixedField class="opt-lim-field" :label="row.label + ' end'" :field="row.field" :value="limitShown(row, 'max')" @update:value="v => setLimit(row.tab, 'max', v)" /></td>
+                  <td><UIFixedField class="opt-lim-field" :label="row.label + ' start'" :field="row.field" :value="limitShown(row, 'min')" :dq="levelNotes(row)" @update:value="v => setLimit(row.tab, 'min', v)" /></td>
+                  <td><UIFixedField class="opt-lim-field" :label="row.label + ' end'" :field="row.field" :value="limitShown(row, 'max')" :dq="levelNotes(row)" @update:value="v => setLimit(row.tab, 'max', v)" /></td>
                   <td><button class="opt-clear-btn" title="Reset to auto-scale" @click="resetLimit(row.tab)">↺</button></td>
                 </tr>
               </tbody>
@@ -449,10 +457,10 @@ function limitShown(row: LimitRow, key: 'min' | 'max'): number {
       <div class="opt-footer">
         <!-- The dialog's ONE validity surface, visible from either tab: OK is one write or
              none, and the reason it is refused must be visible wherever the user is looking. -->
-        <div v-if="!canApply" class="opt-error opt-footer-error" data-testid="settings-error">{{ limitsError ?? 'The frequency range needs both a start and an end, with the start below the end.' }}</div>
+        <div v-if="limitsError || freqError" class="opt-error opt-footer-error" data-testid="settings-error">{{ limitsError ?? freqError }}</div>
         <button class="opt-defaults-btn" @click="restoreDefaults">Defaults</button>
         <button class="opt-ok" data-testid="settings-apply" :disabled="!canApply" :title="canApply ? 'Apply and close' : 'Resolve the error before applying'" @click="saveAndClose">OK</button>
-        <button @click="close">Cancel</button>
+        <button @click="modalClose.close">Cancel</button>
       </div>
     </div>
   </div>
@@ -485,11 +493,11 @@ function limitShown(row: LimitRow, key: 'min' | 'max'): number {
       .opt-body's own border-top still draws under the tab's width unless covered like this. */
 .opt-tab.on { background: var(--panel); color: var(--fg); font-weight: 600;
   border-bottom: none; padding-bottom: 7px; margin-bottom: -1px; position: relative; z-index: 2; }
-.opt-body { min-height: 90px; border-top: 1px solid var(--line); padding: 12px 14px; overflow-y: auto;
-  display: flex; flex-direction: column; gap: 10px; }
-.opt-group { border: 1px solid var(--line); border-radius: 5px; padding: 10px 12px; margin: 0; }
+.opt-body { min-height: 90px; border-top: 1px solid var(--line); padding: 6px 14px; overflow-y: auto;
+  display: flex; flex-direction: column; gap: 4px; }
+.opt-group { border: 1px solid var(--line); border-radius: 5px; padding: 3px 12px; margin: 0; }
 .opt-group legend { padding: 0 6px; font-size: 11px; color: var(--mut); }
-.opt-help { margin: 0 0 8px; font-size: 11px; color: var(--mut); line-height: 1.4; }
+.opt-help { margin: 0 0 3px; font-size: 11px; color: var(--mut); line-height: 1.35; }
 .opt-more-btn { background: none; border: 0; padding: 0; font: inherit; color: var(--acc, #36c); text-decoration: underline; cursor: pointer; }
 .opt-popup { margin: 0 0 8px; padding: 8px 10px; font-size: 11px; line-height: 1.4; border: 1px solid var(--bdr, #888); border-radius: 4px; background: var(--bg, #fff); }
 .opt-popup p { margin: 0 0 6px; }
@@ -498,11 +506,13 @@ function limitShown(row: LimitRow, key: 'min' | 'max'): number {
 /* A phone-width window (the desktop skin at 374 px): the dialog takes the window and its padding shrinks so the 318 px field rows and the Reset button stay inside it. */
 @media (max-width: 420px) {
   .opt-modal { width: calc(100vw - 8px); }
+  .opt-tabs { padding-inline: 8px; }
+  .opt-tab { padding-inline: 6px; }
   .opt-body { padding: 12px 8px; }
   .opt-group { padding: 10px 6px; min-width: 0; }
 }
-.opt-group-actions { display: flex; justify-content: flex-end; margin-top: 8px; }
-.opt-reset-btn { width: max-content; padding: 4px 12px; cursor: pointer; }
+.opt-group-actions { display: flex; justify-content: flex-end; margin-top: 2px; }
+.opt-reset-btn { width: max-content; padding: 2px 12px; cursor: pointer; }
 .opt-reset-btn:disabled { cursor: default; opacity: 0.5; }
 .opt-footer { display: flex; justify-content: flex-end; align-items: center; gap: 8px; padding: 10px 14px; border-top: 1px solid var(--line); }
 .opt-footer-error { margin-right: auto; }
@@ -515,8 +525,10 @@ function limitShown(row: LimitRow, key: 'min' | 'max'): number {
 
 /* One column of field rows: the three editable and two calculated environment values, or the four
    vented limits. A field row is wider than the old two-column pair could hold in this dialog. */
-.opt-env-grid { display: flex; flex-direction: column; gap: 6px; }
+.opt-env-grid { display: flex; flex-direction: column; gap: 0; }
 .opt-fld { font-size: 12px; min-width: 0; }
+.opt-fld :deep(.ui-field) { height: 30px !important; min-height: 30px !important; }
+.opt-fld :deep(.num-stepper-btn) { height: 24px !important; min-height: 24px !important; }
 .opt-checkbox-row { grid-column: 1 / -1; }
 .opt-check-label { display: flex; align-items: center; gap: 6px; color: var(--mut); }
 
@@ -546,4 +558,6 @@ function limitShown(row: LimitRow, key: 'min' | 'max'): number {
 .opt-phone-tabs button { flex: 1; min-width: 0; height: 40px; border: none; border-bottom: 3px solid transparent; background: none; font: inherit; font-size: 14px; font-weight: 600; color: var(--mut); white-space: nowrap; cursor: pointer; }
 .opt-phone-tabs button.on { color: var(--acc); border-bottom-color: var(--acc); }
 .opt-phone-error { margin: 0; border-radius: 0; font-size: 13px; padding: 6px 16px; }
+/* A warning mark widens the page's label column and narrows every box; the narrower text inset keeps the longest value whole. */
+.opt-phone :deep(.mob-classic:has(.ui-field-dq-btn) .ui-field.ui-field.ui-field[data-field]) { --joined-inset: 12px; }
 </style>

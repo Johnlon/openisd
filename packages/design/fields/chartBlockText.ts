@@ -28,6 +28,7 @@ const PLACES: ReadonlyMap<string, Place> = new Map<string, Place>([
   ['Vf', {field: NumberField.BOX_VF_L, place: 'Box'}],
   ['length_m', {field: NumberField.VENT_L_CM, place: 'Box'}],
   ['area_m2', {field: NumberField.VENT_CROSSAREA_M2, place: 'Box'}],
+  ['Sp', {field: NumberField.VENT_CROSSAREA_M2, place: 'Box'}],
   ['count', {field: NumberField.VENT_COUNT, place: 'Box'}],
   ['tuning_goal_hz', {field: NumberField.BOX_FB_HZ, place: 'Box'}],
   ['Fb', {field: NumberField.BOX_FB_HZ, place: 'Box'}],
@@ -70,7 +71,16 @@ function placeOf(key: string): Place | undefined {
   return driverField === undefined ? undefined : {field: driverField, place: 'Driver'};
 }
 
-/** How a field is named in the line: its label, and on the phone its tab as well. */
+/** Where the field a chart issue names is edited; undefined for a key no field answers to. */
+export function chartFieldPlace(key: string): FieldPlace | undefined {
+  return placeOf(key)?.place;
+}
+
+/** The label on the box named by a chart issue. */
+export function chartFieldLabel(key: string): string | undefined {
+  return placeOf(key)?.field.label;
+}
+
 function nameOf(place: Place, onPhone: boolean): string {
   return onPhone ? `${place.field.label} (${place.place === 'Options' ? 'Options' : `${place.place} tab`})` : place.field.label;
 }

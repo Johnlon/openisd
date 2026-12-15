@@ -1,10 +1,10 @@
 import {describe, expect, it} from 'vitest';
 import {simpleField} from '../../domain/cell.js';
+import {AppContext} from '../../domain/driver/driverContext.js';
 import {OpenISDDriver} from '../../domain/driver/openISDDriver.js';
 import {OpenIsdDriverSpec} from '../../domain/driver/openIsdDriverSpec.js';
 import type {DriverDeviceJson} from '../../domain/openisdSchema.js';
 import {createEngine} from '../../engine/Engine.js';
-import {REFERENCE_AIR} from '../fixtures/referenceAir.js';
 
 const engine = createEngine();
 
@@ -12,7 +12,7 @@ const engine = createEngine();
 function specOver(record: DriverDeviceJson): OpenIsdDriverSpec {
   let current = record;
   const slot = simpleField(() => current, next => { current = next; });
-  return new OpenIsdDriverSpec(slot, 'woofer', engine.driver, engine.issues, () => REFERENCE_AIR);
+  return new OpenIsdDriverSpec(slot, 'woofer', engine.driver, engine.issues, AppContext.of(engine));
 }
 
 function blankRecord(): DriverDeviceJson {
@@ -39,10 +39,12 @@ describe('OpenIsdDriverSpec — reads of a record no resolve has touched', () =>
   });
 });
 
-describe('OpenIsdDriverSpec.resolve — a range mark on a quantity with no field of its own', () => {
-  it('marks the driver\'s Re when its terminal Re is out of range', () => {
+describe('OpenIsdDriverSpec.resolve — Re has no usual-range bounds', () => {
+  it('puts no usual-range mark on the driver\'s Re, however large or small', () => {
     const driver = OpenISDDriver.empty(engine);
-    driver.specs.Re_ohm.set(1_000_000);
-    expect(driver.specs.Re_ohm.dq.some(issue => issue.kind === 'out-of-range')).toBe(true);
+    for (const value of [0.01, 1_000_000]) {
+      driver.specs.Re_ohm.set(value);
+      expect(driver.specs.Re_ohm.dq.some(issue => issue.kind === 'out-of-range')).toBe(false);
+    }
   });
 });

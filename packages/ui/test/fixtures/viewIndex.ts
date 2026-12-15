@@ -49,7 +49,13 @@ function desktopKind(route:DesktopRoute):ViewKind {
 /** QO946.c117, c118: the passive radiator's Info and Edit, as the driver's, on both skins (T840). */
 const PR_INFO_EDIT_RULING:ViewDecision={kind:'ruling',by:'owner',date:'2026-11-16',ref:'QO946.c117 (T840)'};
 const PR_INFO_EDIT_VIEWS=new Set(['pr-edit','pr-info','desktop/enclosure/passive-radiator/edit','desktop/enclosure/passive-radiator/info']);
-const decisionOf=(id:string):ViewDecision=>PR_INFO_EDIT_VIEWS.has(id)?PR_INFO_EDIT_RULING:BASELINE;
+function decisionOf(id:string):ViewDecision {
+  if (PR_INFO_EDIT_VIEWS.has(id)) return PR_INFO_EDIT_RULING;
+  if (id==='desktop/settings/options/units-and-conventions') {
+    return {kind:'ruling',by:'owner',date:'2026-12-12',ref:'TASK-4010'};
+  }
+  return BASELINE;
+}
 function fromMobile(surface:MobileSurface):ViewEntry {
   return {id:surface.id,skin:ViewSkin.Phone,kind:mobileKind(surface.kind),owner:surface.owner,reach:surface.instructions,decision:decisionOf(surface.id)};
 }
@@ -76,7 +82,7 @@ const RULED_VIEWS:readonly ViewEntry[]=[
   ruled('desktop/enclosure/sealed-alignment',ViewKind.Dialog,SHELL,'Box tab, closed box: press Alignment.'),
   ruled('desktop/enclosure/vented-alignment',ViewKind.Dialog,SHELL,'Box tab, vented box: press Alignment.'),
   ruled('desktop/enclosure/tuning-unreachable-warning',ViewKind.WarningPopup,SHELL,'Vented box whose target tuning cannot be reached: a red message appears under the field.'),
-  ruled('desktop/enclosure/response-model-pending-notice',ViewKind.WarningPopup,SHELL,'Open a box type the engine does not model yet: a Response model pending notice replaces the curve and shows on the Box tab.'),
+  ruled('desktop/enclosure/response-model-pending-notice',ViewKind.WarningPopup,SHELL,'Open a box type the engine does not model yet: a Response model pending notice shows on the Box tab; the chart area is grey and empty and the bottom bar says why.'),
   ruled('desktop/results/chart-unavailable-notice',ViewKind.ErrorPopup,SHELL,'Pick a chart the engine cannot draw: the graph shows This chart isn\'t available in the engine yet.'),
   ruled('desktop/help/tab-help-panel',ViewKind.Help,SHELL,'Press the ? button on the save rail, or a section help button: a help panel opens.'),
   ruled('desktop/cloud/update-strip',ViewKind.WarningPopup,SHELL,'A newer app version is available: a strip appears under the toolbar.'),
@@ -97,6 +103,9 @@ const RULED_VIEWS:readonly ViewEntry[]=[
   phoneRuled('phone/wizard-vented-tuning-warning',ViewKind.WarningPopup,'MobileNewProject.vue','New project, vented box, details step: enter a tuning the box cannot reach.'),
   phoneRuled('phone/wizard-passive-radiator-pick-error',ViewKind.ErrorPopup,'MobileNewProject.vue','New project, passive radiator, details step: pick a radiator that cannot be used.'),
   phoneRuled('phone/save-note',ViewKind.FieldNote,'MobileSaveButton.vue','Tap the Save button: a note hangs under it.'),
+  {id:'phone/rename-project',skin:ViewSkin.Phone,kind:ViewKind.Dialog,owner:CMP+'ProjectNameDialog.vue',
+    reach:'Tap the current project title in the phone header.',
+    decision:{kind:'ruling',by:'owner',date:'2026-12-10',ref:'TASK-3966'}},
   phoneRuled('phone/flash-strip',ViewKind.FieldNote,'MobileShell.vue','The app has a short message to show: a strip appears above the tab bar.'),
   phoneRuled('phone/update-strip',ViewKind.WarningPopup,'MobileShell.vue','A newer app version is available: a strip with Reload and Later appears above the tab bar.'),
   phoneRuled('phone/cloud-reconnect-strip',ViewKind.WarningPopup,'MobileShell.vue','Cloud sync needs the user to reconnect: a strip appears above the tab bar.'),
@@ -106,8 +115,7 @@ const RULED_VIEWS:readonly ViewEntry[]=[
   sharedRuled('shared/flash-message',ViewKind.FieldNote,CMP+'Flash.vue','The app has a short message to show: a strip appears (desktop skin).'),
   sharedRuled('shared/chart-readout',ViewKind.FieldNote,'packages/ui/src/ui/canvas.ts','Move over a chart, or drag across it: a read-out box shows the values, or the range, ripple, peak and trough.'),
   sharedRuled('shared/driver-delete-challenge-warning',ViewKind.WarningPopup,CMP+'DriverBrowser.vue','Driver browser, press delete on saved drivers before exporting: a red warning says deleting destroys the only copy.'),
-  sharedRuled('shared/graph-warning-pill',ViewKind.WarningPopup,CMP+'GraphPanel.vue','A chart has warnings: a pill with the first warning appears on the chart, with a dismiss button.'),
-  sharedRuled('shared/graph-blocked-message',ViewKind.ErrorPopup,CMP+'GraphPanel.vue','A chart cannot be plotted: a Can\'t plot message lists the fields that block it.'),
+  sharedRuled('shared/graph-blocked-message',ViewKind.ErrorPopup,CMP+'GraphPanel.vue','A chart cannot be drawn: its grey area lists every problem that stops it, one row each, and the bottom bar says the first.'),
   sharedRuled('shared/graph-context-menu',ViewKind.Menu,CMP+'GraphPanel.vue','Right-click a chart: a menu offers to place the marker, snap the cursor to peaks and troughs, and jump to roll-offs.'),
   sharedRuled('shared/store-gate',ViewKind.ErrorPopup,CMP+'StoreGate.vue','Start the app when saved data cannot be opened safely: a full-screen gate offers Restore, Open read-only and Export everything.'),
   sharedRuled('shared/winisd-difference-entry',ViewKind.InlineExpansion,CMP+'WinisdDifferencesModal.vue','OpenISD and WinISD differences dialog: tap an entry to unfold its WinISD and OpenISD text.'),
@@ -147,4 +155,10 @@ const DESKTOP_TWINS:readonly ViewEntry[]=[
   desktopTwin('desktop/diagnostic-repairs',ViewKind.Dialog,CMP+'DiagnosticsModal.vue','Diagnostics, run a repair action: the repair outcome shows.'),
   desktopTwin('desktop/cloud-confirm',ViewKind.Dialog,CMP+'CloudSyncDialog.vue','Cloud sync, conflict, choose an action: a confirmation shows.'),
 ];
-export const VIEW_INDEX:readonly ViewEntry[]=Object.freeze([...MOBILE_SURFACES.map(fromMobile),...DESKTOP_SURFACES.map(fromDesktop),...RULED_VIEWS,...DESKTOP_TWINS]);
+/** The bottom bar while the project has an error: it replaced the problem count and its list (problem display v2). */
+const PROBLEM_BAR: ViewEntry = {
+  id: 'shared/problem-bar', skin: ViewSkin.Both, kind: ViewKind.ErrorPopup,
+  owner: CMP + 'ProblemBar.vue', reach: 'Open a project that holds an error (a box volume left blank): the bottom bar turns red and is the error\'s sentence.',
+  decision: {kind: 'ruling', by: 'problem display v2 design', date: '2026-12-02', ref: 'problem display v2'},
+};
+export const VIEW_INDEX:readonly ViewEntry[]=Object.freeze([...MOBILE_SURFACES.map(fromMobile),...DESKTOP_SURFACES.map(fromDesktop),...RULED_VIEWS,...DESKTOP_TWINS,PROBLEM_BAR]);

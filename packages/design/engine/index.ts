@@ -24,13 +24,13 @@ export {
 } from './air.js';
 export type { Air, AppAir, AirWorkingName, AirValues, AirEnvironment, EnvironmentQuantityName, EnvironmentIssue } from './air.js';
 export { FixedAir } from './air.js';
-export type { CalculationIssue, SolveRoute, DqIssue, TargetUnreachableIssue, OutOfRangeIssue, WiringIssue } from './consistency.js';
+export type { CalculationIssue, SolveRoute, DqIssue, TargetUnreachableIssue, OutOfRangeIssue, WiringIssue, NamedValue } from './consistency.js';
 // APPLICATION SETTINGS reach a calculation through the collaborator `createEngine(settings)`
 // takes, never a module constant read behind the caller's back. The factory band crosses as a
 // VALUE for the same reason the air reference constants do: the Settings tab has to show the
 // user what their setting starts at, and what Reset puts back.
 export { DEFAULT_VENTED_DESIGN_LIMITS, DEFAULT_ENV_DEFAULTS } from './appSettings.js';
-export type { AppSettings, EnvDefaults } from './appSettings.js';
+export type { AppSettings, EnvDefaults, ExcursionDefault } from './appSettings.js';
 export type { VentedDesignLimits, VentedDesignQuantity, VentedPlausibilityIssue } from './plausibility.js';
 export type { SweepOutputName, CalculationPrerequisite } from './consistency.js';
 export type {
@@ -49,7 +49,8 @@ export type { BoxParamsQuantityName, BoxParamsIssue, BoxParamsSolveResult, Sweep
 export type { SignalEngine, SignalQuantityName, SignalIssue } from './signal/SignalEngine.js';
 export type { SimulationEngine, SweepIssue, SweepSolveResult, MaxCurvesSolveResult } from './simulation/SimulationEngine.js';
 export { createSimulationEngine } from './simulation/SimulationEngine.js';
-export type {DriverEngine, DriverQuantityName, DriverIssue, DriverPrerequisite} from './driver/DriverEngine.js';
+export type {ChartResonanceFigures, DriverEngine, DriverQuantityName, DriverIssue, DriverPrerequisite, RadiatorFigures, RadiatorMechanics} from './driver/DriverEngine.js';
+export type {WhatIfFigure, WhatIfFigures, WhatIfMoves} from './driver/whatIfMoves.js';
 export type {WiredMotor, WiringConversion, WiringConverted, WiringRefused} from './solvers/driverQuantities.js';
 export type {DriverWiring} from './array/driverWiring.js';
 export type {RouteFormula, RouteFormulas} from './driver/routes/index.js';
@@ -68,4 +69,4 @@ export type { PrSolverParams } from './solverTypes.js';
 export type { SealedAlignmentSolverParams } from './solverTypes.js';
 export type { PresentSolverField, SignalSolverParams } from './solverTypes.js';
 export type { DriverSolverParams, DriverValues, SweepDriver } from './solverTypes.js';
-export type {DriverCircuitFieldIssue} from './driver/circuitDiagnostics.js';
+export type {DriverBlankFigure, DriverCircuitFieldIssue} from './driver/circuitDiagnostics.js';

@@ -1,8 +1,7 @@
 
 import {computed, onBeforeUnmount, onMounted, ref, watch} from 'vue';
-import {CARET_HOLD_START_MS, DragSpin, DRAG_SPIN_THRESHOLD_PX, caretRepeatDelayMs, digitAtCaret, pressedDigit, formatFixed, PHONE_MAX_SIGNIFICANT, NUMBER_TEXT, pastedEdit, typedEdit, spinStep, NumberField, type FieldSpin, type NumberEdit, type SpinDirection, type SteppedPlace, type StepAt} from '@openisd/design/fields';
+import {CARET_HOLD_START_MS, DragSpin, DRAG_SPIN_THRESHOLD_PX, caretRepeatDelayMs, digitAtCaret, entryRefusal, pressedDigit, formatFixed, PHONE_MAX_SIGNIFICANT, NUMBER_TEXT, numberInPaste, pastedEdit, typedEdit, spinStep, NumberField, type EntryBounds, type FieldSpin, type NumberEdit, type SpinDirection, type SteppedPlace, type StepAt} from '@openisd/design/fields';
 import {inputFrom} from '../logic/domEvents.js';
-import {entryRefusal, type EntryBounds} from '../logic/entryRefusal.js';
 import type {StepperPin} from '../logic/stepperPin.js';
 import type {DragClock} from '../logic/dragClock.js';
 import {screenTopPx} from '../logic/visibleViewport.js';
@@ -24,6 +23,7 @@ export interface NumInputProps {
   blankRefused?: boolean;
   /** Allow values outside the registry's sanity range so the caller can show a DQ warning. */
   allowOutOfRange?: boolean;
+  validateStored?: boolean;
   stepper?: boolean;
   /** Replaces the field's own spin rule (an even-only Order box moves 2 a press). */
   spin?: FieldSpin;
@@ -54,15 +54,49 @@ export function useNumInput(props: Readonly<NumInputProps>, emit: NumInputEmit, 
   const {presentationState, stepperPin, fieldEditMode, dragClock, attrs, refusalSeen} = dependencies;
   const activeToken = computed(() => props.field?.unitTokenFor(presentationState.ui.unitTokens ?? {}));
 
+  const effMin = computed<number>(() => props.min ?? props.field?.limits.min ?? 0);
+  const effMax = computed<number | undefined>(() => props.max ?? props.field?.limits.max);
+
+  /** The box's accepted values: the field's floor and band, or the caller's own `min`/`max`. */
+  const bounds = computed<EntryBounds>(() => ({
+    label: props.field?.label ?? 'This value',
+    unit: props.field?.unitLabel(activeToken.value) ?? '',
+    floor: props.field?.floor ?? 'none',
+    min: effMin.value,
+    max: effMax.value,
+    minimumReason: props.field?.minimumReason,
+    show: si => props.field ? props.field.format(si, null, activeToken.value) : formatFixed(si, props.precision ?? 2),
+  }));
+
+  /** A typed number is stored as stated. The same checks stop a step before it changes the box. */
+  function rangeProblem(si: number, band = bounds.value): string {
+    const range = entryRefusal(band, {kind: 'number', si});
+    if (range !== '') return range;
+    const spin = props.spin ?? props.field?.spin;
+    if (spin?.kind !== 'integer' || (si % 1 === 0 && (spin.step === 1 || (si - band.min) % spin.step === 0))) return '';
+    const allowed = spin.step === 2 ? 'an even whole number' : 'a whole number';
+    return `${band.label} must be ${allowed}.`;
+  }
+
   function fmt(v: number | null | undefined, halfWidth: number | null | undefined = props.halfWidth): string {
     // A numeric field can carry an overflowing file value with its own DQ mark.
     if (props.field && (v === Infinity || v === -Infinity)) return formatFixed(v, 0);
     if (v == null || !isFinite(v)) return '';
     if (props.field) {
-      return props.field.format(v, halfWidth, activeToken.value, presentationState.shownSkin() === 'mobile' ? PHONE_MAX_SIGNIFICANT : undefined);
+      if (props.field === NumberField.SIGNAL_DRIVEV_V && v < 0) return String(v);
+      return props.field.formatStored(v, halfWidth, activeToken.value,
+        presentationState.shownSkin() === 'mobile' ? PHONE_MAX_SIGNIFICANT : undefined,
+        props.validateStored !== false && rangeProblem(v) !== '');
     }
     const minDp = props.precision ?? 2;
     return formatFixed(v, minDp);
+  }
+
+  /** Phone exponent notation is a compact readout, not editable text. Use the field's
+   *  full decimal format while focused so digit edits and caret stepping stay meaningful. */
+  function fmtForEdit(v: number | null | undefined): string {
+    if (v == null || !isFinite(v)) return '';
+    return props.field ? props.field.format(v, props.halfWidth, activeToken.value) : fmt(v);
   }
 
   const focused = ref(false);
@@ -73,30 +107,18 @@ export function useNumInput(props: Readonly<NumInputProps>, emit: NumInputEmit, 
   let tabReturn = false;
   const groupFocused = ref(false);
   const badEntry = ref(false);
+  const liveValue = ref<number | null>(null);
+  const minusNote = ref('');
   /** The person emptied the box (a typed blank), as opposed to a box that never had a value. */
   const emptied = ref(false);
   const entryValue = ref<number | null | undefined>(props.modelValue);
   const display = ref(fmt(props.modelValue));
-  /** The text in the box was typed (or stepped) by the person, as opposed to put there from the model. Only typed text can be
-   *  refused: a calculated value above the box's max (a port length at a very low Fb) is the domain's ⚠, and the box must
-   *  follow the model off it when the value comes back (for example, raising Fb leaves the port length unchanged until the box is cleared). */
-  const typedDraft = ref(false);
-
   watch([() => props.modelValue, () => props.halfWidth], ([v]) => {
     if (!groupFocused.value && refusal.value === '') showStored(v);
   });
-  watch(activeToken, (newToken, oldToken) => {
-    if (!groupFocused.value || refusal.value === '') {
-      // Accepted input is already stored at full SI precision. Never convert the
-      // rounded display back into a value when cycling units.
-      showStored(props.modelValue);
-    } else if (props.field && display.value && oldToken) {
-      // Rescale active draft string when token changes while focused (C24)
-      const oldRes = props.field.parseEntry(display.value, oldToken);
-      if (oldRes.kind === 'quantity') {
-        display.value = props.field.format(oldRes.valueSI, oldRes.halfWidthSI, newToken);
-      }
-    }
+  watch(activeToken, () => {
+    minusNote.value = '';
+    if (refusal.value === '') showStored(props.modelValue);
     // A new display unit invalidates the old character offset and decimal place.
     stopRepeat();
     lastStep = null;
@@ -111,7 +133,7 @@ export function useNumInput(props: Readonly<NumInputProps>, emit: NumInputEmit, 
 
   /** Put the model's value in the box: what is shown is then stored text, not a typed entry. */
   function showStored(v: number | null | undefined): void {
-    typedDraft.value = false;
+    liveValue.value = null;
     display.value = fmt(v);
   }
 
@@ -142,12 +164,14 @@ export function useNumInput(props: Readonly<NumInputProps>, emit: NumInputEmit, 
       return;
     }
     underlineIndex.value = null;
-    if (refusal.value !== '') return;   // a refused entry stays as typed until fixed or Esc
+    if (refusal.value !== '') return;   // keep a refused draft available for correction
     badEntry.value = false;
     emptied.value = false;
     entryValue.value = props.modelValue;
-    // Switch to unformatted string so toPrecision doesn't fight the user's keystrokes
-    showStored(props.modelValue);
+    // Keep the phone's compact shown value through focus. Expanding it here changes the input's
+    // length during the browser's focus/select sequence, which can collapse a select-all and make
+    // replacement text append to the old value. Desktop retains its full precision edit string.
+    if (presentationState.shownSkin() !== 'mobile') display.value = fmtForEdit(props.modelValue);
   }
 
   /** Desktop: horizontal text selection, vertical spinning. Touch: horizontal spinning, vertical scrolling. */
@@ -380,6 +404,13 @@ export function useNumInput(props: Readonly<NumInputProps>, emit: NumInputEmit, 
   let valueBeforeEdit: UndoPoint | null = null;
 
   /** The box lost focus with an accepted edit: that edit is now committed and undoable. */
+  /** The box is being edited in this focus: what it held before the first edit is what Esc and undo go back to,
+   *  even when the edit began from a step button before the box itself took focus. */
+  function markEdited(): void {
+    if (!editedThisFocus) valueBeforeEdit = currentUndoPoint();
+    editedThisFocus = true;
+  }
+
   function commitEdit(): void {
     if (!editedThisFocus || refusal.value !== '') return;
     if (valueBeforeEdit !== null) undoTo = valueBeforeEdit;
@@ -409,7 +440,7 @@ export function useNumInput(props: Readonly<NumInputProps>, emit: NumInputEmit, 
     undoTo = currentUndoPoint();
     badEntry.value = false;
     emptied.value = false;
-    typedDraft.value = false;
+    liveValue.value = target.value;
     display.value = fmt(target.value, target.halfWidth);
     el.value = display.value;
     emit('update:modelValue', target.value, target.halfWidth ?? undefined);
@@ -419,14 +450,24 @@ export function useNumInput(props: Readonly<NumInputProps>, emit: NumInputEmit, 
   function revertToStored(el: HTMLInputElement | null) {
     const before = refusal.value !== '' && publishedText ? valueBeforeEdit : undefined;
     if (before !== undefined) restoreBeforeRefusal();
+    minusNote.value = '';
     badEntry.value = false;
     emptied.value = false;
     if (before === undefined) showStored(props.modelValue);
     else {
-      typedDraft.value = false;
+      liveValue.value = before?.value ?? null;
       display.value = fmt(before?.value, before?.halfWidth);
     }
     if (el) el.value = display.value;
+  }
+
+  /** Refuses a minus, or a negative number, in a box that never holds one, however it arrives: typed, pasted or dropped. */
+  function blockMinus(e: Event, text: string): boolean {
+    if (keyboard.value !== 'decimal' || !(/^[-−]$/.test(text) || numberInPaste(text)?.startsWith('-'))) return false;
+    e.preventDefault();
+    minusNote.value = bounds.value.minimumReason ?? (bounds.value.floor === 'positive'
+      ? `${bounds.value.label} must be greater than zero.` : `${bounds.value.label} must be zero or greater.`);
+    return true;
   }
 
   /** Letters never go in: the design rule judges the text the edit would leave. */
@@ -440,10 +481,12 @@ export function useNumInput(props: Readonly<NumInputProps>, emit: NumInputEmit, 
       e.preventDefault();
       if (e.inputType === 'historyUndo') undoLastCommit(el);
     } else if (e.inputType === 'insertText' || e.inputType === 'insertReplacementText') {
-      if (e.data !== null && typedEdit(boxOf(el), e.data).kind === 'refuse') e.preventDefault();
+      if (e.data !== null && !blockMinus(e, e.data) && typedEdit(boxOf(el), e.data).kind === 'refuse') e.preventDefault();
     } else if (e.inputType === 'insertFromDrop' && e.dataTransfer) {
+      const dropped = e.dataTransfer.getData('text');
+      if (blockMinus(e, dropped)) return;
       e.preventDefault();
-      applyEdit(el, pastedEdit(boxOf(el), e.dataTransfer.getData('text')));
+      applyEdit(el, pastedEdit(boxOf(el), dropped));
     }
   }
 
@@ -451,8 +494,10 @@ export function useNumInput(props: Readonly<NumInputProps>, emit: NumInputEmit, 
   function onPaste(e: ClipboardEvent) {
     const el = inputEl.value;
     if (!el || isReadonly.value || !e.clipboardData) return;
+    const pasted = e.clipboardData.getData('text');
+    if (blockMinus(e, pasted)) return;
     e.preventDefault();
-    applyEdit(el, pastedEdit(boxOf(el), e.clipboardData.getData('text')));
+    applyEdit(el, pastedEdit(boxOf(el), pasted));
   }
 
   /** Marks a Tab pressed on the unit or a spinner button (see `tabReturn`). */
@@ -481,6 +526,7 @@ export function useNumInput(props: Readonly<NumInputProps>, emit: NumInputEmit, 
       }
     }
     if (isReadonly.value) return;
+    if (e.target === inputEl.value && !e.ctrlKey && !e.metaKey && !e.altKey && blockMinus(e, e.key)) return;
     if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) {
       e.preventDefault();
       stopRepeat();
@@ -572,13 +618,25 @@ export function useNumInput(props: Readonly<NumInputProps>, emit: NumInputEmit, 
   function stepFrom(at: StepAt, dir: SpinDirection): void {
     nativeTextSelection = false;
     const el = inputEl.value;
+    // Compact phone readouts use exponent notation, whose characters are not decimal
+    // places. Expand them before applying the field's digit-step rule.
+    if (/[eE]/.test(display.value)) {
+      display.value = fmtForEdit(liveValue.value ?? props.modelValue);
+      if (el !== null) el.value = display.value;
+      lastStep = null;
+      at = {kind: 'none'};
+    }
     const bounds = {min: dispMin.value, max: dispMax.value};
     const rule = props.field === undefined ? undefined : props.field.spinRule(activeToken.value, props.spin);
     const spun = spinStep(display.value, at, lastStep, dir, bounds, rule);
     if (spun === null) return;
     const si = fromDisp(spun.value);
+    if (rangeProblem(si) !== '') return;
+    minusNote.value = '';
+    liveValue.value = si;
+    badEntry.value = false;
+    emptied.value = false;
     display.value = spun.text;
-    typedDraft.value = true;
     lastCaret = {kind: 'digit', at: spun.mark};
     if (el !== null) {
       el.value = spun.text;
@@ -588,8 +646,8 @@ export function useNumInput(props: Readonly<NumInputProps>, emit: NumInputEmit, 
 
     }
     lastStep = {place: spun.place, at: caretForStep()};
-    editedThisFocus = true;
-    if (valid(si)) emit('update:modelValue', si, typedPrecision(spun.text));
+    markEdited();
+    emit('update:modelValue', si, typedPrecision(spun.text));
   }
 
   /** A key or wheel step on the focused box: the digit at its caret. */
@@ -735,29 +793,6 @@ export function useNumInput(props: Readonly<NumInputProps>, emit: NumInputEmit, 
   const helpText = computed<string | undefined>(() =>
     props.field === undefined || props.field.description === '' ? undefined : props.field.description);
 
-  const effMin = computed<number>(() => props.min ?? props.field?.limits.min ?? 0);
-  const effMax = computed<number | undefined>(() => props.max ?? props.field?.limits.max);
-
-  /** The box's accepted values: the field's floor and band, or the caller's own `min`/`max`. */
-  const bounds = computed<EntryBounds>(() => ({
-    label: props.field?.label ?? 'This value',
-    unit: props.field?.unitLabel(activeToken.value) ?? '',
-    floor: props.field?.floor ?? 'none',
-    min: effMin.value,
-    max: effMax.value,
-    minimumReason: props.field?.minimumReason,
-    show: si => props.field ? props.field.format(si, null, activeToken.value) : formatFixed(si, props.precision ?? 2),
-  }));
-
-  /** What a typed number is checked against: the band, or with `allowOutOfRange` the field's floor
-   *  alone (an air density past its band is stored with a data-quality mark; 0 or below never, QO953). */
-  const entryBounds = computed<EntryBounds>(() =>
-    props.allowOutOfRange ? {...bounds.value, min: -Infinity, max: undefined} : bounds.value);
-
-  function valid(si: number): boolean {
-    return entryRefusal(entryBounds.value, { kind: 'number', si }) === '';
-  }
-
   const dispMin = computed(() => toDisp(effMin.value));
   const dispMax = computed<number | undefined>(() => effMax.value === undefined ? undefined : toDisp(effMax.value));
 
@@ -772,9 +807,10 @@ export function useNumInput(props: Readonly<NumInputProps>, emit: NumInputEmit, 
   function onInput(e: Event) {
     const t = inputFrom(e);
     if (t === null) return;
+    minusNote.value = '';
     display.value = t.value;
-    typedDraft.value = true;
-    editedThisFocus = true;
+    liveValue.value = null;
+    markEdited();
     nativeTextSelection = false;
     lastStep = null;
     rememberCaret();
@@ -791,10 +827,10 @@ export function useNumInput(props: Readonly<NumInputProps>, emit: NumInputEmit, 
     badEntry.value = badEntry.value || !isFinite(v);   // a lone "-" or "." is not a number yet, and says so
     if (badEntry.value) return;
     const typed = fromDisp(v);
-    if (valid(typed)) {
-      publishedText = true;
-      emit('update:modelValue', typed, typedPrecision(t.value.replace(',', '.')));
-    } else restoreBeforeRefusal();
+    if (!Number.isFinite(typed)) { badEntry.value = true; return; }
+    liveValue.value = typed;
+    publishedText = true;
+    emit('update:modelValue', typed, typedPrecision(t.value.replace(',', '.')));
   }
 
   function onBlur(e: Event) {
@@ -827,7 +863,7 @@ export function useNumInput(props: Readonly<NumInputProps>, emit: NumInputEmit, 
     }
     badEntry.value = false;
     emptied.value = false;
-    showStored(props.modelValue);
+    if (liveValue.value !== props.modelValue || problem.value === '') showStored(props.modelValue);
     const t = inputEl.value;
     if (t === null) return;
     if (t.value !== display.value) t.value = display.value;
@@ -835,27 +871,32 @@ export function useNumInput(props: Readonly<NumInputProps>, emit: NumInputEmit, 
     if (props.modelValue !== entryValue.value) emit('blur-notify', props.modelValue ?? null);
   }
 
-  /** What is wrong with the text in the box, '' when it may be stored (or is empty). Only a typed
-   *  entry is refused: the stored value showing unchanged is never refused, even when a limit has
-   *  since moved past it (a bigger box lowering the PR's Fp ceiling) — that is the domain's ⚠. */
-  const refusal = computed<string>(() => {
-    if (badEntry.value) return props.allowOutOfRange ? '' : entryRefusal(bounds.value, { kind: 'not-a-number' });
-    // Refused only when the person emptied the box. A box that never had a value is just unset, so a value that arrives later still shows.
-    if (emptied.value && props.blankRefused && !props.allowOutOfRange) return entryRefusal(bounds.value, { kind: 'not-a-number' });
-    if (!typedDraft.value) return '';
-    if (display.value === '' || !isFinite(numberOf(display.value))) return '';
-    if (display.value === fmt(props.modelValue)) return '';
-    return entryRefusal(entryBounds.value, { kind: 'number', si: fromDisp(numberOf(display.value)) });
+  /** Text which cannot represent a number, or a blank in a non-clearable field. */
+  const refusal = computed(() => badEntry.value || (emptied.value && props.blankRefused)
+    ? entryRefusal(bounds.value, {kind: 'not-a-number'}) : '');
+
+  const numericProblem = computed(() => {
+    if (refusal.value !== '') return '';
+    const value = liveValue.value ?? (props.validateStored === false ? null : props.modelValue);
+    if (value == null) return '';
+    // Environment cells supply their own band warnings and working values.
+    const band = props.allowOutOfRange ? {...bounds.value, min: -Infinity, max: undefined} : bounds.value;
+    return rangeProblem(value, band);
   });
+  const problem = computed(() => minusNote.value || numericProblem.value);
   watch(refusal, text => {
     emit('refusal', text);
     if (text !== '' && props.field !== undefined) refusalSeen(props.field.value);
   });
 
+  const showingProblemImmediately = computed(() => liveValue.value !== null || minusNote.value !== '');
+  /** A key the box refused (a minus): said at once, even where the box's stored value is already explained elsewhere. */
+  const keyRefused = computed(() => minusNote.value !== '');
+
   const classes = computed(() => {
     const isEmp = props.modelValue == null || props.modelValue <= 0 || display.value === '';
     return {
-      'inp-bad': refusal.value !== '',
+      'inp-bad': refusal.value !== '' || numericProblem.value !== '',
       'de-input-mandatory': props.mandatory,
       'de-input-empty': props.mandatory && isEmp,
       'value-empty': (props.field instanceof NumberField ? props.field.emptyAndAllowed(props.modelValue ?? null) : false),
@@ -863,7 +904,10 @@ export function useNumInput(props: Readonly<NumInputProps>, emit: NumInputEmit, 
   });
 
   /** A phone keyboard with a minus where the value can be negative, the decimal pad otherwise. */
-  const keyboard = computed<'decimal' | 'text'>(() => effMin.value < 0 ? 'text' : 'decimal');
+  const keyboard = computed<'decimal' | 'text'>(() => {
+    const lower = props.field?.floor === 'none' || props.field === undefined ? effMin.value : Math.max(0, effMin.value);
+    return toDisp(lower) < 0 ? 'text' : 'decimal';
+  });
 
-  return {inputEl, unitEl, increaseEl, decreaseEl, isReadonly, keyboard, display, classes, refusal, helpText, underlineIndex, showStepper, onFocus, onBoxPointer, onBoxPointerUp, onBoxDoubleClick, onKeydown, onGroupKeydown, onKeyup, onBeforeInput, onPaste, onWheel, onInput, onBlur, onStepperPointerDown, onStepperPointerUp, stopRepeat, onStepperLeave, onStepperFocus, onStepperBlur};
+  return {inputEl, unitEl, increaseEl, decreaseEl, isReadonly, keyboard, display, classes, refusal, problem, showingProblemImmediately, keyRefused, helpText, underlineIndex, showStepper, onFocus, onBoxPointer, onBoxPointerUp, onBoxDoubleClick, onKeydown, onGroupKeydown, onKeyup, onBeforeInput, onPaste, onWheel, onInput, onBlur, onStepperPointerDown, onStepperPointerUp, stopRepeat, onStepperLeave, onStepperFocus, onStepperBlur};
 }

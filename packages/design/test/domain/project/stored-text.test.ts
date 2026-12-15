@@ -2,6 +2,7 @@
  * The text browser storage holds for a project: one compact line, no `dq_calculated` (the load
  * works it out again), everything else exactly as the project states it.
  */
+import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {dirname, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -28,6 +29,10 @@ function withoutDq(text: string): unknown {
 }
 
 /** `text` parsed as JSON, and the value at `path` inside it (undefined when a step is not an object). */
+function isRecord(v: unknown): v is Record<string, unknown> {
+  return typeof v === 'object' && v !== null && !Array.isArray(v);
+}
+
 function jsonAt(text: string, ...path: string[]): unknown {
   let node: unknown = JSON.parse(text);
   for (const key of path) {
@@ -82,6 +87,17 @@ describe('OpenISDProject.toStoredText', () => {
     const back = loaded(p.toStoredText());
     expect(back.isModified()).toBe(true);
     expect(back.name.value).toBe('renamed');
+  });
+
+  it('loads an invalid legacy cursor draft as blank and does not save it', () => {
+    const raw: unknown = JSON.parse(project().toOwprText());
+    assert.ok(isRecord(raw) && isRecord(raw.saved));
+    raw.saved.cursorDraft = 'bananas';
+    if (isRecord(raw.edited)) raw.edited.cursorDraft = 'bananas';
+    const back = loaded(JSON.stringify(raw));
+    expect(back.cursorF.value).toBeNull();
+    expect(back.pinnedF.value).toBeNull();
+    expect(JSON.stringify(JSON.parse(back.toOwprText()))).not.toContain('cursorDraft');
   });
 });
 

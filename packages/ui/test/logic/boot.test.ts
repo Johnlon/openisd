@@ -80,11 +80,42 @@ describe('bootApplication', () => {
     expect(log).toEqual(['hash', 'session', 'legacy', 'view']);
   });
 
-  it('a share link ends the restore — no session, legacy or stored view is consulted', async () => {
+  it('a share link with nothing stored opens the shared project', async () => {
     const {log, deps} = recording({hash: () => ({project: project('shared'), view: {ui: {}}})});
     await bootApplication(deps);
-    expect(log).toEqual(['hash']);
+    expect(log).toEqual(['hash', 'session', 'legacy', 'view']);
+    expect(appState.openProjects()).toHaveLength(1);
     expect(appState.focusedProject()?.name.value).toBe('shared');
+    expect(appState.focusedProject()?.isModified()).toBe(false);
+  });
+
+  // Opening a share link in a browser that already had projects open dropped them all, unsaved edits included.
+  it('a share link is added to the restored session: the projects that were open stay open, edits and all', async () => {
+    const edited = project('edited');
+    edited.name.set('edited, not saved');
+    const session = {projects: [project('one'), edited], focusedIndex: 1, refused: [], refusedEntries: [], traceHidden: new Set<OpenISDProject>()};
+    const {deps} = recording({session: () => session, hash: () => ({project: project('shared'), view: {ui: {}}})});
+
+    await bootApplication(deps);
+
+    expect(appState.openProjects().map(p => p.name.value)).toEqual(['one', 'edited, not saved', 'shared']);
+    expect(appState.focusedProject()?.name.value).toBe('shared');
+    expect(edited.isModified()).toBe(true);
+  });
+
+  it('a share link whose project the session already holds focuses it: a reload adds no copy and keeps its edits unsaved', async () => {
+    const shared = project('shared');
+    const open = OpenISDProject.fromOwprText(shared.toOwprText(), engine);
+    if (Array.isArray(open)) throw new Error('the project must load');
+    open.name.set('shared, edited');
+    const session = {projects: [open, project('two')], focusedIndex: 1, refused: [], refusedEntries: [], traceHidden: new Set<OpenISDProject>()};
+    const {deps} = recording({session: () => session, hash: () => ({project: shared, view: {ui: {}}})});
+
+    await bootApplication(deps);
+
+    expect(appState.openProjects()).toEqual([open, session.projects[1]]);
+    expect(appState.focusedProject()).toBe(open);
+    expect(open.isModified()).toBe(true);
   });
 
   // A share link was counted as a restore.

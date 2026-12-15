@@ -1,6 +1,6 @@
 /**
  * The WinISD oracle values are WinISD Pro 0.7.0.950's own `[Box] Fr` readout, captured by
- * reverse-engineering + live gdb capture (winisd_research/spec/S04_sealed_box.md §4 and §7). The reference
+ * study of WinISD + live capture (winisd_research/spec/S04_sealed_box.md §4 and §7). The reference
  * driver is Fs=40, Vas=7.47 L, with the Qts WinISD derives for it (0.395643).
  */
 import {describe, it} from 'vitest';

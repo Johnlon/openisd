@@ -88,7 +88,13 @@ test('mobile: the long conflict-copy name in the header is cut with room for its
   expect(m.lines).toBeLessThanOrEqual(3);
   expect(m.right).toBeLessThanOrEqual(m.saveLeft);
 
+  const fullName = await title.getAttribute('title');
   await title.click();
+  const rename = page.getByRole('dialog', {name: 'Rename project'});
+  await expect(rename.getByRole('textbox', {name: 'Project name'})).toHaveValue(fullName ?? '');
+  await rename.getByRole('button', {name: 'Cancel', exact: true}).click();
+
+  await tapMobileMenuItem(page, /^Projects$/);
   const pane = page.locator('.mob-projects-pane');
   await expect(pane).toContainText('sample-project');
   await expect(pane).toContainText(`conflict, ${formatDay(new Date())}, `);

@@ -105,6 +105,21 @@ export function corroborate(readings: Readonly<Record<string, Reading>>): Corrob
     return Corroboration.Match;
 }
 
+/** Pairs whose printed excursion figures differ by exactly a factor of two. */
+export function excursionFactorOfTwoPairs(
+    readings: Readonly<Record<string, Reading>>,
+): [string, string][] {
+    const usable = Object.entries(readings).flatMap(([role, reading]) =>
+        isUsable(reading) && reading.read_value !== 0 ? [{role, value: reading.read_value}] : []);
+    const pairs: [string, string][] = [];
+    for (const [index, a] of usable.entries()) {
+        for (const b of usable.slice(index + 1)) {
+            if (a.value * 2 === b.value || b.value * 2 === a.value) pairs.push([a.role, b.role]);
+        }
+    }
+    return pairs;
+}
+
 
 /** One reader's read of a datasheet cell, as the record's `reads` stores it. */
 export interface ReaderRead {

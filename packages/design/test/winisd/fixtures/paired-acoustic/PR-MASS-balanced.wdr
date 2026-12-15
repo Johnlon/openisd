@@ -1,0 +1,24 @@
+[Driver]
+Brand=Synthetic
+Model=40 Hz test woofer
+Fs=40
+Mms=0.03
+Cms=0.0005277144981371759
+Sd=0.013
+Vas=0.01265116088251911
+Re=3.4
+Znom=4
+BL=7
+Qms=4
+Qes=0.5231713480263819
+Qts=0.46265888048186354
+Rms=1.8849555921538759
+Xmax=0.006
+Le=0.0005
+Pe=50
+numVC=1
+VCCon=2
+c=343.684120962153
+roo=1.20095217714682
+Comment=PR-MASS balanced. Synthetic fixture. Powered driver held constant across the pair. No added radiator mass (Me = 0 kg). The 30.96 Hz saved tuning agrees with the radiator and 15 L box. This is the reference radiator transfer sweep.
+

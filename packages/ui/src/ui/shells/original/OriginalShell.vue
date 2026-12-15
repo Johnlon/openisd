@@ -6,9 +6,10 @@
 // src/hooks/OriginalShell-hooks.ts (`useOriginalShell`), where it is a plain composable that
 // gets unit-tested without a DOM. This `<script setup>` is nothing but a hook call plus the
 // child-component imports; the template reads the destructured API surface only.
-import {APP_UPDATE_TEXT, CompatSwitchGroup, DesktopLabels, NO_PROJECT_OPEN, NumberField, ReadoutFormat, TextField, ToggleField, WinisdDeviation} from '@openisd/design/fields';
+import {ChartInputs, APP_UPDATE_TEXT, CompatSwitchGroup, DesktopLabels, PhoneLabels, NO_PROJECT_OPEN, NumberField, ReadoutFormat, TextField, ToggleField, WinisdDeviation} from '@openisd/design/fields';
 import ProvenanceLegend from '../../components/ProvenanceLegend.vue';
 import UIField from '../../components/UIField.vue';
+import {endCorrectionChoices} from '../../../logic/statedOption.js';
 import PortShapeToggle from '../../components/PortShapeToggle.vue';
 import DriverConsistencyList from '../../components/DriverConsistencyList.vue';
 import DriverCoilWiring from '../../components/DriverCoilWiring.vue';
@@ -18,9 +19,11 @@ import UISettlingField from '../../components/UISettlingField.vue';
 import {provideCellScope} from '../../components/cellScope.js';
 import {useApp} from '../../../logic/app.js';
 import GraphPanel from '../../components/GraphPanel.vue';
+import RefusedChart from '../../components/RefusedChart.vue';
 import ExportMenu from '../../components/ExportMenu.vue';
 import ToolbarIcon from '../../components/ToolbarIcon.vue';
 import OriginalFilters from './OriginalFilters.vue';
+import ProblemBar from '../../components/ProblemBar.vue';
 import PRBrowser from '../../components/PRBrowser.vue';
 import PREditorDialog from '../../components/PREditorDialog.vue';
 import PRInfoDialog from '../../components/PRInfoDialog.vue';
@@ -48,41 +51,36 @@ import {injectFeedbackDialog} from '../../../hooks/FeedbackDialog-hooks.js';
 const {
   cloudAvailable, cloudDisplay, cloudDialogOpen, openCloudDialog, closeCloudDialog,
   handleCloudConnect, handleCloudSyncNow, handleCloudReconnect, handleCloudDismissReconnect,
-  updateOffered, reloadForUpdate, dismissUpdate,
+  updateOffered, reloadForUpdate, dismissUpdate, toolbarEl, updateStripEl, updateStripBottom,
   handleCloudDisconnect, handleCloudOpenConflict, handleViewConflicts,
   handleHintTurnOn, handleHintDismiss, CLOUD_SYNC_MENU_LABEL,
   toggleDropdown, openDd, infoMenuRoot, chartMenuRoot, openClick, closeDropdown, presentationState, isModified,
   projectRows, shownProjects, projectsFooter, searchOffered, projectQuery, projectOrder, projectScope, projectOrders, storeLabel, exportProjectsArchive, openFromDisk, chooseProject, switchToMobile, useAutomaticSkin, skinIsAutomatic,
   projectListRef, duplicateProject, exportProject, cycleProjectColor, setProjectColor, copyProjectCharts, saveProjectRow, renameProject,
   binRows, binTotal, binOpen, binLabel, moveToBin, restoreFromBin, deleteForever, emptyBin,
-  saveProject, saveAllProjects, anyUnsaved, resetProjectToGround, confirmDiscard, about, aboutLabel, optionsOpen,
+  saveProject, saveAllProjects, anyUnsaved, focusedProjectNeedsSave, resetProjectToGround, confirmDiscard, about, aboutLabel, bannerVersion, optionsOpen,
   chartLabel, chartItems, selectChart, toggleChart,
-  hzInputText, inputValue, onHzInputFocus, onHzInputBlur, onHzKeydown, onHzWheel,
+  hzInputText, inputValue, onHzInput, onHzInputFocus, onHzInputBlur, onHzKeydown, onHzWheel,
   startNudge, stopNudge, cursorVal, cursorHzText, unitTokens, chartMeta, inputChecked, selectedOption,
   WINISD_TRACE, cycleColor, resetChartView, chartMax,
   mainEl, navCollapsed, bottomCollapsed, mainStyle, onNavSplitDown,
   setTraceVisible, projectDisplayName, project, projectOpen,
   requestCloseProject, closeChallenge, saveThenClose, closeProject,
   genOn, toggleGenerate, genHz, setCompatSwitch,
-  boxLabel, pending, openCharts, chartStackEl, chartStackStyle, chartsHigh, CHARTS_HIGH_OPTIONS, overlays, activeTab,
+  pending, openCharts, chartStackEl, chartStackStyle, chartsHigh, CHARTS_HIGH_OPTIONS, overlays, activeTab,
   showEnclosureTab, enclosureNavLabel,
   helpPanel, closeHelp, openSectionHelp, openTabHelp, tabHelpShown, rearChamberHelp, frontChamberHelp, passiveRadiatorHelp, userOptionsHelp,
   placementHelp, advancedOptionsHelp, listeningPlaceHelp, signalSourceHelp, limitsHelp, ventHelp,
-  selectedBox, BOX_TYPE_OPTIONS, IMPLEMENTED_BOX_TYPES, abcVelocityApplies, oneDriverImpedanceApplies, errorSwitches, chartDeviations, prNprDeviationShown, projectAlfaVCDeviationShown,
-  boxVolumeCell, sealedFscCell, sealedQtcCell, sealedAlignmentEditor, sealedAlignmentOpen, sealedAlignmentDeviationShown,
-  sealedAlignmentOptions, sealedAlignmentSelected, sealedAlignmentVolume_m3, sealedAlignmentEbp,
-  sealedAlignmentSuitability, sealedAlignmentSuitabilityLabel, originalFilters,
-  ventedAlignmentEditor, ventedAlignmentOpen, ventedAlignmentOptions, ventedAlignmentSelected,
-  ventedAlignmentVolume_m3, ventedAlignmentTuning_hz, ventedAlignmentEbp, ventedAlignmentSuitability,
-  ventedAlignmentSuitabilityLabel,
+  selectedBox, BOX_TYPE_OPTIONS, IMPLEMENTED_BOX_TYPES, compatOptions, optionApplies, errorSwitches, chartDeviations, prNprDeviationShown, projectAlfaVCDeviationShown,
+  boxVolumeCell, sealedFscCell, sealedQtcCell, sealedAlignmentEditor, ventedAlignmentEditor, originalFilters,
   activeTuning, FB_TARGET_TIP, FH_TARGET_TIP, VENT_GEOMETRY_TIP,
   boxResonance, rearQtc, prSystemTuningDq,
   fbUnreachable, fbUnreachableMsg, isDual,
-  frontVolumeCell, rearTuningCell, rearResonance,
+  frontVolumeCell, rearTuningCell, rearResonance, recordTuningEdit,
   model, startEdit, showDriverDisagreements, showDriverInfo, startWhatIf, driverConsistencyReasons,
   ventPorts, END_CORRECTION_OPTIONS, VENT_COUNT_OPTIONS,
   prBrowseOpen, loadPREntry, loadBundledPassiveRadiatorEntry, prEditor, startEditPR, defineNewPREntry, prInfoOpen, prInfo, openPRInfo,
-  prResonanceMassDq, prFsMass_hz,
+  prResonanceMassDq, prFsMass_hz, prCountDq, problemFilterId, problemBar,
   advTemp, advHumidity, advPressure, advSoundVelocity, advAirDensity,
   envTempStored, envHumidityStored, envPressureStored, envTempDq, envHumidityDq, envPressureDq,
   envSoundVelocityStored, envAirDensityStored, envSoundVelocityDq, envAirDensityDq,
@@ -92,6 +90,7 @@ const {
   lossesOpen, openLossGroups, resetBoxLosses,
   onFile, fileInput,
 } = useOriginalShell();
+defineExpose({updateStripBottom});
 const winisdDifferences = injectWinisdDifferencesModal();
 const diagnostics = injectDiagnosticsModal();
 const announcements = useAnnouncementCenter();
@@ -99,12 +98,13 @@ const feedback = injectFeedbackDialog();
 // The project announces its own writes (`projectChanged`), so a UIField has nothing to add.
 const { projectChanged } = useApp().appState;
 provideCellScope({ revision: projectChanged, written: () => {} });
+const radiatorChartInputs = ChartInputs.RADIATOR;
 </script>
 
 <template>
-  <div class="original-root">
+  <div class="original-root" :class="{ 'what-if-open': presentationState.editDriver }">
     <!-- ================= Toolbar ================= -->
-    <div class="toolbar">
+    <div ref="toolbarEl" class="toolbar">
       <div class="tb-icons">
         <button type="button" class="tb-btn" aria-label="Open project" title="Open project" @click="openClick">
           <ToolbarIcon name="open" />
@@ -112,10 +112,10 @@ provideCellScope({ revision: projectChanged, written: () => {} });
         <button type="button" class="tb-btn" aria-label="New project" title="New project — choose box type + starting volume, then a driver." @click="presentationState.newProjectOpen = true">
           <ToolbarIcon name="new" />
         </button>
-        <button type="button" class="tb-btn" :class="{ dirty: isModified, disabled: !projectOpen }" :disabled="!projectOpen" aria-label="Save" title="Save - saves the file to browser storage. Use Export to save as file" @click="saveProject">
+        <button type="button" class="tb-btn" :class="{ dirty: focusedProjectNeedsSave, disabled: !projectOpen }" :disabled="!projectOpen" aria-label="Save" title="Save - saves the file to browser storage. Use Export to save as file" @click="saveProject">
           <ToolbarIcon name="save" />
         </button>
-        <button type="button" class="tb-btn" :class="{ dirty: anyUnsaved, disabled: !anyUnsaved }" :disabled="!anyUnsaved" aria-label="Save all" :title="anyUnsaved ? 'Save all — saves every open project with unsaved changes to browser storage.' : 'Save all — no open project has unsaved changes.'" @click="saveAllProjects">
+        <button type="button" class="tb-btn" :class="{ dirty: anyUnsaved, disabled: !anyUnsaved }" :disabled="!anyUnsaved" aria-label="Save all" :title="anyUnsaved ? 'Save all — save edited projects and new shared projects to browser storage.' : 'Save all — no open project needs saving.'" @click="saveAllProjects">
           <ToolbarIcon name="saveAll" />
         </button>
         <button type="button" class="tb-btn" :class="{ disabled: !isModified }" :disabled="!isModified" aria-label="Revert" :title="isModified ? 'Revert — discard all unsaved changes and return to the last saved version.' : 'Revert — no unsaved changes to discard.'" @click="resetProjectToGround(confirmDiscard)">
@@ -180,6 +180,7 @@ provideCellScope({ revision: projectChanged, written: () => {} });
       <div class="app-brand" title="OpenISD">
         <img class="brand-icon" src="/icon.svg" alt="" aria-hidden="true">
         <span>OpenISD</span>
+        <span v-if="bannerVersion" class="banner-version" data-testid="banner-version">{{ bannerVersion }}</span>
       </div>
       <div class="cursor-readout">
         <span class="ro-hz">
@@ -191,7 +192,7 @@ provideCellScope({ revision: projectChanged, written: () => {} });
           <input class="ro-hz-input"
                  type="text"
                  :value="hzInputText"
-                 @input="hzInputText = inputValue($event)"
+                 @input="onHzInput($event)"
                  @focus="onHzInputFocus"
                  @blur="onHzInputBlur"
                  @keydown="onHzKeydown"
@@ -222,7 +223,7 @@ provideCellScope({ revision: projectChanged, written: () => {} });
     </div>
 
     <!-- Cloud sync strips / notices in flow directly under toolbar -->
-    <div v-if="updateOffered" class="cloud-conflict-notice update-strip" role="status" data-testid="update-strip">
+    <div v-if="updateOffered" ref="updateStripEl" class="cloud-conflict-notice update-strip" role="status" data-testid="update-strip">
       <span class="cloud-strip-label">{{ APP_UPDATE_TEXT.offer }}</span>
       <span class="cloud-strip-actions">
         <button type="button" class="cloud-strip-btn pri" data-testid="update-reload" @click="reloadForUpdate">{{ APP_UPDATE_TEXT.reload }}</button>
@@ -298,7 +299,7 @@ provideCellScope({ revision: projectChanged, written: () => {} });
               <input type="checkbox" v-model="genOn" aria-label="Generate tone" @change="toggleGenerate">
               <span aria-hidden="true"></span>
             </label>
-            <UIFixedField class="signal-gen-field" :field="NumberField.SIGNAL_GENHZ_HZ" label="" :value="genHz" @update:value="v => { genHz = v; }" />
+            <UIFixedField class="signal-gen-field" input-id="og-tone-frequency" :field="NumberField.SIGNAL_GENHZ_HZ" label="" :value="genHz" @update:value="v => { genHz = v; }" />
           </div>
         </div>
       </div>
@@ -318,16 +319,8 @@ provideCellScope({ revision: projectChanged, written: () => {} });
               <button v-if="openCharts.length > 1" class="chart-close" title="Remove this chart from the stack" @click="toggleChart(id)">✕</button>
             </div>
           </div>
-          <div v-else-if="projectOpen" class="graph-empty">
-            <template v-if="pending">
-              <div class="graph-empty-h">{{ boxLabel }}</div>
-              <p>Response model pending — this enclosure type isn't modelled by the engine yet, so no curve is drawn.</p>
-            </template>
-            <template v-else>
-              <div class="graph-empty-h">{{ chartLabel }}</div>
-              <p>This chart isn't available in the engine yet.</p>
-            </template>
-          </div>
+          <!-- An enclosure type the engine does not model: the chart area says so, with every problem the bottom bar lists. -->
+          <div v-else-if="projectOpen" class="graph-refused"><RefusedChart reason="The engine does not model this enclosure type yet, so there is no chart to draw." /></div>
           <div v-else class="graph-empty">
             <div class="graph-empty-brand">
               <img src="/icon.svg" alt="" aria-hidden="true">
@@ -353,12 +346,12 @@ provideCellScope({ revision: projectChanged, written: () => {} });
       <div class="quad-bottomleft">
         <div class="panel-title">Project</div>
         <ul class="project-nav">
-          <li :class="{ active: activeTab === 'box' }" @click="activeTab = 'box'">Box</li>
-          <li :class="{ active: activeTab === 'driver' }" @click="activeTab = 'driver'">Driver</li>
-          <li v-if="showEnclosureTab" :class="{ active: activeTab === 'enclosure' }" @click="activeTab = 'enclosure'">{{ enclosureNavLabel }}</li>
-          <li :class="{ active: activeTab === 'filters' }" @click="activeTab = 'filters'">Filters</li>
-          <li :class="{ active: activeTab === 'signal' }" @click="activeTab = 'signal'">Signal</li>
-          <li :class="{ active: activeTab === 'advanced' }" @click="activeTab = 'advanced'">Advanced</li>
+          <li :class="{ active: activeTab === 'box' }" @click="activeTab = 'box'">Box<span v-if="problemBar.noteAreas.value.has('box')" class="nav-note-dot" role="img" aria-label="has notes"></span></li>
+          <li :class="{ active: activeTab === 'driver' }" @click="activeTab = 'driver'">Driver<span v-if="problemBar.noteAreas.value.has('driver')" class="nav-note-dot" role="img" aria-label="has notes"></span></li>
+          <li v-if="showEnclosureTab" :class="{ active: activeTab === 'enclosure' }" @click="activeTab = 'enclosure'">{{ enclosureNavLabel }}<span v-if="problemBar.noteAreas.value.has('enclosure')" class="nav-note-dot" role="img" aria-label="has notes"></span></li>
+          <li :class="{ active: activeTab === 'filters' }" @click="activeTab = 'filters'">Filters<span v-if="problemBar.noteAreas.value.has('filters')" class="nav-note-dot" role="img" aria-label="has notes"></span></li>
+          <li :class="{ active: activeTab === 'signal' }" @click="activeTab = 'signal'">Signal<span v-if="problemBar.noteAreas.value.has('signal')" class="nav-note-dot" role="img" aria-label="has notes"></span></li>
+          <li :class="{ active: activeTab === 'advanced' }" @click="activeTab = 'advanced'">Advanced<span v-if="problemBar.noteAreas.value.has('advanced')" class="nav-note-dot" role="img" aria-label="has notes"></span></li>
           <li :class="{ active: activeTab === 'project' }" @click="activeTab = 'project'">Project</li>
         </ul>
       </div>
@@ -394,7 +387,7 @@ provideCellScope({ revision: projectChanged, written: () => {} });
                      from it. A sealed chamber's Vb, Fsc and Qtc fix each other: enter any one and
                      the other two are calculated. Per-chamber, not per-box. -->
                 <template v-if="selectedBox === 'vented'">
-                  <UIField id="og-fb-target-field" class="field" input-id="og-fb-target" :title="FB_TARGET_TIP" :field="NumberField.BOX_FB_HZ" :cell="activeTuning" />
+                  <UIField id="og-fb-target-field" class="field" input-id="og-fb-target" :title="FB_TARGET_TIP" :field="NumberField.BOX_FB_HZ" :cell="activeTuning" @written="recordTuningEdit('Vent', true)" />
                 </template>
                 <template v-else-if="selectedBox === 'sealed'">
                   <UIField class="field" input-id="og-box-resonance" :field="NumberField.BOX_FSC_HZ" :cell="sealedFscCell" :deviation="WinisdDeviation.CLOSED_BOX_TYPING" />
@@ -416,7 +409,7 @@ provideCellScope({ revision: projectChanged, written: () => {} });
                 <DesktopBand :section="rearChamberHelp" @help="openSectionHelp" />
                 <div class="field-row"><UIField class="field" input-id="og-box-volume" :field="NumberField.BOX_VB_L" :cell="boxVolumeCell" /></div>
                 <div class="field-row">
-                  <UIField v-if="rearTuningCell && (selectedBox === 'bandpass6' || selectedBox === 'abc')" class="field" :field="NumberField.BOX_FRC_HZ" :cell="rearTuningCell" />
+                  <UIField v-if="rearTuningCell && (selectedBox === 'bandpass6' || selectedBox === 'abc')" class="field" input-id="og-rear-tuning" :field="NumberField.BOX_FRC_HZ" :cell="rearTuningCell" @written="recordTuningEdit('Rear', true)" />
                   <UIFixedField v-else class="field" :field="NumberField.BOX_REARRESONANCE_HZ" :label="selectedBox === 'bandpass4' ? 'Frc' : 'Tuning freq'" :value="rearResonance" readonly />
                 </div>
                 <div v-if="selectedBox === 'bandpass4'" class="field-row">
@@ -428,7 +421,7 @@ provideCellScope({ revision: projectChanged, written: () => {} });
                 <DesktopBand :section="frontChamberHelp" @help="openSectionHelp" />
                 <div class="field-row"><UIField v-if="frontVolumeCell" class="field" input-id="og-front-volume" :field="NumberField.BOX_VF_L" :cell="frontVolumeCell" /></div>
                 <div class="field-row">
-                  <UIField id="og-ffc-target-field" class="field" input-id="og-ffc-target" :title="FB_TARGET_TIP" :field="NumberField.BOX_FFC_HZ" :cell="activeTuning" />
+                  <UIField id="og-ffc-target-field" class="field" input-id="og-ffc-target" :title="FB_TARGET_TIP" :field="NumberField.BOX_FFC_HZ" :cell="activeTuning" @written="recordTuningEdit('Front', true)" />
                 </div>
                 <p v-if="fbUnreachable" id="og-ffc-unreachable" class="hint" style="color:#a11;">{{ fbUnreachableMsg }}</p>
                 <button class="link-btn" @click="lossesOpen = 'front'">{{ DesktopLabels.LOSSES_LINK }}</button>
@@ -469,7 +462,7 @@ provideCellScope({ revision: projectChanged, written: () => {} });
             <div class="short-pick-fields">
               <DesktopBand :section="placementHelp" style="margin-bottom:4px;" @help="openSectionHelp" />
               <div class="field-row" style="margin-bottom:4px;">
-                <UIFixedField class="field" input-id="og-ndrivers" :field="NumberField.DRIVER_NDRIVERS" :label="DesktopLabels.NUM_DRIVERS" :value="project.nDrivers.value" @update:value="n => project.nDrivers.set(n)" />
+                <UIFixedField class="field" input-id="og-ndrivers" :field="NumberField.DRIVER_NDRIVERS" :label="errorSwitches.isobarik.inScope ? PhoneLabels.ISOBARIK_PAIRS : DesktopLabels.NUM_DRIVERS" :count-unit="errorSwitches.isobarik.inScope ? 'pair' : undefined" :value="project.nDrivers.value" @update:value="n => project.nDrivers.set(n)" />
               </div>
               <DriverWiring />
               <DriverCoilWiring />
@@ -478,8 +471,8 @@ provideCellScope({ revision: projectChanged, written: () => {} });
               <DesktopBand :section="advancedOptionsHelp" @help="openSectionHelp" />
               <div class="beside-hint">
                 <div class="driver-advanced-fields">
-                  <div class="field-row"><UIFixedField class="field" :field="NumberField.DRIVER_VCTEMPRISE_K" :value="project.vcTempRise_K.value" @update:value="v => project.vcTempRise_K.set(v)" /></div>
-                  <div class="field-row"><UIFixedField class="field" :field="NumberField.DRIVER_ADDEDMASS_G" :value="project.driverAddedMass_kg.value" @update:value="v => project.driverAddedMass_kg.set(v)" /></div>
+                  <div class="field-row"><UIFixedField class="field" input-id="og-coil-temperature-rise" :field="NumberField.DRIVER_VCTEMPRISE_K" :value="project.vcTempRise_K.value" @update:value="v => project.vcTempRise_K.set(v)" /></div>
+                  <div class="field-row"><UIFixedField class="field" input-id="og-driver-added-mass" :field="NumberField.DRIVER_ADDEDMASS_G" :value="project.driverAddedMass_kg.value" @update:value="v => project.driverAddedMass_kg.set(v)" /></div>
                   <div class="field-row"><UIFixedField class="field" :field="NumberField.ALFAVC_PER_K" :value="project.alfaVC_per_K.value" @update:value="v => project.alfaVC_per_K.set(v)" :deviation="projectAlfaVCDeviationShown ? WinisdDeviation.PROJECT_ALFAVC : undefined" /></div>
                 </div>
 
@@ -508,20 +501,20 @@ provideCellScope({ revision: projectChanged, written: () => {} });
               <div>
                 <DesktopBand :section="passiveRadiatorHelp" title="Passive radiator parameters" @help="openSectionHelp" />
                 <div style="display: grid; grid-template-columns: auto auto; column-gap: 5px; row-gap: 0; margin-bottom: 0;">
-                  <UIField class="field" input-id="og-pr-vas" :field="NumberField.PR_VAS_L" :cell="project.box.passiveRadiator.radiator.spec.Vas_m3" />
-                  <UIField class="field" input-id="og-pr-qms" :field="NumberField.PR_QMS" :cell="project.box.passiveRadiator.radiator.spec.Qms" />
-                  <UIField class="field" input-id="og-pr-fs" :field="NumberField.PR_FS_HZ" :cell="project.box.passiveRadiator.radiator.spec.Fs_hz" />
-                  <UIField class="field" :field="NumberField.PR_SD_CM2" :cell="project.box.passiveRadiator.radiator.spec.Sd_m2" />
-                  <UIField class="field" input-id="og-pr-mms" :field="NumberField.MMS_KG" :cell="project.box.passiveRadiator.radiator.spec.Mms_kg" :deviation="WinisdDeviation.PR_MMS_CMS_TYPING" />
-                  <UIField class="field" input-id="og-pr-cms" :field="NumberField.CMS_M_PER_N" :cell="project.box.passiveRadiator.radiator.spec.Cms_m_per_N" :deviation="WinisdDeviation.PR_MMS_CMS_TYPING" />
-                  <UIField class="field" input-id="og-pr-rms" :field="NumberField.RMS_KG_PER_S" :cell="project.box.passiveRadiator.radiator.spec.Rms_kg_per_s" />
-                  <UIField class="field" :field="NumberField.PR_XMAX_MM" :cell="project.box.passiveRadiator.radiator.spec.Xmax_m" />
+                  <UIField class="field" :chart-inputs="radiatorChartInputs" input-id="og-pr-vas" :field="NumberField.PR_VAS_L" :cell="project.box.passiveRadiator.radiator.spec.Vas_m3" />
+                  <UIField class="field" :chart-inputs="radiatorChartInputs" input-id="og-pr-qms" :field="NumberField.PR_QMS" :cell="project.box.passiveRadiator.radiator.spec.Qms" />
+                  <UIField class="field" :chart-inputs="radiatorChartInputs" input-id="og-pr-fs" :field="NumberField.PR_FS_HZ" :cell="project.box.passiveRadiator.radiator.spec.Fs_hz" />
+                  <UIField class="field" :chart-inputs="radiatorChartInputs" input-id="og-pr-sd" :field="NumberField.PR_SD_CM2" :cell="project.box.passiveRadiator.radiator.spec.Sd_m2" />
+                  <UIField class="field" :chart-inputs="radiatorChartInputs" input-id="og-pr-mms" :field="NumberField.MMS_KG" :cell="project.box.passiveRadiator.radiator.spec.Mms_kg" :deviation="WinisdDeviation.PR_MMS_CMS_TYPING" />
+                  <UIField class="field" :chart-inputs="radiatorChartInputs" input-id="og-pr-cms" :field="NumberField.CMS_M_PER_N" :cell="project.box.passiveRadiator.radiator.spec.Cms_m_per_N" :deviation="WinisdDeviation.PR_MMS_CMS_TYPING" />
+                  <UIField class="field" :chart-inputs="radiatorChartInputs" input-id="og-pr-rms" :field="NumberField.RMS_KG_PER_S" :cell="project.box.passiveRadiator.radiator.spec.Rms_kg_per_s" />
+                  <UIField class="field" :chart-inputs="radiatorChartInputs" input-id="og-pr-xmax" :field="NumberField.PR_XMAX_MM" :cell="project.box.passiveRadiator.radiator.spec.Xmax_m" />
                 </div>
               </div>
               <div>
                 <DesktopBand :section="userOptionsHelp" @help="openSectionHelp" />
                 <div class="field-row" style="margin-bottom:3px;">
-                  <UIFixedField class="field" input-id="og-pr-count" :field="NumberField.PR_NUM" :value="project.box.passiveRadiator.count.value" @update:value="n => project.box.passiveRadiator.count.set(n)" :deviation="prNprDeviationShown ? WinisdDeviation.PR_NPR_RESONANCE : undefined" />
+                  <UIFixedField class="field" input-id="og-pr-count" :field="NumberField.PR_NUM" :dq="prCountDq" :dq-warnings="problemBar.radiatorCautions.value" :value="project.box.passiveRadiator.count.value" @update:value="n => project.box.passiveRadiator.count.set(n)" :deviation="prNprDeviationShown ? WinisdDeviation.PR_NPR_RESONANCE : undefined" />
                 </div>
                 <div class="field-row" style="margin-bottom:3px;">
                   <UIField class="field" input-id="og-pr-fp" :field="NumberField.PR_FP_HZ" :cell="project.box.passiveRadiator.tuning_goal_hz" />
@@ -530,7 +523,7 @@ provideCellScope({ revision: projectChanged, written: () => {} });
                   <UIField class="field" input-id="og-pr-madd" :field="NumberField.PR_MADD_G" :cell="project.box.passiveRadiator.addedMass_kg" />
                 </div>
                 <div class="field-row" style="margin-bottom:3px;">
-                  <UIFixedField :class="['field', { 'dq-flag': prResonanceMassDq.dq.length > 0 }]" input-id="og-pr-fs-mass" :field="NumberField.PR_FSMASS_HZ" :value="prFsMass_hz" :dq="prResonanceMassDq.dq" readonly />
+                  <UIFixedField :class="['field', { 'dq-flag': prResonanceMassDq.severity === 'error' }]" input-id="og-pr-fs-mass" :field="NumberField.PR_FSMASS_HZ" :value="prFsMass_hz" :dq="prResonanceMassDq.dq" :dq-severity="prResonanceMassDq.severity" readonly />
                 </div>
               </div>
             </div>
@@ -545,7 +538,7 @@ provideCellScope({ revision: projectChanged, written: () => {} });
               <div v-for="port in ventPorts" :key="port.name" class="vent-col">
                 <DesktopBand class="vent-col-band" title-class="vent-col-title" :section="ventHelp(port.name)" :title="ventPorts.length === 1 ? 'Vents' : port.name" @help="openSectionHelp" />
                 <div class="vent-port-row port-tuning-row">
-                  <UIField v-if="port.tuning" :id="ventPorts.length === 1 ? 'og-vent-fb-target-field' : undefined" class="field" :input-id="ventPorts.length === 1 ? 'og-vent-fb-target' : `og-vent-tuning-${port.name.toLowerCase()}`" :title="FB_TARGET_TIP" :field="port.tuning.field" :cell="port.tuning.cell" />
+                  <UIField v-if="port.tuning" :id="ventPorts.length === 1 ? 'og-vent-fb-target-field' : undefined" class="field" :input-id="ventPorts.length === 1 ? 'og-vent-fb-target' : `og-vent-tuning-${port.name.toLowerCase()}`" :title="FB_TARGET_TIP" :field="port.tuning.field" :cell="port.tuning.cell" @written="recordTuningEdit(port.name, false)" />
                   <div v-else class="port-tuning-placeholder" aria-hidden="true"></div>
                 </div>
                 <div class="vent-port-row port-count-row">
@@ -569,7 +562,7 @@ provideCellScope({ revision: projectChanged, written: () => {} });
                   <div class="field">
                     <label>{{ DesktopLabels.VENT_END_CORRECTION }}</label>
                     <select :value="port.vent.endCorrection_m.value" @change="e => { const k = selectedOption(e, END_CORRECTION_OPTIONS); if (k !== null) port.vent.endCorrection_m.set(k); }">
-                      <option v-for="o in END_CORRECTION_OPTIONS" :key="o.value" :value="o.value" :title="o.label">{{ o.compactLabel }} ({{ o.value }})</option>
+                      <option v-for="o in endCorrectionChoices(port.vent.endCorrection_m.value)" :key="o.value" :value="o.value" :title="o.label">{{ o.compactLabel }} ({{ o.value }})</option>
                     </select>
                   </div>
                 </div>
@@ -589,7 +582,7 @@ provideCellScope({ revision: projectChanged, written: () => {} });
 
         <!-- ===== Filters tab — OriginalFilters, wired to the project's filter chain ===== -->
         <section class="tab-section" :class="{ active: activeTab === 'filters' }">
-          <OriginalFilters :api="originalFilters" />
+          <OriginalFilters :api="originalFilters" :problem-filter-id="problemFilterId" />
         </section>
 
         <!-- ===== Signal tab ===== -->
@@ -603,9 +596,9 @@ provideCellScope({ revision: projectChanged, written: () => {} });
             </div>
             <div>
               <DesktopBand :section="signalSourceHelp" @help="openSectionHelp" />
-              <div class="field-row"><UIField class="field" :field="NumberField.SIGNAL_PIN_W" :cell="project.powerDrive_W" :min="minimumPower" :readonly="powerLocked" /></div>
-              <div class="field-row"><UIField class="field" :field="NumberField.SIGNAL_DRIVEV_V" :cell="project.driveVoltage_V" /></div>
-              <div class="field-row"><UIFixedField class="field" :field="NumberField.SIGNAL_RS_OHM" :value="rsOhm" @update:value="v => project.Rs_ohm.set(v)" /></div>
+              <div class="field-row"><UIField class="field" input-id="og-signal-power" :field="NumberField.SIGNAL_PIN_W" :cell="project.powerDrive_W" :min="minimumPower" :readonly="powerLocked" /></div>
+              <div class="field-row"><UIField class="field" input-id="og-signal-voltage" :field="NumberField.SIGNAL_DRIVEV_V" :cell="project.driveVoltage_V" /></div>
+              <div class="field-row"><UIFixedField class="field" input-id="og-signal-resistance" :field="NumberField.SIGNAL_RS_OHM" :value="rsOhm" @update:value="v => project.Rs_ohm.set(v)" /></div>
             </div>
           </div>
         </section>
@@ -616,13 +609,13 @@ provideCellScope({ revision: projectChanged, written: () => {} });
             <div class="adv-left-col">
               <div class="adv-air-fields">
                 <div class="adv-air-col">
-                <div class="field-row"><UISettlingField class="field adv-air-field" :field="NumberField.ADV_TEMP_K" :value="advTemp" @update:value="v => advTemp = v" @clear="advTemp = null" :defaulted="!envTempStored" :dq="envTempDq.dq" :dq-warnings="envTempDq.warnings" :dq-state="envTempDq.dqState" stepper allow-out-of-range /></div>
-                <div class="field-row"><UISettlingField class="field adv-air-field" :field="NumberField.ADV_HUMIDITY_PCT" :value="advHumidity" @update:value="v => advHumidity = v" @clear="advHumidity = null" :defaulted="!envHumidityStored" :dq="envHumidityDq.dq" :dq-warnings="envHumidityDq.warnings" :dq-state="envHumidityDq.dqState" stepper /></div>
-                <div class="field-row"><UISettlingField class="field adv-air-field" :field="NumberField.ADV_PRESSURE_KPA" :value="advPressure" @update:value="v => advPressure = v" @clear="advPressure = null" :defaulted="!envPressureStored" :dq="envPressureDq.dq" :dq-warnings="envPressureDq.warnings" :dq-state="envPressureDq.dqState" stepper allow-out-of-range /></div>
+                <div class="field-row"><UISettlingField class="field adv-air-field" input-id="og-air-temperature" :field="NumberField.ADV_TEMP_K" :value="advTemp" @update:value="v => advTemp = v" @clear="advTemp = null" :defaulted="!envTempStored" :dq="envTempDq.dq" :dq-warnings="envTempDq.warnings" :dq-severity="envTempDq.severity" :dq-state="envTempDq.dqState" stepper allow-out-of-range /></div>
+                <div class="field-row"><UISettlingField class="field adv-air-field" input-id="og-air-humidity" :field="NumberField.ADV_HUMIDITY_PCT" :value="advHumidity" @update:value="v => advHumidity = v" @clear="advHumidity = null" :defaulted="!envHumidityStored" :dq="envHumidityDq.dq" :dq-warnings="envHumidityDq.warnings" :dq-severity="envHumidityDq.severity" :dq-state="envHumidityDq.dqState" stepper /></div>
+                <div class="field-row"><UISettlingField class="field adv-air-field" input-id="og-air-pressure" :field="NumberField.ADV_PRESSURE_KPA" :value="advPressure" @update:value="v => advPressure = v" @clear="advPressure = null" :defaulted="!envPressureStored" :dq="envPressureDq.dq" :dq-warnings="envPressureDq.warnings" :dq-severity="envPressureDq.severity" :dq-state="envPressureDq.dqState" stepper allow-out-of-range /></div>
                 </div>
                 <div class="adv-air-col">
-                <div class="field-row"><UISettlingField class="field adv-air-field" :field="NumberField.ADV_SOUNDVELOCITY_M_PER_S" :value="advSoundVelocity" @update:value="v => advSoundVelocity = v" @clear="advSoundVelocity = null" :defaulted="!envSoundVelocityStored" :dq="envSoundVelocityDq.dq" :dq-warnings="envSoundVelocityDq.warnings" :dq-state="envSoundVelocityDq.dqState" allow-out-of-range /></div>
-                <div class="field-row"><UISettlingField class="field adv-air-field" :field="NumberField.ADV_AIRDENSITY_KG_PER_M3" :value="advAirDensity" @update:value="v => advAirDensity = v" @clear="advAirDensity = null" :defaulted="!envAirDensityStored" :dq="envAirDensityDq.dq" :dq-warnings="envAirDensityDq.warnings" :dq-state="envAirDensityDq.dqState" allow-out-of-range /></div>
+                <div class="field-row"><UISettlingField class="field adv-air-field" input-id="og-air-sound-speed" :field="NumberField.ADV_SOUNDVELOCITY_M_PER_S" :value="advSoundVelocity" @update:value="v => advSoundVelocity = v" @clear="advSoundVelocity = null" :defaulted="!envSoundVelocityStored" :dq="envSoundVelocityDq.dq" :dq-warnings="envSoundVelocityDq.warnings" :dq-severity="envSoundVelocityDq.severity" :dq-state="envSoundVelocityDq.dqState" allow-out-of-range /></div>
+                <div class="field-row"><UISettlingField class="field adv-air-field" input-id="og-air-air-density" :field="NumberField.ADV_AIRDENSITY_KG_PER_M3" :value="advAirDensity" @update:value="v => advAirDensity = v" @clear="advAirDensity = null" :defaulted="!envAirDensityStored" :dq="envAirDensityDq.dq" :dq-warnings="envAirDensityDq.warnings" :dq-severity="envAirDensityDq.severity" :dq-state="envAirDensityDq.dqState" allow-out-of-range /></div>
                 <button class="reset-air-btn" @click="resetAirToAppDefaults">Reset to app levels</button>
                 </div>
               </div>
@@ -635,30 +628,20 @@ provideCellScope({ revision: projectChanged, written: () => {} });
                 <div class="sim-switch-col">
                 <div class="option-switch-group" :title="CompatSwitchGroup.OPTIONS.tooltip">
                 <div class="option-switch-group-headrow"><div class="option-switch-group-head">{{ CompatSwitchGroup.OPTIONS.heading }}</div><CompatGroupHelpLink :group="CompatSwitchGroup.OPTIONS" /></div>
-                <div>
-                  <label data-field-key="winisdWrapPhase" style="display: flex; align-items: center; gap: 6px; cursor: pointer; font-size: 12px;" :title="ToggleField.ADV_WINISDWRAPPHASE.description">
-                    <input type="checkbox" :checked="project.winisdWrapPhase.value" @change="e => setCompatSwitch(project.winisdWrapPhase, inputChecked(e))"> {{ ToggleField.ADV_WINISDWRAPPHASE.label }}
-                  </label>
-                </div>
-                <div>
-                  <label data-field-key="winisdFlatModel" style="display: flex; align-items: center; gap: 6px; cursor: pointer; font-size: 12px;" :title="ToggleField.ADV_WINISDFLATMODEL.description">
-                    <input type="checkbox" :checked="project.winisdFlatModel.value" @change="e => setCompatSwitch(project.winisdFlatModel, inputChecked(e))"> {{ ToggleField.ADV_WINISDFLATMODEL.label }}
-                  </label>
-                </div>
-                <div>
-                  <label data-field-key="winisdAbcIntraPortVelocity" style="display: flex; align-items: center; gap: 6px; cursor: pointer; font-size: 12px;" :class="{ 'compat-switch-na': !abcVelocityApplies }" :title="ToggleField.ADV_WINISDABCINTRAPORTVELOCITY.description">
-                    <input type="checkbox" :checked="project.winisdAbcIntraPortVelocity.value" :disabled="!abcVelocityApplies" @change="e => setCompatSwitch(project.winisdAbcIntraPortVelocity, inputChecked(e))"> <ToggleLabel :field="ToggleField.ADV_WINISDABCINTRAPORTVELOCITY" />
-                  </label>
-                </div>
-                <div>
-                  <label data-field-key="winisdOneDriverImpedance" style="display: flex; align-items: center; gap: 6px; cursor: pointer; font-size: 12px;" :class="{ 'compat-switch-na': !oneDriverImpedanceApplies }" :title="ToggleField.ADV_WINISDONEDRIVERIMPEDANCE.description">
-                    <input type="checkbox" :checked="project.winisdOneDriverImpedance.value" :disabled="!oneDriverImpedanceApplies" @change="e => setCompatSwitch(project.winisdOneDriverImpedance, inputChecked(e))"> <ToggleLabel :field="ToggleField.ADV_WINISDONEDRIVERIMPEDANCE" />
+                <div v-for="option in compatOptions" :key="option.fieldKey">
+                  <label :data-field-key="option.fieldKey" style="display: flex; align-items: center; gap: 6px; cursor: pointer; font-size: 12px;" :class="{ 'compat-switch-na': !optionApplies(option) }" :title="option.field.description">
+                    <input type="checkbox" :checked="option.of(project).value" :disabled="!optionApplies(option)" @change="e => setCompatSwitch(option.of(project), inputChecked(e))"> <ToggleLabel :field="option.field" />
                   </label>
                 </div>
                 </div>
                 </div>
                 <div class="sim-switch-col">
                 <ErrorSwitchGroup>
+                  <div>
+                    <ErrorSwitch as="label" style="font-size: 12px;" field-key="winisdIsobarik" :marked="errorSwitches.isobarik.marked" :applicable="errorSwitches.isobarik.applicable" :reproduces-error="errorSwitches.isobarik.reproducesError" :title="ToggleField.ADV_WINISDISOBARIK.description">
+                      <input type="checkbox" :checked="project.winisdIsobarik.value" :disabled="!errorSwitches.isobarik.applicable" @change="e => setCompatSwitch(project.winisdIsobarik, inputChecked(e))"> {{ ToggleField.ADV_WINISDISOBARIK.label }}
+                    </ErrorSwitch>
+                  </div>
                   <div>
                     <ErrorSwitch as="label" field-key="winisdDriverModel" style="font-size: 12px;" :marked="errorSwitches.driverModel.marked" :applicable="errorSwitches.driverModel.applicable" :reproduces-error="errorSwitches.driverModel.reproducesError" :title="ToggleField.ADV_WINISDDRIVERMODEL.description">
                       <input type="checkbox" :checked="project.winisdDriverModel.value" @change="e => setCompatSwitch(project.winisdDriverModel, inputChecked(e))"> {{ ToggleField.ADV_WINISDDRIVERMODEL.label }}
@@ -744,7 +727,13 @@ provideCellScope({ revision: projectChanged, written: () => {} });
       <DesktopHelpPanel v-if="helpPanel !== null" :title="helpPanel.title" :sections="helpPanel.sections" @close="closeHelp" />
     </div>
 
-    <ProvenanceLegend>
+    <!-- Problem navigation shares the bottom edge with project status. -->
+    <ProblemBar v-if="projectOpen && problemBar.shown.value" :bar="problemBar" list-problems>
+      <span v-if="isModified" class="unsaved-label" title="This project has unsaved changes."><span class="unsaved-dot"></span>Unsaved changes</span>
+    </ProblemBar>
+    <ProvenanceLegend v-else>
+      <component :is="problemBar.note.value.go ? 'button' : 'span'" v-if="projectOpen && problemBar.note.value" class="bar-note"
+                 :type="problemBar.note.value.go ? 'button' : undefined" @click="problemBar.note.value.go?.()">{{ problemBar.note.value.text }}</component>
       <span v-if="isModified" class="unsaved-label" title="This project has unsaved changes."><span class="unsaved-dot"></span>Unsaved changes</span>
     </ProvenanceLegend>
 
@@ -758,10 +747,10 @@ provideCellScope({ revision: projectChanged, written: () => {} });
         <div class="modal-body">
           <template v-for="g in openLossGroups" :key="g.chamber">
             <div v-if="g.heading !== null" class="section-header">{{ g.heading }}</div>
-            <div class="field-row"><UISettlingField class="field" :field="NumberField.LOSS_QL" :value="g.Ql.value" @update:value="v => g.Ql.set(v)" @clear="g.Ql.clear()" /></div>
-            <div class="field-row"><UISettlingField class="field" :field="NumberField.LOSS_QA" :value="g.Qa.value" @update:value="v => g.Qa.set(v)" @clear="g.Qa.clear()" /></div>
-            <div class="field-row" v-if="g.Qp !== null"><UISettlingField class="field" :field="NumberField.LOSS_QP" :value="g.Qp.value" @update:value="v => g.Qp?.set(v)" @clear="g.Qp?.clear()" /></div>
-            <div class="field-row" v-if="g.Qicl !== null"><UISettlingField class="field" :field="NumberField.LOSS_QICL" :value="g.Qicl.value" @update:value="v => g.Qicl?.set(v)" @clear="g.Qicl?.clear()" /></div>
+            <div class="field-row"><UISettlingField class="field" :input-id="`og-losses-${g.chamber}-ql`" :field="NumberField.LOSS_QL" :value="g.Ql.value" :dq="g.dq.Ql.map(issue => issue.text)" dq-state="E" @update:value="v => g.Ql.set(v)" @clear="g.Ql.clear()" /></div>
+            <div class="field-row"><UISettlingField class="field" :input-id="`og-losses-${g.chamber}-qa`" :field="NumberField.LOSS_QA" :value="g.Qa.value" :dq="g.dq.Qa.map(issue => issue.text)" dq-state="E" @update:value="v => g.Qa.set(v)" @clear="g.Qa.clear()" /></div>
+            <div class="field-row" v-if="g.Qp !== null"><UISettlingField class="field" :input-id="`og-losses-${g.chamber}-qp`" :field="NumberField.LOSS_QP" :value="g.Qp.value" :dq="g.dq.Qp.map(issue => issue.text)" dq-state="E" @update:value="v => g.Qp?.set(v)" @clear="g.Qp?.clear()" /></div>
+            <div class="field-row" v-if="g.Qicl !== null"><UISettlingField class="field" :input-id="`og-losses-${g.chamber}-qicl`" :field="NumberField.LOSS_QICL" :value="g.Qicl.value" :dq="g.dq.Qicl.map(issue => issue.text)" dq-state="E" @update:value="v => g.Qicl?.set(v)" @clear="g.Qicl?.clear()" /></div>
           </template>
           <p class="hint">Qa (stuffing): 100 = none · 20–50 = light · 5–10 = heavy. WinISD defaults: Ql=10, Qa=100, Qp=100, Qicl=100.</p>
         </div>
@@ -795,7 +784,7 @@ provideCellScope({ revision: projectChanged, written: () => {} });
     <!-- The What-if? panel (`<OriginalWhatIf>`) is rendered by App.vue, not here, so it survives a box-type
          change that re-renders this shell's enclosure pane (QO134). Its open/close state and
          refresh persistence stay on `presentationState.editDriver`, watched below. -->
-    <div v-if="sealedAlignmentOpen" class="overlay on alignment-overlay">
+    <div v-if="sealedAlignmentEditor.open.value" class="overlay on alignment-overlay">
       <div class="modal alignment-modal">
         <div class="modal-titlebar">
           <div class="tb-left"><span class="app-icon"></span><span>Choose Sealed Alignment</span></div>
@@ -804,14 +793,14 @@ provideCellScope({ revision: projectChanged, written: () => {} });
         <div class="modal-body">
           <p class="hint">WinISD uses numeric target Qtc choices. Select one to calculate the sealed box volume for the current driver.</p>
           <div class="field-row"><div class="field alignment-field"><label>Alignment</label>
-            <select class="alignment-select" :value="sealedAlignmentSelected?.value ?? ''" @change="e => { const qtc = selectedOption(e, sealedAlignmentOptions); if (qtc !== null) sealedAlignmentEditor.selectQtc(qtc); }">
-              <option v-for="option in sealedAlignmentOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
+            <select class="alignment-select" :value="sealedAlignmentEditor.selectedOption.value?.value ?? ''" @change="e => { const qtc = selectedOption(e, sealedAlignmentEditor.options.value); if (qtc !== null) sealedAlignmentEditor.selectQtc(qtc); }">
+              <option v-for="option in sealedAlignmentEditor.options.value" :key="option.value" :value="option.value">{{ option.label }}</option>
             </select>
-            <WinisdDeviationCue v-if="sealedAlignmentDeviationShown" :deviation="WinisdDeviation.SEALED_PICKER" />
+            <WinisdDeviationCue v-if="sealedAlignmentEditor.deviationShown.value" :deviation="WinisdDeviation.SEALED_PICKER" />
           </div></div>
-          <div class="field-row"><UIFixedField class="field" input-id="og-sealed-alignment-volume" :field="NumberField.BOX_VB_L" label="Volume" :value="sealedAlignmentVolume_m3" @update:value="v => { sealedAlignmentVolume_m3 = v; }" /></div>
-          <div class="alignment-readout"><span class="alignment-icon" :class="sealedAlignmentSuitability ?? 'unknown'">●</span>
-            <span>EBP {{ ReadoutFormat.EBP.text(sealedAlignmentEbp, '—', unitTokens) }} {{ ReadoutFormat.EBP.unitLabel(unitTokens) }} — {{ sealedAlignmentSuitabilityLabel }}</span>
+          <div class="field-row"><UIFixedField class="field" input-id="og-sealed-alignment-volume" :field="NumberField.BOX_VB_L" label="Volume" :value="sealedAlignmentEditor.volume_m3.value" @update:value="v => { sealedAlignmentEditor.volume_m3.value = v; }" /></div>
+          <div class="alignment-readout"><span class="alignment-icon" :class="sealedAlignmentEditor.ebpSuitability.value ?? 'unknown'">●</span>
+            <span>EBP {{ ReadoutFormat.EBP.text(sealedAlignmentEditor.ebp.value, '—', unitTokens) }} {{ ReadoutFormat.EBP.unitLabel(unitTokens) }} — {{ sealedAlignmentEditor.ebpSuitabilityLabel.value }}</span>
           </div>
           <p class="hint">EBP is Fs ÷ Qes. It is a rule-of-thumb suitability guide: below 50 generally favors sealed, above 100 generally favors vented, and the middle range can use either.</p>
           <p class="hint">The volume uses the driver's Qts and Vas. Editing Volume changes the resulting Qtc and selects the closest numeric alignment.</p>
@@ -820,7 +809,7 @@ provideCellScope({ revision: projectChanged, written: () => {} });
       </div>
     </div>
 
-    <div v-if="ventedAlignmentOpen" class="overlay on alignment-overlay">
+    <div v-if="ventedAlignmentEditor.open.value" class="overlay on alignment-overlay">
       <div class="modal alignment-modal">
         <div class="modal-titlebar">
           <div class="tb-left"><span class="app-icon"></span><span>Choose Vented Alignment</span></div>
@@ -829,26 +818,27 @@ provideCellScope({ revision: projectChanged, written: () => {} });
         <div class="modal-body">
           <p class="hint">Select a named vented alignment to calculate the box volume and tuning frequency for the current driver.</p>
           <div class="field-row"><div class="field alignment-field"><label>Alignment</label>
-            <select class="alignment-select" :value="ventedAlignmentSelected" @change="e => { const a = selectedOption(e, ventedAlignmentOptions); if (a !== null) ventedAlignmentEditor.selectAlignment(a); }">
-              <option v-for="option in ventedAlignmentOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
+            <select class="alignment-select" :value="ventedAlignmentEditor.selectedAlignment.value" @change="e => { const a = selectedOption(e, ventedAlignmentEditor.options); if (a !== null) ventedAlignmentEditor.selectAlignment(a); }">
+              <option v-for="option in ventedAlignmentEditor.options" :key="option.value" :value="option.value">{{ option.label }}</option>
             </select>
           </div></div>
-          <div class="field-row"><UIFixedField class="field" :field="NumberField.BOX_VB_L" label="Volume" :value="ventedAlignmentVolume_m3" :format="ReadoutFormat.ALIGNMENT_VOLUME_L" readonly /></div>
-          <div class="field-row"><UIFixedField class="field" :field="NumberField.BOX_FB_HZ" label="Tuning freq (Fb)" :value="ventedAlignmentTuning_hz" :format="ReadoutFormat.TUNING_HZ" readonly /></div>
-          <div class="alignment-readout"><span class="alignment-icon" :class="ventedAlignmentSuitability ?? 'unknown'">●</span>
-            <span>EBP {{ ReadoutFormat.EBP.text(ventedAlignmentEbp, '—', unitTokens) }} {{ ReadoutFormat.EBP.unitLabel(unitTokens) }} — {{ ventedAlignmentSuitabilityLabel }}</span>
+          <div class="field-row"><UIFixedField class="field" :field="NumberField.BOX_VB_L" label="Volume" :value="ventedAlignmentEditor.volume_m3.value" :format="ReadoutFormat.ALIGNMENT_VOLUME_L" readonly /></div>
+          <div class="field-row"><UIFixedField class="field" :field="NumberField.BOX_FB_HZ" label="Tuning freq (Fb)" :value="ventedAlignmentEditor.tuning_hz.value" :format="ReadoutFormat.TUNING_HZ" readonly /></div>
+          <div class="alignment-readout"><span class="alignment-icon" :class="ventedAlignmentEditor.ebpSuitability.value ?? 'unknown'">●</span>
+            <span>EBP {{ ReadoutFormat.EBP.text(ventedAlignmentEditor.ebp.value, '—', unitTokens) }} {{ ReadoutFormat.EBP.unitLabel(unitTokens) }} — {{ ventedAlignmentEditor.ebpSuitabilityLabel.value }}</span>
           </div>
           <p class="hint">EBP is Fs ÷ Qes. It is a rule-of-thumb suitability guide: below 50 generally favors sealed, above 100 generally favors vented, and the middle range can use either.</p>
-          <p class="hint">Volume and tuning are calculated from the driver's Fs, Qts, and Vas for the selected alignment.</p>
+          <p v-if="ventedAlignmentEditor.notice.value" class="hint" role="status">{{ ventedAlignmentEditor.notice.value }}</p>
+          <p v-else class="hint">Volume and tuning are calculated from the driver's Fs, Qts, and Vas for the selected alignment.</p>
         </div>
-        <div class="modal-footer"><div></div><div class="footer-buttons"><button class="cancel-btn" @click="ventedAlignmentEditor.cancel">Cancel</button><button class="ok-btn" @click="ventedAlignmentEditor.accept">Accept</button></div></div>
+        <div class="modal-footer"><div></div><div class="footer-buttons"><button class="cancel-btn" @click="ventedAlignmentEditor.cancel">Cancel</button><button class="ok-btn" :disabled="!ventedAlignmentEditor.canAccept.value" @click="ventedAlignmentEditor.accept">Accept</button></div></div>
       </div>
     </div>
 
     <PRBrowser v-if="prBrowseOpen" :editor="prEditor" @close="prBrowseOpen = false"
       @load="loadPREntry" @load-bundled="loadBundledPassiveRadiatorEntry" @define="defineNewPREntry" />
     <PRInfoDialog v-if="prInfoOpen && prInfo" :info="prInfo" @close="prInfoOpen = false" />
-    <PREditorDialog v-if="!prBrowseOpen && prEditor.cells.value" :editor="prEditor" :cells="prEditor.cells.value" />
+    <PREditorDialog v-if="!prBrowseOpen && prEditor.cells.value" :editor="prEditor" :cells="prEditor.cells.value" :initial-field="presentationState.radiatorProblemField" />
 
     <OptionsModal v-if="optionsOpen" @close="optionsOpen = false" />
 
@@ -880,6 +870,14 @@ provideCellScope({ revision: projectChanged, written: () => {} });
 </template>
 
 <style scoped>
+/* A note with no box of its own, said quietly at the end of the key. */
+.bar-note { min-width: 0; margin: 0; padding: 0; border: 0; background: none; color: #6b4e00; font: inherit; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+button.bar-note { cursor: pointer; text-decoration: underline; }
+.problem-bar .unsaved-label { color: #633c00; margin-left: 0; }
+/* A tab holding notes: a small amber dot after its name, never a number. */
+.nav-note-dot { display: inline-block; width: 7px; height: 7px; margin-left: 5px; border-radius: 50%; background: #d68a00; vertical-align: middle; }
+/* A chart that cannot be drawn: grey and empty. The bottom bar says why. */
+.graph-refused { flex: 1; min-width: 0; position: relative; background: #eef0f2; }
 /* Class names, layout and chrome follow WinISD's own window. The WinISD-light palette and
    the --chart-* custom properties keep the shared GraphPanel/canvas rendering light without
    a fork, and the `:deep(input)` rules give the shared NumInput's inner <input> the same
@@ -894,14 +892,19 @@ provideCellScope({ revision: projectChanged, written: () => {} });
   --chart-bg:#ffffff; --chart-grid:#dde3ea; --chart-text:#5a6b7b;
   --chart-cross:#00000055; --chart-band:rgba(0,0,0,0.05); --chart-band-line:rgba(0,0,0,0.3);
   --readout-bg:rgba(248,250,252,0.92);
-  display:flex; flex-direction:column; width:100%; height:100vh; background:#f2f2f2;
+  display:flex; flex-direction:column; width:100%; height:100vh; height:100dvh; background:#f2f2f2;
   overflow:hidden; color:#1a1a1a; font-family:var(--font-ui); font-size:14px;
 }
-.original-root button, .original-root select, .original-root input, .original-root textarea { font-family:inherit; font-size:14px; }
+/* Keep focus scrolling inside the desktop panes when this skin is used on a narrow screen. */
+@media (max-width: 600px) {
+  .original-root { overflow: clip; }
+}
+.original-root button:where(:not(.problem-bar, .bar-note)), .original-root select, .original-root input, .original-root textarea { font-family:inherit; font-size:14px; }
 
 .app-icon { width:20px; height:20px; border-radius:50%; background:radial-gradient(circle at 35% 35%, #888, #333 70%); display:inline-block; }
 .app-brand { display:flex; align-items:center; gap:6px; flex:0 0 auto; min-width:0; overflow:hidden; white-space:nowrap; font-weight:600; }
 .brand-icon { width:20px; height:20px; display:block; }
+.banner-version { font-size:10px; line-height:1; font-weight:400; color:#666; font-variant-numeric:tabular-nums; }
 
 
 /* ---------- Toolbar ---------- */
@@ -949,6 +952,7 @@ provideCellScope({ revision: projectChanged, written: () => {} });
   border-bottom-color: var(--acc, #1868d1);
   color: color-mix(in srgb, var(--acc, #1868d1) 60%, black);
 }
+.update-strip { position: relative; z-index: 91; }
 .cloud-hint {
   background: var(--panel2, #ececec);
   border-bottom-color: var(--line, #bbb);
@@ -1113,7 +1117,7 @@ provideCellScope({ revision: projectChanged, written: () => {} });
    0px when a panel is collapsed; the bottom track is always `auto`: the tallest tab, never dragged); these template values are only the no-JS fallback. */
 .main { position:relative; display:grid; grid-template-columns:175px 7px 1fr; grid-template-rows:1fr 7px auto;
   grid-template-areas:"nav vsplit graph" "hsplit hsplit hsplit" "rail rail content";
-  flex:1 1 auto; min-height:0; overflow:hidden; }
+  flex:1 1 auto; min-height:0; overflow-x:hidden; overflow-y:auto; }
 .quad-topleft { grid-area:nav; background:#f7f7f7; display:flex; flex-direction:column; padding:10px; gap:10px; overflow-y:auto; overflow-x:hidden; min-height:0; min-width:0; }
 /* splitters — the drag handles between the panels; each carries a collapse toggle */
 /* The collapse toggle is a small rounded chevron tab protruding from the splitter,
@@ -1266,6 +1270,17 @@ provideCellScope({ revision: projectChanged, written: () => {} });
 .save-rail .revert-btn { background:#e0a800; border-color:#b88a00; color:#3a2600; font-weight:600; }
 .save-rail .revert-btn:hover:not(:disabled) { background:#f0b80c; }
 .save-rail .revert-btn:disabled { background:#e8e8e8; border-color:#ccc; color:#999; font-weight:normal; cursor:default; }
+@media (max-width: 700px) {
+  .save-rail { flex-direction:row; align-items:center; flex-wrap:wrap; }
+  .save-rail .project-save-btn { margin-top:0; }
+  .save-rail > .tab-help-btn { align-self:center; }
+}
+@media (max-width: 900px) {
+  .content-panel { flex-wrap:wrap; align-content:flex-start; gap:6px 8px; }
+  .save-rail { order:0; flex-direction:row; align-self:auto; width:100%; }
+  .save-rail > .tab-help-btn { margin-left:auto; }
+  .content-tabs { order:1; flex:1 1 100%; }
+}
 /* Every tab stacks in ONE grid cell and only the active one is visible, so the panel is as deep as
    the tallest tab shown and stays that deep while the tab is switched. `.content-panel` min-height is
    the tallest tab of any box type (bandpass6 or ABC, slotted, 267 px, measured by original-bottom-panel-height), so
@@ -1432,7 +1447,7 @@ textarea.comment, textarea.description { width:100%; border:1px solid #999; bord
 .alignment-modal { width:520px; max-width:92vw; }
 .alignment-modal .field-row { width:100%; }
 .alignment-modal :deep(.field-row > .ui-field) { width:100%; min-width:0; flex:1 1 auto; }
-.alignment-field { width:100%; }
+.field.alignment-field { width:100%; gap:2px; }
 .alignment-modal :deep(.ui-field-readout) { grid-template-columns: 150px minmax(90px, 1fr) 34px 16px minmax(16px, max-content); }
 .alignment-modal :deep(.ui-field-readout .ui-field-value) { width:100%; }
 .alignment-modal :deep(.ui-field-readout .ui-field-value input) { width:100%; }
@@ -1531,6 +1546,7 @@ textarea.comment, textarea.description { width:100%; border:1px solid #999; bord
 .footer-buttons button { border:1px solid #999; background:#f0f0f0; border-radius:3px; padding:6px 14px; cursor:pointer; }
 .footer-buttons button:hover { background:#dbeaff; border-color:#7fb3ff; }
 .footer-buttons button.ok-btn { color:#1b7d1b; }
+.alignment-modal .footer-buttons button:disabled { color:#777; cursor:default; background:#f0f0f0; border-color:#999; }
 
 /* Style overrides to make shared modals look native in original Win32 skin */
 .original-root :deep(.modal) {

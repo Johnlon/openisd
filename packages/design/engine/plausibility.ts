@@ -12,17 +12,7 @@ import {PARITY, quantified, subject} from './issueText.js';
  *  names, so there is one name per quantity rather than a parallel prose vocabulary. */
 export type VentedDesignQuantity = 'Vb' | 'Fb';
 
-/**
- * The plausibility band a vented design is judged against. NOT physics and NOT a constant of
- * the engine: an application setting the user owns and edits (the Settings tab), which is why
- * every call states it. `DEFAULT_VENTED_DESIGN_LIMITS` is only where that setting starts.
- */
-export interface VentedDesignLimits {
-  readonly minVb_m3: number;
-  readonly maxVb_m3: number;
-  readonly minFb_hz: number;
-  readonly maxFb_hz: number;
-}
+export type {VentedDesignLimits} from '../fields/numericSettings.js';
 
 /**
  * One reason a designed value should not be trusted.

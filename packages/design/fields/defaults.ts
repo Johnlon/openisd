@@ -45,3 +45,6 @@ export const DEFAULT_SEALED_QTC = 0.707;
 
 /** Points a sweep steps through when it names no count: 400 steps, 401 frequencies. */
 export const DEFAULT_SWEEP_POINTS = 400;
+
+/** Drive voltage when the entered source cannot provide a usable voltage. */
+export const DEFAULT_DRIVE_VOLTAGE_V = 1;

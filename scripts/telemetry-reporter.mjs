@@ -2,7 +2,7 @@
  * telemetry-reporter.mjs — one JSON line per test event, readable WHILE the run is going.
  *
  * Written for analysing a sequential full-suite run: which specs are slow, which fail, and how
- * that lines up against scripts/telemetry-sampler.mjs's memory samples on the same clock.
+ * that lines up against external memory samples on the same clock.
  *
  * Every line is appended with appendFileSync — no buffering, no batching — because the point is
  * to read build/ui-telemetry/events.jsonl mid-run. A run that dies still leaves every event up

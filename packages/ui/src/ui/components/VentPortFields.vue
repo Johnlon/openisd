@@ -5,6 +5,7 @@
 // is writing (in the What-if layer while one is open).
 import {END_CORRECTION_OPTIONS, NumberField, VENT_SHAPE_OPTIONS} from '@openisd/design/fields';
 import {selectedOption} from '../../logic/domEvents.js';
+import {endCorrectionChoices} from '../../logic/statedOption.js';
 import {VENT_GEOMETRY_TIP} from '../../hooks/ventReadouts.js';
 import type {PortFieldsView} from '../../hooks/portFieldsView.js';
 import UIField from './UIField.vue';
@@ -18,7 +19,15 @@ const VENT_COUNT_OPTIONS = NumberField.VENT_COUNT.countOptions();
     <label class="vpf-label">Number of Vents</label>
     <select class="vpf-select" :value="port.count"
             @change="e => { const n = selectedOption(e, VENT_COUNT_OPTIONS); if (n !== null) port.setCount(n); }">
+      <option v-if="!VENT_COUNT_OPTIONS.some(o => o.value === port.count)" :value="port.count">{{ port.count }}</option>
       <option v-for="o in VENT_COUNT_OPTIONS" :key="o.value" :value="o.value">{{ o.label }}</option>
+    </select>
+  </div>
+  <div class="vpf-row">
+    <label class="vpf-label">End Correction</label>
+    <select class="vpf-select" :value="port.endCorrection"
+            @change="e => { const k = selectedOption(e, END_CORRECTION_OPTIONS); if (k !== null) port.setEndCorrection(k); }">
+      <option v-for="o in endCorrectionChoices(port.endCorrection)" :key="o.value" :value="o.value">{{ o.label }} ({{ o.value }})</option>
     </select>
   </div>
   <div class="vpf-row">
@@ -28,19 +37,12 @@ const VENT_COUNT_OPTIONS = NumberField.VENT_COUNT.countOptions();
       <option v-for="o in VENT_SHAPE_OPTIONS" :key="o.value" :value="o.value">{{ o.label }}</option>
     </select>
   </div>
-  <div class="vpf-row">
-    <label class="vpf-label">End Correction</label>
-    <select class="vpf-select" :value="port.endCorrection"
-            @change="e => { const k = selectedOption(e, END_CORRECTION_OPTIONS); if (k !== null) port.setEndCorrection(k); }">
-      <option v-for="o in END_CORRECTION_OPTIONS" :key="o.value" :value="o.value">{{ o.label }} ({{ o.value }})</option>
-    </select>
-  </div>
   <template v-if="port.shape === 'slotted'">
     <UIField class="mob-ui-field" :title="VENT_GEOMETRY_TIP" :field="NumberField.VENT_W_CM" :cell="port.width" stepper />
     <UIField class="mob-ui-field" :title="VENT_GEOMETRY_TIP" :field="NumberField.VENT_H_CM" :cell="port.height" stepper />
   </template>
   <UIField v-else class="mob-ui-field" :title="VENT_GEOMETRY_TIP" :field="NumberField.VENT_D_CM" :cell="port.diameter" stepper />
-  <UIField class="mob-ui-field" :field="NumberField.VENT_L_CM" :cell="port.length" stepper />
+  <UIField class="mob-ui-field" input-id="mob-sheet-vent-length" :field="NumberField.VENT_L_CM" :cell="port.length" stepper />
 </template>
 
 <style scoped>

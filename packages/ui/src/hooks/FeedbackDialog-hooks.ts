@@ -1,13 +1,14 @@
 import {computed, inject, provide, ref, watch, type App, type ComputedRef, type InjectionKey, type Ref} from 'vue';
 import type {KeyValueStorage} from '@openisd/persistence';
 import {
-  FEEDBACK_TEXTS, FeedbackFace, feedbackAskAfter, feedbackAskDue, parseFeedbackAskState, type FeedbackAskEvent,
+  FEEDBACK_TEXTS, FeedbackFace, feedbackAskAfter, feedbackAskDue, feedbackAskOnBuild, feedbackExistingUserOnBuild, parseFeedbackAskState, type FeedbackAskEvent,
 } from '@openisd/design/fields';
 import type {FeedbackDelivery, FeedbackOutbox} from '../logic/feedback/feedbackOutbox.js';
 import type {FeedbackPromptOutcome, Skin} from '../logic/telemetry/events.js';
 
 /** The storage key of the "when did we last ask" state. */
 export const FEEDBACK_ASK_KEY = 'openisd_feedback_ask_v1';
+const FEEDBACK_EXISTING_USER_KEY = 'openisd_feedback_existing_user_v1';
 
 /** Where the app hears that the network is back. */
 export interface OnlineAgain {
@@ -30,6 +31,8 @@ export interface FeedbackDialogDeps {
   readonly defer: (fn: () => void) => void;
   /** Told what became of the prompt (not of the Info menu's dialog): shown, Not now, or closed unanswered. */
   readonly promptOutcome: (outcome: FeedbackPromptOutcome) => void;
+  /** This build's version: launches are counted per build. */
+  readonly build: string;
 }
 
 /** The click or tap that asks for a send. A send is made only for a real one (`isTrusted`): the app has no
@@ -78,9 +81,14 @@ function statusLine(delivery: FeedbackDelivery | null): string {
 /**
  * The feedback dialog and the occasional prompt. One tap on a face sends the answer (kept on the device
  * when offline); the comment is an optional follow-up. The prompt is offered at app start, just after the
- * splash closes, from the 3rd launch, at most once in 60 days, never over another dialog.
+ * splash closes: from the 3rd launch of a build, at most once every 30 days,
+ * never over another dialog.
  */
 export function createFeedbackDialog(deps: FeedbackDialogDeps): FeedbackDialogApi {
+  // Capture the old-build marker before dismissing the splash can write it during this launch.
+  const storedUserMark = deps.storage.get(FEEDBACK_EXISTING_USER_KEY);
+  const existingUser = feedbackExistingUserOnBuild(storedUserMark, deps.storage.get('openisd_view'));
+  if (storedUserMark === null) deps.storage.set(FEEDBACK_EXISTING_USER_KEY, existingUser ? '1' : '0');
   const open = ref(false);
   const source = ref<FeedbackSource>('menu');
   const phase = ref<FeedbackPhase>('face');
@@ -134,8 +142,8 @@ export function createFeedbackDialog(deps: FeedbackDialogDeps): FeedbackDialogAp
     open.value = false;
   }
 
-  // This start of the app counts as a launch; the one offer of the start comes when the splash is closed.
-  remember('launched');
+  // This start of the app counts as a launch of this build; the one offer of the start comes when the splash is closed.
+  deps.storage.set(FEEDBACK_ASK_KEY, JSON.stringify(feedbackAskAfter(feedbackAskOnBuild(askNow(), deps.build), 'launched', deps.now())));
   let offered = false;
   function offerOnce(): void {
     if (offered) return;

@@ -6,7 +6,7 @@
 import {describe, expect, it} from 'vitest';
 import {reloadLosses, type ReloadFacts} from '../../src/logic/reloadLosses.js';
 
-const calm: ReloadFacts = {anyUnsaved: false, sessionStored: true, readOnlyStore: false, editorDraftChanged: false, whatIfChanged: false};
+const calm: ReloadFacts = {anyUnsaved: false, sessionStored: true, readOnlyStore: false, editorDraftChanged: false, whatIfChanged: false, wizardOpen: false};
 
 describe('reloadLosses', () => {
   it('loses nothing when edits are unsaved but the session holds them', () => {
@@ -29,5 +29,9 @@ describe('reloadLosses', () => {
   it('names an unapplied editor and a What-if in a stable order', () => {
     expect(reloadLosses({...calm, editorDraftChanged: true, whatIfChanged: true})).toEqual(['editorDraft', 'whatIf']);
     expect(reloadLosses({...calm, anyUnsaved: true, sessionStored: false, whatIfChanged: true})).toEqual(['unstoredEdits', 'whatIf']);
+  });
+
+  it('names an open New Project wizard, even an empty one', () => {
+    expect(reloadLosses({...calm, wizardOpen: true})).toEqual(['newProject']);
   });
 });

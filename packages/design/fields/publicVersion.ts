@@ -2,7 +2,7 @@
  * The public version number of a release: three numbers, "7.0.951". WinISD's
  * latest is 0.7.0.950, so OpenISD's first release is 7.0.951 and each later public release adds 1
  * to the last part; the first two change only for a redesign. It lives in the GitHub release's
- * title, "OpenISD 7.0.951" (scripts/release.sh writes it), so a release promoted from a snapshot
+ * title, "OpenISD 7.0.951" (set when the release is published), so a release promoted from a snapshot
  * keeps the snapshot's bytes. Test and snapshot builds have none and keep their stamps.
  */
 export interface PublicVersion {

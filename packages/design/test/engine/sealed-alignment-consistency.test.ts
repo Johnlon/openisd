@@ -112,7 +112,7 @@ describe('Engine.solveSealedAlignment — handle solve, values written onto the 
     const p = params({ Qts: 0.4, Vas_m3: 0.03, Qtc: 0.35 });
     const issues = engine.sealed.solve(p);
     expect(p.Vb_m3.value).toBeNull();
-    expect(issues).toEqual([]);
+    expect(issues).toContainEqual(expect.objectContaining({kind: 'result-refused', target: 'Vb_m3'}));
   });
 
   it('leaves Qtc not-available when the stated Vb is non-positive (lossless route)', () => {

@@ -17,10 +17,11 @@ import { ENTER_CLOSES_KEYBOARD } from '../../../logic/enterClosesKeyboard.js';
 const props = defineProps<{ open: boolean; mode: SheetMode; hidden: boolean; autoY: boolean }>();
 const emit = defineEmits<{ 'update:open': [open: boolean]; 'update:autoY': [on: boolean] }>();
 
-const { isOpen, lines, rowSlots, mode, help, sizeStyle, portEditor, portView, portValuePress, closePortEditor, sheetEl, rowsEl, sheetStyle, setValue, openSheet, close, reset,
+const { isOpen, lines, rowSlots, mode, help, sizeStyle, portEditor, portView, portValuePress, closePortEditor, focusPortLength, sheetEl, rowsEl, sheetStyle, setValue, openSheet, close, reset,
   onTabDown, onTabUp, onHandleDown, onHandleMove, onHandleUp } =
   useMobileSheet({ open: () => props.open, setOpen: v => emit('update:open', v), mode: props.mode });
 provide(ENTER_CLOSES_KEYBOARD, true);
+defineExpose({focusPortLength});
 </script>
 
 <template>
@@ -31,9 +32,10 @@ provide(ENTER_CLOSES_KEYBOARD, true);
          @pointerdown="onHandleDown" @pointermove="onHandleMove" @pointerup="onHandleUp" @pointercancel="onHandleUp">
       <PhoneBand :section="help" />
     </div>
-    <div ref="rowsEl" class="mob-sheet-rows" :style="{ '--mob-row-slots': rowSlots }">
+    <div ref="rowsEl" class="mob-sheet-rows" :class="{'mob-sheet-what-if-rows': mode === SheetMode.WHAT_IF}" :style="{ '--mob-row-slots': rowSlots }">
       <div v-for="(line, lineIdx) in lines" :key="lineIdx" class="mob-sheet-line">
         <UIFixedField v-for="cell in line" :key="cell.field.label" class="mob-ui-field" :field="cell.field.field" :label="mode.labelOf(cell.field)" :value="cell.value" stepper
+                      :dq="cell.marks?.dq" :dq-state="cell.marks?.dqState" :dq-severity="cell.marks?.severity" :dq-warnings="cell.marks?.warnings"
                       @pointerdown="portValuePress($event, cell)" @mousedown="portValuePress($event, cell)" @click="portValuePress($event, cell)"
                       @update:value="(v: number) => setValue(cell.field, v)" />
       </div>
@@ -108,6 +110,18 @@ provide(ENTER_CLOSES_KEYBOARD, true);
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
+}
+/* Keep the chip and number rails constant as the units change. */
+.mob-sheet .mob-sheet-what-if-rows :deep(.mob-ui-field.ui-field.ui-field[data-field]) {
+  --joined-chip: 46px;
+}
+.mob-sheet .mob-sheet-what-if-rows :deep(.mob-ui-field.ui-field[data-field] .ui-field-unit:not(:empty)) {
+  width: var(--joined-chip);
+}
+@media (max-width: 359px) {
+  .mob-sheet .mob-sheet-what-if-rows :deep(.mob-ui-field.ui-field.ui-field[data-field]) {
+    --joined-inset: 4px;
+  }
 }
 .mob-sheet-foot {
   flex: none;

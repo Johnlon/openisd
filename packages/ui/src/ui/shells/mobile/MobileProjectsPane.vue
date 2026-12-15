@@ -160,6 +160,8 @@ function executeRowAction(action: ProjectRowAction): void {
                 type="checkbox"
                 class="mob-project-show"
                 :checked="p.open.shown"
+                :disabled="p.traceLocked"
+                :title="p.traceLocked ? PROJECT_LIST_TEXT.TRACE_ALWAYS_SHOWN_TITLE : undefined"
                 :aria-label="`Show ${p.name} on the graphs`"
                 @change="setProjectTraceVisible(p, inputChecked($event))"
               >

@@ -11,9 +11,6 @@ import type {Page} from '@playwright/test';
  * Desktop only: the phone's panel is the same text, but its fields sit on other tabs behind a docked popup that hides the editor.
  */
 
-/** Journeys that fail because of an app bug: the bug file, red until fixed (`test.fail`). Key: the test's title. */
-const KNOWN: ReadonlyMap<string, string> = new Map([]);
-
 const TABS = ['Parameters', 'Advanced', 'Dimensions'] as const;
 
 /** The editor's label for a name the panel prints ("Xmax_m", "BL_Tm", "Re_ohm", "Rme_kg_per_s": the part before the first underscore). */
@@ -97,8 +94,6 @@ test.describe('Journey: the Driver Editor formula panel agrees with the figures 
   });
 
   test('Hc calculated from Hg 10 and Xmax 3 agrees with its formula', async ({appPage: page}) => {
-    const name = 'Hc calculated from Hg 10 and Xmax 3 agrees with its formula';
-    test.fail(KNOWN.has(name), KNOWN.get(name) ?? '');
     await page.getByRole('button', {name: 'Parameters', exact: true}).click();
     await clearWithKeyboard(driverEditorField(page, 'Hc').locator('input').first());
     await fillAndBlur(driverEditorField(page, 'Hg').locator('input').first(), '10');
@@ -109,8 +104,6 @@ test.describe('Journey: the Driver Editor formula panel agrees with the figures 
   });
 
   test('Mpow calculated agrees with its formula', async ({appPage: page}) => {
-    const name = 'Mpow calculated agrees with its formula';
-    test.fail(KNOWN.has(name), KNOWN.get(name) ?? '');
     const {target, worked, said} = await shownAndWorked(page, 'Mpow', 'Advanced');
     expect(worked, said).toBeCloseTo(target, 2);
   });

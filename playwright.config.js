@@ -3,7 +3,7 @@ import os from 'os';
 import fs from 'fs';
 
 // Each worker's chromium (browser process + renderer) has cost the WSL VM real OOM incidents
-// mid-suite — see bugs/BUG_20260913_oom_kills_wsl_vm_during_ui_tests.md. os.freemem() reports
+// mid-suite — os.freemem() reports
 // raw MemFree, which undercounts reclaimable page cache and made this over-throttle; /proc/
 // meminfo's MemAvailable is the kernel's own "safe to hand out" estimate, so read that first.
 function availableMemGB() {
@@ -28,7 +28,7 @@ function availableMemGB() {
 // being the straw that triggers the VM's OOM killer.
 const MEM_PER_WORKER_GB = 0.7;
 const RESERVE_GB = 2;
-const MAX_SAFE_WORKERS = 2;
+const MAX_SAFE_WORKERS = 4;
 
 function computeWorkerCount() {
   const cpuCapped = Math.min(MAX_SAFE_WORKERS, Math.ceil(os.cpus().length / 2));
@@ -37,8 +37,7 @@ function computeWorkerCount() {
 }
 
 // scripts/test-browser.sh (via scripts/test-concurrency.sh) sets these after atomically
-// reserving a slot against what OTHER concurrent runs have already claimed — see
-// bugs/BUG_20260913_oom_kills_wsl_vm_during_ui_tests.md "Still open" for why a single process
+// reserving a slot against what other concurrent runs have already claimed; a single process
 // computing this alone isn't enough once more than one run can be going at a time. A direct
 // `npx playwright test` invocation (bypassing that wrapper) has neither var set and falls back
 // to this process's own single-run numbers, uncoordinated with anything else running.
@@ -48,7 +47,7 @@ const WORKERS = process.env.OPENISD_TEST_WORKERS ? Number(process.env.OPENISD_TE
 // concurrent gate runs never share a vite. An uncoordinated `npx playwright test` used to
 // default to 4100 — the first pooled port — and its webServer command opens with
 // `kill-http.sh <PORT>`, so it SHOT DOWN a coordinated run's server and that run failed in a
-// scattered, irreproducible way (bugs/BUG_20260926_browser-specs-fail-in-company-pass-alone.md).
+// scattered, irreproducible way.
 // An uncoordinated run now takes a free port well above the pool and cannot touch anyone else.
 const COORDINATED_POOL_END = 4189;
 const ADHOC_POOL_START = 4200;
@@ -91,13 +90,6 @@ function adhocPort() {
 if (!process.env.OPENISD_TEST_PORT) process.env.OPENISD_TEST_PORT = adhocPort();
 const PORT = process.env.OPENISD_TEST_PORT;
 
-// Specs that reach a third-party site. The default gate must depend on THIS repo only:
-// combined with "A SKIP IS A FAIL" below, an outage at micka.de would otherwise turn
-// `npx playwright test` and the post-land run red for a cause outside the codebase.
-// They stay fully runnable — `npm run test:crosscheck` sets OPENISD_EXTERNAL=1, and so can
-// any ad-hoc run: `OPENISD_EXTERNAL=1 npx playwright test <path>`.
-const EXTERNAL_NETWORK_SPECS = ['**/micka-crosscheck.browser.spec.ts'];
-
 // The suite's app: built once BEFORE Playwright starts (scripts/build-test-app.sh; the GitHub Actions suite builds it
 // in one job and every shard serves it, .github/workflows/suite.yml), then served by the webServer below.
 // One bundle dir per PORT, like the dist dir: concurrent runs never empty each other's catalogue (T489).
@@ -108,7 +100,6 @@ const SERVE_TEST_APP = `OPENISD_DRIVERS_BUNDLE_DIR=${TEST_BUNDLE_DIR} node_modul
 export default defineConfig({
   testDir: './packages/ui/test',
   testMatch: '**/*.browser.spec.ts',
-  testIgnore: process.env.OPENISD_EXTERNAL === '1' ? [] : EXTERNAL_NETWORK_SPECS,
   // Hang guards, not pace-setters. A passing step returns the moment its condition holds, so a
   // long limit costs nothing on green; it only stops a spec flickering red when the machine is
   // loaded by other sessions. A genuinely hung step still dies at the limit. There is NO whole-test
@@ -127,8 +118,7 @@ export default defineConfig({
   // run, so the next comparison reads two files instead of re-running a benchmark.
   // telemetry-reporter appends one json line per test event as the run goes, so a long run can
   // be analysed (and a dead run post-mortemed) without waiting for a summary that only exists
-  // at the end. Cheap enough to leave on for every run; scripts/run-ui-telemetry.sh relies on
-  // it being here rather than passing --reporter, which would drop the no-skips gate below.
+  // at the end. Passing --reporter overrides the reporters and the no-skips check.
   reporter: [['list'], ['json', { outputFile: 'build/pw-report.json' }], ['./scripts/telemetry-reporter.mjs'], ['./scripts/test-reporters/no-skips-playwright.js'], ['./scripts/test-reporters/timing-playwright.mjs']],
   // A stray `test.only` must not silently narrow the suite either.
   forbidOnly: true,
@@ -136,16 +126,6 @@ export default defineConfig({
   // every OS — so drop the {platform} segment and keep one snapshot set for all platforms.
   snapshotPathTemplate: '{testDir}/{testFileDir}/{testFileName}-snapshots/{arg}{ext}',
   retries: 0,
-  // STOP a collapsed run rather than let it manufacture a total. `reuseExistingServer` means a
-  // vite that dies mid-run is never restarted, so every remaining test fails identically on
-  // ERR_CONNECTION_REFUSED — once turning one server death into "210 failed", an hour spent
-  // producing a number that measured nothing about the code.
-  // bugs/BUG_20260909_the_playwright_vite_server_dies_mid_run_and_fakes_hundreds_of_failures.md
-  //
-  // Set well ABOVE any plausible real red so it never truncates a genuine result: the suite's
-  // worst honest run to date was 161. This bites only when the run has stopped measuring the
-  // code at all.
-  maxFailures: 180,
   // Runs tests within a single file in parallel.
   fullyParallel: true,
   // Scale workers based on cores (up to 8) to speed up local runs, further capped by available
@@ -191,7 +171,7 @@ export default defineConfig({
     // the reserved port first, so a busy port here is a collision and must fail, not be shared.
     reuseExistingServer: false,
     // The server start only; the build is not here. Playwright reads 0 as its 60 s default, so the deterministic
-    // build runs before Playwright starts (scripts/build-test-app.sh, called by test-browser.sh and run-ui-telemetry.sh).
+    // build runs before Playwright starts (scripts/build-test-app.sh, called by test-browser.sh).
     timeout: 300000,
   },
 

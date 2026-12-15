@@ -17,6 +17,7 @@ import {createEngine} from '../../engine/Engine.js';
 import type {BoxType} from '../../engine/index.js';
 import type {LossChamber, VentPort} from '../../domain/box/box.js';
 import type {FrequencyGrid} from '../../domain/box/frequencyGrid.js';
+import {driverSpecsOf} from '../../domain/openisdSchema.js';
 import type {NumericDriverSpecFieldName} from '../../domain/driver/driverSpecFieldName.js';
 import type {OpenISDProject} from '../../domain/project/openISDProject.js';
 import {readSheetSlot, ventOfSlot, writeSheetSlot} from '../../domain/project/sheetSlots.js';
@@ -338,6 +339,7 @@ type MaxCurves = NonNullable<ReturnType<OpenISDProject['maxCurves']>['values']>;
 
 export interface Swept { readonly sw: Sweep; readonly mx: MaxCurves }
 
+/** The charts after the edit, swept with the project’s compatibility settings. */
 export function sweepAfterEdit(project: OpenISDProject, capture: Capture): Swept {
   const grid: FrequencyGrid = {fmin: capture.grid.fmin, fmax: capture.grid.fmax, N: capture.grid.N};
   const sw = project.sweep(grid);
@@ -491,4 +493,19 @@ export function editorDeviations(project: OpenISDProject, capture: Capture, only
     if (got === null || Math.abs(got - want) > 0.5 * 10 ** -decimals * (1 + 1e-9)) out.push(`${f.key}: value ${got}, WinISD printed ${cell.text}`);
   }
   return out;
+}
+
+type ChartPart = 'Mms_kg' | 'Cms_m_per_N' | 'Rms_kg_per_s';
+
+export function isChartPart(spec: NumericDriverSpecFieldName | undefined): spec is ChartPart {
+  return spec === 'Mms_kg' || spec === 'Cms_m_per_N' || spec === 'Rms_kg_per_s';
+}
+
+export function assertTypedPartSaved(project: OpenISDProject, capture: EditCapture, spec: ChartPart): void {
+  project.save();
+  const saved = driverSpecsOf(project.cloneSavedProject().driverEmbedding.device)?.woofer[spec];
+  assert.ok(saved !== undefined && saved.state === 'E' && saved.value === capture.typed, `the typed ${capture.field} is saved as entered`);
+  assert.equal(project.driver.specField(spec).value, capture.typed);
+  const startingFields: readonly NumericDriverSpecFieldName[] = ['Fs_hz', 'Vas_m3', 'Qms'];
+  for (const stated of startingFields) assert.equal(project.driver.specField(stated).entered, true, `${stated} stays as stated`);
 }

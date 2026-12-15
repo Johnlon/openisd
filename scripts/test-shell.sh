@@ -4,7 +4,7 @@
 #
 #   bash scripts/test-shell.sh [root]      root: the repo to test (default: this repo)
 #
-# Gates: .github/workflows/suite.yml (job shell, the landing's candidate run) and scripts/land/post-land/suite.sh.
+# Gates: .github/workflows/suite.yml (shell job).
 set -uo pipefail
 ROOT="${1:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
 DEADLINE_S="${SHELL_TEST_TIMEOUT_S:-600}"

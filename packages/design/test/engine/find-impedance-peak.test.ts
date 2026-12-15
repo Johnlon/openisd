@@ -65,10 +65,10 @@ describe('findImpedancePeak', () => {
       const result = engine.simulation.sweep(sweepDriver(drv), LE_H, 'sealed', P).values!;
       const peak = engine.driver.findImpedancePeak(result, drv.Re_ohm!);
       assert.ok(peak !== null);
-      // The circuit runs on Vas (10 L), not the stated Cms 0.0006 (which implies a stiffer driver): Fsc 56.66 Hz.
+      // Fs = 40 Hz and Vas = Vb give a lossless Fsc of 40√2 Hz. Box losses shift the impedance peak.
       assert.ok(Math.abs(peak.Fsc - 56.66) < 0.1, `Expected Fsc near 56.66 Hz, got ${peak.Fsc}`);
-      // Qtc follows the same T/S-driven circuit: 0.429.
-      assert.ok(Math.abs(peak.Qtc - 0.429) < 0.01, `Expected Qtc near 0.429, got ${peak.Qtc}`);
+      // Qtc follows the damping implied by Qes 0.444 and Qms 4, with Ql 10 and Qa 100.
+      assert.ok(Math.abs(peak.Qtc - 0.4294) < 0.01, `Expected Qtc near 0.4294, got ${peak.Qtc}`);
     });
 
     it('returns null when there is no sweep result to search', () => {

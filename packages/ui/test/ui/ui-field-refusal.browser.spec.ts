@@ -1,10 +1,6 @@
-/**
- * A refused entry in a UIField (ruling "b", bugs/BUG_20261005_no-common-ui-field-component.md):
- * a typed value the field cannot hold stays in the box, red, with a ⚠ that says what is wrong
- * and what to enter. Nothing is stored. Leaving the box keeps it; Esc puts the stored value back
- * and does not close the dialog.
- */
+/** The Driver Editor flags and keeps a zero in a positive field. */
 import {expect, openAProject, test} from '../fixtures.js';
+import {dialogProblemBar, PROBLEM_RED} from '../fixtures/problemBar.js';
 import {COMPLETE_DRIVER_PROJECT_OWPR, ensureSampleProject} from '../fixtures/sampleProject.js';
 
 ensureSampleProject();
@@ -17,7 +13,7 @@ test.beforeEach(async ({ page }) => {
   await expect(page.locator('.de-modal')).toBeVisible();
 });
 
-test('typing 0 into a positive field is refused, explained, kept on leaving, and Esc restores', async ({ page }) => {
+test('typing 0 into a positive field is explained and kept on leaving', async ({ page }) => {
   const qts = page.locator('.ui-field[data-field-key="Qts"]');
   const box = qts.locator('input');
   const stored = await box.inputValue();
@@ -25,17 +21,22 @@ test('typing 0 into a positive field is refused, explained, kept on leaving, and
 
   await box.fill('0');
   await expect(box).toHaveClass(/inp-bad/);
-  await expect(qts.locator('.ui-field-note')).toHaveText(/Qts must be greater than 0 — enter a value above 0, up to \d/);
+  // The dialog's bar says it once, and the box carries the red outline: no note or triangle beside the box.
+  await expect(dialogProblemBar(page).locator('.driver-problem-list li').first()).toHaveText('Qts must be greater than 0');
+  await expect(box).toHaveCSS('outline-color', PROBLEM_RED);
+  await expect(qts.locator('.ui-field-note')).toHaveCount(0);
 
-  // Leaving keeps the refused entry and its reason; the driver still holds the stored value.
   await box.press('Tab');
   await expect(box).toHaveValue('0');
-  await expect(qts.locator('.ui-field-note')).toBeVisible();
-
+  await expect(box).toHaveCSS('outline-color', PROBLEM_RED);
+  await expect(qts.getByRole('button', {name: 'Why this value is flagged'})).toHaveCount(0);
   await box.focus();
-  await box.press('Escape');
+  await expect(box).toHaveValue(/^0(?:\.0+)?$/);
+  await box.fill(stored);
+  await box.blur();
   await expect(box).toHaveValue(stored);
   await expect(box).not.toHaveClass(/inp-bad/);
   await expect(qts.locator('.ui-field-note')).toHaveCount(0);
-  await expect(page.locator('.de-modal'), 'Esc on a refused entry must not close the editor').toBeVisible();
+  await expect(dialogProblemBar(page)).toHaveCount(0);
+  await expect(page.locator('.de-modal')).toBeVisible();
 });

@@ -68,11 +68,8 @@ test('driver editor: an inconsistent group marks every one of its members, with 
 
   // The tooltip names the group and how far out it is; "inconsistent" alone is not actionable.
   const note = await editorField(page, 'Fs').locator('.ui-field-dq-btn').getAttribute('title');
-  expect(note).toContain('resonance (Fs)');
-  expect(note).toContain('moving mass (Mms)');
-  expect(note).toContain('compliance (Cms)');
-  expect(note).toMatch(/disagree by \d/);
-  expect(note).toContain('Fs = 1/(2π·√(Mms·Cms))');
+  expect(note).toMatch(/^Conflicts with other values: Fs differs by [0-9.]+%\. Using Mms and Cms gives [0-9.]+ Hz\. The box shows [0-9.]+ Hz\./);
+  expect(note).toContain('Fix any incorrect value. To recalculate a value from the remaining inputs, empty its box.');
 
   // A field outside the group is NOT marked.
   await expect(editorField(page, 'Re').locator('.ui-field-dq-btn')).toHaveCount(0);
@@ -83,10 +80,12 @@ test('driver editor: an inconsistent group marks every one of its members, with 
 });
 
 // ── The Original skin's docked What-if panel ──────────────────────────────────────────────
-test('What-if: the same mark appears on every member of the group as the driver is scrubbed', async ({ page }) => {
+// A typed Mms moves Fs, Qes, Qms, Qts and SPL (whatIfMoves.ts), so the group stays consistent and no mark appears.
+test('What-if: a typed Mms moves Fs, so no mark appears and the group stays consistent', async ({ page }) => {
   await openWhatIf(page);
 
   await expect(page.locator('.what-if-panel .ui-field-dq-btn')).toHaveCount(0);
+  const fsBefore = await whatIfField(page, 'Fs').locator('input').inputValue();
 
   const mms = whatIfField(page, 'Mms').locator('input');
   await mms.click();
@@ -94,44 +93,34 @@ test('What-if: the same mark appears on every member of the group as the driver 
   await mms.pressSequentially(IMPOSSIBLE_MMS_G);
   await mms.blur();
 
-  // Fs and Mms are both on this panel and both carry it. (Cms is a member too, but the What-if?
-  // panel does not show Cms — a mark can only appear beside a field that is on screen.)
-  await expect(whatIfField(page, 'Fs').locator('.ui-field-dq-btn')).toHaveCount(1);
-  await expect(whatIfField(page, 'Mms').locator('.ui-field-dq-btn')).toHaveCount(1);
-  await expect(whatIfField(page, 'Re').locator('.ui-field-dq-btn')).toHaveCount(0);
-
-  // The ⚠ opens the reason under the field (the shared field row's note), not a hover popup.
-  const note = whatIfField(page, 'Mms').locator('.ui-field-note');
-  await whatIfField(page, 'Mms').locator('.ui-field-dq-btn').click();
-  await expect(note).toBeVisible();
-  expect(await note.textContent()).toMatch(/disagree by \d/);
-
-  // Withdrawing the override hands Mms back to the calculation, and the group reconciles again.
-  await mms.click();
-  await mms.press('Control+a');
-  await mms.press('Delete');
-  await mms.blur();
+  await expect(whatIfField(page, 'Fs').locator('input')).not.toHaveValue(fsBefore);
   await expect(page.locator('.what-if-panel .ui-field-dq-btn')).toHaveCount(0);
 });
 
+// What-if retains Fs below the field's limits and shows the range problem.
+const LOW_FS = '0.0001';
 
-test('What-if: clicking the alert icon shows the reason in a popup and clicking it again hides it', async ({ page }) => {
+test('What-if: an entered low Fs keeps its alert icon, which opens the range reason and closes again', async ({ page }) => {
   await openWhatIf(page);
 
-  const mms = whatIfField(page, 'Mms').locator('input');
-  await mms.click();
-  await mms.press('Control+a');
-  await mms.pressSequentially(IMPOSSIBLE_MMS_G);
-  await mms.blur();
+  await expect(page.locator('.what-if-panel .ui-field-dq-btn')).toHaveCount(0);
 
-  const dqIcon = whatIfField(page, 'Mms').locator('.ui-field-dq-btn');
-  await expect(dqIcon).toBeVisible();
-  const note = whatIfField(page, 'Mms').locator('.ui-field-note');
+  const fs = whatIfField(page, 'Fs').locator('input');
+  await fs.click();
+  await fs.press('Control+a');
+  await fs.pressSequentially(LOW_FS);
+  await fs.blur();
+  expect(Number(await fs.inputValue())).toBe(Number(LOW_FS));
+
+  const mark = whatIfField(page, 'Fs').locator('.ui-field-dq-btn');
+  await expect(mark).toHaveCount(1);
+  await expect(whatIfField(page, 'Re').locator('.ui-field-dq-btn')).toHaveCount(0);
+
+  const note = whatIfField(page, 'Fs').locator('.ui-field-note');
   await expect(note).toBeHidden();
-
-  await dqIcon.click();
+  await mark.click();
   await expect(note).toBeVisible();
-  await expect(note).toContainText('disagree by');
+  await expect(note).toContainText(/must be between 1 and 5000 Hz/);
 
   // The note is a popup: it is read inside the window, never off its edge.
   const inside = await note.evaluate(el => {
@@ -140,11 +129,18 @@ test('What-if: clicking the alert icon shows the reason in a popup and clicking 
   });
   expect(inside).toBe(true);
 
-  await dqIcon.click();
+  await mark.click();
   await expect(note).toBeHidden();
+
+  // Emptying the box withdraws the entry and the icon goes.
+  await fs.click();
+  await fs.press('Control+a');
+  await fs.press('Delete');
+  await fs.blur();
+  await expect(page.locator('.what-if-panel .ui-field-dq-btn')).toHaveCount(0);
 });
 
-test('chart failure lists the missing circuit values returned by the sweep', async ({ page }) => {
+test('a chart that cannot be drawn for a driver with no figures points to its problems', async ({ page }) => {
   await page.goto('/');
   await openAProject(page, COMPLETE_OWPR);
 
@@ -157,13 +153,13 @@ test('chart failure lists the missing circuit values returned by the sweep', asy
   await page.locator('.de-footer button.pri', { hasText: 'OK' }).click();
   await page.locator('.de-body').waitFor({ state: 'hidden' });
 
-  const chartMessage = page.locator('.gmsg');
+  // The chart that cannot be drawn offers each driver problem as a button in its own area; the bottom bar names the first one.
+  const blocked = page.locator('.gblocked').first();
+  await expect(blocked).toBeVisible();
+  await expect(blocked.locator('summary').filter({hasText: 'Fs is missing'})).toBeVisible();
+  await expect(blocked.locator('summary')).toHaveCount(6);
+  const chartMessage = page.locator('.problem-bar .problem-bar-text');
   await expect(chartMessage).toBeVisible();
-  await expect(chartMessage).toContainText('cone area (Sd)');
-  await expect(chartMessage).toContainText('coil resistance (Re)');
-  await expect(chartMessage).toContainText('force factor (BL)');
-  await expect(chartMessage).toContainText('compliance (Cms)');
-  await expect(chartMessage).toContainText('moving mass (Mms)');
-  await expect(chartMessage).toContainText('mechanical resistance (Rms)');
+  await expect(chartMessage).toHaveText('Fs is blank: enter Fs or one of 5 other sets');
   await expect(chartMessage).not.toContainText('Simulation produced no usable values');
 });

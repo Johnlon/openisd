@@ -1,9 +1,17 @@
 import {duplicateFocusedProject, expect, openAProject, setFocusedBoxVolume, test} from '../fixtures.js';
-import type {Page} from '@playwright/test';
+import type {Locator, Page} from '@playwright/test';
 import {z} from 'zod';
 import {fillAndBlur} from '../fixtures/numField.js';
 
 /** The Original shell's Projects list: every project, row menus, show/hide, Copy and Close. */
+
+/** A real mouse click on the middle of `box`. (A script-dispatched click event flips even a disabled
+ *  checkbox's `checked` property in Chromium; a real click on a disabled box is never delivered.) */
+async function realClick(page: Page, box: Locator): Promise<void> {
+  const r = await box.boundingBox();
+  if (r === null) throw new Error('the box is not on screen');
+  await page.mouse.click(r.x + r.width / 2, r.y + r.height / 2);
+}
 
 const rowStates = (page: Page) =>
   page.locator('.project-row').evaluateAll(els => els.map(e => ({
@@ -86,17 +94,49 @@ test.describe('Original project list', () => {
     await expect(row.locator('.project-swatch')).toHaveClass(/swatch-open/);
   });
 
-  test('⋯ → Hide unticks the show box', async ({ appPage: page }) => {
-    const cbx = page.locator('.project-row.selected .project-show-cbx');
+  test('⋯ → Hide unticks the show box of a project not being worked on', async ({ appPage: page }) => {
+    await addCopies(page, 1);
+    const overlay = page.locator('.project-row:not(.selected)');
+    const cbx = overlay.locator('.project-show-cbx');
     await expect(cbx).toBeChecked();
 
-    await page.locator('.project-row.selected .row-menu-btn').click();
+    await overlay.locator('.row-menu-btn').click();
     await page.locator('.row-menu-item:has-text("Hide on charts")').click();
 
     await expect(cbx).not.toBeChecked();
-    await expect(page.locator('.project-row.selected')).toHaveClass(/trace-hidden/);
-    await expect(page.locator('.project-row.selected .project-tag-hidden')).toBeVisible();
-    await expect(page.locator('.project-row.selected .project-swatch')).toHaveClass(/swatch-hidden/);
+    await expect(overlay).toHaveClass(/trace-hidden/);
+    await expect(overlay.locator('.project-tag-hidden')).toBeVisible();
+    await expect(overlay.locator('.project-swatch')).toHaveClass(/swatch-hidden/);
+  });
+
+  // TASK-2548 (Codex app review finding 14): the charts always draw the project being worked on,
+  // so its show box is ticked and locked, and only another project's box hides a curve.
+  test('TASK-2548 the active project\'s show box is ticked and locked; an overlay\'s box still hides its curve', async ({ appPage: page }) => {
+    const active = page.locator('.project-row.selected');
+    const own = active.locator('.project-show-cbx');
+    await expect(own).toBeChecked();
+    await expect(own).toBeDisabled();
+    await expect(own).toHaveAttribute('title', 'The project you are working on is always drawn on the graph');
+    await page.locator('.project-row.selected .row-menu-btn').click();
+    await expect(page.locator('.row-menu-item:has-text("Hide on charts")')).toHaveCount(0);
+    await page.keyboard.press('Escape');
+
+    const alone = await settledInk(page);
+    await realClick(page, own); // a disabled box takes no click: nothing changes
+    await expect(own).toBeChecked();
+    await expect(active).not.toHaveClass(/trace-hidden/);
+    await expect(active.locator('.project-tag-hidden')).toHaveCount(0);
+    expect(await settledInk(page)).toBe(alone);
+
+    await addCopies(page, 1);
+    const overlayCheckbox = page.locator('.project-row:not(.selected) .project-show-cbx');
+    await expect(page.locator('.project-row.selected .project-show-cbx')).toBeDisabled();
+    await expect(overlayCheckbox).toBeEnabled();
+    await expect(overlayCheckbox).toHaveAttribute('title', "Show/hide this project's trace on the graph");
+    const both = await settledInk(page);
+    await overlayCheckbox.click();
+    await expect(overlayCheckbox).not.toBeChecked();
+    await expect.poll(() => inkPixels(page)).toBeLessThan(both);
   });
 
   test('⋯ → Close closes it', async ({ appPage: page }) => {
@@ -169,18 +209,22 @@ test.describe('Original project list', () => {
     expect(overflow1080.hasVerticalScroll).toBe(false);
   });
 
-  test('every project row keeps its own show/hide state, including the active one', async ({ appPage: page }) => {
+  test('every project row keeps its own show/hide state; the active one stays shown', async ({ appPage: page }) => {
     await addCopies(page, 2);
+    const overlays = page.locator('.project-row:not(.selected) .project-show-cbx');
+    const checkedOf = async () => ({
+      active: await page.locator('.project-row.selected .project-show-cbx').isChecked(),
+      overlays: await overlays.evaluateAll(els => els.map(e => e instanceof HTMLInputElement && e.checked)),
+    });
 
-    // Untick all three — the active row included.
-    for (let i = 0; i < 3; i++) await page.locator('.project-show-cbx').nth(i).click();
-    expect((await rowStates(page)).map(r => r.checked)).toEqual([false, false, false]);
+    // Untick both overlays; the active row's box is locked ticked (TASK-2548).
+    for (let i = 0; i < 2; i++) await overlays.nth(i).click();
+    expect(await checkedOf()).toEqual({active: true, overlays: [false, false]});
 
-    // An unrelated design edit must not resurrect any of them. The active row's checkbox
-    // used to spring back here, because a second copy of "visible" was re-applied on every
-    // store change.
+    // An unrelated design edit must not resurrect any of them: a second copy of "visible" was
+    // once re-applied on every store change.
     await setFocusedBoxVolume(page, 0.042);
-    await expect.poll(async () => (await rowStates(page)).map(r => r.checked)).toEqual([false, false, false]);
+    await expect.poll(checkedOf).toEqual({active: true, overlays: [false, false]});
   });
 
   test('hiding a project removes its trace from the chart, and showing it brings it back', async ({ appPage: page }) => {
@@ -283,14 +327,16 @@ test.describe('Original project list', () => {
     const rows = page.locator('.projects-list .project-row');
     await expect(rows).toHaveCount(2); // current design + 1 comparison
 
-    const cbx = rows.nth(1).locator('.project-show-cbx');
+    // The comparison row: the active project's box is locked ticked (TASK-2548).
+    const overlay = page.locator('.projects-list .project-row:not(.selected)');
+    const cbx = overlay.locator('.project-show-cbx');
     await expect(cbx).toBeChecked();
     await cbx.uncheck();
     await expect(rows).toHaveCount(2); // NOT deleted — still there
-    await expect(rows.nth(1)).toHaveClass(/trace-hidden/);
+    await expect(overlay).toHaveClass(/trace-hidden/);
 
     await cbx.check();
-    await expect(rows.nth(1)).not.toHaveClass(/trace-hidden/);
+    await expect(overlay).not.toHaveClass(/trace-hidden/);
   });
 
   test('opening a second project: edits land on the correct one, and the Project tab reflects whichever is focused', async ({ appPage: page }) => {

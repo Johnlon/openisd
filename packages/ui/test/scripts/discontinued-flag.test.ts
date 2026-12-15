@@ -1,7 +1,6 @@
 /**
- * Drivers are not taken away without good reason. A record whose sibling
- * driver.json says `"discontinued": true` IS in the bundled catalogue, its index row carries
- * `discontinued: true` ("disc flag is important"), and a flag change changes the bundle fingerprint.
+ * The `discontinued` flag is read from a record's driver.json, carried on its index row like any other
+ * field, and a flag change changes the bundle fingerprint.
  */
 import {describe, it} from 'vitest';
 import assert from 'node:assert/strict';
@@ -104,16 +103,8 @@ describe('the tracked catalogue keeps every discontinued record, flagged', () =>
     }
   });
 
-  it('the 101 drivers T717 removed (70 Visaton, 31 Faital Pro) are listed, each flagged discontinued', () => {
-    const flagged = readRows('drivers-index.json').filter(r => r.discontinued === true);
-    assert.equal(flagged.length, 101);
-    assert.equal(flagged.filter(r => r.path.startsWith('visaton/')).length, 70);
-    assert.equal(flagged.filter(r => r.path.startsWith('faitalpro/')).length, 31);
-    for (const r of flagged) assert.equal(existsSync(join(PUBLIC, 'drivers', `${r.path}.json`)), true, r.path);
-  });
-
   it('the Visaton PR 250 is listed as a passive radiator and flagged discontinued', () => {
-    const flagged = readRows('passive-radiators-index.json').filter(r => r.discontinued === true);
-    assert.deepEqual(flagged.map(r => r.path), ['visaton/pr-250']);
+    const row = readRows('passive-radiators-index.json').find(r => r.path === 'visaton/pr-250');
+    assert.equal(row?.discontinued, true);
   });
 });

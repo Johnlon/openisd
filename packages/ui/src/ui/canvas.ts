@@ -1,7 +1,7 @@
 import {NumberField} from '@openisd/design/fields';
 import type {FrequencyAxis, PlotData} from '@openisd/design/chart';
 import type {DragRange, Geo} from '../types.js';
-import {showReadout} from './readout.js';
+import {showReadout, type ReadoutPart} from './readout.js';
 
 /** How a chart is dressed. The phone Graph page shows its legend once above the charts and writes
  *  each reference line's words on the line, so its charts draw neither a legend nor a key. */
@@ -24,6 +24,9 @@ export function drawOne(
   dragRange: DragRange | null,
   style: DrawStyle = DESKTOP_DRAW_STYLE,
 ): Geo | null {
+  // No plot (the chart cannot be drawn): the earlier curve and a measurement left from it are cleared.
+  if (!plotData && readEl) readEl.style.display = 'none';
+  if (canvas && !plotData) canvas.getContext('2d')?.clearRect(0, 0, canvas.width, canvas.height);
   if (!canvas || !plotData) return null;
   const ctx = canvas.getContext('2d')!;
   const dpr = window.devicePixelRatio || 1;
@@ -97,18 +100,23 @@ export function drawOne(
 
     if (tick.labelled) {
       ctx.globalAlpha = isMajor ? 1.0 : 0.45;
-      ctx.fillText(levelAxis.tickLabel(tick.value), m.l - 5, y + layout.levelLabelBaselinePx);
+      // A label of many decimals (a step of a millionth) is narrowed to the margin, never cut at the panel's edge.
+      ctx.fillText(tick.label, m.l - 5, y + layout.levelLabelBaselinePx, m.l - 7);
     }
   }
   ctx.globalAlpha = 1;
   ctx.lineWidth = 1;
 
-  // series
+  // series, cut at the plot's edges: with Auto Y off, or while a sweep lags the axis, a curve leaves the
+  // axis and must not run over the tick labels and the title. One pixel of slack above and below keeps a
+  // line that lies on the edge (a phase at ±180°, a reference line at the axis end) at its full width.
+  ctx.save();
+  ctx.beginPath(); ctx.rect(m.l, m.t - 1, pw, ph + 2); ctx.clip();
   for (const s of plotData.series) {
     if (s.phantom) continue;
     // The focused project's own trace, drawn heavier so it reads apart from compare overlays.
     ctx.lineWidth = s.dash ? 1.1 : (s.lineWidth ?? 1.7);
-    if (s.dash) ctx.setLineDash([5, 4]); else ctx.setLineDash([]);
+    if (s.dash) ctx.setLineDash([5, 4]); else if (s.standIn) ctx.setLineDash([8, 5]); else ctx.setLineDash([]);
     if (s.xlim) {
       // Two-pass: Xmax-limited (design color) then Pe-limited (amber)
       for (const [isXlim, passColor] of [[true, s.color], [false, COL.peLimit]] as const) {
@@ -141,6 +149,7 @@ export function drawOne(
       }
     }
   }
+  ctx.restore();
   ctx.setLineDash([]);
 
   if (style.labelReferenceLines) {
@@ -168,7 +177,7 @@ export function drawOne(
     let ly = m.t + 6;
     for (const s of namedSeries) {
       ctx.strokeStyle = s.color; ctx.lineWidth = s.dash ? 1.1 : (s.lineWidth ?? 1.7);
-      if (s.dash) ctx.setLineDash([4, 3]); else ctx.setLineDash([]);
+      if (s.dash || s.standIn) ctx.setLineDash([4, 3]); else ctx.setLineDash([]);
       ctx.beginPath(); ctx.moveTo(lx, ly + 3); ctx.lineTo(lx + 14, ly + 3); ctx.stroke();
       ctx.setLineDash([]);
       ctx.font = layout.font(layout.tickFontPx, s.current === true, cs.fontFamily);
@@ -201,13 +210,17 @@ export function drawOne(
     if (readEl) {
       const u = plotData.unit;
       const st = dragRange.stats;
-      let html = `<b>${freqAxis.bandLabel(dragRange.fLo)} ${hz}</b> – <b>${freqAxis.bandLabel(dragRange.fHi)} ${hz}</b>`;
+      const parts: ReadoutPart[] = [
+        {bold: `${freqAxis.bandLabel(dragRange.fLo)} ${hz}`},
+        ' – ',
+        {bold: `${freqAxis.bandLabel(dragRange.fHi)} ${hz}`},
+      ];
       if (st) {
-        html += `  Δ <b>${levelAxis.statLabel(st.ripple)} ${u}</b>`;
-        html += `<br>peak <b>${levelAxis.statLabel(st.peak)} ${u}</b>  trough <b>${levelAxis.statLabel(st.trough)} ${u}</b>`;
+        parts.push('  Δ ', {bold: `${levelAxis.statLabel(st.ripple)} ${u}`});
+        parts.push({lineBreak: true}, 'peak ', {bold: `${levelAxis.statLabel(st.peak)} ${u}`},
+          '  trough ', {bold: `${levelAxis.statLabel(st.trough)} ${u}`});
       }
-      html += rolloffLine(plotData, freqAxis, hz);
-      showReadout(readEl, html);
+      showReadout(readEl, [...parts, ...rolloffLine(plotData, freqAxis, hz)]);
     }
   }
 
@@ -227,15 +240,18 @@ export function drawOne(
       }
     }
     ctx.setLineDash([]);
-    let html = `<b>${freqAxis.cursorLabel(fx)}${hz}</b>`;
+    const parts: ReadoutPart[] = [{bold: `${freqAxis.cursorLabel(fx)}${hz}`}];
     for (const s of plotData.series) {
       if (s.dash || s.phantom) continue;
-      const y = s.ys[bi];
+      // Each curve is read at the cursor frequency on its own samples: a compare overlay swept on
+      // another grid has a different sample at that frequency, and none at all outside its range.
+      const own = freqAxis.crosshairIndex(s.xs, fx);
+      if (own === null) continue;
+      const y = s.ys[own];
       ctx.fillStyle = s.color; ctx.beginPath(); ctx.arc(X(fx), Y(y), 2.6, 0, 7); ctx.fill();
-      html += ` <span style="color:${s.color}">${levelAxis.readout(y, plotData.unit)}</span>`;
+      parts.push(' ', {text: levelAxis.readout(y, plotData.unit), color: s.color});
     }
-    html += rolloffLine(plotData, freqAxis, hz);
-    if (readEl) showReadout(readEl, html);
+    if (readEl) showReadout(readEl, [...parts, ...rolloffLine(plotData, freqAxis, hz)]);
   } else if (readEl && !dragRange) {
     readEl.style.display = 'none';
   }
@@ -245,8 +261,12 @@ export function drawOne(
 
 /** The readout's F3/F10 line on the transfer function chart: `F3 52 Hz  F10 38 Hz`, or `not reached`
  *  for a level the trace never gets to; empty on every other chart. */
-function rolloffLine(plotData: PlotData, freqAxis: FrequencyAxis, hz: string): string {
-  if (!plotData.rolloffs.length) return '';
-  const parts = plotData.rolloffs.map(r => `${r.label} <b>${r.f === null ? 'not reached' : `${freqAxis.cursorLabel(r.f)} ${hz}`}</b>`);
-  return `<br>${parts.join('  ')}`;
+function rolloffLine(plotData: PlotData, freqAxis: FrequencyAxis, hz: string): ReadoutPart[] {
+  if (!plotData.rolloffs.length) return [];
+  const parts: ReadoutPart[] = [{lineBreak: true}];
+  for (const [index, rolloff] of plotData.rolloffs.entries()) {
+    const text = rolloff.f === null ? 'not reached' : `${freqAxis.cursorLabel(rolloff.f)} ${hz}`;
+    parts.push(`${index === 0 ? '' : '  '}${rolloff.label} `, {bold: text});
+  }
+  return parts;
 }

@@ -77,10 +77,13 @@ export interface DriverSpecsSection {
     readonly Sd_m2?: SpecEntryJson;
     readonly BL_Tm?: SpecEntryJson;
     readonly Mms_kg?: SpecEntryJson;
+    readonly Mmd_kg?: SpecEntryJson;
     readonly Cms_m_per_N?: SpecEntryJson;
     readonly Rms_kg_per_s?: SpecEntryJson;
     readonly Xmax_m?: SpecEntryJson;
+    readonly Xmax_convention?: ExcursionConventionEntryJson;
     readonly Xlim_m?: SpecEntryJson;
+    readonly Xlim_convention?: ExcursionConventionEntryJson;
     readonly SPL_dB?: SpecEntryJson;
     readonly Pe_W?: SpecEntryJson;
     readonly Dd_m?: SpecEntryJson;
@@ -139,7 +142,9 @@ export interface PassiveRadiatorSpecsSection {
     readonly Vas_m3?: SpecEntryJson;
     readonly Vd_m3?: SpecEntryJson;
     readonly Xmax_m?: SpecEntryJson;
+    readonly Xmax_convention?: ExcursionConventionEntryJson;
     readonly Xlim_m?: SpecEntryJson;
+    readonly Xlim_convention?: ExcursionConventionEntryJson;
     readonly Dd_m?: SpecEntryJson;
     readonly DVol_m3?: SpecEntryJson;
     // Mounting dimensions — a radiator sits on a baffle exactly as a driver does.
@@ -201,7 +206,7 @@ const usableReadingJsonSchema = z.strictObject({
  *  here and every exhaustive match sees it. */
 export const UNPARSED_REJECTION_REASONS = ['no-numeric-value', 'unit-not-recognised', 'multiple-values'] as const;
 /** Why a number WAS read but is refused: a digit merged in from an ohm glyph, or a number outside the
- *  field's physical band (a unit slip such as `750 kHz` for 750 Hz, or `-0.55 mH`). The refused number
+ *  field's usual band (a unit slip such as `750 kHz` for 750 Hz, or `-0.55 mH`). The refused number
  *  stays in `read_value`; it never wins (ruling QO934, QO935). */
 export const PARSED_REJECTION_REASONS = ['ohm-glyph-merged-as-digit', 'out-of-physical-range'] as const;
 export type UnparsedRejectionReason = typeof UNPARSED_REJECTION_REASONS[number];
@@ -332,7 +337,7 @@ const calculatedEntrySchema = z.strictObject({
 });
 
 /** A spec field where no reading wins (T018): every
- *  reading is rejected ("N/A", "banana") or physically impossible (a passive radiator's Sd of
+ *  reading is rejected ("N/A", "banana") or far outside the usual band (a passive radiator's Sd of
  *  9 m²). `state:'N'`, no `value`. The rejected readings stay on the entry only so the Driver
  *  Editor can say what the maker printed under Re and BL (`unknownVoiceCoilReading`); QO420
  *  (open) decides whether that note goes, and with it these readings. */
@@ -379,6 +384,17 @@ export const wiringEntryJsonSchema = z.discriminatedUnion('state', [
     notAvailableEntrySchema,
 ]);
 export type WiringEntryJson = z.infer<typeof wiringEntryJsonSchema>;
+
+/** Whether an excursion limit is one-way or peak-to-peak. Like VCCon, this is a name, not a measurement. */
+export const excursionConventionValueSchema = z.enum(['one-way', 'peak-to-peak']);
+export const excursionConventionEntryJsonSchema = z.discriminatedUnion('state', [
+    z.strictObject({state: z.literal('E'), value: excursionConventionValueSchema}),
+    z.strictObject({state: z.literal('C'), value: excursionConventionValueSchema}),
+    z.strictObject({state: z.literal('L')}),
+    notAvailableEntrySchema,
+]);
+export type ExcursionConvention = z.infer<typeof excursionConventionValueSchema>;
+export type ExcursionConventionEntryJson = z.infer<typeof excursionConventionEntryJsonSchema>;
 
 /** The Entered and Calculated variants alone: a value that is never not-available, so it fits a spec
  *  entry and a signal entry alike. */
@@ -429,7 +445,8 @@ const driverRolesField = valueFieldOf(
 const driverSpecsSectionJsonSchema = (e: typeof specEntryJsonSchema, d: typeof driverDimensionEntryJsonSchema) => z.strictObject({
     Fs_hz: e, Re_ohm: e, Le_H: e, fLe_hz: e, KLe_H_sqrtHz: e, Znom_ohm: e,
     Qts: e, Qes: e, Qms: e, Vas_m3: e, Sd_m2: e, BL_Tm: e,
-    Mms_kg: e, Cms_m_per_N: e, Rms_kg_per_s: e, Xmax_m: e, Xlim_m: e, SPL_dB: e,
+    Mms_kg: e, Mmd_kg: e, Cms_m_per_N: e, Rms_kg_per_s: e, Xmax_m: e, Xmax_convention: excursionConventionEntryJsonSchema,
+    Xlim_m: e, Xlim_convention: excursionConventionEntryJsonSchema, SPL_dB: e,
     Pe_W: e, Dd_m: e, EBP_hz: e, numVC: e, VCCon: wiringEntryJsonSchema,
     Vd_m3: e, no: e, SPLmax_dB: e, SPLmaxLF_dB: e, USPL_dB: e, alfaVC_per_K: e,
     Rt_K_per_W: e, Ct_J_per_K: e, gamma_m_per_s2_A: e, Rme_kg_per_s: e, Mpow_N_per_sqrtW: e, Mcost_kg_per_s: e,
@@ -443,7 +460,8 @@ const driverSpecsSectionJsonSchema = (e: typeof specEntryJsonSchema, d: typeof d
  *  thermal parameters describe nothing on one — a DIFFERENT schema, not a narrowed driver's. */
 const passiveRadiatorSpecsSectionJsonSchema = (e: typeof specEntryJsonSchema) => z.strictObject({
     Fs_hz: e, Qms: e, Cms_m_per_N: e, Mms_kg: e, Rms_kg_per_s: e, Sd_m2: e,
-    Vas_m3: e, Vd_m3: e, Xmax_m: e, Xlim_m: e, Dd_m: e,
+    Vas_m3: e, Vd_m3: e, Xmax_m: e, Xmax_convention: excursionConventionEntryJsonSchema,
+    Xlim_m: e, Xlim_convention: excursionConventionEntryJsonSchema, Dd_m: e,
     DVol_m3: e, Thick_m: e, Depth_m: e, Basket_m: e, Outer_m: e, OuterX_m: e,
     OuterY_m: e, weight_kg: e,
 }).partial();
@@ -487,7 +505,11 @@ const specsJsonSchema = z.unknown().transform((value, ctx): DriverSpecsJson | Ra
     if (!member.success) {
         // Re-raised at the member's own path, so `specs.woofer.Fs_hz.…` survives the dispatch.
         for (const issue of member.error.issues) {
-            ctx.issues.push({code: 'custom', message: issue.message, path: [...issue.path], input: value});
+            if (issue.code === 'invalid_type' || issue.code === 'invalid_union') {
+                ctx.issues.push({...issue, input: value});
+            } else {
+                ctx.issues.push({code: 'custom', message: issue.message, path: [...issue.path], input: value});
+            }
         }
         return z.NEVER;
     }
@@ -523,6 +545,8 @@ export const openISDDeviceJsonSchema = z.strictObject({
     sku: valueFieldOf(z.string()),
     driver_type: driverRolesField,
     series: textField.optional(),
+    // The nominal size the maker prints, in cm. Absent where none is printed.
+    nominal_size_cm: valueFieldOf(z.number()).optional(),
     // The links the app opens (QO395): a datasheet, a product page and a listing page, the maker's
     // and, when the maker publishes no datasheet, the distributor's copy (QO282).
     // Any other source stays in driver.json.
@@ -541,6 +565,8 @@ export const openISDDeviceJsonSchema = z.strictObject({
     comment: textField.optional(),
     added: textField.optional(),
     specs: specsJsonSchema,
+    // App-authored driver preference. Absent on catalogue records and on drivers that calculate.
+    autoCalculate: z.literal(false).optional(),
     // A curve is a `CurveEntry` — value and origin — and its payload names where the
     // data is. `local_path` is absent when the datasheet only PLOTS the curve and nothing
     // extracted the numbers (`CurvePayload`, model_driver.py:1079).
@@ -649,6 +675,7 @@ export type VentedLossesJson = z.infer<typeof ventedLossesJsonSchema>;
 const chamberJsonSchemaOf = <L extends z.ZodType>(losses: L) => z.strictObject({
     // `null`: left blank by the owner — shown with a ⚠, and nothing that needs it is calculated.
     volume_m3: z.number().nullable(),
+    zeroVolumeEntered: z.literal(true).optional(),
     // A solver-set slot (S7-a) — see `ventJsonSchema.length_m`'s note.
     tuning_goal_hz: specEntryJsonSchema.optional(),
     losses,
@@ -660,6 +687,7 @@ export type ChamberJson = z.infer<typeof ventedChamberJsonSchema>;
  *  `wdr` and not a driver spec field. */
 const passiveRadiatorJsonSchema = z.strictObject({
     volume_m3: z.number().nullable(),
+    zeroVolumeEntered: z.literal(true).optional(),
     // A solver-set slot (S7-a) — see `ventJsonSchema.length_m`'s note.
     tuning_goal_hz: specEntryJsonSchema.optional(),
     count: z.number(),
@@ -689,7 +717,7 @@ const openISDBoxJsonSchema = z.strictObject({
     // Optional: absent reads as 17 m/s, matching every project saved before it.
     portVelocityLimit_m_per_s: z.number().optional(),
     sealed: z.strictObject({
-        volume_m3: z.number().nullable(), losses: sealedLossesJsonSchema,
+        volume_m3: z.number().nullable(), zeroVolumeEntered: z.literal(true).optional(), losses: sealedLossesJsonSchema,
         // A solver-set slot (S7-a) — see `ventJsonSchema.length_m`'s note; a slot for the
         // sealed-alignment solve to write, wired up in S2-7d.
         Qtc: specEntryJsonSchema.optional(),
@@ -869,7 +897,7 @@ const openISDAdvancedJsonSchema = z.preprocess(renameLegacyWinisdDriverModel, z.
     lossMode: z.enum(['lossless', 'conventional-lossy', 'winisd-lossy']).optional(),
     // The WinISD bug and option switches below are optional: absent parses to
     // `CompatSwitch.winisdValue`, so an absent bug switch is OFF (bug fixed) and an absent option
-    // is ON (WinISD's way).
+    // is on (WinISD’s way), except for the single-driver impedance option.
     // Bug switch "Two-BL driver": the simulation mixes the entered BL with the BL implied
     // by Fs, Qes and Vas, as WinISD does. Absent parses to OFF.
     winisdDriverModel: z.boolean().optional(),
@@ -924,7 +952,8 @@ export type OpenISDAdvancedJson = z.infer<typeof openISDAdvancedJsonSchema>;
  *  `OpenISDProject` holds them as plain in-memory instance state, never in this schema; see
  *  `OpenISDProject.cursorF` etc. */
 const openISDChartsJsonSchema = z.strictObject({
-    N: z.number().optional(),
+    /** Read and discarded: a file cannot choose the chart point count (the app always uses its own). Never written. */
+    N: z.unknown().transform(() => undefined).optional(),
     graphs: z.array(z.string()).optional(),
     /** The project's trace/legend colour, a CSS colour; absent until the project is first opened. */
     traceColor: z.string().optional(),

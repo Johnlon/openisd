@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import {describe, expect, it} from 'vitest';
 import {
   DRIVER_VAS_EDIT, UNSTATED_ZERO_KEYS, unstatedBlankDeviations, GROUP_DELAY_BOUND_MS, SEALED_FSC, SEALED_QTC, BOX_VOLUME, VENTED_FB, VENT_CROSS_AREA, VENT_LENGTH,
-  applyEdit, assertChartMatches, assertLoadParity, assertReadout, chartRules, editorDeviations,
+  applyEdit, assertChartMatches, assertTypedPartSaved, assertLoadParity, assertReadout, chartRules, editorDeviations, isChartPart,
   loadBase, loadEditCapture, sweepAfterEdit,
 } from '../fixtures/winisdEditCapture.js';
 import type {
@@ -15,7 +15,8 @@ import type {
 } from '../fixtures/winisdEditCapture.js';
 import type {NumericDriverSpecFieldName} from '../../domain/driver/driverSpecFieldName.js';
 import type {OpenISDProject} from '../../domain/project/openISDProject.js';
-import {BP4_GROUP_DELAY_NOISE, boxRun, describeRun as describeRunOf, lossRun, portRun} from '../fixtures/winisdEditRuns.js';
+import {winisdParts} from '../fixtures/domainBuilders.js';
+import {boxRun, describeRun as describeRunOf, lossRun, portRun} from '../fixtures/winisdEditRuns.js';
 import type {DriverRuns, Run} from '../fixtures/winisdEditRuns.js';
 
 describe('E150HE-44 sealed, Vas typed in the Driver editor (sweep-t429-e150-sealed-edit-vas)', () => {
@@ -84,6 +85,7 @@ for (const {run, field, spec} of DRIVER_EDITS) {
     project.driver.specField(spec).set(capture.typed);
     const swept = sweepAfterEdit(project, capture);
     chartCases(capture, swept, FULL_CHARTS);
+    if (isChartPart(spec)) it(`the typed ${field} is saved as entered`, () => assertTypedPartSaved(project, capture, spec));
 
     it('Box tab: Vb, Fsc and Qtc read as WinISD prints them', () => {
       assertReadout(capture, BOX_VOLUME, project.box.sealed.volume_m3.value, 'Vb');
@@ -100,6 +102,10 @@ describe('E150HE-44 sealed, Vb typed in the Box tab (sweep-t429-e150-sealed-edit
   const capture = loadEditCapture('e150he-44', 'sealed-vb');
   const project = loadBase(capture);
   it('the base file loads as the file states', () => assertLoadParity(loadBase(capture), capture));
+  it('the file’s Mms, Cms and Rms disagree with those derived from Fs, Vas and Qms', () => {
+    const winisd = winisdParts(project);
+    for (const part of ['Mms_kg', 'Cms_m_per_N', 'Rms_kg_per_s'] as const) expect(project.driver.specField(part).value, part).not.toBeCloseTo(winisd[part], 12);
+  });
   expectEdit(capture, 'Box', 'Vb');
   project.box.sealed.volume_m3.set(capture.typed);
   const swept = sweepAfterEdit(project, capture);
@@ -193,7 +199,7 @@ describe('E150HE-44 sealed, numVC typed in the Driver editor (sweep-t429-e150-se
 
 // ── batch 4: Loss popup, bandpass and ABC box values, ports, Signal ──────────────────────────────
 
-const E150: DriverRuns = {dir: 'e150he-44', label: 'E150HE-44', runPrefix: 'sweep-t429-e150-', known: new Map<string, string>(BP4_GROUP_DELAY_NOISE)};
+const E150: DriverRuns = {dir: 'e150he-44', label: 'E150HE-44', runPrefix: 'sweep-t429-e150-'};
 const describeRun = (run: Run): void => describeRunOf(E150, run);
 
 for (const f of ['qlr', 'qar']) describeRun(lossRun('sealed', f));

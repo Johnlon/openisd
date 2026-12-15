@@ -1,3 +1,5 @@
+import { createSyncLedger } from '../../src/cloud/syncLedger.js';
+import { createMemoryStorage } from '../../src/storage/keyValueStorage.js';
 import { describe, expect, it } from 'vitest';
 import type { CloudSession } from '../../src/cloud/cloudStore.js';
 import type { RunOutcome, SyncEngine } from '../../src/cloud/syncRun.js';
@@ -185,6 +187,7 @@ function createHarness(options?: { isVisible?: boolean }) {
   const scheduler: SyncScheduler = createSyncScheduler({
     engine,
     session,
+    ledger: createSyncLedger({ storage: createMemoryStorage(), random: () => new Uint8Array(16) }),
     namer,
     timer,
     now: () => timer.time,
@@ -359,11 +362,13 @@ describe('syncScheduler', () => {
     const lock = new InMemoryRunLock();
     const timer = new FakeTimer();
 
+    const ledger = createSyncLedger({ storage: createMemoryStorage(), random: () => new Uint8Array(16) });
     const engine1 = new FakeSyncEngine();
     const session1 = new FakeCloudSession();
     const scheduler1 = createSyncScheduler({
       engine: engine1,
       session: session1,
+      ledger,
       namer: new FakeNamer(),
       timer,
       now: () => timer.time,
@@ -380,6 +385,7 @@ describe('syncScheduler', () => {
     const scheduler2 = createSyncScheduler({
       engine: engine2,
       session: session2,
+      ledger,
       namer: new FakeNamer(),
       timer,
       now: () => timer.time,

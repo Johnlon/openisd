@@ -7,6 +7,8 @@ import type {AirEnvironment, AppAir, EnvironmentIssue, EnvironmentSolveResult} f
 import {appAirOf, solveEnvironment, temperatureIssues} from '../air.js';
 import {airBandIssues, airFloorIssues, solveAir} from './airSolver.js';
 import type {AirInputs, AirIssue, AirQuantityName, AirSolution} from './airSolver.js';
+import {workingEnvDefaults} from '../../fields/numericSettings.js';
+import {DEFAULT_ENV_DEFAULTS} from '../appSettings.js';
 import type {AppSettings, EnvDefaults} from '../appSettings.js';
 
 export interface EnvironmentEngine {
@@ -43,13 +45,12 @@ export class EnvironmentEngineImpl implements EnvironmentEngine {
   /** `airSolver.ts`'s normal-band warning, published as-is. */
   readonly airBandIssues = airBandIssues;
   readonly appAir: AppAir;
-  /** The settings' own `envDefaults`, published as-is — `AppSettings` is a bag of arrows, so it
-   *  needs no receiver. */
+  /** The working defaults used by the air solver. */
   readonly defaults: () => EnvDefaults;
 
   constructor(settings: AppSettings) {
-    this.defaults = settings.envDefaults;
-    this.appAir = appAirOf(settings.envDefaults);
+    this.defaults = () => workingEnvDefaults(settings.envDefaults(), DEFAULT_ENV_DEFAULTS);
+    this.appAir = appAirOf(this.defaults);
   }
 
   /** The air solver over the app's air. */

@@ -1,7 +1,7 @@
 # OpenISD — research and grounding
 
 The theory OpenISD implements, what WinISD is built on, and what we have measured WinISD doing.
-The evidence (probe runs, disassembly, arithmetic) is in the source documents linked from each
+The evidence (probe runs, study of the program, arithmetic) is in the source documents linked from each
 section.
 
 Related: [ARCHITECTURE.md](ARCHITECTURE.md) · [gap list](OPENISD_WINISD_GAPS_AND_BUGS.md) ·
@@ -47,9 +47,9 @@ The full list, with oracles and cross-check implementations, is in
 |----------------------------------------------------------------------------------|----------------------------------------------------------------------------------|
 | [`winisd_research/archive/WINISD_MODEL.md`](../winisd_research/archive/WINISD_MODEL.md)          | How WinISD behaved (archived 18 Nov 2026; the sealed box is now `winisd_research/spec/S04_sealed_box.md`): the solver rule, the Fsc cubic, the air model, file-format facts. |
 | [`winisd_research/archive/PROBE_FINDINGS.md`](../winisd_research/archive/PROBE_FINDINGS.md)      | Every finding and WinISD bug from driving the real app, with reproductions.       |
-| [`winisd_research/archive/GHIDRA_FINDINGS.md`](../winisd_research/archive/GHIDRA_FINDINGS.md)    | What the disassembly shows: constants, addresses, formulas.                       |
+| [`winisd_research/archive/TECH_FINDINGS.md`](../winisd_research/archive/TECH_FINDINGS.md)    | What the study of WinISD shows: constants, addresses, formulas.                    |
 | [`winisd_research/PROBE_METHOD.md`](../winisd_research/PROBE_METHOD.md)          | The wine harness: how to drive WinISD and read numbers back.                      |
-| [`winisd_research/GHIDRA_METHOD.md`](../winisd_research/GHIDRA_METHOD.md)        | The Ghidra environment and the live gdb technique.                                |
+| [`winisd_research/TECH_METHOD.md`](../winisd_research/TECH_METHOD.md)            | The analysis environment and the live capture technique.                          |
 | [`docs/design/WINISD_SCHEMA.md`](docs/design/WINISD_SCHEMA.md)                   | `.wdr`/`.wpr` byte format and the 27 consistency relations.                        |
 | [`docs/research/WINISD_PARITY.md`](docs/research/WINISD_PARITY.md)               | Field-by-field UI parity against the WinISD screenshots. Part 2 verified 2026-08-13; the gap list supersedes its status marks. |
 | [`docs/research/CHART_REVIEW_WINISD_VS_OPENISD.md`](docs/research/CHART_REVIEW_WINISD_VS_OPENISD.md) | The chart review: every chart, WinISD against OpenISD, one sealed project. Refresh it after every calculation change. |
@@ -68,7 +68,7 @@ is [`winisd_research/README.md`](../winisd_research/README.md).
 
 - This is constraint propagation to a fixpoint. It is not field precedence and not recency.
 - The relations are the 27 of `WINISD_SCHEMA.md` §4: 22 from the binary's group strings (15 confirmed, 7 inferred) and 5 read from the calculation engine.
-- Route priority is address order; for Fs, relation 11 beats 14, 2, 4 and 12 (`winisd_research/archive/GHIDRA_FINDINGS.md`; FINDING-027/028 in `winisd_research/archive/PROBE_FINDINGS.md`).
+- Route priority is address order; for Fs, relation 11 beats 14, 2, 4 and 12 (`winisd_research/archive/TECH_FINDINGS.md`; FINDING-027/028 in `winisd_research/archive/PROBE_FINDINGS.md`).
 - Each field carries a ParState mark: **E** entered, **C** calculated, **N** not available. WinISD's editor colours show it (green, blue, black).
 - WinISD never flags a contradiction:
   - two entered values that disagree are never compared;
@@ -129,11 +129,11 @@ Source: `winisd_research/spec/S04_sealed_box.md` (the single source for the seal
 | Finding                                                                                                   | Source |
 |-----------------------------------------------------------------------------------------------------------|--------|
 | Xmax routes: row 19 beats row 20, and a zero row-19 answer falls through to 20. `Hc == Hg` with no `Vd` hangs WinISD. | `winisd_research/archive/WINISD_MODEL.md` §Xmax; `PROBE_METHOD.md` |
-| ParState: 49 slots. No `ParState=` line means all E. A blank driver is N except numVC (E) and c/roo (C). The Xlim value is discarded on save but its mark is kept. | `winisd_research/archive/GHIDRA_FINDINGS.md` §ParState; `winisd_research/archive/PROBE_FINDINGS.md` |
-| Figure-of-merit formulas: Gloss, SPLmaxLF, Mcost (`min`), SPLmax −3 dB, `KLe = Le·√(2π·fLe)`, the four-way DVol relation. | `parity/SOLVER_GAPS.md`; `winisd_research/archive/GHIDRA_FINDINGS.md` |
+| ParState: 49 slots. No `ParState=` line means all E. A blank driver is N except numVC (E) and c/roo (C). The Xlim value is discarded on save but its mark is kept. | `winisd_research/archive/TECH_FINDINGS.md` §ParState; `winisd_research/archive/PROBE_FINDINGS.md` |
+| Figure-of-merit formulas: Gloss, SPLmaxLF, Mcost (`min`), SPLmax −3 dB, `KLe = Le·√(2π·fLe)`, the four-way DVol relation. | `parity/SOLVER_GAPS.md`; `winisd_research/archive/TECH_FINDINGS.md` |
 | New Project wizard, sealed route: nine fixed Qtc targets, `Vr = Vas/((Qtc/Qts_eff)²−1)`, with an unexplained ×1.0098 on Qts. | `winisd_research/archive/PROBE_FINDINGS.md` §New Project wizard |
 | Passive radiator: Fh is the series-compliance resonance; `prTuning()` and Fs with added mass match exactly. | `winisd_research/archive/PROBE_FINDINGS.md` §Passive radiator |
-| Vents tab: the first port resonance is `c/(2L)` over the bare length, with no end correction. WinISD-saved `.wpr` files carry endcorrection=0.732; the 0.6 in the research corpus is the harness writer's default (`winisd_research/lib/wdr.py`), not a WinISD constant. | `winisd_research/archive/PROBE_FINDINGS.md` §Vents; `GHIDRA_METHOD.md` |
+| Vents tab: the first port resonance is `c/(2L)` over the bare length, with no end correction. WinISD-saved `.wpr` files carry endcorrection=0.732; the 0.6 in the research corpus is the harness writer's default (`winisd_research/lib/wdr.py`), not a WinISD constant. | `winisd_research/archive/PROBE_FINDINGS.md` §Vents; `TECH_METHOD.md` |
 | Box-loss defaults are Ql 10, Qa 100, Qp 100. Ql shifts Fsc; Qa does not. | `WINISD_PARITY.md` §Losses; `winisd_research/archive/PROBE_FINDINGS.md` |
 | `.wpr`: `phi` is a fraction; `[SimulatorOptions]` holds VCInd, FlatResponse and TLPorts; box sections store no computed output except sealed `Fr`; `BL=` and `Znom=` are case-sensitive. | `WINISD_MODEL.md` §wpr |
 | BUG-006: WinISD's recomputed Re, Rms and Cms differ from hand calculation by about 1 %. | `winisd_research/archive/PROBE_FINDINGS.md` BUG-006 |
@@ -183,11 +183,11 @@ Source: `PROBE_METHOD.md`.
 
 ### Reading the binary
 
-- Ghidra static analysis of `winisd.exe` found the constants and formula addresses.
-- A live gdb capture under wine settled the sealed-box cubic.
+- Analysis of WinISD 0.7.0 found the constants and formulas.
+- A live capture from WinISD running under wine settled the sealed-box cubic.
 - The air model was matched to DPC's published constants. The sealed-box cubic's topology was
   confirmed by yanapack, which is not a value oracle.
-- Source: `GHIDRA_METHOD.md`.
+- Source: `TECH_METHOD.md`.
 
 ### Golden files from WinISD
 
@@ -200,7 +200,7 @@ Source: `PROBE_METHOD.md`.
   - The generator stops at the first scenario WinISD will not answer. It never substitutes an OpenISD value, which would make the test a tautology.
 - **Provenance:** `provenance.json` records the binary's sha256 and the harness commit.
 - **How they are checked:** `winisd-parity-goldens.test.ts` runs OpenISD on the same scenarios and diffs field by field.
-- **Divergences:** deliberate differences are listed in `divergences.json`.
+- **Deliberate differences:** where OpenISD is right and WinISD is not (ParState marks, the air of a project at another temperature), the test asserts OpenISD's own value, with its reason.
 - **Limit:** goldens cover field calculations only. WinISD cannot export curves. `engine/sweep-golden-master.test.ts` pins OpenISD's own sweep output exactly, which guards against regressions, not against disagreement with WinISD.
 
 ### Oracle tiers

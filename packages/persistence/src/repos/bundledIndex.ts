@@ -26,8 +26,7 @@ export interface BundledIndexRow {
   readonly name: string;
   /** Core fields missing or ≤ 0 — the ⚠ flag, for both kinds. */
   readonly dq: boolean;
-  /** The maker has discontinued the part (the scraper's driver.json `discontinued`). Carried, never
-   *  hidden: a discontinued record is bundled and listed like any other. */
+  /** The maker has discontinued the part (the scraper's driver.json `discontinued`). */
   readonly discontinued: boolean;
   readonly datasheet: string | null;
   readonly productPage: string | null;
@@ -51,8 +50,11 @@ export interface BundledDriverIndexRow extends BundledIndexRow {
   readonly freq_low_hz: number | null;
   readonly freq_high_hz: number | null;
   /** The size class (inches) worked out from Sd: a SEARCH KEY, calculated, null when Sd is not stated.
-   *  Never the maker's nominal size and never shown as a datasheet value. */
+   *  Never the maker's nominal size and never shown as a datasheet value. Used only where the row has no
+   *  `nominalSize_cm`. */
   readonly sizeFromSd_in: number | null;
+  /** The nominal size the maker prints, cm. A row of a driver with none printed has no such key. */
+  readonly nominalSize_cm?: number;
 }
 
 /** One bundled passive radiator as the PR browser lists it. Raw SI, as the record states it —

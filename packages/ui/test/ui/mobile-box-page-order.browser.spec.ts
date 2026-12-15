@@ -10,12 +10,12 @@ import {PHONE_SIZES} from '../fixtures/phoneSizes.js';
 import type {Page} from '@playwright/test';
 
 /** The sample project's 2× rule line: its driver's Vd is 86.95 cm³, so radiators need 2 × 86.95 = 173.9 cm³; its radiator gives that alone. */
-const TWO_TIMES_RULE = "2× rule: radiators need ≥ 174 cm³ — 1 of these is enough";
+const TWO_TIMES_RULE = "2× guideline at driver Xmax: radiators need ≥ 174 cm³ — 1 radiator";
 type BoxOption = 'sealed' | 'vented' | 'box-passive-radiator' | 'bandpass4' | 'bandpass6' | 'abc';
 
 const LOSSES = 'Box losses (Qa, Ql, Qp)…';
 const ALIGN = 'Choose alignment…';
-const VENT_ROWS = ['Number of Vents', 'Shape', 'End Correction', 'Vent diameter', 'Vent length', 'Cross area', '1st port resonance'];
+const VENT_ROWS = ['Number of Vents', 'End Correction', 'Shape', 'Vent diameter', 'Cross area', 'Vent length', '1st port resonance'];
 
 const EXPECTED: readonly {readonly option: BoxOption; readonly sections: readonly (readonly string[])[]}[] = [
   {option: 'sealed', sections: [['Box', 'Box type'], ['Rear chamber', 'Vb', 'Fsc', 'Qtc', ALIGN, LOSSES]]},

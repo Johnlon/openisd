@@ -2,7 +2,7 @@ import {mkdirSync, readFileSync, renameSync, writeFileSync} from 'node:fs';
 import {dirname, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {z} from 'zod';
-import {type AppContext, createEngine, OpenISDDriver, ProjectBuilder, realAppContext} from '@openisd/design';
+import {type AppServices, createEngine, OpenISDDriver, ProjectBuilder, realAppContext} from '@openisd/design';
 import {DEFAULT_SOURCE_RESISTANCE_OHM} from '@openisd/design/fields';
 import {COMPLETE_DRIVER_PROJECT_OWPR, FIXTURE_DATE, OLD_BASKET_PROJECT_OWPR, SAMPLE_PROJECT_OWPR} from './sampleProject.js';
 
@@ -31,7 +31,7 @@ const __dirname = dirname(__filename);
 /** The ids and the clock a fixture is built with: the same every time it is generated (T834). A random id made a stored backup of the
  *  project pack to a different size from run to run, and a picture of "4.7 KB" and "4.8 KB" cannot be the same. Each fixture has its
  *  own `series`, so the sample and the complete project never share an id. */
-function fixtureContext(series: number): AppContext {
+function fixtureContext(series: number): AppServices {
   let n = 0;
   return {...realAppContext, now: () => FIXTURE_DATE, newId: () => `00000000-0000-4000-${String(series).padStart(4, '0')}-${String(++n).padStart(12, '0')}`};
 }
@@ -96,6 +96,8 @@ completeRecord.specs.woofer = {
   Re_ohm: { state: 'E', value: 6.6, origin: 'entered', readings: { entered: { read_value: 6.6, read_precision: 0.05 } } },
   Le_H: { state: 'E', value: 0.0008, origin: 'entered', readings: { entered: { read_value: 0.0008, read_precision: 0.000005 } } },
   Xmax_m: { state: 'E', value: 0.006, origin: 'entered', readings: { entered: { read_value: 0.006, read_precision: 0.00005 } } },
+  // A datasheet states which way Xmax is measured; one left unstated is flagged as a note.
+  Xmax_convention: { state: 'E', value: 'one-way' },
   Pe_W: { state: 'E', value: 150, origin: 'entered', readings: { entered: { read_value: 150, read_precision: 0.5 } } },
   Znom_ohm: { state: 'E', value: 8, origin: 'entered', readings: { entered: { read_value: 8, read_precision: 0.5 } } }
 };

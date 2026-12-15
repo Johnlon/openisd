@@ -9,6 +9,8 @@
  * gain is modest, and a short ramp avoids clicks. CSP-safe: no external assets.
  */
 
+import {NumberField} from '@openisd/design/fields';
+
 /**
  * The minimal Web-Audio surface this needs, described as our OWN interfaces rather than
  * `Pick<AudioContext>`. A real `AudioContext` satisfies it structurally, and a test fake
@@ -32,8 +34,10 @@ export interface ToneOsc {
   frequency: ToneParam;
   connect(dest: ToneSink): void;
   start(): void;
-  stop(): void;
+  /** Stop at the given audio-clock time. */
+  stop(when: number): void;
   disconnect(): void;
+  onended: ((ev: Event) => void) | null;
 }
 export interface ToneGain {
   gain: ToneParam;
@@ -62,12 +66,12 @@ export interface ToneGenerator {
   playing(): boolean;
 }
 
-const MIN_HZ = 20;
-const MAX_HZ = 20000;
+const {min: MIN_HZ, max: MAX_HZ} = NumberField.SIGNAL_GENHZ_HZ.limits;
+export const DEFAULT_TONE_FREQUENCY = 1000;
 const GAIN = 0.15;        // modest — never blast the user
 const RAMP = 0.015;       // seconds; short attack/release avoids clicks
 
-const clampHz = (f: number): number => {
+export const workingToneFrequency = (f: number): number => {
   if (!Number.isFinite(f)) return MIN_HZ;
   return Math.min(MAX_HZ, Math.max(MIN_HZ, f));
 };
@@ -77,6 +81,7 @@ export function createToneGenerator(makeCtx: () => ToneCtx = () => new AudioCont
   let osc: ToneOsc | null = null;
   let gain: ToneGain | null = null;
   let startGeneration = 0;
+  let requestedHz = DEFAULT_TONE_FREQUENCY;   // latest frequency asked for, kept while start() is waiting on resume()
 
   return {
     start(freqHz: number): void {
@@ -85,6 +90,7 @@ export function createToneGenerator(makeCtx: () => ToneCtx = () => new AudioCont
         this.resume();
         return;
       }   // already playing → just retune
+      requestedHz = freqHz;
       ctx ??= makeCtx();
       const context = ctx;
       const generation = ++startGeneration;
@@ -94,7 +100,7 @@ export function createToneGenerator(makeCtx: () => ToneCtx = () => new AudioCont
         const o = context.createOscillator();
         const g = context.createGain();
         o.type = 'sine';
-        o.frequency.setValueAtTime(clampHz(freqHz), context.currentTime);
+        o.frequency.setValueAtTime(workingToneFrequency(requestedHz), context.currentTime);
         g.gain.setValueAtTime(0, context.currentTime);
         g.gain.linearRampToValueAtTime(GAIN, context.currentTime + RAMP);   // fade in
         o.connect(g);
@@ -107,11 +113,12 @@ export function createToneGenerator(makeCtx: () => ToneCtx = () => new AudioCont
     },
 
     setFrequency(freqHz: number): void {
+      requestedHz = freqHz;
       if (osc && ctx) {
         const t = ctx.currentTime;
         osc.frequency.cancelScheduledValues(t);
         osc.frequency.setValueAtTime(osc.frequency.value, t);
-        osc.frequency.linearRampToValueAtTime(clampHz(freqHz), t + RAMP);
+        osc.frequency.linearRampToValueAtTime(workingToneFrequency(freqHz), t + RAMP);
       }
     },
 
@@ -128,9 +135,11 @@ export function createToneGenerator(makeCtx: () => ToneCtx = () => new AudioCont
       gain.gain.cancelScheduledValues(t);
       gain.gain.setValueAtTime(gain.gain.value, t);
       gain.gain.linearRampToValueAtTime(0, t + RAMP);   // fade out
-      osc.stop();
-      osc.disconnect();
-      gain.disconnect();
+      // Stop and disconnect only after the fade-out has played.
+      const o = osc;
+      const g = gain;
+      o.onended = () => { o.disconnect(); g.disconnect(); };
+      o.stop(t + RAMP);
       osc = null; gain = null;
     },
 

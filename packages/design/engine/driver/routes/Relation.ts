@@ -15,6 +15,8 @@ export type RelationValues = Readonly<Partial<Record<RouteQuantity, number>>>;
  * disagrees is the symptom of another group's conflict, which that group already reports.
  */
 export class Relation {
+  readonly enteredInputs: readonly RouteQuantity[] = [];
+
   constructor(
     readonly formula: string,
     readonly target: RouteQuantity,

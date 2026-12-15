@@ -78,7 +78,7 @@ describe('the store unions every hardening layer into one issue list', () => {
 
     const vb = appState.allIssues.value.find(e => e.field === 'Vb' && e.level === 'error');
     assert.ok(vb, `appState.allIssues must carry the Vb error; got: ${appState.allIssues.value.map(e => e.field).join(', ')}`);
-    assert.match(vb.message, /greater than zero/, 'the message must state the requirement');
+    assert.match(vb.message, /^Box volume must be greater than 0$/, 'the message must state the requirement');
     assert.equal(
       appState.allIssues.value.some(e => e.field === 'sweep' && e.level === 'error'),
       false,
@@ -195,8 +195,8 @@ describe('the store unions every hardening layer into one issue list', () => {
     const maxpwrWarn = appState.allIssues.value.find(e => e.field === 'maxpwr' && e.level === 'warn');
     assert.ok(maxsplWarn, 'maxspl must carry an unbounded advisory');
     assert.ok(maxpwrWarn, 'maxpwr must carry an unbounded advisory');
-    assert.match(maxsplWarn.message, /Pe_W/);
-    assert.match(maxsplWarn.message, /Xmax_m/);
+    assert.match(maxsplWarn.message, /^Maximum SPL has no limit yet\. Enter a power rating \(Pe\) or an excursion limit \(Xmax\)/);
+    assert.doesNotMatch(maxsplWarn.message, /Pe_W|Xmax_m/);
   });
 
 it('an unsized vent port surfaces a tuning_goal_hz/length_m error through appState.allIssues, '
@@ -224,7 +224,7 @@ it('an unsized vent port surfaces a tuning_goal_hz/length_m error through appSta
     const vent = appState.allIssues.value.find(e => e.field === 'tuning_goal_hz' || e.field === 'length_m');
     assert.ok(vent, `the unsized vent must surface through appState.allIssues; got: ${appState.allIssues.value.map(e => e.field).join(', ')}`);
     assert.equal(vent.level, 'error');
-    assert.match(vent.message, /cannot be calculated yet/);
+    assert.match(vent.message, /can't be calculated yet\. Enter /);
     assert.equal(appState.allIssues.value.some(e => e.field === 'sweep' && e.level === 'error'), false,
       'the generic downstream no-values consequence must not be the one reporting the cause');
 
@@ -237,7 +237,7 @@ it('an unsized vent port surfaces a tuning_goal_hz/length_m error through appSta
     assert.ok(appState.curvesData.value, 'stating a tuning must yield a sweep again');
   });
 
-  it('a vent sweep error reads the identical sentence the cell itself carries as DQ (S2-11)', async () => {
+  it('a vent sweep issue reads the identical sentence the cell itself carries as DQ (S2-11)', async () => {
     appState.newProject();
     appState.requireFocusedProject().box.boxType.set('vented');
     appState.requireFocusedProject().box.vented.volume_m3.set(0.030);
@@ -246,13 +246,13 @@ it('an unsized vent port surfaces a tuning_goal_hz/length_m error through appSta
     // chosen yet" sweep-only guard `#ventSweepIssues` adds on top of an empty cascade result),
     // so the SAME issue instance reaches both the sweep channel and the cell's own DQ.
     appState.requireFocusedProject().box.vented.tuning_goal_hz.set(0);
-    await awaitSweep(() => appState.allIssues.value.some(e => e.field === 'tuning_goal_hz' && e.level === 'error'),
+    await awaitSweep(() => appState.allIssues.value.some(e => e.field === 'tuning_goal_hz' && e.level === 'warn'),
       'the non-physical tuning is reported');
 
     const tuningCell = appState.requireFocusedProject().box.vented.tuning_goal_hz;
     assert.ok(tuningCell.dq.length > 0, 'precondition: the cell must actually carry a DQ');
-    const swept = appState.allIssues.value.find(e => e.field === 'tuning_goal_hz' && e.level === 'error');
-    assert.ok(swept, `appState.allIssues must carry the tuning_goal_hz error; got: ${appState.allIssues.value.map(e => e.field).join(', ')}`);
+    const swept = appState.allIssues.value.find(e => e.field === 'tuning_goal_hz' && e.level === 'warn');
+    assert.ok(swept, `appState.allIssues must carry the tuning_goal_hz warning; got: ${appState.allIssues.value.map(e => e.field).join(', ')}`);
     // The cell may carry further marks of its own (a plausibility mark is appended after the
     // solver's); the sweep channel's sentence must be one of them, verbatim.
     const tuningCellMessages = tuningCell.dq.map(issue => issue.text);

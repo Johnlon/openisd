@@ -234,14 +234,6 @@ describe('OpenISDBox alignments', () => {
       expect(solve).toHaveBeenCalled();
     });
 
-    it('sweepN stores a point count and clears back to absent', () => {
-      const p = project();
-      p.sweepN.set(200);
-      expect(p.sweepN.value).toBe(200);
-      p.sweepN.set(null);
-      expect(p.sweepN.value).toBeNull();
-    });
-
     it('P and V dq writes are not stored in the record (QO414)', () => {
       const engine = createEngine();
       const p = new ProjectBuilder(driverFrom({
@@ -278,11 +270,13 @@ describe('OpenISDBox alignments', () => {
       expect(back.box.vented.vent.count.calculated).toBe(true);
     });
 
-    it('a stated count is entered; a count that is not a whole number of at least one is REPAIRED to the calculated 1, not refused', () => {
+    it('a stated count is entered; an impossible count stays stored and the charts are refused', () => {
       const p = project();
+      p.box.boxType.set('vented');
       p.box.vented.vent.count.set(2);
       expect(p.box.vented.vent.count.value).toBe(2);
       expect(p.box.vented.vent.count.entered).toBe(true);
+      p.save();
       for (const bad of [0, -1, 1.5]) {
         const parsed: unknown = JSON.parse(p.toOwprText());
         if (!isRecord(parsed)) throw new Error('expected an object');
@@ -292,11 +286,14 @@ describe('OpenISDBox alignments', () => {
         parsed.edited = null;
         const back = OpenISDProject.fromOwprText(JSON.stringify(parsed), createEngine());
         if (Array.isArray(back)) throw new Error(`count ${bad}: fromOwprText returned problems: ` + back.join(', '));
-        expect(back.box.vented.vent.count.value, `count ${bad} reads as 1`).toBe(1);
-        expect(back.box.vented.vent.count.calculated, `count ${bad} reads as calculated`).toBe(true);
-        // The repair is WRITTEN: the record states the count it is read as, never the bad number.
-        expect(at(JSON.parse(back.toOwprText()), 'saved', 'box', 'vented', 'vent', 'count'), `count ${bad} is repaired in the record`)
-          .toMatchObject({ state: 'C', value: 1 });
+        expect(back.box.vented.vent.count.value).toBe(bad);
+        expect(back.box.vented.vent.count.entered).toBe(true);
+        expect(back.box.vented.vent.totalArea_m2()).toBe(back.box.vented.vent.area_m2.value);
+        // The count stays as stated and the charts are refused: no vent count stands in for it.
+        expect(back.problems().some(problem => problem.text.includes('must be at least 1'))).toBe(true);
+        expect(back.sweep({fmin: 10, fmax: 1000, N: 20}).values).toBeNull();
+        expect(at(JSON.parse(back.toOwprText()), 'saved', 'box', 'vented', 'vent', 'count'))
+          .toMatchObject({state: 'E', value: bad});
       }
     });
 

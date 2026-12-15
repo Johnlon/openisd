@@ -10,14 +10,9 @@
 | [OPENISD_WINISD_GAPS_AND_BUGS.md](OPENISD_WINISD_GAPS_AND_BUGS.md) | Open behaviour differences from WinISD                                           |
 | [FEATURES.md](FEATURES.md)                                         | What ships, and what is planned                                                  |
 | [BACKLOG.md](BACKLOG.md)                                           | Agreed work not yet started                                                      |
-| [bugs/](bugs/)                                                     | Known open bugs                                                                  |
 | [TESTING_STRATEGY.md](TESTING_STRATEGY.md)                         | How the app is tested                                                            |
 | [CONTRIBUTING.md](CONTRIBUTING.md)                                 | How to contribute                                                                |
 | [RELEASES.md](RELEASES.md)                                         | Every release: stamp, date, commit, links, notes                                 |
-| [RELEASING.md](RELEASING.md)                                       | How a snapshot build, a release and a rollback happen                            |
-
-The decision ledger is the one inbox, `/home/john/work/winisd/questions.yml` (openisd's items are the QO ones),
-outside every repo. `inbox.py` reads and writes it.
 
 ## Specifications
 
@@ -31,7 +26,7 @@ outside every repo. `inbox.py` reads and writes it.
 
 | Document                                                                     | What it covers                                           |
 |------------------------------------------------------------------------------|-----------------------------------------------------------|
-| [docs/design/WINISD_SCHEMA.md](docs/design/WINISD_SCHEMA.md)                 | The `.wdr` and `.wpr` formats, reverse-engineered        |
+| [docs/design/WINISD_SCHEMA.md](docs/design/WINISD_SCHEMA.md)                 | The `.wdr` and `.wpr` formats, worked out by us          |
 | [docs/design/CLAUDE_REVIEW.md](docs/design/CLAUDE_REVIEW.md)                 | Claude reviews every pull request and its baseline pictures; advisory; how to switch it off |
 | [docs/design/WDR_LOGIC.md](docs/design/WDR_LOGIC.md)                         | How `.wdr` files are loaded and saved                    |
 | [docs/design/STATE_MODEL.md](docs/design/STATE_MODEL.md)                     | Dialog drafts, commit and cancel rules                   |
@@ -56,7 +51,7 @@ Superseded ones are in [docs/design/_archive/](docs/design/_archive/).
 | [docs/images/winisd/](docs/images/winisd/)                               | WinISD's screens                                          |
 | [docs/samples/](docs/samples/)                                                     | Sample `.wdr`/`.wpr` files WinISD wrote                    |
 
-The WinISD reverse-engineering work lives in the sibling `winisd_research` repository; see
+The study of WinISD lives in the sibling `winisd_research` repository; see
 [RESEARCH.md](RESEARCH.md#winisd-behaviour-research).
 
 ## Images
@@ -80,15 +75,5 @@ Plans are in [docs/plans/](docs/plans/). Finished or superseded plans are delete
 | [PLAN_20261115_DRIVER_SEARCH.md](docs/plans/PLAN_20261115_DRIVER_SEARCH.md) | Driver library search: size, sort, brand, impedance, enclosure (#516) |
 | [PLAN_20261116_PASSIVE_RADIATOR_EDITOR.md](docs/plans/PLAN_20261116_PASSIVE_RADIATOR_EDITOR.md) | Passive radiator Select / Info / Edit as the driver's; one editor, both skins (T840, QO946.c115-c120) |
 | [PLAN_20261118_SAVE_AND_UNDO.md](docs/plans/PLAN_20261118_SAVE_AND_UNDO.md) | Save, sync and undo: sync the whole project, Save as a shared checkpoint, then undo history and snapshots (QO946.c248-c249) |
-| [PLAN_20261009_APP_WORK.md](docs/plans/PLAN_20261009_APP_WORK.md) | Outstanding app work |
-| [PLAN_20261009_CONSOLIDATED.md](docs/plans/PLAN_20261009_CONSOLIDATED.md) | Consolidated plan for all agents |
-
-## Records
-
-- [bugs/](bugs/): one file per defect, with symptom, evidence, cause, fix and verification.
-  Closed records are in [bugs/archive/](bugs/archive/).
-- [docs/LOG.md](docs/LOG.md): change log.
-- [docs/handover/](docs/handover/): session handovers. Superseded ones are in
-  [docs/handover/_archive/](docs/handover/_archive/).
-- [docs/_archive/](docs/_archive/): superseded documents, including the previous architecture
-  document, old code-review notes and the retired `openspec` tree.
+| [PLAN_20261201_SINGLE_ROUTE_DRIVER_FIGURES.md](docs/plans/PLAN_20261201_SINGLE_ROUTE_DRIVER_FIGURES.md) | One calculation route for drivers: starting set, strict route order, moving red dots, What-if opening state (QO2260, QO2259) |
+| [PLAN_20261205_CLOUD_SYNC_VERSIONED_RECORDS.md](docs/plans/PLAN_20261205_CLOUD_SYNC_VERSIONED_RECORDS.md) | Cloud sync: one immutable Drive file per action so two devices cannot lose each other's change |

@@ -41,17 +41,16 @@ function openBoth(woofer: DriverSpecsSection) {
 
 describe('Driver dimensions on opening', () => {
   it.each(dimensions)('keeps and flags an out-of-range %s in .owdr and .owpr files', (key, value) => {
-    const {driver, project: {project, loadRepairs}} = openBoth({[key]: {state: 'E', value}});
+    const {driver, project: {project}} = openBoth({[key]: {state: 'E', value}});
     for (const {specs} of [driver, project.driver]) {
       expect(specs[key].value).toBe(value);
       expect(specs[key].entered).toBe(true);
       expect(specs[key].dq).toContainEqual(expect.objectContaining({kind: 'out-of-range', field: key}));
     }
-    expect(loadRepairs).toEqual([]);
     expect(projectFindings(project, DEFAULT_GRID)).toMatchObject({findings: [], refused: false});
   });
 
-  it('keeps a stated zero magnet depth and derives a genuinely empty magnet depth', () => {
+  it('keeps a stated zero magnet depth and leaves an empty magnet depth unset', () => {
     const {driver, project} = openBoth({
       ...magnetGeometry,
       MagDepth_m: {state: 'E', value: 0},
@@ -61,15 +60,25 @@ describe('Driver dimensions on opening', () => {
       expect(specs.MagDepth_m.entered).toBe(true);
       expect(specs.MagDepth_m.dq).toContainEqual(expect.objectContaining({kind: 'invalid-value', value: 0}));
     }
-    expect(project.loadRepairs).toEqual([]);
     expect(projectFindings(project.project, DEFAULT_GRID)).toMatchObject({findings: [], refused: false});
 
     const empty = openBoth({...magnetGeometry, MagDepth_m: {state: 'N'}});
     for (const {specs} of [empty.driver, empty.project.project.driver]) {
-      expect(specs.MagDepth_m.value).toBeCloseTo(0.020, 12);
-      expect(specs.MagDepth_m.calculated).toBe(true);
+      expect(specs.MagDepth_m.value).toBeNull();
+      expect(specs.MagDepth_m.calculated).toBe(false);
       expect(specs.MagDepth_m.dq).toEqual([]);
     }
+  });
+
+  it('round-trips a supplied magnet depth in drivers and projects', () => {
+    const entry = {state: 'E', value: 0.0645} as const;
+    const {driver, project: {project}} = openBoth({
+      ...magnetGeometry,
+      Depth_m: {state: 'E', value: 0.145},
+      MagDepth_m: entry,
+    });
+    expect(driver.toOpenIsdDeviceJson().specs.woofer.MagDepth_m).toEqual(entry);
+    expect(project.cloneSession().saved.driverEmbedding.device.specs.woofer.MagDepth_m).toEqual(entry);
   });
 
   it('keeps and flags zero and negative dimensions, with finite chart data', () => {
@@ -85,7 +94,6 @@ describe('Driver dimensions on opening', () => {
           expect(loaded.specs[key].dq).toContainEqual(expect.objectContaining({kind: 'invalid-value', value}));
         }
       }
-      expect(project.loadRepairs).toEqual([]);
       expect(projectFindings(project.project, DEFAULT_GRID)).toMatchObject({findings: [], refused: false});
     }
   });
@@ -100,7 +108,6 @@ describe('Driver dimensions on opening', () => {
       .toEqual({state: 'E', value: 0});
     expect(opened.project.driver.specs.MagDepth_m.value).toBe(66);
     expect(opened.project.driver.specs.MagDepth_m.dq).toContainEqual(expect.objectContaining({kind: 'out-of-range'}));
-    expect(opened.loadRepairs).toEqual([]);
     expect(projectFindings(opened.project, DEFAULT_GRID)).toMatchObject({findings: [], refused: false});
 
     await opened.project.cancel(async () => true);

@@ -291,6 +291,48 @@ test('Load File… puts the driver in My Drivers, not in the project', async ({ 
   await expect(page.locator('.wb-modal h2')).toContainText('From Disk');
 });
 
+test('Load File refuses to save when My Drivers cannot be read', async ({ appPage: page }) => {
+  await seed(page);
+  await openPicker(page);
+  const originalRead = await page.evaluateHandle(key => {
+    const getItem = Storage.prototype.getItem;
+    Storage.prototype.getItem = function (requestedKey: string) {
+      if (requestedKey === key) throw new DOMException('Storage read failed', 'SecurityError');
+      return getItem.call(this, requestedKey);
+    };
+    return getItem;
+  }, MY_DRIVERS_KEY);
+
+  try {
+    await page.locator('.wb-modal input[type=file]').setInputFiles({
+      name: 'bench.wdr', mimeType: 'application/x-winisd-driver', buffer: Buffer.from(DISK_WDR),
+    });
+    await expect.soft(page.locator('.flash')).toHaveText(
+      'Could not import bench.wdr: Saved library could not be read.',
+    );
+  } finally {
+    await originalRead.evaluate(getItem => { Storage.prototype.getItem = getItem; });
+    await originalRead.dispose();
+  }
+
+  expect(await savedIds(page)).toEqual([SEEDED_ID]);
+});
+
+test('Escape closes the legacy import confirmation above the driver editor only', async ({ appPage: page }) => {
+  await seed(page);
+  await openPicker(page);
+  await page.locator(MY_ROWS).filter({ hasText: SEEDED_MODEL }).locator('.my-edit').click();
+  await page.locator(`${EDITOR} input[type="file"]`).setInputFiles({
+    name: 'bench.wdr', mimeType: 'application/x-winisd-driver', buffer: Buffer.from(DISK_WDR),
+  });
+  await expect(page.locator('.confirm-modal')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.confirm-modal')).toHaveCount(0);
+  await expect(page.locator(EDITOR)).toBeVisible();
+  await editorTab(page, 'General');
+  await expect(page.locator(`${EDITOR} .de-general .de-model`)).toHaveValue(SEEDED_MODEL);
+});
+
 test('a loaded driver comment stays in the General tab comment field', async ({ appPage: page }) => {
   await seed(page);
   await openPicker(page);

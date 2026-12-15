@@ -1,4 +1,4 @@
-import type {Air, DqIssue, DriverEngine, DriverIssue, DriverQuantityName, DriverSolverParams, DriverValues, IssueEngine, SolverInput, SweepDriver, Wiring, WiringIssue} from '../../engine/index.js';
+import type {Air, DqIssue, DriverEngine, DriverIssue, DriverQuantityName, DriverSolverParams, DriverValues, IssueEngine, SolverField, SolverInput, SweepDriver, WhatIfFigure, WhatIfFigures, Wiring, WiringIssue} from '../../engine/index.js';
 import {NumberField} from '../../fields/field.js';
 import type {ValueFloor} from '../../fields/field.js';
 import type {
@@ -13,9 +13,12 @@ import type {
     Writable
 } from '../cell.js';
 import {absentCell, calculatedCell, DualWriteFieldImpl, enteredCell, entryField} from '../cell.js';
-import type {DriverDeviceJson, SpecEntryJson, WiringEntryJson} from '../openisdSchema.js';
+import type {DriverDeviceJson, DriverSpecsSection, ExcursionConvention, ExcursionConventionEntryJson, SpecEntryJson, WiringEntryJson} from '../openisdSchema.js';
+import type {ExcursionFigure} from '../excursionConventionDisplay.js';
+import {excursionConventionForCalculation, excursionConventionOf, setExcursionConventionOf} from '../excursionConventionEntry.js';
 import {calculatedWiring, enteredWiring, VoiceCoilWiring} from '../voiceCoilWiring.js';
 import {inferMeasuredWiring, titleNamesSeveralCoils} from './wiringInference.js';
+import type {DriverContext} from './driverContext.js';
 import {computedSlot} from './computedSlot.js';
 import {driverSection} from './driverSection.js';
 import type {DriverSpecFieldName, NumericDriverSpecFieldName} from './driverSpecFieldName.js';
@@ -44,6 +47,7 @@ const FLOORS: Readonly<Record<DriverSpecFieldName, ValueFloor>> = Object.freeze(
     Sd_m2: NumberField.SD_M2.floor,
     BL_Tm: NumberField.BL_TM.floor,
     Mms_kg: NumberField.MMS_KG.floor,
+    Mmd_kg: NumberField.MMD_KG.floor,
     Cms_m_per_N: NumberField.CMS_M_PER_N.floor,
     Rms_kg_per_s: NumberField.RMS_KG_PER_S.floor,
     Xmax_m: NumberField.XMAX_M.floor,
@@ -91,14 +95,20 @@ export function driverSpecFloor(key: DriverSpecFieldName): ValueFloor {
     return FLOORS[key];
 }
 
+/** `key`'s label and `v` as its box shows it, for a message that names the field. */
+function namedValue(key: DriverSpecFieldName, v: number): {label: string; shown: string} | undefined {
+    const field = NumberField.named(key);
+    return field === undefined ? undefined : {label: field.fullLabel, shown: `${field.toDisplay(v)} ${field.unitLabel()}`.trim()};
+}
+
 /** `key`'s own floor, applied to `v` — no default arm: a `ValueFloor` variant added without a
  *  case here fails to compile. */
 function floorIssue(key: DriverSpecFieldName, v: number, issues: IssueEngine): DqIssue | null {
     switch (driverSpecFloor(key)) {
         case 'positive':
-            return issues.positiveValueIssue(v);
+            return issues.positiveValueIssue(v, namedValue(key, v));
         case 'non-negative':
-            return issues.nonNegativeValueIssue(v);
+            return issues.nonNegativeValueIssue(v, namedValue(key, v));
         case 'none':
             return null;
     }
@@ -110,7 +120,7 @@ function floorIssue(key: DriverSpecFieldName, v: number, issues: IssueEngine): D
  *  `string[]` regardless of what the object's own type declares. */
 const DRIVER_QUANTITY_NAMES = [
     'Fs_hz', 'Re_ohm', 'Znom_ohm', 'Le_H', 'fLe_hz', 'KLe_H_sqrtHz', 'Qes', 'Qms', 'Qts', 'Vas_m3',
-    'Sd_m2', 'Dd_m', 'BL_Tm', 'Mms_kg', 'Cms_m_per_N', 'Rms_kg_per_s', 'EBP_hz', 'Xmax_m', 'Vd_m3',
+    'Sd_m2', 'Dd_m', 'BL_Tm', 'Mms_kg', 'Mmd_kg', 'Cms_m_per_N', 'Rms_kg_per_s', 'EBP_hz', 'Xmax_m', 'Vd_m3',
     'Hc_m', 'Hg_m', 'Pe_W', 'no', 'SPLref_dB', 'SPL_dB', 'USPL_dB', 'SPLmax_dB', 'SPLmaxLF_dB',
     'Rme_kg_per_s', 'Mpow_N_per_sqrtW', 'Mcost_kg_per_s', 'gamma_m_per_s2_A', 'Gloss', 'Vcd_m',
     'Depth_m', 'MagDepth_m', 'Magnet_m', 'DVol_m3', 'c_m_per_s', 'roo_kg_per_m3',
@@ -131,12 +141,25 @@ void _assertDriverQuantityNamesComplete;
  *
  * Fields are constructed eagerly to preserve object identity for reactivity.
  */
+/** One numeric spec field, as every field of the spec is published. */
+type SpecNumberField = Readable<number | null> & Entered & Calculated & Precise & Writable<number> & Clearable & Calculatable<number> & Unsolvable;
+
 /** The wiring-dependent figures, null where the record states none. */
 export interface TerminalMotor {
     readonly Re_ohm: number | null;
     readonly BL_Tm: number | null;
     readonly Le_H: number | null;
     readonly Znom_ohm: number | null;
+}
+
+/** `spec` as a write of `entry` to `key` leaves it: a new Re drops a wiring inferred from the old one, so the next
+ *  resolve infers it again. The spec object that makes the write may be gone by then (the project's driver is built
+ *  fresh on every access), so the record carries it. An entered wiring is kept. */
+function withoutStaleInferredWiring(spec: DriverSpecsSection, key: string, entry: SpecEntryJson | undefined): DriverSpecsSection {
+    const numberOf = (e: SpecEntryJson | undefined): number | null => e === undefined || e.state === 'N' ? null : e.value;
+    if (key !== 'Re_ohm' || spec.VCCon?.state !== 'C' || numberOf(entry) === numberOf(spec.Re_ohm)) return spec;
+    const {VCCon: _inferred, ...rest} = spec;
+    return rest;
 }
 
 export class OpenIsdDriverSpec {
@@ -146,7 +169,7 @@ export class OpenIsdDriverSpec {
     readonly Le_H: Readable<number | null> & Entered & Calculated & Precise & Writable<number> & Clearable & Calculatable<number> & Unsolvable;
     readonly fLe_hz: Readable<number | null> & Entered & Calculated & Precise & Writable<number> & Clearable & Calculatable<number> & Unsolvable;
     /** `Le·√(2π·fLe)` — the Vanderkooy lossy-inductance coefficient (`WINISD_PARITY.md:1009`,
-     *  `winisd_research/archive/GHIDRA_FINDINGS.md:1105`). Henries times the square root of hertz; not dimensionless. */
+     *  `winisd_research/archive/TECH_FINDINGS.md:1105`). Henries times the square root of hertz; not dimensionless. */
     readonly KLe_H_sqrtHz: Readable<number | null> & Entered & Calculated & Precise & Writable<number> & Clearable & Calculatable<number> & Unsolvable;
     readonly Znom_ohm: Readable<number | null> & Entered & Calculated & Precise & Writable<number> & Clearable & Calculatable<number> & Unsolvable;
     readonly Qts: Readable<number | null> & Entered & Calculated & Precise & Writable<number> & Clearable & Calculatable<number> & Unsolvable;
@@ -155,6 +178,7 @@ export class OpenIsdDriverSpec {
     readonly Vas_m3: Readable<number | null> & Entered & Calculated & Precise & Writable<number> & Clearable & Calculatable<number> & Unsolvable;
     readonly Sd_m2: Readable<number | null> & Entered & Calculated & Precise & Writable<number> & Clearable & Calculatable<number> & Unsolvable;
     readonly BL_Tm: Readable<number | null> & Entered & Calculated & Precise & Writable<number> & Clearable & Calculatable<number> & Unsolvable;
+    readonly Mmd_kg: SpecNumberField;
     readonly Mms_kg: Readable<number | null> & Entered & Calculated & Precise & Writable<number> & Clearable & Calculatable<number> & Unsolvable;
     readonly Cms_m_per_N: Readable<number | null> & Entered & Calculated & Precise & Writable<number> & Clearable & Calculatable<number> & Unsolvable;
     readonly Rms_kg_per_s: Readable<number | null> & Entered & Calculated & Precise & Writable<number> & Clearable & Calculatable<number> & Unsolvable;
@@ -191,8 +215,8 @@ export class OpenIsdDriverSpec {
      *  by how far the coil is overhung or underhung. It IS meant as an indicator of what the driver
      *  costs to build, but the unit is not currency — the ratio is dimensionless, so the figure
      *  carries `Rme`'s kg/s. WinISD's own help: "an indicator on the price of the driver, but
-     *  please forget about the unit". (Formula decompiled and reproduced exactly on 10 live WinISD
-     *  runs: `winisd_research/archive/GHIDRA_FINDINGS.md` §"Four advanced-panel formulas".) */
+     *  please forget about the unit". (Formula worked out and reproduced exactly on 10 live WinISD
+     *  runs: `winisd_research/archive/TECH_FINDINGS.md` §"Four advanced-panel formulas".) */
     readonly Mcost_kg_per_s: Readable<number | null> & Entered & Calculated & Precise & Writable<number> & Clearable & Calculatable<number> & Unsolvable;
     readonly Gloss: Readable<number | null> & Entered & Calculated & Precise & Writable<number> & Clearable & Calculatable<number> & Unsolvable;
     /** The air THIS DRIVER states — the conditions its own figures were measured or computed at.
@@ -217,11 +241,21 @@ export class OpenIsdDriverSpec {
     readonly OuterY_m: Readable<number | null> & Entered & Calculated & Precise & Writable<number> & Clearable & Calculatable<number> & Unsolvable;
     readonly DVol_m3: Readable<number | null> & Entered & Calculated & Precise & Writable<number> & Clearable & Calculatable<number> & Unsolvable;
 
+    excursionConvention(figure: ExcursionFigure): ExcursionConventionEntryJson | undefined {
+        return excursionConventionOf(this.#section, figure);
+    }
+
+    setExcursionConvention(figure: ExcursionFigure, value: ExcursionConvention | null): void {
+        setExcursionConventionOf(this.#section, figure, value);
+    }
+
     readonly #driver: DriverEngine;
+    readonly #context: DriverContext;
     readonly #issueEngine: IssueEngine;
     /** The record's title, which may print a per-coil nominal impedance. */
     readonly #title: () => string;
     #issues: readonly DriverIssue[] = [];
+    readonly #section: SimpleField<DriverSpecsSection>;
     /** The wiring the user builds with (the project's "Coil wiring"); undefined follows the measured one. */
     readonly #myWiring: () => Wiring | undefined;
     readonly #coilWiringReBlOnly: () => boolean;
@@ -231,8 +265,8 @@ export class OpenIsdDriverSpec {
         section: 'woofer' | 'tweeter',
         driver: DriverEngine,
         issues: IssueEngine,
-        /** The driver's air: what a not-entered `c_m_per_s`/`roo_kg_per_m3` reads as. */
-        air: () => Air,
+        /** The driver's air (what a not-entered `c_m_per_s`/`roo_kg_per_m3` reads as) and whether the What-if panel is editing it. */
+        context: DriverContext,
         /** Where a field's dq is read from when THIS spec object cannot be relied on to still
          *  exist between the resolve that produced it and the read that wants it — the project's
          *  embedded driver, rebuilt fresh on every access, which discards `entryField`'s own
@@ -247,20 +281,44 @@ export class OpenIsdDriverSpec {
         this.#myWiring = myWiring;
         this.#coilWiringReBlOnly = coilWiringReBlOnly;
         this.#driver = driver;
+        this.#context = context;
         this.#issueEngine = issues;
         this.#title = () => record.value.model.value;
 
         /** One `SpecEntryJson` slot inside this section — deletes the key when set to `undefined`
          *  (T11: absence is 'N', not a stored null). */
-        const sectionLens = driverSection(record, section);
+        const sectionLens = this.#section = driverSection(record, section);
         const sectionSlot = (key: NumericDriverSpecFieldName): SimpleField<SpecEntryJson | undefined> => ({
             get value() {
                 return sectionLens.value[key];
             },
             set: (v) => {
-                const spec = sectionLens.value;
-                const {[key]: _removed, ...rest} = spec;
-                sectionLens.set(v === undefined ? rest : {...spec, [key]: v});
+                const spec = withoutStaleInferredWiring(sectionLens.value, key, v);
+                if (v === undefined) {
+                    const {[key]: _removed, ...rest} = spec;
+                    if (spec[key]?.state === 'E') context.whatIfReference?.(null);
+                    sectionLens.set(rest);
+                    return;
+                }
+                const updated = {...spec, [key]: v};
+                const conventionKey = key === 'Xmax_m' ? 'Xmax_convention' : key === 'Xlim_m' ? 'Xlim_convention' : null;
+                if (conventionKey !== null && v.state === 'E' && spec[conventionKey]?.state === 'L') {
+                    delete updated[conventionKey];
+                }
+                if (v.state === 'C' && key === 'Xmax_m' && spec.Xmax_convention !== undefined && spec.Xmax_convention.state !== 'L') {
+                    // A fresh geometry/displacement result is intrinsically one-way.
+                    sectionLens.set({...spec, Xmax_m: v, Xmax_convention: {state: 'C', value: 'one-way'}});
+                    return;
+                }
+                if (v.state === 'E' && context.inWhatIf()) {
+                    // A What-if edit moves its dependent figures in the same write, preserving their states (QO535).
+                    const figure = this.#driver.whatIfFigures.find(name => name === key);
+                    if (figure === undefined) context.whatIfReference?.(null);
+                    const moved = figure === undefined ? {} : this.#whatIfEntries(figure, v.value);
+                    sectionLens.set({...updated, ...moved, [key]: v});
+                    return;
+                }
+                sectionLens.set(updated);
             },
         });
         /** The `VCCon` slot: a wiring entry, not a numeric one. */
@@ -288,24 +346,15 @@ export class OpenIsdDriverSpec {
          *  BUG_20260927_driver-bad-value-decided-in-ui.md's follow-up), computed fresh from the
          *  CURRENT value on every read so it shows up immediately on `.set()`, not only after
          *  the next `resolve()`. */
-        const f =
-            (key: NumericDriverSpecFieldName, rangeIssue?: (value: number) => DqIssue | null | undefined):
-                Readable<number | null> &
-                Entered & Calculated &
-                Precise &
-                Writable<number> &
-                Clearable &
-                Calculatable<number> &
-                Unsolvable =>
-
-                entryField(
-                    sectionSlot(key),
-                    key,
-                    dqFor(key),
-                    v => floorIssue(key, v, issues) ?? rangeIssue?.(v) ?? null
-                );
+        const fieldWithRangeCheck = (
+            key: NumericDriverSpecFieldName,
+            check: ((value: number) => DqIssue | null | undefined) | null,
+        ): SpecNumberField =>
+            entryField(sectionSlot(key), key, dqFor(key), v => floorIssue(key, v, issues) ?? check?.(v) ?? null);
+        const f = (key: NumericDriverSpecFieldName): SpecNumberField => fieldWithRangeCheck(key, null);
         // Descriptive dimensions need their own range check because the solver does not read them.
-        const descriptiveDimension = (key: NumericDriverSpecFieldName) => f(key, v => driver.rangeIssue(key, v));
+        const descriptiveDimension = (key: NumericDriverSpecFieldName) =>
+            fieldWithRangeCheck(key, v => driver.rangeIssue(key, v));
 
         /** The wiring field — `entryField` in every respect but the value's type, which is a
          *  NAME rather than one of `DriverSpecsSection`'s numbers, so it cannot go through `f()`.
@@ -313,13 +362,18 @@ export class OpenIsdDriverSpec {
          *  This reads what is stored, like every other quantity: entered, calculated (an
          *  inferred wiring, written by `resolve()`), or absent — there is no default (QO900 R1). */
         let wiringDq: readonly DqIssue[] = [];
+        // Read from the owner's kept issues where there are any, as every numeric field's are (`dqFor`): the project's
+        // driver is built fresh on every access, and a mark held only here is gone before anything reads it.
+        const wiringMarks = (): readonly DqIssue[] => durableIssues === undefined
+            ? wiringDq
+            : durableIssues().filter(issue => issue.kind === 'wiring-not-stated');
         this.VCCon = new DualWriteFieldImpl<VoiceCoilWiring>(
             () => {
                 const entry = wiringSlot.value;
-                if (entry === undefined || entry.state === 'N') return absentCell<VoiceCoilWiring>('VCCon', wiringDq);
+                if (entry === undefined || entry.state === 'N') return absentCell<VoiceCoilWiring>('VCCon', wiringMarks());
                 return entry.state === 'E'
-                    ? enteredCell<VoiceCoilWiring | null>('VCCon', entry.value, wiringDq)
-                    : calculatedCell<VoiceCoilWiring | null>('VCCon', entry.value, wiringDq);
+                    ? enteredCell<VoiceCoilWiring | null>('VCCon', entry.value, wiringMarks())
+                    : calculatedCell<VoiceCoilWiring | null>('VCCon', entry.value, wiringMarks());
             },
             {
                 entered: (v: VoiceCoilWiring) => {
@@ -343,6 +397,10 @@ export class OpenIsdDriverSpec {
         this.numVC = f('numVC');
         this.Fs_hz = f('Fs_hz');
         this.Re_ohm = f('Re_ohm');
+        const loadedWiring = wiringSlot.value;
+        this.#loadedWiring = loadedWiring !== undefined && loadedWiring.state === 'C'
+            ? {wiring: loadedWiring.value, Re_ohm: this.Re_ohm.value}
+            : null;
         this.Le_H = f('Le_H');
         this.fLe_hz = f('fLe_hz');
         this.KLe_H_sqrtHz = f('KLe_H_sqrtHz');
@@ -354,6 +412,7 @@ export class OpenIsdDriverSpec {
         this.Sd_m2 = f('Sd_m2');
         this.BL_Tm = f('BL_Tm');
         this.Mms_kg = f('Mms_kg');
+        this.Mmd_kg = f('Mmd_kg');
         this.Cms_m_per_N = f('Cms_m_per_N');
         this.Rms_kg_per_s = f('Rms_kg_per_s');
         this.Xmax_m = f('Xmax_m');
@@ -391,17 +450,43 @@ export class OpenIsdDriverSpec {
         this.Depth_m = f('Depth_m');
         this.MagDepth_m = f('MagDepth_m');
         this.Magnet_m = f('Magnet_m');
-        this.Basket_m = f('Basket_m', v => driver.basketRangeWarning(v));
+        this.Basket_m = fieldWithRangeCheck('Basket_m', v => driver.basketRangeWarning(v));
         this.Outer_m = descriptiveDimension('Outer_m');
         this.OuterX_m = descriptiveDimension('OuterX_m');
         this.OuterY_m = descriptiveDimension('OuterY_m');
         this.DVol_m3 = f('DVol_m3');
     }
 
+    excursionLimit(field: ExcursionFigure) {
+        const cell = this[`${field}_m`];
+        const convention = excursionConventionForCalculation(this.excursionConvention(field), cell.calculated);
+        return this.#driver.excursionLimit(cell.value, convention, field);
+    }
+
+    excursionPrecision(field: ExcursionFigure): number | null {
+        const cell = this[`${field}_m`];
+        return this.#driver.excursionLimit(cell.precision, excursionConventionForCalculation(this.excursionConvention(field), cell.calculated)).value;
+    }
+
+    /** The solve sees one-way values and precision. Writes still go to the original cell. */
+    #solverXmax(): SolverField {
+        const cell = this.Xmax_m;
+        return {
+            value: this.excursionLimit('Xmax').value,
+            precision: this.excursionPrecision('Xmax'),
+            entered: cell.entered,
+            calculated: cell.calculated,
+            dq: cell.dq,
+            setCalculated: (value, dq, precision) => cell.setCalculated(value, dq, precision),
+            setNotAvailable: () => cell.setNotAvailable(),
+            setDq: dq => cell.setDq(dq),
+        };
+    }
+
     /** T11: every driver quantity `solveDriver` can derive is written back into the record as a
      *  `'C'` entry — the record is a CACHE the solver keeps current, never a value computed
-     *  fresh at read time and left unstored (supersedes the earlier QO127 "stated-only, nothing
-     *  writes back" framing). Runs the engine over this window's own 44 handles, caches the
+     *  fresh at read time and left unstored (supersedes the earlier QO127 stated-only design, where nothing
+     *  was written back). Runs the engine over this window's own 45 handles, caches the
      *  issues, and returns them; `air` is the driver's own resolved `{ rho, c }`. */
     resolve(air: Air): readonly DriverIssue[] {
         const wiringIssues = this.#resolveWiring();
@@ -409,8 +494,8 @@ export class OpenIsdDriverSpec {
             Fs_hz: this.Fs_hz, Re_ohm: this.Re_ohm, Znom_ohm: this.Znom_ohm, Le_H: this.Le_H,
             fLe_hz: this.fLe_hz, KLe_H_sqrtHz: this.KLe_H_sqrtHz, Qes: this.Qes, Qms: this.Qms,
             Qts: this.Qts, Vas_m3: this.Vas_m3, Sd_m2: this.Sd_m2, Dd_m: this.Dd_m, BL_Tm: this.BL_Tm,
-            Mms_kg: this.Mms_kg, Cms_m_per_N: this.Cms_m_per_N, Rms_kg_per_s: this.Rms_kg_per_s,
-            EBP_hz: this.EBP_hz, Xmax_m: this.Xmax_m, Vd_m3: this.Vd_m3, Hc_m: this.Hc_m, Hg_m: this.Hg_m,
+            Mms_kg: this.Mms_kg, Mmd_kg: this.Mmd_kg, Cms_m_per_N: this.Cms_m_per_N, Rms_kg_per_s: this.Rms_kg_per_s,
+            EBP_hz: this.EBP_hz, Xmax_m: this.#solverXmax(), Vd_m3: this.Vd_m3, Hc_m: this.Hc_m, Hg_m: this.Hg_m,
             Pe_W: this.Pe_W, no: this.no, SPLref_dB: NO_SLOT, SPL_dB: this.SPL_dB,
             USPL_dB: this.USPL_dB, SPLmax_dB: this.SPLmax_dB, SPLmaxLF_dB: this.SPLmaxLF_dB,
             Rme_kg_per_s: this.Rme_kg_per_s, Mpow_N_per_sqrtW: this.Mpow_N_per_sqrtW,
@@ -420,9 +505,56 @@ export class OpenIsdDriverSpec {
             Re_terminal_ohm: NO_SLOT, BL_terminal_Tm: NO_SLOT, numVC: this.numVC,
             wiring: this.VCCon,
         } satisfies DriverSolverParams;
-        this.#issues = [...this.#driver.solve(params, air), ...wiringIssues];
+        const solved = this.#driver.solve(params, air);
+        // What-if warns when a kept value is outside its normal range.
+        const shown = this.#context.inWhatIf()
+            ? solved.map(issue => {
+                if (issue.kind !== 'out-of-range') return issue;
+                const target = DRIVER_QUANTITY_NAMES.find(key => key === issue.field);
+                return target === undefined ? issue : this.#driver.whatIfRangeWarning(issue, target);
+            })
+            : solved;
+        this.#issues = [...shown, ...wiringIssues];
         this.#markDq(params, this.#issues);
         return this.#issues;
+    }
+
+    /** True when the current calculated mass depends on the OpenISD Mmd route. */
+    get mmsCalculatedFromMmd(): boolean {
+        if (!this.Mms_kg.calculated || !this.Mmd_kg.entered) return false;
+        const mass = this.#driver.mmsFromMmd(this.Mmd_kg.value, this.Sd_m2.value, this.#context.air());
+        return mass !== null && mass === this.Mms_kg.value;
+    }
+
+    /** The entries a What-if write of `value` into `key` moves, each keeping its own state: the engine's What-if rule over the boxes as they show now. */
+    #whatIfEntries(key: WhatIfFigure, value: number): Partial<Record<WhatIfFigure, SpecEntryJson>> {
+        const field = (name: WhatIfFigure): SpecNumberField => this[name];
+        const shown = {
+            Fs_hz: this.Fs_hz.value, Vas_m3: this.Vas_m3.value, Qes: this.Qes.value, Qms: this.Qms.value, Qts: this.Qts.value,
+            SPL_dB: this.SPL_dB.value, Mms_kg: this.Mms_kg.value, Cms_m_per_N: this.Cms_m_per_N.value,
+            Rms_kg_per_s: this.Rms_kg_per_s.value, BL_Tm: this.BL_Tm.value, Sd_m2: this.Sd_m2.value, Re_ohm: this.Re_ohm.value,
+        } satisfies WhatIfFigures;
+        const reference = this.#context.whatIfReference?.({field: key, shown});
+        const moves = this.#driver.whatIfMoves(key, value, reference ?? shown, this.#context.air());
+        const out: Partial<Record<WhatIfFigure, SpecEntryJson>> = {};
+        for (const name of this.#driver.whatIfFigures) {
+            if (name === key) continue;
+            const cell = field(name);
+            const moved = moves[name] ?? reference?.[name];
+            if (moved != null && moved !== cell.value) out[name] = {state: cell.entered ? 'E' : 'C', value: moved};
+        }
+        return out;
+    }
+
+    /** A new title drops a wiring that was inferred from the old one, in the record the title was written to: this
+     *  object may not live to the next resolve (the project's driver is built fresh on every access), so the
+     *  record itself has to say the wiring is to be inferred again. An entered wiring is kept. */
+    static withTitleChange(before: DriverDeviceJson, after: DriverDeviceJson): DriverDeviceJson {
+        if (after.model.value === before.model.value || after.specs !== before.specs) return after;
+        const {woofer} = after.specs;
+        if (woofer?.VCCon?.state !== 'C') return after;
+        const {VCCon: _inferred, ...rest} = woofer;
+        return {...after, specs: {...after.specs, woofer: rest}};
     }
 
     /** No VCCon or numVC default (QO900 R1). For 2 or more coils, a wiring the record does not
@@ -430,11 +562,18 @@ export class OpenIsdDriverSpec {
      *  otherwise it is unknown. A record with fewer coils keeps whatever VCCon it holds: nothing
      *  reads it. Returns the wiring issues (QO909): "not stated" for 2 or more coils with no
      *  wiring, "inferred" as a note, and a multi-coil title with no coil count. */
+    #loadedWiring: {readonly wiring: VoiceCoilWiring | null; readonly Re_ohm: number | null} | null = null;
+
     #resolveWiring(): WiringIssue[] {
         const numVC = this.numVC.value;
         if (numVC === null) return titleNamesSeveralCoils(this.#title()) ? [this.#issueEngine.multiCoilWithoutNumVC()] : [];
         if (numVC < 2 || this.VCCon.entered) return [];
+        // A calculated wiring the file carried is shown as the file states it while the Re it was worked out from is
+        // unchanged; re-inferring from Re would swap it for a different wiring than the one saved with the project.
+        const loaded = this.#loadedWiring;
+        const keepLoaded = loaded !== null && this.VCCon.value === loaded.wiring && this.Re_ohm.value === loaded.Re_ohm;
         const inference = inferMeasuredWiring(this.#title(), this.Re_ohm.value, numVC);
+        if (keepLoaded && (inference === null || inference.wiring === null || inference.wiring !== this.VCCon.value)) return [];
         if (inference === null || inference.wiring === null) {
             if (this.VCCon.value !== null) this.VCCon.setNotAvailable();
             return [this.#issueEngine.wiringNotStated(numVC)];
@@ -445,7 +584,7 @@ export class OpenIsdDriverSpec {
     }
 
     /** Clears `dq` on every quantity, then applies each issue's OWN formula only to the handles
-     *  that issue names — 44 independent quantities, where one relation's DQ has nothing to do
+     *  that issue names — 45 independent quantities, where one relation's DQ has nothing to do
      *  with an unrelated field (S2-7d2). `DRIVER_QUANTITY_NAMES` is the handle list stated where
      *  the compiler can check it; `Object.keys(handles)` would answer `string[]`. */
     #markDq(
@@ -470,9 +609,9 @@ export class OpenIsdDriverSpec {
         });
     }
 
-    /** This spec's 44 handles, shaped as `DriverSolverParams` for `SimulationEngine.sweep()`/
+    /** This spec's 45 handles, shaped as `DriverSolverParams` for `SimulationEngine.sweep()`/
      *  `maxCurves()` (S2-10: "`OpenIsdDriverSpec` structurally satisfies `DriverSolverParams`")
-     *  — true for 40 of the 44 by name; the other four are ADAPTED: `SPLref_dB`/
+     *  — true for 41 of the 45 by name; the other four are ADAPTED: `SPLref_dB`/
      *  `Re_terminal_ohm`/`BL_terminal_Tm` have no storage slot (`NO_SLOT`), and `wiring` is
      *  spelled `VCCon` here and carries a `VoiceCoilWiring` member, not the bare
      *  `'series'|'parallel'` union.
@@ -483,6 +622,7 @@ export class OpenIsdDriverSpec {
      *  project (a standalone driver's own chart) uses `solverParams()`, which carries the
      *  driver's own stated pair; `solverParamsIn(air)` is the project's. */
     solverParams(): DriverSolverParams {
+        // The chart inputs include one-way Xmax and the Re and Bl at the amplifier terminals.
         const measured = this.VCCon.value;
         const wiring: Wiring | null = measured === null ? null : measured === VoiceCoilWiring.Series ? 'series' : 'parallel';
         const wiringInput: SolverInput<Wiring> = { value: wiring, entered: this.VCCon.entered };
@@ -491,6 +631,7 @@ export class OpenIsdDriverSpec {
         const terminal = this.terminalMotor();
         return {
             ...this,
+            Xmax_m: this.#solverXmax(),
             SPLref_dB: NO_SLOT,
             Re_terminal_ohm: computedSlot(terminal.Re_ohm),
             BL_terminal_Tm: computedSlot(terminal.BL_Tm),
@@ -516,7 +657,7 @@ export class OpenIsdDriverSpec {
 
     /** `solverParams` with the circuit's air taken from `air` (the project's) instead of the driver's own pair. */
     solverParamsIn(air: Air): DriverSolverParams {
-        return { ...this.solverParams(), c_m_per_s: computedSlot(air.c()), roo_kg_per_m3: computedSlot(air.rho()) };
+        return {...this.solverParams(), c_m_per_s: computedSlot(air.c()), roo_kg_per_m3: computedSlot(air.rho())};
     }
 
     /** `solverParams`' values as plain data for `SimulationEngine.sweep`/`maxCurves`, with the
@@ -547,7 +688,7 @@ function valuesOf(p: DriverSolverParams): DriverValues {
         Fs_hz: p.Fs_hz.value, Re_ohm: p.Re_ohm.value, Znom_ohm: p.Znom_ohm.value, Le_H: p.Le_H.value,
         fLe_hz: p.fLe_hz.value, KLe_H_sqrtHz: p.KLe_H_sqrtHz.value, Qes: p.Qes.value, Qms: p.Qms.value,
         Qts: p.Qts.value, Vas_m3: p.Vas_m3.value, Sd_m2: p.Sd_m2.value, Dd_m: p.Dd_m.value,
-        BL_Tm: p.BL_Tm.value, Mms_kg: p.Mms_kg.value, Cms_m_per_N: p.Cms_m_per_N.value, Rms_kg_per_s: p.Rms_kg_per_s.value,
+        BL_Tm: p.BL_Tm.value, Mms_kg: p.Mms_kg.value, Mmd_kg: p.Mmd_kg.value, Cms_m_per_N: p.Cms_m_per_N.value, Rms_kg_per_s: p.Rms_kg_per_s.value,
         EBP_hz: p.EBP_hz.value, Xmax_m: p.Xmax_m.value, Vd_m3: p.Vd_m3.value, Hc_m: p.Hc_m.value,
         Hg_m: p.Hg_m.value, Pe_W: p.Pe_W.value, no: p.no.value, SPLref_dB: p.SPLref_dB.value,
         SPL_dB: p.SPL_dB.value, USPL_dB: p.USPL_dB.value, SPLmax_dB: p.SPLmax_dB.value, SPLmaxLF_dB: p.SPLmaxLF_dB.value,

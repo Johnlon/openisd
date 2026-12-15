@@ -35,6 +35,8 @@ import {winisdSafeText} from "../winisd/winisdSafeText.js";
 import type {CellState} from "../winisd/cellState.js";
 import {
   type DriverSpec,
+  type ExcursionConventionEntryJson,
+  excursionConventionValueSchema,
   readingJsonSchema,
   wiringReadingJsonSchema,
 } from "./openisdSchema.js";
@@ -44,9 +46,10 @@ import {sortKeysDeep} from "./openIsdDeviceJsonIo.js";
 import {slimmedDevice} from "./slimModel.js";
 import {MeasurementNote} from "./measurementNote.js";
 import {dqMarks} from "./specEntry.js";
-import {MANUAL_CANDIDATES_KEY, chooseFieldValue, selectOrigin, selectWiringOrigin} from "./selectOrigin.js";
+import {derivedXmaxConvention} from "./derivedExcursionConvention.js";
+import {MANUAL_CANDIDATES_KEY, chooseFieldValue, selectExcursionConvention, selectOrigin, selectWiringOrigin} from "./selectOrigin.js";
 import {sourceRank} from "./sourceRank.js";
-import {Corroboration, ReaderAgreement, corroborate, isRecognisedRejection, isUsable, readerVerdict, type Reading} from "./corroboration.js";
+import {Corroboration, ReaderAgreement, corroborate, excursionFactorOfTwoPairs, isRecognisedRejection, isUsable, readerVerdict, type Reading} from "./corroboration.js";
 import {Reader} from "./reader.js";
 import {DriverRoundTripCheck, type DriverFromRecord} from "./driverRoundTripDiffs.js";
 import {printsUnderOtherDefinition} from "./printedDefinitions.js";
@@ -280,6 +283,35 @@ const scraperEntrySchema = z.strictObject({
 /** One scraper-supplied entry as the schema parsed it. */
 type ScraperEntry = z.infer<typeof scraperEntrySchema>;
 
+/** Source convention evidence belongs to the scraper's excursion readings. */
+const excursionReadingSchema = z.intersection(
+  z.preprocess(reading => {
+    if (!isKeyedObject(reading)) return reading;
+    const {convention: _convention, convention_wording: _wording, ...measurement} = reading;
+    return measurement;
+  }, readingJsonSchema),
+  z.object({
+    convention: z.union([
+      excursionConventionValueSchema,
+      z.literal("not-stated").transform(() => undefined),
+    ]).optional(),
+    convention_wording: z.string().optional(),
+  }),
+);
+const excursionScraperEntrySchema = scraperEntrySchema.extend({
+  readings: z.record(z.string(), excursionReadingSchema).refine(
+    r => Object.keys(r).length > 0, "expected at least one reading"
+  ),
+});
+
+function hasPrintedExcursionReadings(entry: Record<string, unknown>): boolean {
+  if ("state" in entry || !isKeyedObject(entry.readings)) return false;
+  // The emitter's field definition identifies the as-printed format when all sources omit a convention.
+  return (typeof entry.definition === "string" &&
+    entry.definition.includes("each reading states whether its source printed it one-way, peak-to-peak or without saying"))
+    || Object.values(entry.readings).some(r => isKeyedObject(r) && ("convention" in r || "convention_wording" in r));
+}
+
 /** `scraperEntrySchema` for VCCon (QO914, #514): each reading names the wiring, or is rejected
  *  with no value read. */
 const wiringScraperEntrySchema = z.strictObject({
@@ -337,8 +369,7 @@ function readingLiteral(r: Reading): string {
  * driver's name. It is also why it is not a replace over the serialized JSON — a rewrite that
  * produces `"` would break the string escaping.
  *
- * Each rewrite becomes a `warn` naming the path it happened at, so a record whose model name was
- * altered says so in `dq.alert` instead of changing quietly.
+ * A rewrite is not a data fault, so it raises no warning.
  */
 function makeRecordTextWinisdSafe(
   value: unknown,
@@ -346,17 +377,7 @@ function makeRecordTextWinisdSafe(
   warnings: DriverError[]
 ): unknown {
   if (typeof value === "string") {
-    const safe = winisdSafeText(value);
-    for (const change of safe.changes) {
-      warnings.push({
-        level: "warn",
-        field: `winisd-safe-text:${path}`,
-        message:
-          `WinISD cannot carry ${describeCharacter(change.from)}; wrote ` +
-          `"${change.to}" in its place`,
-      });
-    }
-    return safe.text;
+    return winisdSafeText(value).text;
   }
   if (Array.isArray(value))
     return value.map((item, index) =>
@@ -382,17 +403,6 @@ function makeObjectTextWinisdSafe(
   }
   return out;
 }
-
-/** `«™» (U+2122)` — the character itself and its code point, so a reader of `dq.alert` can find
- *  it in the source even when the terminal cannot draw it either. */
-function describeCharacter(character: string): string {
-  // `character` is one code point of a string, so `codePointAt(0)` is always a number.
-  const hex = Number(character.codePointAt(0)).toString(16).toUpperCase().padStart(4, "0");
-  return `"${character}" (U+${hex})`;
-}
-
-
-
 
 /** The `.wdr` mark an OpenISD field carries: E for entered, C for calculated, N for a null
  *  value. The one place the three-way `CellState` is derived from the field's two flags. */
@@ -545,9 +555,9 @@ function wdrCommentOf(driver: OpenISDDriver): string {
         "");
   const rejectedLines = rejectedReadingCommentLines(driver);
   const missingLines = rejectedLines.filter((l) => !baseComment.includes(l));
-  if (missingLines.length === 0) return baseComment;
-  if (!baseComment) return missingLines.join("\n");
-  return `${baseComment}\n${missingLines.join("\n")}`;
+  if (missingLines.length === 0) return winisdSafeText(baseComment).text;
+  if (!baseComment) return winisdSafeText(missingLines.join("\n")).text;
+  return winisdSafeText(`${baseComment}\n${missingLines.join("\n")}`).text;
 }
 
 export function openIsdDriverToWinIsdDriver(
@@ -614,12 +624,14 @@ export function openIsdDriverToWinIsdDriver(
     wdrRow(errors, spec.fLe_hz, false, "fLe"),
     wdrRow(errors, spec.KLe_H_sqrtHz, true, "KLe"),
     wdrRow(errors, spec.BL_Tm, true, "BL"),
-    wdrRow(errors, spec.Xmax_m, false, "Xmax"),
+    // Calculable: the engine works Xmax out from the printed geometry, and that figure is marked C like any other.
+    wdrRow(errors, {value: spec.excursionLimit("Xmax").value, entered: spec.Xmax_m.entered}, true, "Xmax"),
     wdrRow(errors, spec.Cms_m_per_N, true, "Cms"),
     wdrRow(errors, spec.Qms, true, "Qms"),
     wdrRow(errors, spec.Qes, true, "Qes"),
     wdrRow(errors, spec.Rms_kg_per_s, true, "Rms"),
-    wdrRow(errors, spec.Mms_kg, true, "Mms"),
+    // WinISD stores Mms, including when OpenISD derived it from Mmd. There is no Mmd row.
+    wdrRow(errors, spec.Mms_kg, !spec.mmsCalculatedFromMmd, "Mms"),
     wdrRow(errors, spec.Sd_m2, true, "Sd"),
     wdrRow(errors, spec.Vas_m3, true, "Vas"),
     // Dia is Dd's old name; WinISD hides its box and writes 0, unmarked, in every file (QO398).
@@ -850,28 +862,69 @@ export class DriverRecordConverter {
       if (key === SCRAPER_ONLY_KEY || key === SCRAPER_PRINTED_KEY || key === MANUAL_CANDIDATES_KEY) continue;
       out[key] =
         key === "specs"
-          ? this.#projectSpecs(stripDefinitionField(value), makerOf(driverYml), warnings)
+          ? this.#projectSpecs(value, makerOf(driverYml), warnings)
           : stripDefinitionField(chooseFieldValue(key, value, candidates));
     }
     return stripMetadataOrigin(out);
   }
 
   #projectSpecs(specs: unknown, maker: string | null, warnings: DriverError[]): unknown {
-    if (!isKeyedObject(specs)) return specs;
+    if (!isKeyedObject(specs)) return stripDefinitionField(specs);
     const sections: Record<string, unknown> = {};
     for (const [sectionKey, section] of Object.entries(specs)) {
+      if (sectionKey === DEAD_KEY) continue;
       if (!isKeyedObject(section)) {
-        sections[sectionKey] = section;
+        sections[sectionKey] = stripDefinitionField(section);
         continue;
       }
       const fields: Record<string, unknown> = {};
+      const conventions: Record<string, ExcursionConventionEntryJson> = {};
       for (const [field, entry] of Object.entries(section)) {
-        const projected = this.#projectScraperEntry(entry, sectionKey, field, maker, warnings);
+        if (field === DEAD_KEY) continue;
+        const cleaned = stripDefinitionField(entry);
+        if ((field === "Xmax_m" || field === "Xlim_m") && isKeyedObject(entry) && hasPrintedExcursionReadings(entry)) {
+          const excursion = this.#projectExcursionEntry(cleaned, {section, sectionKey, field}, warnings);
+          if (excursion !== undefined) {
+            fields[field] = excursion.measurement;
+            conventions[field === "Xmax_m" ? "Xmax_convention" : "Xlim_convention"] = excursion.convention;
+            continue;
+          }
+        }
+        const projected = this.#projectScraperEntry(cleaned, sectionKey, field, maker, warnings);
         fields[field] = entryWithoutAppOnlyKeys(projected);
       }
-      sections[sectionKey] = withPerCoilFiguresForWiring(withSensitivityByCondition(fields), this.engine.driver);
+      sections[sectionKey] = withPerCoilFiguresForWiring(withSensitivityByCondition({...fields, ...conventions}), this.engine.driver);
     }
     return sections;
+  }
+
+  #projectExcursionEntry(
+    entry: unknown,
+    at: {section: object; sectionKey: string; field: "Xmax_m" | "Xlim_m"},
+    warnings: DriverError[],
+  ): {measurement: ProjectedEntry; convention: ExcursionConventionEntryJson} | undefined {
+    if (!isKeyedObject(entry)) return undefined;
+    const parsed = excursionScraperEntrySchema.safeParse(entryForScraperSchema(entry));
+    if (!parsed.success) return undefined;
+    const {readings} = parsed.data;
+    const measurements = Object.fromEntries(Object.entries(readings).map(([role, reading]) => {
+      const {convention: _convention, convention_wording: _wording, ...measurement} = reading;
+      return [role, measurement];
+    }));
+    const measurement = this.#projectParsedEntry({readings: measurements}, at.sectionKey, at.field, warnings);
+    const value = measurement.state === "E" ? selectExcursionConvention(readings, measurement.origin) : undefined;
+    const derived = value === undefined && at.field === "Xmax_m" && measurement.state === "E"
+      ? derivedXmaxConvention(at.section, measurement.origin, measurement.value)
+      : undefined;
+    const path = `${at.sectionKey}.${at.field}`;
+    if (value === undefined && derived === undefined) {
+      warnings.push({level: "warn", field: path, message: "excursion convention is unknown"});
+    }
+    for (const [a, b] of excursionFactorOfTwoPairs(readings)) {
+      warnings.push({level: "warn", field: path, message: `${a} and ${b} differ by a factor of two; review their excursion readings`});
+    }
+    if (value !== undefined) return {measurement, convention: {state: "E", value}};
+    return {measurement, convention: derived === undefined ? {state: "N"} : {state: "C", value: derived}};
   }
 
   /** One scraper-supplied spec entry — `scraperEntrySchema`'s shape — projected into the entry the
@@ -952,10 +1005,12 @@ export class DriverRecordConverter {
     warnings: DriverError[]
   ): ProjectedEntry {
     const { readings } = scraped;
-    const originResult = selectOrigin(readings, field, (f, v) => this.engine.driver.isPhysicallyPlausible(f, v));
-    // A reading outside the selection band never becomes a value (T018: the field is N
-    // and the .wdr comment lists it). The tools still read the normal-band mark as a warning
-    // (winisd_tools BUG_20260823 range/calc marks; AI triage of calculation-field failures).
+    const plausibleOrigin = selectOrigin(readings, field, (f, v) => this.engine.driver.isPhysicallyPlausible(f, v));
+    // If every numeric Mmd reading is invalid, keep the winning reading for correction in the editor.
+    // The solver also checks the value against the cone area once both are available.
+    const originResult = field === "Mmd_kg" && plausibleOrigin.kind === "none"
+      ? selectOrigin(readings, field, () => true)
+      : plausibleOrigin;
     for (const [, r] of Object.entries(readings).sort(byRoleName)) {
       if (!isUsable(r)) continue;
       // An exact printed zero in a field that is physically positive is the same as not provided

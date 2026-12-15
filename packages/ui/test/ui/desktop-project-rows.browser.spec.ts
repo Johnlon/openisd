@@ -5,6 +5,45 @@ test.beforeEach(async ({page}) => {
   await openAProject(page);
 });
 
+for (const action of ['export', 'duplicate']) {
+  test(`desktop row ${action} reports a refused open and stops`, async ({page}) => {
+    await duplicateFocusedProject(page, 'Active design');
+    const rows = page.locator('.project-row');
+    const target = rows.filter({hasNotText: 'Active design'});
+    await target.locator('.row-menu-btn').click();
+    await page.locator('.menu-action-close').click();
+    await expect(target).toHaveClass(/is-closed/);
+    await target.locator('.row-menu-btn').click();
+
+    // The list already offered the action when the stored copy became unreadable.
+    await page.evaluate(() => {
+      const original = localStorage.getItem('openisd_projects');
+      if (original === null) throw new Error('Expected saved projects');
+      const data: unknown = JSON.parse(original);
+      if (typeof data !== 'object' || data === null || !('entries' in data) || !Array.isArray(data.entries)) {
+        throw new Error('Expected a project collection');
+      }
+      const entries: unknown[] = data.entries;
+      localStorage.setItem('openisd_projects', JSON.stringify({entries: entries.map(entry => {
+        if (typeof entry !== 'object' || entry === null) throw new Error('Expected a stored project');
+        return {...entry, text: '{'};
+      })}));
+      Object.defineProperty(window, 'showSaveFilePicker', {configurable: true, value: () => {
+        document.documentElement.dataset.savePickerOpened = 'true';
+        return Promise.reject(new DOMException('Cancelled', 'AbortError'));
+      }});
+    });
+
+    const dialogs: string[] = [];
+    page.on('dialog', async dialog => { dialogs.push(dialog.message()); await dialog.accept(); });
+    await page.locator(`.menu-action-${action}`).click();
+    expect(dialogs).toEqual(['Could not open the saved project: not valid JSON']);
+    await expect(page.locator('html')).not.toHaveAttribute('data-save-picker-opened', 'true');
+    await expect(rows).toHaveCount(2);
+    await expect(page.locator('.project-row.selected .project-name')).toHaveText('Active design');
+  });
+}
+
 for (const box of ['sealed','vented','box-passive-radiator','bandpass4','bandpass6','abc']) {
   test(`${box}: narrow desktop list keeps name, box type and volumes visible on separate lines`, async ({page}) => {
     await page.setViewportSize({width:1280,height:900});

@@ -81,10 +81,12 @@ function dayOf(stamp: string): string {
 }
 
 /** The running build for About: its public number when the list names one (a release), its day and stamp. */
-export function describeVersions(runningVersion: string, entries: readonly BuildEntry[] | null): VersionsView {
+export function describeVersions(runningVersion: string, entries: readonly BuildEntry[] | null, demoVersion = ''): VersionsView {
   const running = stampOfVersion(runningVersion);
-  if (running === '') return {running: null};
-  const version = entries?.find(e => e.stamp === running)?.version ?? '';
+  if (running === '') {
+    return demoVersion === '' ? {running: null} : {running: {version: demoVersion, heading: `OpenISD ${demoVersion}`, stamp: ''}};
+  }
+  const version = demoVersion || entries?.find(e => e.stamp === running)?.version || '';
   return {running: {version, heading: runningHeading(version, dayOf(running)), stamp: running}};
 }
 
@@ -99,14 +101,15 @@ export class VersionIndex {
   constructor(
     private readonly runningVersion: string,
     private readonly entries: Promise<readonly BuildEntry[] | null>,
+    private readonly demoVersion = '',
   ) {}
 
   async view(): Promise<VersionsView> {
-    return describeVersions(this.runningVersion, await this.entries);
+    return describeVersions(this.runningVersion, await this.entries, this.demoVersion);
   }
 }
 
 /** Starts the one fetch of the list; hand the result to whatever shows it. */
-export function startVersionIndex(runningVersion: string, fetchFn: typeof fetch): VersionIndex {
-  return new VersionIndex(runningVersion, fetchVersionIndex(fetchFn));
+export function startVersionIndex(runningVersion: string, fetchFn: typeof fetch, demoVersion = ''): VersionIndex {
+  return new VersionIndex(runningVersion, fetchVersionIndex(fetchFn), demoVersion);
 }

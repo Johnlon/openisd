@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# Cross-process coordination for concurrent `npm test` runs (e.g. several coding agents running
-# the UI suite at once). See bugs/BUG_20260913_oom_kills_wsl_vm_during_ui_tests.md "Still open".
+# Cross-process coordination for concurrent browser test runs.
 #
 # Runs are allowed to overlap — this does NOT serialize them. Only the ACCOUNTING is a critical
 # section: read what's currently reserved, decide this run's worker count + port, record it,
@@ -19,9 +18,14 @@
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 1
 
-. "$(dirname "${BASH_SOURCE[0]}")/paths.sh"
-# shellcheck source=./browser-runs.sh
-. "$(dirname "${BASH_SOURCE[0]}")/browser-runs.sh"
+if [ -z "${OPENISD_RUNTIME_DIR:-}" ]; then
+  OPENISD_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/openisd"
+  if ! mkdir -p "$OPENISD_RUNTIME_DIR" 2>/dev/null || [ ! -w "$OPENISD_RUNTIME_DIR" ]; then
+    OPENISD_RUNTIME_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/openisd/runtime"
+  fi
+fi
+OPENISD_RESERVATION_DIR="${OPENISD_RESERVATION_DIR:-$OPENISD_RUNTIME_DIR/ui-test-reservations}"
+OPENISD_RESERVATION_LOCK="${OPENISD_RESERVATION_LOCK:-$OPENISD_RESERVATION_DIR.lock}"
 mkdir -p "$OPENISD_RESERVATION_DIR"
 OPENISD_PORT_POOL_START=4100
 OPENISD_PORT_POOL_SIZE=90   # 4100-4189; never reaches 4000 (the live preview) or the 4200+ ad-hoc range
@@ -30,7 +34,7 @@ OPENISD_PORT_POOL_SIZE=90   # 4100-4189; never reaches 4000 (the live preview) o
 # that's a Node config, and duplicating two numbers is cheaper than a cross-language config load.
 OPENISD_MEM_PER_WORKER_GB="0.7"
 OPENISD_RESERVE_GB="2"
-OPENISD_MAX_WORKERS=2
+OPENISD_MAX_WORKERS=4
 
 reserve_test_slot() {
   local f pid w p mem_avail_gb reserved_gb nproc_val cpu_cap my_workers my_port i port_ok
@@ -40,7 +44,7 @@ reserve_test_slot() {
   flock 9   # blocks here if another run is mid-accounting; critical section starts now
 
   # Reap reservations left by runs that no longer exist (crashed, OOM-killed, forgot to clean up
-  # — exactly the failure mode in BUG_20260913). Without this, a dead run's claim would
+  # after a process ends). Without this, a dead run's claim would
   # permanently throttle every run after it.
   for f in "$OPENISD_RESERVATION_DIR"/*; do
     [ -e "$f" ] || continue
@@ -76,7 +80,7 @@ reserve_test_slot() {
     print w
   }')"
   [ "$my_workers" -gt "$cpu_cap" ] && my_workers="$cpu_cap"
-  # The post-land suite runs a fixed worker count (scripts/budget.conf), costed in its own pool.
+  # An orchestrated run may set its worker count explicitly.
   [ -z "${OPENISD_FIXED_WORKERS:-}" ] || my_workers="$OPENISD_FIXED_WORKERS"
 
   # A port is owned by holding a flock on its lock file for the life of the run: the kernel frees it when the
@@ -94,11 +98,15 @@ reserve_test_slot() {
     exec 9>&-; return 1
   fi
 
-  # GROUP_START and OWNER: scripts/browser-runs.sh (what lets the housekeeper stop a run whose owner is gone).
+  # Record process identities so stale owner records can be distinguished from reused PIDs.
+  local stat
+  stat=$(cat "/proc/$$/stat" 2>/dev/null) || stat=
+  local -a stat_fields
+  read -ra stat_fields <<< "${stat##*) }"
   {
     echo "WORKERS=$my_workers"
     echo "PORT=$my_port"
-    echo "GROUP_START=$(admit_starttime $$)"
+    echo "GROUP_START=${stat_fields[19]:-}"
     echo "OWNER=${OPENISD_BROWSER_OWNER:-}"
   } > "$OPENISD_RESERVATION_DIR/$$"
 

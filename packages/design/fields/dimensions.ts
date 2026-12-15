@@ -54,7 +54,8 @@ export const UNIT_GROUPS = Object.freeze({
   mass: [
     { token: 'g', label: 'g', factor: 1000, offset: 0 },
     { token: 'kg', label: 'kg', factor: 1, offset: 0 },
-    { token: 'oz', label: 'oz', factor: 35.27396, offset: 0 },
+    { token: 'oz', label: 'oz', factor: 35.27396194958041, offset: 0 },
+    { token: 'lb', label: 'lb', factor: 2.2046226218487757, offset: 0 },
   ],
   temp: [
     { token: 'K', label: 'K', factor: 1, offset: 0 },

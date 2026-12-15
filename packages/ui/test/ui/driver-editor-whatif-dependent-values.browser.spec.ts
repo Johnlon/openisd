@@ -1,10 +1,11 @@
 import type {Page} from '@playwright/test';
 import {expect, test} from '../fixtures.js';
 import {
-  backAtStart, differences, field, openSweepProject, readAllBoxes,
+  backAtStart, field, openSweepProject, readAllBoxes,
   type SweepInput, type SweepScreen, type SweepViewport,
 } from '../fixtures/dependentValues.js';
-import {entrySteps, freshVisit, innerProblems, judge, projectProblems, startingBox, surfaceOf, visit, type SurfaceName} from '../fixtures/dependentValuesSurfaces.js';
+import {entrySteps, freshVisit, projectProblems, startingBox, surfaceOf, visit, type SurfaceName} from '../fixtures/dependentValuesSurfaces.js';
+import {checkSurfaceStep, highOf} from '../fixtures/negativeFromFile.js';
 
 /**
  * Dependent-value sweep, slice 3: the Driver tab, the Driver Editor and the desktop What-if panel
@@ -77,9 +78,6 @@ const GROUPS: readonly Group[] = [
   {title: 'What-if', surface: 'what-if', viewports: ['desktop'], rows: WHAT_IF_ROWS, root: '.what-if-panel '},
 ];
 
-/** Journeys that fail because of an app bug: the bug file, red until fixed (`test.fail`). Key: "<viewport> <group> <input label>". */
-const KNOWN: ReadonlyMap<string, string> = new Map([]);
-
 function baseUrl(): string {
   const port = process.env.OPENISD_TEST_PORT;
   return port ? `http://localhost:${port}` : 'http://localhost:4100';
@@ -101,12 +99,10 @@ for (const viewport of ['desktop', 'phone'] as const satisfies readonly SweepVie
 
     test.describe(`${viewport} ${group.title}: every box follows its inputs`, () => {
       for (const row of list) {
-        const name = `${viewport} ${group.title} ${row.label}`;
         const locate = (page: Page) => page.locator(`${group.root}[data-field="${row.key}"] :is(input[data-numinput], select):visible`).first();
         const input: SweepInput = {label: row.label, field: field(row.key), screen: group.title, locate};
 
         test(`${row.label}: normal, tiny, top, absurdly high, absurdly low, back`, async ({appPage: page, browser}) => {
-          test.fail(KNOWN.has(name), KNOWN.get(name) ?? '');
           await openSweepProject(page, viewport, 'vented');
 
           const start = await visit(page, viewport, surface, input, row.tab, screens, null);
@@ -121,15 +117,10 @@ for (const viewport of ['desktop', 'phone'] as const satisfies readonly SweepVie
           const options = await locate(page).evaluate(el => el instanceof HTMLSelectElement ? [...el.options].map(o => o.value) : []);
           await surface.leave(page);
 
-          let accepted = start;
-          for (const [step, text] of entrySteps(input, original, options)) {
-            const live = await visit(page, viewport, surface, input, row.tab, screens, text);
-            const typed = await freshVisit(browser, baseUrl(), viewport, 'vented', surface, input, row.tab, screens, text);
-            const verdict = judge(typed, accepted, homeKey(group, row), text, original);
-            accepted = verdict.accepted;
-            const surfaceDiffs = innerProblems(verdict.expectedInner, live);
-            await expect.poll(async () => [...surfaceDiffs, ...differences(verdict.expectedOuter, await readAllBoxes(page, viewport, screens), 'exact', true)],
-              {message: `${row.label} typed ${step} (${text}): every box must show what a fresh project shows`, timeout: 20_000}).toEqual([]);
+          const steps = entrySteps(input, original, options);
+          const high = highOf(steps);
+          for (const [step, text] of steps) {
+            await checkSurfaceStep({page, browser, baseURL: baseUrl(), viewport, surface, input, tab: row.tab, screens, key: row.key, high}, step, text);
           }
 
           const back = await visit(page, viewport, surface, input, row.tab, screens, original);

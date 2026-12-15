@@ -22,6 +22,8 @@ export const STORAGE_FULL_FROM = 0.8;
 export interface StoredUse {
   readonly projectCount: number;
   readonly localBytes: number;
+  /** Mean size of this browser's readable saved projects, when there are any. */
+  readonly averageProjectBytes?: number;
 }
 
 /** "12 projects, 1.4 MB of 5 MB used": every storage notice and warning carries it. */
@@ -112,6 +114,9 @@ const BANNER_DISMISSED_BEFORE_POPUP = '1';
 
 const DRIVE_FIRST = 'Best: turn on Google Drive sync, so your projects live in Drive.';
 
+/** An illustrative size when there are no saved projects to measure. */
+const EXAMPLE_PROJECT_BYTES = 20 * 1024;
+
 /** The popup for what the app observed: nearly full wins (and also names the browser when it cannot
  *  guarantee persistence); else the risk, once per condition; else none. */
 export function storagePopup(input: StoragePopupInput): StoragePopup {
@@ -132,11 +137,25 @@ export function storagePopup(input: StoragePopupInput): StoragePopup {
   if (!risky) return {kind: 'none'};
   const condition = `${input.outcome}:${input.browser}`;
   if (input.acknowledgedRisk === condition || input.acknowledgedRisk === BANNER_DISMISSED_BEFORE_POPUP) return {kind: 'none'};
+  const protection = input.outcome === 'refused'
+    ? 'The browser rejected the request to protect storage from low disk space cleanup.'
+    : "The browser cannot protect this site's storage from low disk space cleanup.";
+  const localRemaining = LOCAL_STORE_LIMIT_BYTES - input.use.localBytes;
+  // The site's browser-wide allowance can be smaller than the localStorage limit.
+  const siteRemaining = input.estimate !== null && input.estimate.quota > 0
+    ? input.estimate.quota - input.estimate.usage
+    : localRemaining;
+  const available = Math.max(0, Math.min(localRemaining, siteRemaining));
+  const projectBytes = input.use.averageProjectBytes ?? EXAMPLE_PROJECT_BYTES;
+  const projectCount = Math.floor(available / projectBytes);
+  const capacity = projectCount === 0 ? 'less than one more project' : `about ${formatCountOf(projectCount, 'more project')}`;
+  const sample = input.use.averageProjectBytes === undefined ? '' : ', based on your saved projects';
   return {
     kind: 'risk',
     condition,
-    title: 'Your projects may not be kept',
-    message: `${persistenceMessage}, so it could clear your OpenISD projects if your disk gets nearly full. ${DRIVE_FIRST} Otherwise export your projects.`,
+    title: 'Browser storage protection',
+    message: `${protection} Turn on Google Drive sync or back up your projects regularly to avoid data loss if disk space runs low. `
+      + `Estimated room for ${capacity} at ${formatByteSize(projectBytes)} each${sample} (${formatByteSize(available)} available).`,
   };
 }
 

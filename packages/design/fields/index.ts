@@ -36,6 +36,7 @@ export {
 export { knownDecimals } from './precision.js';
 
 export { type NumberBox, type NumberEdit, NUMBER_TEXT, numberInPaste, pastedEdit, typedEdit } from './numberText.js';
+export { entryRefusal, missingVentAreaText, negativeVentLengthText, type EntryBounds } from './entryRefusal.js';
 
 export {
   type FieldLimits,
@@ -53,7 +54,6 @@ export {
 export {
   type FieldKind,
   type ValueFloor,
-  type LoadRepair,
   Field,
   NumberField,
   NumberEditor,
@@ -154,11 +154,12 @@ export { type AppVersion, type BuildKind, type BuildTrail, type PageAddress, for
 
 /** The bottom sheet's rows per box type and sheet modes (Tune and What-if). */
 export { SheetField, type SheetSlot } from './sheetField.js';
+export { ChartInputs } from './chartInputs.js';
 export { SheetSizes } from './sheetSizes.js';
 export { ChartPageSizes, type ChartPageSizesValues } from './chartPageSizes.js';
 export { ChartPageHelp } from './chartPageText.js';
 export { CHART_HELP } from './chartHelpText.js';
-export { blockedChartFixLine, blockedChartText, type FieldPlace } from './chartBlockText.js';
+export { blockedChartFixLine, blockedChartText, chartFieldLabel, chartFieldPlace, type FieldPlace } from './chartBlockText.js';
 export { PhoneRowColumns, PhoneRowSizes } from './phoneRowSizes.js';
 export { PhoneHeaderSizes } from './phoneHeaderSizes.js';
 export { AppFont, SkinFonts } from './appFonts.js';
@@ -177,6 +178,8 @@ export {FIELD_APPEARANCE_SAMPLES, FIELD_APPEARANCES, FieldEditor, FieldAccess, F
 
 export {
   FeedbackFace, FEEDBACK_TEXTS, FEEDBACK_ASK_NEVER, FEEDBACK_DAY_MS, MAX_FEEDBACK_COMMENT,
-  feedbackAskAfter, feedbackAskDue, parseFeedbackAskState,
+  feedbackAskAfter, feedbackAskDue, feedbackAskOnBuild, feedbackBrowserWasUsedBefore, feedbackExistingUserOnBuild, parseFeedbackAskState,
   type FeedbackAskEvent, type FeedbackAskState, type FeedbackTexts, type FeedbackTone,
 } from './feedback.js';
+
+export {type VentedLimitPair, type VentedLimitsFault, ventedLimitsFault, ventedLimitsProblem, workingEnvDefaults} from './numericSettings.js';

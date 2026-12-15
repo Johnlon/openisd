@@ -20,4 +20,9 @@ export interface SealedBox {
     readonly q_tc: Readable<number | null> & Entered & Calculated & Precise & Writable<number> & Clearable & Calculatable<number> & Unsolvable;
 
     readonly losses: SealedLosses;
+
+    /** The resulting Qtc if the picker accepts this volume. */
+    alignmentQtc(volume_m3: number | null): number | null;
+    /** The volume for the selected alignment, with optional WinISD picker compatibility. */
+    alignmentVolume(targetQtc: number, winisdPicker: boolean): number | null;
 }

@@ -4,7 +4,7 @@
  * Pass it to `locator.evaluate` / `page.evaluate` with an AuditMode. Pure DOM reads, no app state.
  */
 export type AuditMode =
-  | {readonly kind: 'must-fit'; readonly vertical: boolean}
+  | {readonly kind: 'must-fit'; readonly vertical: boolean; readonly verticalPane?: string}
   | {readonly kind: 'may-scroll'};
 
 
@@ -42,6 +42,20 @@ export function auditScreen(mode: AuditMode): string[] {
     const left = Math.min(Math.max(r.left, f.left), f.right);
     return new DOMRect(left, r.top, Math.max(0, Math.min(r.right, f.right) - left), r.height);
   };
+  // For the overlap check only: the part of a control actually on screen, its painted box cut by every ancestor
+  // that scrolls or clips on that axis, so a row half scrolled past its panel's edge is measured by its visible
+  // part. The cut and off-screen checks keep using `painted`, which they need uncut to see a control cut off.
+  const onScreen = (el: Element): DOMRect => {
+    const r = painted(el);
+    let left = r.left; let right = r.right; let top = r.top; let bottom = r.bottom;
+    for (let a = el.parentElement; a !== null && a !== document.body && a !== doc; a = a.parentElement) {
+      const s = getComputedStyle(a);
+      const f = a.getBoundingClientRect();
+      if (/auto|scroll|hidden|clip/.test(s.overflowX)) { left = Math.min(Math.max(left, f.left), f.right); right = Math.max(left, Math.min(right, f.right)); }
+      if (/auto|scroll|hidden|clip/.test(s.overflowY)) { top = Math.min(Math.max(top, f.top), f.bottom); bottom = Math.max(top, Math.min(bottom, f.bottom)); }
+    }
+    return new DOMRect(left, top, right - left, bottom - top);
+  };
   for (const strip of Array.from(document.querySelectorAll('[data-carousel]')).filter(shown)) {
     const f = strip.getBoundingClientRect();
     if (mode.kind === 'must-fit' && (f.left < -1 || f.right > vw + 1)) faults.push(`carousel off screen sideways: ${name(strip)} x ${Math.round(f.left)}..${Math.round(f.right)} of ${vw}`);
@@ -60,7 +74,13 @@ export function auditScreen(mode: AuditMode): string[] {
     const r = painted(el);
     if (mode.kind === 'must-fit') {
       if (r.left < -1 || r.right > vw + 1) faults.push(`control off screen sideways: ${name(el)} x ${Math.round(r.left)}..${Math.round(r.right)} of ${vw}`);
-      if (mode.vertical && (r.top < -1 || r.bottom > vh + 1)) faults.push(`control off screen vertically: ${name(el)} y ${Math.round(r.top)}..${Math.round(r.bottom)} of ${vh}`);
+      const pane = mode.verticalPane ? el.closest(mode.verticalPane) : null;
+      const inScrollablePane = pane !== null && isScroller(getComputedStyle(pane), 'y')
+        && pane.getBoundingClientRect().top >= -1 && pane.getBoundingClientRect().bottom <= vh + 1
+        && r.top + pane.scrollTop >= pane.getBoundingClientRect().top - 1
+        && r.bottom + pane.scrollTop <= pane.getBoundingClientRect().top + pane.scrollHeight + 1
+        && r.height <= pane.clientHeight;
+      if (mode.vertical && !inScrollablePane && (r.top < -1 || r.bottom > vh + 1)) faults.push(`control off screen vertically: ${name(el)} y ${Math.round(r.top)}..${Math.round(r.bottom)} of ${vh}`);
     }
     // Unreachable: cut by an overflow:hidden ancestor (a scroller can bring it into view; hidden cannot).
     let xOpen = false; let yOpen = false;
@@ -109,7 +129,7 @@ export function auditScreen(mode: AuditMode): string[] {
       // A unit sits inside its own number box by design.
       const fieldA = a.closest('.ui-field, .mob-ui-field, .field');
       if (fieldA !== null && fieldA === b.closest('.ui-field, .mob-ui-field, .field') && (a.matches('.ui-field-unit') || b.matches('.ui-field-unit'))) continue;
-      const ra = painted(a); const rb = painted(b);
+      const ra = onScreen(a); const rb = onScreen(b);
       const w = Math.min(ra.right, rb.right) - Math.max(ra.left, rb.left);
       const h = Math.min(ra.bottom, rb.bottom) - Math.max(ra.top, rb.top);
       if (w > 2 && h > 2) faults.push(`controls overlap: ${name(a)} and ${name(b)} by ${Math.round(w)}x${Math.round(h)}`);

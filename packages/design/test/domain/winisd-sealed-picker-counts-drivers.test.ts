@@ -2,10 +2,10 @@
  * bugs/BUG_20261118_winisd-sealed-picker-ignores-driver-count.md: with the "Sealed picker volume" WinISD bug switch
  * ticked, the sealed alignment picker counts the drivers, as the unticked picker does since T901 (PR 230).
  *
- * WinISD: the picker `0x45c140` divides `[ESI+0x4b0]` (winisd_research/archive/GHIDRA_FINDINGS.md "SEALED (CLOSED) ALIGNMENT
+ * WinISD: the picker `0x45c140` divides `[ESI+0x4b0]` (winisd_research/archive/TECH_FINDINGS.md "SEALED (CLOSED) ALIGNMENT
  * PICKER FORMULA FOUND"), and `fr_45e090`, which the wizard dispatcher `0x44e9b0` runs after copying the wizard's
  * driver count and Iso-barik radio into the design object, writes `0x4b0 = Nd·Vas`, halved for Iso-barik
- * (GHIDRA_FINDINGS.md "Number of drivers and placement"; spec/S04_sealed_box.md section 2, 0x45e0ad-0x45e0f2).
+ * (TECH_FINDINGS.md "Number of drivers and placement"; spec/S04_sealed_box.md section 2, 0x45e0ad-0x45e0f2).
  * One driver: the W5-1138SMF at Qtc 0.800 gives WinISD's captured 3.1338 L (runs/sealed_picker_formula.jsonl).
  * Four drivers, OBSERVED: WinISD's wizard saved Vr 0.0125353494668224 m3, four times the one-driver volume
  * (winisd_research/runs/s04-picker-nd-20261118/results.jsonl, nd 4, 18 Nov 2026).

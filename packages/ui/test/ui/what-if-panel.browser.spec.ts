@@ -1,7 +1,10 @@
+import {pasteNumber} from '../fixtures/numField.js';
 import {chartPicture, chartPng, settledChartPicture, COMPLETE_DRIVER_PROJECT_OWPR, duplicateFocusedProject, expect, shownBoxVolume, shownDriverSpec, focusedIsModified, openAProject, setFocusedBoxType, setFocusedBoxVolume, setFocusedDriverSpecs, test} from '../fixtures.js';
 import type {Page} from '@playwright/test';
 import {measureCursorOrdinaryInk} from '../fixtures/fieldCursorContract.js';
 import {chartFontReport, watchChartFonts} from '../fixtures/chartFonts.js';
+import {expectProblemBox, goToBarProblem, noteDot, problemBar, problemBarText} from '../fixtures/problemBar.js';
+import {readSampleProject, writeEditedProject} from '../fixtures/sampleProject.js';
 
 /**
  * The docked What-if? panel (OriginalWhatIf.vue): a What-if over the focused project's driver
@@ -15,6 +18,10 @@ import {chartFontReport, watchChartFonts} from '../fixtures/chartFonts.js';
 async function openWhatIf(page: Page, owpr?: string) {
   await page.goto('/');
   await openAProject(page, owpr);
+  return openWhatIfPanel(page);
+}
+
+async function openWhatIfPanel(page: Page) {
   await page.locator('.project-nav li', { hasText: 'Driver' }).click();
   await page.locator('.edit-btn', { hasText: 'What-if' }).click();
   const whatIf = page.locator('.what-if-panel');
@@ -26,6 +33,66 @@ const whatIfField = (page: Page, label: string) =>
   page.locator('.what-if-panel .what-if-fld').filter({ has: page.locator('label', { hasText: new RegExp(`^${label}$`) }) });
 
 test.describe('What-if panel', () => {
+  test('a flash dismiss button cannot intercept the panel', async ({page}) => {
+    await page.setViewportSize({width: 850, height: 720});
+    await openWhatIf(page);
+    const dismiss = page.getByRole('button', {name: 'Dismiss message'});
+    await expect(page.locator('.flash-message')).toContainText('Project imported');
+    await expect(dismiss).toBeVisible();
+    const fs = whatIfField(page, 'Fs').locator('input');
+    const field = (await fs.boundingBox())!;
+    const x = field.x + field.width / 2;
+    const y = field.y + field.height / 2;
+    await dismiss.evaluate((button, target) => {
+      const flash = button.closest<HTMLElement>('.flash')!;
+      const notice = flash.getBoundingClientRect();
+      const {x, y, width, height} = button.getBoundingClientRect();
+      flash.style.left = `${notice.left + notice.width / 2 + target.x - x - width / 2}px`;
+      flash.style.top = `${notice.top + notice.height / 2 + target.y - y - height / 2}px`;
+    }, {x, y});
+    expect(await fs.evaluate((input, point) => document.elementFromPoint(point.x, point.y) === input, {x, y})).toBe(true);
+  });
+
+  test('a negative port length from a file is the What-if length, is reported, and a What-if fix stays temporary', async ({page}, testInfo) => {
+    // The sample project saved with a vent length of -1 cm and no tuning goal, as typing a length leaves
+    // it. The box refuses a negative by key and by paste alike, so a file is the route a user still has.
+    const project = writeEditedProject(testInfo.outputPath('negative-vent-length.owpr'), readSampleProject(), session => {
+      session.saved.box.vented.vent.length_m = {state: 'E', value: -0.01};
+      delete session.saved.box.vented.chamber.tuning_goal_hz;
+    });
+    await page.goto('/');
+    await openAProject(page, project);
+
+    const panel = await openWhatIfPanel(page);
+    await expect(noteDot(page.locator('.project-nav li', {hasText: /^Driver$/}))).toHaveCount(1);
+    const length = whatIfField(page, 'Port length').locator('input');
+    await expect(length).toHaveValue(/^-1(?:\.0+)?$/);
+    await expect(length).toHaveClass(/dq-root/);
+    await expect(problemBar(page)).toBeVisible();
+    await expect(problemBarText(page)).toContainText(/Vent length -1\.00 cm is below zero\./);
+    const screenshot = testInfo.outputPath('negtyped.png');
+    await page.screenshot({path: screenshot, fullPage: true});
+    await testInfo.attach('negtyped.png', {path: screenshot, contentType: 'image/png'});
+    // Put right in What-if only: the bar goes while What-if is open, and the project keeps its -1 cm after.
+    await length.fill('10');
+    await length.press('Tab');
+    await expect(problemBar(page)).toHaveCount(0);
+    await panel.getByRole('button', {name: 'Close', exact: true}).click();
+    await expect(problemBarText(page)).toContainText(/Vent length -1\.00 cm is below zero\./);
+    await goToBarProblem(page, /Vent length -1\.00 cm is below zero\./);
+    await expect(page.locator('#og-vent-length')).toBeFocused();
+    await expect(page.locator('#og-vent-length')).toHaveValue(/^-1(?:\.0+)?$/);
+    await expectProblemBox(page.locator('#og-vent-length'));
+    expect(await focusedIsModified(page)).toBe(false);
+  });
+
+  test('a build with no public number shows no version in the title, as the banner shows none', async ({page}) => {
+    const panel = await openWhatIf(page);
+    await expect(panel.locator('.what-if-title')).toHaveText('What-if');
+    await expect(page.getByTestId('banner-version')).toHaveCount(0);
+    await expect(panel.getByTestId('what-if-version')).toHaveCount(0);
+  });
+
   test.describe('on the sample project', () => {
     test.beforeEach(async ({ page }) => {
       await watchChartFonts(page);
@@ -253,7 +320,101 @@ test.describe('What-if panel', () => {
       await expect(bl).toHaveClass(/value-e/);
     });
 
-    // The hint "Try values and watch the charts. The design is not changed." became "Experiment - Try values & watch the charts. Your project will not be updated."
+    // Qts and Sensitivity are in the main group. Cms and Rms sit beside Bl and Mms.
+    test('the panel has Qts and Sensitivity in the main group and Cms and Rms in Derived, all typed boxes', async ({ page }) => {
+      const whatIf = await openWhatIf(page, COMPLETE_DRIVER_PROJECT_OWPR);
+      const groups = await whatIf.evaluate(el => {
+        const out: Record<string, string[]> = {};
+        let heading = '';
+        for (const child of [...el.querySelectorAll('.what-if-content > *')]) {
+          if (child.classList.contains('what-if-subsect')) heading = child.textContent?.trim() ?? '';
+          else if (child.classList.contains('what-if-grid')) out[heading] = [...child.querySelectorAll('.what-if-fld label')].map(l => l.textContent?.trim() ?? '');
+        }
+        return out;
+      });
+      expect(groups['Driver']).toEqual(expect.arrayContaining(['Qts', 'Sensitivity']));
+      expect(groups['Derived']).toEqual(expect.arrayContaining(['Bl', 'Mms', 'Cms', 'Rms']));
+      for (const label of ['Qts', 'Sensitivity', 'Cms', 'Rms']) await expect(whatIfField(page, label).locator('input')).toBeEditable();
+    });
+
+    test('typing Mms moves Fs and leaves Vas, and no box carries a warning mark', async ({ page }) => {
+      await openWhatIf(page, COMPLETE_DRIVER_PROJECT_OWPR);
+      const fs = whatIfField(page, 'Fs').locator('input');
+      const vas = whatIfField(page, 'Vas').locator('input');
+      const fsBefore = await fs.inputValue();
+      const vasBefore = await vas.inputValue();
+      const mms = whatIfField(page, 'Mms').locator('input');
+      const mmsBefore = Number(await mms.inputValue());
+      await mms.click();
+      await mms.press('Control+a');
+      await mms.pressSequentially(String(Math.round(mmsBefore * 1.5 * 10) / 10));
+      await mms.press('Tab');
+      await expect(fs).not.toHaveValue(fsBefore);
+      await expect(vas).toHaveValue(vasBefore);
+      await expect(page.locator('.what-if-panel .dq-flag')).toHaveCount(0);
+    });
+
+    test('pasting -5 g in Mms is refused; a typed 0 g stays in What-if and shows the range problem', async ({ page }) => {
+      await openWhatIf(page, COMPLETE_DRIVER_PROJECT_OWPR);
+      const row = whatIfField(page, 'Mms');
+      const mms = row.locator('input');
+      const fs = await whatIfField(page, 'Fs').locator('input').inputValue();
+      const mmsBefore = await mms.inputValue();
+      await expect(row.locator('.ui-field-unit')).toHaveText('g');
+      // A box that never holds a negative refuses one by paste as it does by key, and says why.
+      await pasteNumber(mms, '-5');
+      await expect(row.getByRole('note')).toHaveText('Mms must be greater than zero.');
+      await expect(mms).toHaveValue(mmsBefore);
+
+      await mms.fill('0');
+      await mms.press('Enter');
+      await expect(row.getByRole('note')).toHaveText(/^Mms must be greater than 0 and at most \d+ g$/);
+      await expect(mms).toHaveValue(/^0(?:\.0+)?$/);
+      await mms.blur();
+      expect(Number(await mms.inputValue())).toBe(0);
+      await expect(whatIfField(page, 'Fs').locator('input')).toHaveValue(fs);
+      expect(await focusedIsModified(page)).toBe(false);
+    });
+
+    test('opened on a driver whose stated figures disagree (W5-1138SMF), each affected What-if field carries a grey note', async ({ page }) => {
+      await page.goto('/');
+      await openAProject(page, COMPLETE_DRIVER_PROJECT_OWPR);
+      await page.locator('.project-nav li', { hasText: 'Driver' }).click();
+      await page.getByRole('button', { name: /^Select driver$/i }).click();
+      await page.getByText('Tang Band W5-1138SMF', { exact: true }).click();
+      await page.locator('.driver-library .use-btn').click();
+      await expect(page.getByText(/values disagree/).first()).toBeVisible();
+      await page.locator('.edit-btn', { hasText: 'What-if' }).click();
+      await expect(page.locator('.what-if-panel')).toBeVisible();
+      const marked = ['Fs', 'Vas', 'Qes', 'Sd', 'Re', 'Bl', 'Mms', 'Cms'];
+      await expect(page.locator('.what-if-panel .dq-flag')).toHaveCount(marked.length);
+      for (const label of marked) {
+        const row = whatIfField(page, label);
+        const mark = row.getByRole('button', {name: 'Why this value is flagged'});
+        await expect(mark).toHaveAttribute('data-severity', 'note');
+        await expect(mark).toHaveCSS('color', 'rgb(102, 102, 102)');
+        await expect(row.locator('input')).toHaveCSS('border-top-color', 'rgb(136, 136, 136)');
+      }
+    });
+
+    test('a large driver disagreement leaves an amber mark on the What-if field', async ({page}) => {
+      await page.goto('/');
+      await openAProject(page, COMPLETE_DRIVER_PROJECT_OWPR);
+      await setFocusedDriverSpecs(page, {Qes: 0.9});
+      await openWhatIfPanel(page);
+      const row = whatIfField(page, 'Qes');
+      const mark = row.getByRole('button', {name: 'Why this value is flagged'});
+      await expect(mark).toHaveAttribute('data-severity', 'caution');
+      await expect(mark).toHaveCSS('color', 'rgb(214, 138, 0)');
+      const input = row.locator('input');
+      await expect(input).toHaveClass(/dq-flag/);
+      await expect(input).toHaveAttribute('data-dq-severity', 'caution');
+      await expect(input).toHaveCSS('border-top-color', 'rgb(184, 121, 15)');
+      await mark.click();
+      await expect(row.getByRole('note')).toContainText('differs by');
+    });
+
+    // The hint says the project will not be updated.
     test('the hint and the Close buttons say the project will not be updated', async ({ page }) => {
       await openWhatIf(page, COMPLETE_DRIVER_PROJECT_OWPR);
       await expect(page.locator('.what-if-panel .what-if-hint')).toHaveText('Experiment - Try values & watch the charts. Your project will not be updated.');
@@ -261,27 +422,96 @@ test.describe('What-if panel', () => {
       await expect(page.locator('.what-if-btn')).toHaveAttribute('title', 'Try values & watch the charts. Your project will not be updated.');
     });
 
-    test('numeric fields are narrow and uniform, not stretched to fill the column', async ({ page }) => {
-      await openWhatIf(page, COMPLETE_DRIVER_PROJECT_OWPR);
-      const named = await page.locator('.what-if-panel .what-if-fld:not(.what-if-ro) input').evaluateAll(
-        els => els.map(e => ({ label: e.closest('.what-if-fld')?.querySelector('label')?.textContent ?? '', width: Math.round(e.getBoundingClientRect().width) })));
-      const widths = named.map(n => n.width);
-      expect(widths.length).toBeGreaterThan(8);
-      // One width for the whole panel — a field that sizes to its container instead of its content
-      // would vary with the column it landed in.
-      expect(new Set(widths).size, JSON.stringify(named)).toBe(1);
-      expect(widths[0], 'joined box includes its 29px unit rail, 25% narrower than 124px').toBe(93);
-      const railWidths = await page.locator('.what-if-panel .what-if-fld:not(.what-if-ro) input').evaluateAll(els => els.filter(el => el.closest('.what-if-fld')?.querySelector('.ui-field-unit')?.textContent?.trim()).map(el => { const css = getComputedStyle(el); return el.getBoundingClientRect().width - parseFloat(css.paddingRight); }));
-      for (const width of railWidths) expect(width, 'numeric rail stays narrow').toBeLessThanOrEqual(90);
-      // ...and genuinely narrower than the cell holding it, i.e. leftover whitespace exists.
-      const cellW = await page.locator('.what-if-panel .what-if-fld').first().evaluate(e => e.getBoundingClientRect().width);
-      expect(widths[0]).toBeLessThan(cellW);
+    test('all boxes are 102 px, all unit chips are 44 px and each column aligns', async ({ page }) => {
+      const whatIf = await openWhatIf(page, COMPLETE_DRIVER_PROJECT_OWPR);
+      const named = await whatIf.locator('.ui-field :is(input, select)').evaluateAll(
+        async els => {
+          await document.fonts.ready;
+          return els.map(input => {
+            const row = input.closest('.ui-field');
+            const unit = row?.querySelector('.ui-field-unit');
+            const chip = unit?.getBoundingClientRect();
+            const box = input.getBoundingClientRect();
+            const text = document.createRange();
+            if (unit) text.selectNodeContents(unit);
+            const glyphs = text.getBoundingClientRect();
+            return {
+              label: row?.querySelector('label')?.textContent?.trim() ?? '',
+              rowWidth: row?.getBoundingClientRect().width ?? 0,
+              left: box.left,
+              right: box.right,
+              width: box.width,
+              column: getComputedStyle(row ?? input).gridColumnStart,
+              symbol: unit?.textContent?.trim() ?? '',
+              chipWidth: chip?.width ?? 0,
+              chipRight: chip?.right,
+              unitFits: chip !== undefined && glyphs.left >= chip.left + 2 && glyphs.right <= chip.right - 2,
+              chipPadding: parseFloat(getComputedStyle(input).paddingRight),
+              arrowEdges: [...(row?.querySelectorAll('.num-stepper-btn') ?? [])].map(button => button.getBoundingClientRect().left),
+            };
+          });
+        });
+      expect(named.length).toBeGreaterThan(8);
+      expect(named.find(row => row.label === 'Cms')?.symbol).toBe('mm/N');
+      expect(named.find(row => row.label === 'Rms')?.symbol).toBe('Ns/m');
+      const columns = new Set(named.map(row => row.column));
+      for (const {label, rowWidth, width} of named) {
+        expect(width, label).toBe(102);
+        expect(width, label).toBeLessThan(rowWidth);
+      }
+      expect(columns.size).toBe(2);
+      for (const column of columns) {
+        const leftEdges = new Set(named.filter(row => row.column === column).map(row => row.left));
+        expect(leftEdges.size, `column ${column} box left edges`).toBe(1);
+        const arrows = named.filter(row => row.column === column && row.arrowEdges.length > 0);
+        expect(arrows.length).toBeGreaterThan(1);
+        for (const {label, right, arrowEdges} of arrows) {
+          expect(arrowEdges, label).toEqual(arrows[0]?.arrowEdges);
+          expect(arrowEdges[0], label).toBeGreaterThan(right);
+        }
+      }
+      for (const {label, width, right, symbol, chipWidth, chipRight, unitFits, chipPadding} of named.filter(row => row.symbol !== '')) {
+        expect(chipWidth, label).toBe(44);
+        expect(chipRight, label).toBe(right);
+        expect(unitFits, `${label} ${symbol}`).toBe(true);
+        expect(width - chipPadding, `${label} numeric rail`).toBe(58);
+      }
     });
+
+    for (const [label, value, shown] of [
+      ['Cms', '0.36872', '0.36872'],
+      ['Pe', '12345', /^12345(?:\.0+)?$/],
+    ] as const) {
+      test(`${label} shows all of ${value} beside its unit`, async ({page}) => {
+        const panel = await openWhatIf(page, COMPLETE_DRIVER_PROJECT_OWPR);
+        const size = (el: Element) => ({width: el.clientWidth, height: el.clientHeight});
+        const initialSize = await panel.evaluate(size);
+        const field = whatIfField(page, label).locator('input');
+        await field.fill(value);
+        await field.blur();
+        await expect(field).toHaveValue(shown);
+        const width = await field.evaluate(async input => {
+          if (!(input instanceof HTMLInputElement)) throw new Error('Expected a number input');
+          await document.fonts.ready;
+          const style = getComputedStyle(input);
+          const context = document.createElement('canvas').getContext('2d');
+          if (!context) throw new Error('Canvas text measurement is unavailable');
+          context.font = style.font;
+          return {
+            text: context.measureText(input.value).width,
+            available: input.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight),
+          };
+        });
+        expect(width.available).toBe(52);
+        expect(width.text).toBeLessThanOrEqual(width.available);
+        expect(await panel.evaluate(size)).toEqual(initialSize);
+      });
+    }
 
     test('a blank Q autocalculates from the other two, with the editor E/C/N marks and red border', async ({ page }) => {
       const whatIf = await openWhatIf(page, COMPLETE_DRIVER_PROJECT_OWPR);
-      // The panel has no Qts row: Qes and Qms are the Q inputs.
-      await expect(whatIfField(page, 'Qts')).toHaveCount(0);
+      // The panel presents Qts alongside Qes and Qms.
+      const qts = whatIfField(page, 'Qts').locator('input');
       const qes = whatIfField(page, 'Qes').locator('input');
       const qms = whatIfField(page, 'Qms').locator('input');
 
@@ -302,12 +532,14 @@ test.describe('What-if panel', () => {
       await expect(qms).not.toHaveClass(/de-input-empty/);
       await expect(qms).not.toHaveValue('');
 
-      // It keeps tracking the other two: change Qes and the solved Qms follows.
+      // A typed Qes keeps the other results (Qms) and Qts follows it (QO535).
       const before = await qms.inputValue();
+      const qtsBefore = await qts.inputValue();
       await qes.click();
       await qes.press('Control+a');
       await qes.pressSequentially('0.55');
-      await expect(qms).not.toHaveValue(before);
+      await expect(qts).not.toHaveValue(qtsBefore);
+      await expect(qms).toHaveValue(before);
 
       // Clear Qes again: the solver does not use a calculated Qms as a new stated input, so Qms
       // becomes unavailable too.
@@ -404,7 +636,7 @@ test('every row fits inside the panel: no unit label runs past its right edge', 
   }
 });
 
-for (const size of [{ width: 1280, height: 800 }, { width: 1024, height: 700 }]) {
+for (const size of [{ width: 1440, height: 900 }, { width: 1280, height: 800 }, { width: 1024, height: 700 }]) {
   test(`the panel does not clip or scroll sideways at ${size.width}x${size.height}`, async ({ page }) => {
     await page.setViewportSize(size);
     const whatIf = await openWhatIf(page);

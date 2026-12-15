@@ -1,5 +1,5 @@
 import {describe, expect, it, vi, beforeEach} from 'vitest';
-import {computed, defineComponent, h, provide} from 'vue';
+import {computed, defineComponent, h, nextTick, provide} from 'vue';
 import {renderToString} from 'vue/server-renderer';
 import {createEngine} from '@openisd/design/engine';
 import {OpenISDProject, ProjectBuilder} from '@openisd/design';
@@ -9,12 +9,14 @@ import {
   type GraphPanelAPI,
   type GraphPanelProps,
 } from '../../src/hooks/GraphPanel-hooks.js';
-import {DPAL, TAB_META} from '@openisd/design/chart';
+import {DPAL, TAB_META, rangeStatsOf, snapFrequency} from '@openisd/design/chart';
 import {runHook} from './runHook.js';
 import {testAppLogic} from './testAppLogic.js';
 import {APP_LOGIC, type AppLogic} from '../../src/logic/app.js';
 import type {AppState} from '../../src/logic/appState.js';
 import type {PresentationState} from '../../src/logic/presentationState.js';
+import {openISDProjectSessionJsonSchema} from '../../../design/domain/openisdSchema.js';
+import {readSampleProject} from '../fixtures/sampleProject.js';
 
 let logic: AppLogic;
 let appState: AppState;
@@ -59,6 +61,47 @@ async function renderHook(props: GraphPanelProps, project = createTestProject())
 
 describe('GraphPanel-hooks', () => {
   describe('useGraphPanel', () => {
+    it('reports the saved negative port length while drawing the SPL curve', async () => {
+      const raw: unknown = JSON.parse(readSampleProject().toString('utf8'));
+      const session = openISDProjectSessionJsonSchema.parse(raw);
+      const savedTuning = session.saved.box.vented.chamber.tuning_goal_hz;
+      if (savedTuning?.state !== 'E') throw new Error('The sample project must have an entered tuning');
+      session.saved.box.vented.vent.length_m = {state: 'E', value: -0.01};
+      vi.stubGlobal('FileReader', class {
+        result: ArrayBuffer | null = null;
+        onload?: () => void;
+
+        async readAsArrayBuffer(file: File) {
+          this.result = await file.arrayBuffer();
+          this.onload?.();
+        }
+      });
+      await logic.designIO.importFile(new File([JSON.stringify(session)], 'negative-port-length.owpr'));
+
+      const [project] = appState.openProjects();
+      if (!project) throw new Error('The sample project did not open');
+      const api = runHook(computed(() => project), () => useGraphPanel({chartId: 'SPL'}, logic.engine), logic);
+      await vi.waitFor(() => expect(appState.curvesData.value).not.toBeNull());
+      const {vent, tuning_goal_hz: tuning} = project.box.vented;
+      const length = vent.length_m;
+      expect(length.value).toBe(-0.01);
+      expect(length.entered).toBe(true);
+      expect(length.dq.length).toBeGreaterThan(0);
+      expect(tuning.entered).toBe(true);
+      expect(tuning.value).toBe(savedTuning.value);
+      const problem = project.problems().find(item => item.kind === 'negative-port-length');
+      expect(problem?.text).toMatch(/Vent length -1\.00 cm is below zero\./);
+      expect(problem?.destinations).toContainEqual({area: 'enclosure', field: 'Vent.length_m'});
+      expect(api.warnings.value[0]?.message).toMatch(/^Vent length is -\d+(\.\d+)? cm\. The dashed curve is for the port length that gives [\d.]+ Hz\. Change it to 0 or more\.$/);
+      expect(api.blocked.value).toBe(false);
+      expect(api.viewPlot.value?.series.some(series =>
+        !series.reference && !series.phantom && series.ys.some(Number.isFinite))).toBe(true);
+
+      const saved: unknown = JSON.parse(project.toOwprText());
+      expect(openISDProjectSessionJsonSchema.parse(saved).saved.box.vented.vent.length_m)
+        .toMatchObject({state: 'E', value: -0.01});
+    });
+
     it('currentDesign follows the box type when it changes after the first read', () => {
       const project = createTestProject();
       appState.addProject(project);   // the change tick only fires for a project appState holds
@@ -66,6 +109,29 @@ describe('GraphPanel-hooks', () => {
       expect(api.currentDesign.value.box).toBe('sealed');
       project.box.boxType.set('vented');
       expect(api.currentDesign.value.box).toBe('vented');
+    });
+
+    it('band statistics and snap selection use the focused trace when an overlay sorts before it', async () => {
+      const focused = createTestProject();
+      focused.driver.specs.Sd_m2.set(0.0094);
+      focused.driver.specs.Re_ohm.set(3.4);
+      focused.driver.specs.Le_H.set(0.34e-3);
+      focused.driver.specs.Xmax_m.set(0.00925);
+      focused.driver.specs.Pe_W.set(80);
+      focused.name.set('focused');
+      const before = appState.curvesData.value;
+      appState.addProject(focused);
+      await vi.waitFor(() => expect(appState.curvesData.value).not.toBe(before), {timeout: 30_000});
+      const source = appState.curvesData.value!;
+      const overlayCurves = {...source, spl: source.spl.map(value => value + 20)};
+      const base = runHook(computed(() => focused), () => useGraphPanel({chartId: 'SPL'}, logic.engine), logic);
+      const overlay = {...base.currentDesign.value, curves: overlayCurves, sortIndex: -1};
+      const graph = runHook(computed(() => focused), () => useGraphPanel({chartId: 'SPL', overlays: [overlay]}, logic.engine), logic);
+      const plotted = graph.plotData.value!;
+      const expected = plotted.series.find(s => s.current && !s.dash && !s.phantom)!;
+      expect(plotted.series[0]!.current).not.toBe(true);
+      expect(graph.rangeStats(100, 1000)).toEqual(rangeStatsOf(expected, 100, 1000));
+      expect(graph.snapFrequency(100, 'left', 'max')).toBe(snapFrequency(expected.xs, expected.ys, 100, 'left', 'max'));
     });
 
     it('the All button exports every chart through the one IO function', () => {
@@ -103,6 +169,35 @@ describe('GraphPanel-hooks', () => {
       const api = await renderHook({chartId: 'SPL'});
       expect(api.warningsDismissed.value).toBe(false);
       api.dismissWarnings();
+      expect(api.warningsDismissed.value).toBe(true);
+    });
+
+    it('keeps a warning dismissed when the chart redraws with the same warning', async () => {
+      const saved = openISDProjectSessionJsonSchema.parse(JSON.parse(readSampleProject().toString('utf8')));
+      saved.saved.box.vented.vent.length_m = {state: 'E', value: -0.01};
+      vi.stubGlobal('FileReader', class {
+        result: ArrayBuffer | null = null;
+        onload?: () => void;
+
+        async readAsArrayBuffer(file: File) {
+          this.result = await file.arrayBuffer();
+          this.onload?.();
+        }
+      });
+      await logic.designIO.importFile(new File([JSON.stringify(saved)], 'negative-port-length.owpr'));
+      const [project] = appState.openProjects();
+      if (!project) throw new Error('The sample project did not open');
+      const api = runHook(computed(() => project), () => useGraphPanel({chartId: 'SPL'}, logic.engine), logic);
+      await vi.waitFor(() => expect(api.viewPlot.value).not.toBeNull());
+      const warnings = api.warnings.value;
+      expect(warnings[0]?.message).toMatch(/^Vent length is -1 cm/);
+      api.dismissWarnings();
+
+      const plotBefore = api.viewPlot.value;
+      project.name.set('Renamed project');
+      await nextTick();
+      expect(api.viewPlot.value).not.toBe(plotBefore);
+      expect(api.warnings.value).toEqual(warnings);
       expect(api.warningsDismissed.value).toBe(true);
     });
     describe('Auto Y', () => {

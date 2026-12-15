@@ -15,9 +15,8 @@ const P_PR: SweepParams = { ...P_SEALED, prSd: 0.0133, prNum: 1, prMmd: 0.030, p
 
 const P_BP4: SweepParams = { ...P_VENTED, Vf: 0.020 };
 
-// `bandpass6`/`abc` read Fr/Ff (chamber tuning) for their port mass in every lossMode, never
-// Leff/Sp geometry (`Bandpass6Box.ts`'s own doc) — see `boxModel.test.ts`'s own P_BP6/P_ABC.
-const P_BP6: SweepParams = { ...P_SEALED, Vf: 0.020, Fr: 45, Ff: 60 };
+// `bandpass6`/`abc` read Fr/Ff for port mass, and Sp for their port-speed result.
+const P_BP6: SweepParams = { ...P_SEALED, Vf: 0.020, Fr: 45, Ff: 60, Sp: Math.PI * 0.02 ** 2 };
 
 const P_ABC: SweepParams = { ...P_BP6, SpIntra: Math.PI * 0.02 ** 2, LeffIntra: 0.05 };
 
@@ -32,17 +31,16 @@ describe('Engine.solveBoxParams', () => {
       assert.equal(result.issues.length, 1, 'exactly the one broken field should be reported');
       assert.equal(result.issues[0].kind, 'missing-dependencies');
       assert.equal(result.issues[0].target, 'Vb', 'the issue must name the field the user has to change');
-      if (result.issues[0].kind === 'missing-dependencies') {
-        assert.match(result.issues[0].routes[0].formula, /Box volume \(Vb\)/, 'the route must use the UI label for the field');
-      }
+      assert.equal(result.issues[0].text, 'Box volume must be greater than 0', 'the one sentence names the box, its value and what to do');
     });
 
-    it('the route formula explains the consequence, so the user is not told merely that a number is wrong', () => {
-      const [issue] = engine.simulation.solveBoxParams('sealed', { ...P_SEALED, Vb: 0 }).issues;
-      assert.equal(issue.kind, 'missing-dependencies');
-      if (issue.kind === 'missing-dependencies') {
-        assert.match(issue.routes[0].formula, /compliance/i, 'the message must say what breaks in the model');
+    it('the sentence is plain: no formula and no internal name, whatever the box and the value', () => {
+      for (const Vb of [0, -0.001, undefined]) {
+        const [issue] = engine.simulation.solveBoxParams('box-passive-radiator', { ...P_PR, Vb }).issues;
+        assert.doesNotMatch(issue.text, /Cab|collapses|ρ|Vb\b|\(needs|state /, `Vb = ${Vb}: ${issue.text}`);
       }
+      assert.equal(engine.simulation.solveBoxParams('sealed', { ...P_SEALED, Vb: -0.001 }).issues[0].text,
+        'Box volume must be greater than 0');
     });
 
     it('Vb absent and Vb negative are rejected the same as zero', () => {
@@ -96,6 +94,8 @@ describe('Engine.solveBoxParams', () => {
     it('a vented box with no vent area is rejected, naming Sp', () => {
       assert.deepEqual(targets(engine.simulation.solveBoxParams('vented', { ...P_VENTED, Sp: 0 }).issues), ['Sp'],
         'the port mass Map = ρ·Leff/Sp is infinite at Sp = 0');
+      const [blank] = engine.simulation.solveBoxParams('vented', { ...P_VENTED, Sp: undefined }).issues;
+      assert.equal(blank.text, 'Set the vent dimensions.');
     });
 
     it('a 4th-order bandpass with no front chamber is rejected, naming Vf', () => {
@@ -163,7 +163,15 @@ describe('Engine.solveBoxParams', () => {
       for (const box of ['bandpass6', 'abc'] as const) {
         const result = engine.simulation.solveBoxParams(box, {});
         expect(result.values).toBeNull();
-        expect(result.issues.map(i => i.target).sort()).toEqual(['Vb', 'Vf']);
+        expect(result.issues.map(i => i.target).sort()).toEqual(['Sp', 'Vb', 'Vf']);
+      }
+    });
+
+    it('requires vent area for bandpass6/abc port-speed calculations', () => {
+      for (const [box, params] of [['bandpass6', P_BP6], ['abc', P_ABC]] as const) {
+        const result = engine.simulation.solveBoxParams(box, { ...params, Sp: undefined });
+        expect(result.values).toBeNull();
+        expect(result.issues.map(i => i.target)).toEqual(['Sp']);
       }
     });
   });

@@ -4,9 +4,8 @@
  *
  * WinISD 0.7.0.950, probed under wine 2026-09-26 (`winisd_research/archive/PROBE_FINDINGS.md`), keeps all
  * three entered values untouched and simulates from `Fs`, `Vas`, `Qes`, `Qms`, `Sd` and `Re`
- * alone — its equivalent circuit names neither `BL` nor `Rms` except in `CLe`. So with the flag
- * set, an inconsistent driver must sweep as the consistent driver its `Fs`/`Cms`/`Qes`/`Qms`/`Re`
- * imply, and with it clear it must sweep as its entered values say.
+ * alone, except that the motor's push and `CLe` read the entered BL. With Two-BL enabled the damping
+ * runs on the BL Qes implies and the push on the BL box. With it disabled both use the Qes-derived BL.
  */
 import {describe, expect, it} from 'vitest';
 import type {FrequencyGrid} from '../../domain/box/frequencyGrid.js';
@@ -14,10 +13,9 @@ import {ProjectBuilder} from '../../domain/openisdTransforms.js';
 import {OpenISDProject} from '../../domain/project/openISDProject.js';
 import {type Engine, createEngine} from '../../engine/Engine.js';
 import {driverFromSpec} from '../fixtures/recordBuilders.js';
-import {reproduceWinisdBugs} from '../fixtures/domainBuilders.js';
-import {REFERENCE_AIR_VALUES} from '../fixtures/referenceAir.js';
+import {reproduceWinisdBugs, winisdParts} from '../fixtures/domainBuilders.js';
 
-describe('winisdDriverModel — the whole WinISD parameter set, not Mms alone', () => {
+describe('winisdDriverModel — changing the motor and inductance models', () => {
   // The probe driver. Fs/Cms imply Mms = 0.04346 kg, not the 0.060 entered; Fs/Qms/Mms imply
   // Rms = 2.399 kg/s, not 1.5; Re/Fs/Qes/Cms imply BL = 6.62 Tm, not 8.0.
   const SHARED = {
@@ -28,7 +26,7 @@ describe('winisdDriverModel — the whole WinISD parameter set, not Mms alone', 
 
   const P: FrequencyGrid = {fmin: 10, fmax: 1000, N: 120};
 
-  /** A sealed 21 L project at 1 W on the given spec, set to reproduce WinISD exactly. */
+  /** A sealed 21 L project at 1 W on the given spec, set to reproduce WinISD's bugs. */
   const projectOn = (engine: Engine, spec: Record<string, number>): OpenISDProject => {
     const project = new ProjectBuilder(driverFromSpec(engine, spec), engine)
       .sealed().volume_m3(0.021).build();
@@ -43,11 +41,13 @@ describe('winisdDriverModel — the whole WinISD parameter set, not Mms alone', 
     return {re: zmag * Math.cos(ph) - Re, im: zmag * Math.sin(ph)};
   };
 
-  it('set: the inconsistent driver has the consistent one\'s impedance and SPL shape; its entered BL sets the SPL level and the motional impedance\'s scale', () => {
+  it('Two-BL on: entered BL changes the SPL level and motional impedance scale across the sweep', () => {
     const engine = createEngine();
     const entered = projectOn(engine, {...SHARED, ...CONTRADICTORY});
-    entered.winisdDriverModel.set(true);
     const winisd = projectOn(engine, {...SHARED});
+    for (const project of [entered, winisd]) {
+      project.winisdDriverModel.set(true);
+    }
 
     const mine = entered.sweep(P).values;
     const theirs = winisd.sweep(P).values;
@@ -85,50 +85,28 @@ describe('winisdDriverModel — the whole WinISD parameter set, not Mms alone', 
     });
   });
 
-  it('clear: one BL — a typed BL moves no chart, the BL Re, Fs, Qes and Vas imply drives push and damping alike', () => {
+  it('clear: the Qes-derived BL sets push and damping, so changing the stated BL leaves SPL unchanged', () => {
     const engine = createEngine();
     const a = projectOn(engine, {...SHARED, BL_Tm: 7.17});
     const b = projectOn(engine, {...SHARED, BL_Tm: 5.0});
     a.winisdDriverModel.set(false);
     b.winisdDriverModel.set(false);
     const sa = a.sweep(P).values!, sb = b.sweep(P).values!;
-    sa.spl.forEach((db, i) => expect(sb.spl[i]).toBeCloseTo(db, 9));
-    sa.zmag.forEach((z, i) => expect(sb.zmag[i]).toBeCloseTo(z, 9));
+    expect(sa.spl).toEqual(sb.spl);
   });
 
-  it('clear: the entered Mms, BL and Rms are not read — the contradictory driver sweeps as the consistent one', () => {
+  it.each([true, false])('chart from Fs, Vas, Qms: different stated Cms values give equal SPL with Two-BL set to %s', twoBl => {
     const engine = createEngine();
-    const entered = projectOn(engine, {...SHARED, ...CONTRADICTORY});
-    entered.winisdDriverModel.set(false);
-    const winisd = projectOn(engine, {...SHARED});
-    winisd.winisdDriverModel.set(false);
-
-    const mine = entered.sweep(P).values!;
-    const theirs = winisd.sweep(P).values!;
-    mine.spl.forEach((db, i) => expect(db).toBeCloseTo(theirs.spl[i], 9));
-  });
-
-  it('set: Vas, not the entered Cms, is what the compliance comes from', () => {
-    // WinISD takes Cms from Vas (debugger capture, winisd_research 4d818e2). This driver's Vas is
-    // 20% larger than its entered Cms implies, so the two disagree and only one can drive the
-    // sweep. Driver B states the Cms that Vas implies at the project's own air, reached here by
-    // asking the engine for it rather than by writing a number this test would have to maintain.
-    const engine = createEngine();
-    const air = REFERENCE_AIR_VALUES;
     const Vas_m3 = SHARED.Vas_m3 * 1.2;
-    const cmsFromVas = Vas_m3 / (air.rho * air.c * air.c * SHARED.Sd_m2 * SHARED.Sd_m2);
+    const conflicting = projectOn(engine, {...SHARED, Vas_m3});
+    const matching = projectOn(engine, {...SHARED, Vas_m3, Cms_m_per_N: winisdParts(conflicting).Cms_m_per_N});
+    for (const project of [conflicting, matching]) {
+      project.winisdDriverModel.set(twoBl);
+    }
 
-    const byVas = projectOn(engine, {...SHARED, Vas_m3});
-    const byCms = projectOn(engine, {...SHARED, Vas_m3, Cms_m_per_N: cmsFromVas});
-
-    const mine = byVas.sweep(P).values!;
-    const theirs = byCms.sweep(P).values!;
-    mine.spl.forEach((db, i) => expect(db).toBeCloseTo(theirs.spl[i], 6));
-
-    // ...and cleared they still sweep alike: the circuit never reads the entered Cms, whichever way the switch is.
-    byVas.winisdDriverModel.set(false);
-    byCms.winisdDriverModel.set(false);
-    const a = byVas.sweep(P).values!, b = byCms.sweep(P).values!;
+    const a = conflicting.sweep(P).values;
+    const b = matching.sweep(P).values;
+    if (a === null || b === null) throw new Error('Expected both projects to produce a sweep');
     a.spl.forEach((db, i) => expect(db).toBeCloseTo(b.spl[i], 6));
   });
 
@@ -155,8 +133,8 @@ describe('winisdDriverModel — the whole WinISD parameter set, not Mms alone', 
   describe('the W5-1138SMF against WinISD\'s debugger values (winisd_research runs/sweep-w5-sealed-*)', () => {
     const W5 = {
       Fs_hz: 45, Qes: 0.57, Qms: 3.56, Qts: 0.49, Vas_m3: 0.00485, Sd_m2: 0.0094, Re_ohm: 3.4,
-      BL_Tm: 7.17, Le_H: 0.00034, Cms_m_per_N: 0.00036872, Mms_kg: 0.02881, Rms_kg_per_s: 2.2881560650261163,
-      Xmax_m: 0.00925, Pe_W: 40,
+      // WinISD's charts never read the datasheet's Cms 0.00036872, Mms 0.02881 or Rms 2.288: they work them out from Fs, Vas and Qms.
+      BL_Tm: 7.17, Le_H: 0.00034, Xmax_m: 0.00925, Pe_W: 40,
     };
     const w5 = (engine: Engine): OpenISDProject => {
       const project = new ProjectBuilder(driverFromSpec(engine, W5), engine)

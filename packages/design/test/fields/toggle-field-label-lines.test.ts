@@ -14,9 +14,10 @@ describe('ToggleField.labelLines', () => {
   });
 
   it('every other toggle is one line, and every label is its lines joined', () => {
+    const broken: readonly ToggleField[] = [ToggleField.ADV_TLPORTMODEL, ToggleField.ADV_WINISDABCINTRAPORTVELOCITY];
     for (const f of ToggleField.ALL) {
       expect(f.labelLines.join(''), f.value).toBe(f.label);
-      if (f !== ToggleField.ADV_TLPORTMODEL && f !== ToggleField.ADV_WINISDABCINTRAPORTVELOCITY) expect(f.labelLines, f.value).toEqual([f.label]);
+      if (!broken.includes(f)) expect(f.labelLines, f.value).toEqual([f.label]);
     }
   });
 

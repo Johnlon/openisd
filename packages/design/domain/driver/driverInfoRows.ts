@@ -2,6 +2,16 @@ import { NumberField } from '../../fields/field.js';
 import type { ProvenanceLetter } from '../cell.js';
 import { DRIVER_SPEC_FIELD_NAMES, type NumericDriverSpecFieldName } from './driverSpecFieldName.js';
 import type { OpenISDDriver } from './openISDDriver.js';
+import type { ExcursionDefault } from '../../engine/index.js';
+import { excursionTypeForDisplay, type ExcursionFigure } from '../excursionConventionDisplay.js';
+
+interface DriverExcursionInfo {
+    readonly name: ExcursionFigure;
+    readonly type: string;
+    readonly provenance: ProvenanceLetter;
+    readonly warning: string;
+    readonly oneWay: string | null;
+}
 
 /** One row of the driver summary (the library preview and the Driver tab's Info): a spec field
  *  the driver holds, its value and unit already formatted, and whether it is stated or calculated. */
@@ -13,6 +23,7 @@ export interface DriverInfoRow {
     readonly value: string;
     readonly unit: string;
     readonly provenance: ProvenanceLetter;
+    readonly excursion?: DriverExcursionInfo;
 }
 
 /** A spec field with no `NumberField` of its own: its label and tooltip. */
@@ -40,6 +51,19 @@ function summaryValue(field: NumberField, value: number, precision: number | nul
     return digits.length > NumberField.MIN_SIGNIFICANT ? SUMMARY_NUMBER.format(field.toDisplay(value)) : shown;
 }
 
+function excursionInfo(driver: OpenISDDriver, name: ExcursionFigure, field: NumberField, fallback?: ExcursionDefault): DriverExcursionInfo {
+    const cell = driver.specs[`${name}_m`];
+    const type = excursionTypeForDisplay(name, driver.specs.excursionConvention(name), true, fallback, cell.calculated);
+    const oneWay = type.value === 'peak-to-peak' ? driver.specs.excursionLimit(name).value : null;
+    return {
+        name,
+        type: type.label,
+        provenance: type.provenance,
+        warning: type.note,
+        oneWay: oneWay === null ? null : summaryValue(field, oneWay, driver.specs.excursionPrecision(name)),
+    };
+}
+
 /** The summary's first rows, the Thiele/Small set a reader looks for first; every other field
  *  follows in `DRIVER_SPEC_FIELD_NAMES` order. */
 const LEADING: readonly NumericDriverSpecFieldName[] = Object.freeze([
@@ -55,7 +79,7 @@ const ORDER: readonly NumericDriverSpecFieldName[] = Object.freeze([
 
 /** Every numeric spec field `driver` holds, stated or calculated, formatted for display. A field
  *  with no value, or a value of 0 (a loaded 0 is an empty box), is left out. */
-export function driverInfoRows(driver: OpenISDDriver): DriverInfoRow[] {
+export function driverInfoRows(driver: OpenISDDriver, fallback?: ExcursionDefault): DriverInfoRow[] {
     const rows: DriverInfoRow[] = [];
     for (const key of ORDER) {
         const cell = driver.specField(key);
@@ -74,6 +98,9 @@ export function driverInfoRows(driver: OpenISDDriver): DriverInfoRow[] {
             value: summaryValue(display, v, cell.precision),
             unit: display.unitLabel(),
             provenance: cell.provenance,
+            excursion: key === 'Xmax_m' || key === 'Xlim_m'
+                ? excursionInfo(driver, key === 'Xmax_m' ? 'Xmax' : 'Xlim', display, fallback)
+                : undefined,
         });
     }
     return rows;

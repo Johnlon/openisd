@@ -80,7 +80,7 @@ export function wdrDriverDiffs(a: WinISDDriver, b: WinISDDriver): string[] {
  * would disagree with itself on every real record for a reason `WDR_LOGIC.md` already documents
  * as expected, not a defect.
  */
-function comparableOidState(field: Readable<unknown>): string {
+function comparableOidState(field: Pick<Readable<unknown>, "value">): string {
   return field.value === null ? "not-available" : "has-value";
 }
 
@@ -92,7 +92,7 @@ function comparableOidState(field: Readable<unknown>): string {
  */
 function oidComparableCells(
   spec: DriverSpec
-): ReadonlyArray<readonly [string, Readable<unknown>]> {
+): ReadonlyArray<readonly [string, Pick<Readable<unknown>, "value">]> {
   return [
     ["Qts", spec.Qts],
     ["Znom_ohm", spec.Znom_ohm],
@@ -104,7 +104,8 @@ function oidComparableCells(
     ["fLe_hz", spec.fLe_hz],
     ["KLe_H_sqrtHz", spec.KLe_H_sqrtHz],
     ["BL_Tm", spec.BL_Tm],
-    ["Xmax_m", spec.Xmax_m],
+    // WinISD stores the one-way value and has no excursion convention field.
+    ["Xmax_m", spec.excursionLimit("Xmax")],
     ["Cms_m_per_N", spec.Cms_m_per_N],
     ["Qms", spec.Qms],
     ["Qes", spec.Qes],
@@ -275,7 +276,7 @@ export class DriverRoundTripCheck {
    * describes (VCCon's presence read, a non-calculable field's derived-value-marked-E write, `c`/
    * `roo`'s air model) — none of them changes a VALUE, only which of `entered`/`calculated` labels
    * it. `Xlim_m`, and every OID field with no `.wdr` row at all, are out of scope for that
-   * comparison: nothing in a `.wdr` can carry them, so `driver1` and `driver3` disagreeing there is
+   * comparison (including `Mmd_kg`): nothing in a `.wdr` can carry them, so `driver1` and `driver3` disagreeing there is
    * the format's own limit, not a defect in this code.
    */
   wdrRecordRoundTripDiffs(

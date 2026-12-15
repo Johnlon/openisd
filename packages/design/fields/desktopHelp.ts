@@ -70,17 +70,17 @@ const FILTER_ROWS: readonly PhoneHelpRow[] = PHONE_FILTER_CHIPS.map(chip => {
 export class DesktopHelp {
   static readonly PLACEMENT = new PhoneHelpSection('Placement', 'How many drivers the box holds and how you wire a multi-coil driver in this project.', [
     captioned(PhoneHelpRows.DRIVERS, DesktopLabels.NUM_DRIVERS),
+    PhoneHelpRows.ISOBARIK,
     PhoneHelpRows.DRIVER_WIRING,
     PhoneHelpRows.COIL_WIRING,
   ]);
 
   /**
-   * The Placement band's help for the project as it is on screen: "Driver wiring" is drawn only with 2 or more drivers,
-   * so its line is listed only then (help lists what the user can see, T879).
+   * The Placement help follows the count units and whether the wiring control applies.
    */
-  static placement(driverWiringApplies: boolean): PhoneHelpSection {
+  static placement(driverWiringApplies: boolean, isobarik = false): PhoneHelpSection {
     const rows = driverWiringApplies ? DesktopHelp.PLACEMENT.rows : DesktopHelp.PLACEMENT.rows.filter(r => r !== PhoneHelpRows.DRIVER_WIRING);
-    return new PhoneHelpSection(DesktopHelp.PLACEMENT.title, DesktopHelp.PLACEMENT.intro, rows);
+    return new PhoneHelpSection(DesktopHelp.PLACEMENT.title, DesktopHelp.PLACEMENT.intro, rows.map(row => isobarik && row.label === DesktopLabels.NUM_DRIVERS ? PhoneHelpRows.ISOBARIK_PAIRS : row));
   }
 
   static readonly ADVANCED_OPTIONS = new PhoneHelpSection('Advanced options', 'Extra driver settings: how hot the voice coil runs and mass added to the cone.', [
@@ -119,6 +119,7 @@ export class DesktopHelp {
     captioned(PhoneHelpRows.PR_QMS, NumberField.PR_QMS.label),
     captioned(PhoneHelpRows.PR_VAS, NumberField.PR_VAS_L.label),
     captioned(PhoneHelpRows.PR_XMAX, NumberField.PR_XMAX_MM.label),
+    captioned(PhoneHelpRows.PR_DRIVING, NumberField.PR_SD_CM2.label),
   ]);
 
   static readonly USER_OPTIONS = new PhoneHelpSection(PhoneHelp.USER_OPTIONS.title, PhoneHelp.USER_OPTIONS.intro, [

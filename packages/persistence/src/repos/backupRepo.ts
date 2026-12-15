@@ -19,7 +19,7 @@ import {createStorageSnapshot, emptySnapshot, envelopeText, isStoreDataKey, read
 export type RestoreResult =
   | {kind: 'ok'; keysRestored: number}
   | {kind: 'invalid'; reason: string}
-  /** The backup of what is here now would not fit, so nothing was changed. */
+  /** The backup of what is here now, or the file's own data, would not fit, so nothing was changed. */
   | {kind: 'refused'; reason: string};
 
 export interface RestoreOptions {
@@ -57,7 +57,22 @@ export function createBackupRepo(
       const incoming = Object.entries(migrated).filter(([key]) => isStoreDataKey(key));
 
       const guarded = backup.guard('restore', () => {
-        for (const [key, value] of incoming) storage.set(key, value);
+        // The browser drops a write that does not fit and says nothing, so each one is read back. On a miss the keys
+        // already written go back to what they held: a restore is all of the file or none of it.
+        const written: [key: string, previous: string | null][] = [];
+        for (const [key, value] of incoming) {
+          const previous = storage.get(key);
+          storage.set(key, value);
+          if (storage.get(key) === value) {
+            written.push([key, previous]);
+            continue;
+          }
+          for (const [done, was] of [[key, previous] as const, ...written.reverse()]) {
+            if (was === null) storage.remove(done);
+            else storage.set(done, was);
+          }
+          return null;
+        }
         if (options.replaceEverything) {
           const kept = new Set(incoming.map(([key]) => key));
           for (const key of storage.keys()) if (isStoreDataKey(key) && !kept.has(key)) storage.remove(key);
@@ -66,6 +81,9 @@ export function createBackupRepo(
       });
       if (guarded.kind === 'refused') {
         return {kind: 'refused', reason: 'The browser has no room to back up what is here now before restoring. Download a backup first, then restore.'};
+      }
+      if (guarded.value === null) {
+        return {kind: 'refused', reason: 'The browser has no room for what this file holds. Nothing was changed.'};
       }
       onReplaced();
       return {kind: 'ok', keysRestored: guarded.value};

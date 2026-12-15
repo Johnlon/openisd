@@ -191,8 +191,8 @@ formatting while catching no actual loss.
 The same load-and-save preserved `E` in both. They were long unidentified because black-box
 probing cannot reach either — `Dia`'s control is invisible, and **no instruction anywhere in
 `.text` writes slot 46 at all**, so it only ever holds the `N` from a blank driver's `FillChar`
-or whatever a loaded file supplied. Both were recovered by decompiling `winisd.exe`
-(`winisd_research/PARSTATE_DECOMPILED.md`).
+or whatever a loaded file supplied. Both were recovered by studying WinISD
+(`winisd_research/archive/TECH_FINDINGS.md`, the ParState section).
 
 They are ordinary mapped keys now: `POS_TO_WDRKEY` names them, `fromWdr` reads each mark from
 its own slot, and `toWdrIni` writes it back from the cell. The as-read ParState no longer has to be

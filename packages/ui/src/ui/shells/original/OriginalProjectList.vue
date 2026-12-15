@@ -99,7 +99,8 @@ defineExpose({focusSearchOrList});
             type="checkbox"
             class="project-show-cbx"
             :checked="row.open.shown"
-            :title="PROJECT_LIST_TEXT.TRACE_CHECKBOX_TITLE"
+            :disabled="row.traceLocked"
+            :title="row.traceLocked ? PROJECT_LIST_TEXT.TRACE_ALWAYS_SHOWN_TITLE : PROJECT_LIST_TEXT.TRACE_CHECKBOX_TITLE"
             @click.stop
             @change.stop="onToggleShow(row, $event)"
           >

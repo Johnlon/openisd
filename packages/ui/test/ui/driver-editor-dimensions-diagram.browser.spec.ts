@@ -50,6 +50,10 @@ test.describe('desktop', () => {
     await expect(drawing.getByText('Basket Diameter 101.00 mm', {exact: true})).toBeVisible();
     await expect(drawing.getByText('Outer Diameter 125.00 mm', {exact: true})).toBeVisible();
     await expect(drawing.getByText('Magnet Diameter 90.00 mm', {exact: true})).toBeVisible();
+    const magnetDepth = driverEditorField(page, 'Magnet Depth').locator('input');
+    await expect(magnetDepth).toHaveValue('');
+    await expect(drawing.getByText('Magnet Depth', {exact: true})).toBeVisible();
+    await fillAndBlur(magnetDepth, '6.893');
     await expect(drawing.getByText('Magnet Depth 6.893 mm', {exact: true})).toBeVisible();
     await expect(drawing.getByText('Driver Depth 73.50 mm', {exact: true})).toBeVisible();
     await expect(drawing.getByText('Basket Plate Thickness', {exact: true})).toBeVisible();

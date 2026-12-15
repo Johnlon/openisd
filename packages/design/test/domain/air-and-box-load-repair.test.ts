@@ -1,12 +1,9 @@
 /**
- * QO972: a loaded air value, driver count or series resistance is shown exactly as the
- * file states it, never repaired, with the usual data-quality mark; the charts stay finite and nothing
- * crashes. A project file whose box holds a value no design can use is still repaired automatically on
- * opening: a passive radiator count below 1, a negative added mass, a loss Q or port tuning at or below 0, a
- * negative port length. The box shows the repaired value with NO data-quality mark, the opening
- * message names each repair once, and the charts draw. Impossible values are refused and odd ones warned (QO953.c14); a 0 counts as clearing the value (QO953.c28); there
- * is no dq flag on a repair, as the dq always relates to the value the user can see (QO953.c30);
- * "all you can do is show a toast" (QO953.c31). Task T924.
+ * QO972: a loaded value is shown exactly as the file states it, never repaired, with the usual
+ * data-quality mark where it is impossible; the charts stay finite and nothing crashes. This covers the air,
+ * the driver count, the series resistance, the box losses, the port tunings and lengths, the
+ * passive-radiator count and added mass, and the connecting-port length. Where the charts need a value the file's
+ * cannot give, they use a working value and report an approximate-charts issue.
  */
 import {describe, expect, it} from 'vitest';
 import {createEngine} from '../../engine/Engine.js';
@@ -15,9 +12,8 @@ import type {OpenedProject} from '../../domain/project/openISDProject.js';
 import {NumberField} from '../../fields/field.js';
 import {soundSpeedAt} from '../../engine/air.js';
 import type {OpenISDProjectJson} from '../../domain/openisdSchema.js';
-import {repairedRecord} from '../../domain/project/projectLoadRepairRules.js';
 import {WinIsdProjectConverter} from '../../domain/winIsdProjectConverter.js';
-import {DEFAULT_GRID, loadProject, projectFindings, wprText} from '../fixtures/inputLimitsSweep.js';
+import {DEFAULT_GRID, importWprText, loadProject, projectFindings, wprText} from '../fixtures/inputLimitsSweep.js';
 import type {ProjectName} from '../fixtures/inputLimitsSweep.js';
 
 const engine = createEngine();
@@ -61,12 +57,11 @@ describe('a loaded impossible air value is shown as the file states it, with its
 
   for (const c of cases) {
     it(`${c.key} ${c.value} in a project file stays ${c.value}, entered, marked, nothing repaired, and the charts are finite`, () => {
-      const {project, loadRepairs} = opened(owprWith('sealed', withAir(c.key, c.value)));
+      const {project} = opened(owprWith('sealed', withAir(c.key, c.value)));
       const field = c.read(project);
       expect(field.value).toBe(c.value);
       expect(field.entered).toBe(true);
       expect(field.dq.length).toBeGreaterThan(0);
-      expect(loadRepairs).toEqual([]);
       const result = projectFindings(project, DEFAULT_GRID);
       expect(result.findings).toEqual([]);
     });
@@ -76,9 +71,8 @@ describe('a loaded impossible air value is shown as the file states it, with its
     const plain = wprText('sealed');
     const text = plain.replace('T=293.15\n', 'T=0\n').replace('p=101325\n', 'p=0\n').replace('phi=0.3\n', 'phi=2\n');
     expect(text, 'the sealed W5 file states T, p and phi').not.toBe(plain);
-    const {value, errors, loadRepairs} = new WinIsdProjectConverter(engine).winIsdProjectToOpenIsdProject(text);
+    const {value, errors} = new WinIsdProjectConverter(engine).winIsdProjectToOpenIsdProject(text);
     if (value === null) throw new Error(errors.map(e => e.message).join('; '));
-    expect(loadRepairs).toEqual([]);
     expect(value.envTempK.value).toBe(0);
     expect(value.envPressurePa.value).toBe(0);
     expect(value.envHumidityPct.value).toBe(200);
@@ -86,8 +80,7 @@ describe('a loaded impossible air value is shown as the file states it, with its
   });
 
   it('odd but possible air in a file (pressure 5000 Pa, 330 K, 60 %) is kept as it is and nothing is repaired', () => {
-    const {project, loadRepairs} = opened(owprWith('sealed', r => withAir('temperature_K', 330)(withAir('humidity_pct', 60)(withAir('pressure_Pa', 5000)(r)))));
-    expect(loadRepairs).toEqual([]);
+    const {project} = opened(owprWith('sealed', r => withAir('temperature_K', 330)(withAir('humidity_pct', 60)(withAir('pressure_Pa', 5000)(r)))));
     expect(project.envPressurePa.value).toBe(5000);
     expect(project.envPressurePa.entered).toBe(true);
     expect(project.envTempK.value).toBe(330);
@@ -96,7 +89,28 @@ describe('a loaded impossible air value is shown as the file states it, with its
   });
 });
 
-describe('the air boxes warn outside their normal band, keeping and using the value (QO953.c14 "warn odd")', () => {
+describe('an impossible loaded air value is an error whatever else is wrong with the air (a shared note never takes its place)', () => {
+  it('humidity 150 %, pressure 0 and sound velocity 0 each have an error problem that names the box', () => {
+    const {project} = opened(owprWith('sealed', r => ({...r, environment: {...r.environment,
+      pressure_Pa: {state: 'E', value: 0}, humidity_pct: {state: 'E', value: 150}, c_m_per_s: {state: 'E', value: 0}}})));
+    for (const field of ['humidity', 'pressure', 'soundSpeed']) {
+      const naming = project.problems().filter(problem => problem.destinations.some(d => d.area === 'advanced' && d.field === field)
+        && !(problem.kind === 'inconsistent-inputs' && / differs by /.test(problem.text)));
+      expect(naming.length, `${field} has a problem naming it`).toBeGreaterThan(0);
+      expect(naming.some(problem => problem.severity === 'error'), `${field}: ${naming.map(problem => problem.severity).join(',')}`).toBe(true);
+    }
+    // The driver's copies of the air values add no second problem of their own.
+    expect(project.problems().filter(problem => problem.destinations.some(d => d.area === 'driver' && /^(c_m_per_s|roo_kg_per_m3)$/.test(d.field))
+      && problem.severity === 'error')).toEqual([]);
+  });
+
+  it('humidity 150 % alone is an error like a typed 101 %', () => {
+    const {project} = opened(owprWith('sealed', withAir('humidity_pct', 150)));
+    expect(project.problems().filter(problem => /humidity/i.test(problem.text)).map(problem => problem.severity)).toEqual(['error']);
+  });
+});
+
+describe('the air boxes warn outside their normal band, keeping and using the value (QO953.c14)', () => {
   for (const {field, set, value, says} of [
     {field: NumberField.ADV_PRESSURE_KPA, set: (p: OpenISDProject) => p.envPressurePa, value: 1000, says: 'Air pressure 1000 Pa is outside the sane range for air (30000 Pa to 110000 Pa). It is kept and used; check it.'},
     {field: NumberField.ADV_SOUNDVELOCITY_M_PER_S, set: (p: OpenISDProject) => p.envC_m_per_s, value: 1000, says: 'Sound velocity 1000.00 m/s is outside the sane range for air (260.00 m/s to 500.00 m/s). It is kept and used; check it.'},
@@ -133,105 +147,263 @@ describe('the air boxes warn outside their normal band, keeping and using the va
   });
 });
 
-describe('the driver count and series resistance stay as the file states them; the other loaded impossible values are repaired on opening, unmarked, named once (QO953.c28, QO972)', () => {
-  it('driver count 0 and series resistance -2 Ω stay as the file states them; the sweep says so with its existing refusal, nothing is non-finite', () => {
-    const {project, loadRepairs} = opened(owprWith('sealed', r => ({...r, driverEmbedding: {...r.driverEmbedding, nDrivers: 0, Rs_ohm: -2}})));
+describe('the driver count, series resistance, box tunings, port lengths, losses and radiator count and added mass stay as the file states them (QO972)', () => {
+  it('driver count 0 stays as saved and the charts are refused; series resistance -2 Ω stays as saved and the charts use 0 Ω', () => {
+    const {project} = opened(owprWith('sealed', r => ({...r, driverEmbedding: {...r.driverEmbedding, nDrivers: 0, Rs_ohm: -2}})));
     expect(project.nDrivers.value).toBe(0);
     expect(project.Rs_ohm.value).toBe(-2);
-    expect(loadRepairs).toEqual([]);
+    // No design has no drivers: nothing stands in for the count, the sweep is refused with one sentence.
     const swept = project.sweep(DEFAULT_GRID);
     expect(swept.values).toBeNull();
-    expect(swept.issues.map(i => [i.kind, i.text])).toEqual(expect.arrayContaining([
-      ['result-refused', 'Num. of drivers must be at least 1.'],
-      ['result-refused', 'Series resistance must not be negative: a negative resistance is not a wire.'],
+    expect(swept.issues.map(i => i.text)).toEqual(["Can't draw: Num. of drivers must be at least 1"]);
+    // With a legal count the series resistance is the one stand-in left.
+    const legal = opened(owprWith('sealed', r => ({...r, driverEmbedding: {...r.driverEmbedding, nDrivers: 1, Rs_ohm: -2}}))).project;
+    expectCharts(legal);
+    expect(legal.sweep(DEFAULT_GRID).issues.map(i => [i.kind, i.text])).toEqual(expect.arrayContaining([
+      ['approximate-charts', 'Series resistance is -2 Ω. The dashed curve is for 0 Ω. Change it to 0 or more.'],
     ]));
-    const result = projectFindings(project, DEFAULT_GRID);
-    expect(result.findings).toEqual([]);
-    expect(result.refused).toBe(true);
   });
 
-  it('a series resistance of -2 Ω alone is refused by the sweep with its own note, and the driver count alone likewise', () => {
+  it('each invalid input independently produces a chart and its own note', () => {
     const rs = opened(owprWith('sealed', r => ({...r, driverEmbedding: {...r.driverEmbedding, Rs_ohm: -2}}))).project;
     expect(rs.Rs_ohm.value).toBe(-2);
-    expect(rs.sweep(DEFAULT_GRID).issues.map(i => i.text)).toEqual(['Series resistance must not be negative: a negative resistance is not a wire.']);
+    expectCharts(rs);
+    // The entry note for the out-of-range value is listed as well as the chart note.
+    expect(rs.sweep(DEFAULT_GRID).issues.map(i => i.text)).toEqual([
+      'Series resistance is -2 Ω. The dashed curve is for 0 Ω. Change it to 0 or more.',
+      'Series resistance must be between 0 and 1000 Ω',
+    ]);
     const n = opened(owprWith('sealed', r => ({...r, driverEmbedding: {...r.driverEmbedding, nDrivers: 0}}))).project;
     expect(n.nDrivers.value).toBe(0);
-    expect(n.sweep(DEFAULT_GRID).issues.map(i => i.text)).toEqual(['Num. of drivers must be at least 1.']);
+    expect(n.sweep(DEFAULT_GRID).values).toBeNull();
+    expect(n.sweep(DEFAULT_GRID).issues.map(i => i.text)).toEqual(["Can't draw: Num. of drivers must be at least 1"]);
   });
 
-  it("a sealed box's Ql 0 and Qa -1 open at WinISD's defaults 10 and 100 (not yet changed: no mark exists for a loss factor)", () => {
-    const {project, loadRepairs} = opened(owprWith('sealed', r => ({...r, box: {...r.box, sealed: {...r.box.sealed, losses: {Ql: 0, Qa: -1}}}})));
-    expect(project.box.sealed.losses.Ql.value).toBe(10);
-    expect(project.box.sealed.losses.Qa.value).toBe(100);
-    expect(loadRepairs.map(n => n.text)).toEqual([
-      "Leakage Ql 0 in the file: set to 10, WinISD's default",
-      "Absorption Qa -1 in the file: set to 100, WinISD's default",
-    ]);
+  it('an invalid saved series resistance also leaves charts usable with a power signal', () => {
+    const {project} = opened(owprWith('sealed', r => ({...r, signal: {power_W: {state: 'E', value: 10}},
+      driverEmbedding: {...r.driverEmbedding, nDrivers: 1, Rs_ohm: -2}})));
+    expect(project.nDrivers.value).toBe(1);
+    expect(project.Rs_ohm.value).toBe(-2);
+    expectCharts(project);
+    const comparison = opened(owprWith('sealed', r => ({...r, signal: {power_W: {state: 'E', value: 10}},
+      driverEmbedding: {...r.driverEmbedding, nDrivers: 1, Rs_ohm: 0}}))).project;
+    const actual = project.sweepPlan(DEFAULT_GRID);
+    const expected = comparison.sweepPlan(DEFAULT_GRID);
+    if (actual.kind !== 'ready' || expected.kind !== 'ready') throw new Error('sweep not ready');
+    expect(expected.job.sweep.eg).not.toBeCloseTo(2.83, 2);
+    expect(actual.job.sweep.eg).toBeCloseTo(expected.job.sweep.eg, 8);
+  });
+
+  it("a sealed box keeps Ql 0 and Qa -1 and labels the chart calculation with Ql 10 and Qa 100", () => {
+    const {project} = opened(owprWith('sealed', r => ({...r, box: {...r.box, sealed: {...r.box.sealed, losses: {Ql: 0, Qa: -1}}}})));
+    expect(project.box.sealed.losses.Ql.value).toBe(0);
+    expect(project.box.sealed.losses.Qa.value).toBe(-1);
+    const plan = project.sweepPlan(DEFAULT_GRID);
+    expect(plan.kind === 'ready' && [plan.job.sweep.Ql, plan.job.sweep.Qa]).toEqual([10, 100]);
+    expect(project.sweep(DEFAULT_GRID).issues).toEqual(expect.arrayContaining([
+      expect.objectContaining({kind: 'approximate-charts', target: 'Ql'}),
+      expect.objectContaining({kind: 'approximate-charts', target: 'Qa'}),
+    ]));
     expectCharts(project);
   });
 
-  it('a vented box whose tuning was entered as 0 Hz opens with the tuning worked out from the port length the file gave', () => {
-    const before = loadProject('vented');
-    const length = before.box.vented.vent.length_m.value;
-    expect(length).not.toBeNull();
-    const {project, loadRepairs} = opened(owprWith('vented', r => ({...r, box: {...r.box, vented: {
-      ...r.box.vented, chamber: {...r.box.vented.chamber, tuning_goal_hz: {state: 'E', value: 0}},
+  it('a vented box keeps port Qp -1 and calculates the charts with Qp 100', () => {
+    const {project} = opened(owprWith('vented', r => ({...r, box: {...r.box, vented: {
+      ...r.box.vented, chamber: {...r.box.vented.chamber, losses: {...r.box.vented.chamber.losses, Qp: -1}},
     }}})));
-    expect(loadRepairs.map(n => n.text)).toEqual(['Tuning freq (Fb) 0 Hz in the file: emptied, so the box shows the tuning worked out from the port']);
-    expect(project.box.vented.tuning_goal_hz.value).toBeCloseTo(38, 6);
-    expect(project.box.vented.vent.length_m.value).toBe(length);
-    expect(project.box.vented.vent.length_m.entered).toBe(true);
-    expect(project.box.vented.tuning_goal_hz.dq).toEqual([]);
+    expect(project.box.vented.losses.Qp.value).toBe(-1);
+    const plan = project.sweepPlan(DEFAULT_GRID);
+    expect(plan.kind === 'ready' && plan.job.sweep.Qp).toBe(100);
+    expect(project.sweep(DEFAULT_GRID).issues).toContainEqual(expect.objectContaining({kind: 'approximate-charts', target: 'Qp'}));
     expectCharts(project);
   });
 
-  it('a vented port length entered as -0.05 m opens with the length worked out from the tuning', () => {
+  it('a vented box saved with tuning 0 Hz and a port length of 0.2 m keeps both and charts at the tuning that length gives', () => {
+    const {project} = opened(owprWith('vented', r => ({...r, box: {...r.box, vented: {
+      ...r.box.vented,
+      chamber: {...r.box.vented.chamber, tuning_goal_hz: {state: 'E', value: 0}},
+      vent: {...r.box.vented.vent, length_m: {state: 'E', value: 0.2}},
+    }}})));
+    expect(project.box.vented.tuning_goal_hz.value).toBe(0);
+    expect(project.box.vented.tuning_goal_hz.entered).toBe(true);
+    expect(project.box.vented.vent.length_m.value).toBe(0.2);
+    expect(project.box.vented.tuning_goal_hz.dq.length).toBeGreaterThan(0);
+    const fromLength = project.box.vented.vent.tuningIn_hz(project.box.vented.volume_m3.value);
+    const plan = project.sweepPlan(DEFAULT_GRID);
+    expect(plan.kind).toBe('ready');
+    if (plan.kind === 'ready') {
+      expect(plan.job.sweep.Fb).toBeCloseTo(fromLength ?? NaN, 9);
+      expect(plan.job.sweep.Leff).toBeCloseTo(project.box.vented.vent.effectiveLength_m() ?? NaN, 9);
+    }
+    expect(project.sweep(DEFAULT_GRID).issues).toContainEqual(expect.objectContaining({kind: 'approximate-charts', target: 'Fb'}));
+    expectCharts(project);
+  });
+
+  it('a vented box saved with tuning 0 Hz and no usable port length keeps the 0 Hz and charts at 35 Hz', () => {
+    const {project} = opened(owprWith('vented', r => ({...r, box: {...r.box, vented: {
+      ...r.box.vented,
+      chamber: {...r.box.vented.chamber, tuning_goal_hz: {state: 'E', value: 0}},
+      vent: {...r.box.vented.vent, length_m: undefined},
+    }}})));
+    expect(project.box.vented.tuning_goal_hz.value).toBe(0);
+    expect(project.box.vented.tuning_goal_hz.dq.length).toBeGreaterThan(0);
+    const plan = project.sweepPlan(DEFAULT_GRID);
+    expect(plan.kind === 'ready' && plan.job.sweep.Fb).toBe(35);
+    expect(project.sweep(DEFAULT_GRID).issues).toContainEqual(expect.objectContaining({kind: 'approximate-charts', target: 'Fb'}));
+    expectCharts(project);
+  });
+
+  it('a 4th-order bandpass saved with Ffc -3 Hz keeps it and charts at 35 Hz', () => {
+    const {project} = opened(owprWith('bandpass4', r => ({...r, box: {...r.box, bandpass4: {...r.box.bandpass4,
+      front: {...r.box.bandpass4.front, tuning_goal_hz: {state: 'E', value: -3}},
+      frontVent: {...r.box.bandpass4.frontVent, length_m: undefined},
+    }}})));
+    expect(project.box.bandpass4.chambers.front.tuning_goal_hz.value).toBe(-3);
+    const plan = project.sweepPlan(DEFAULT_GRID);
+    expect(plan.kind === 'ready' && plan.job.sweep.Ff).toBe(35);
+    expect(project.sweep(DEFAULT_GRID).issues).toContainEqual(expect.objectContaining({kind: 'approximate-charts', target: 'Ff'}));
+    expectCharts(project);
+  });
+
+  it('a vented port length entered as -0.05 m stays entered and the charts use the saved tuning', () => {
     const before = loadProject('vented');
     const Fb = before.box.vented.tuning_goal_hz.value;
     expect(Fb).not.toBeNull();
-    const {project, loadRepairs} = opened(owprWith('vented', r => ({...r, box: {...r.box, vented: {
+    const {project} = opened(owprWith('vented', r => ({...r, box: {...r.box, vented: {
       chamber: {...r.box.vented.chamber, tuning_goal_hz: {state: 'E', value: Fb ?? 0}},
       vent: {...r.box.vented.vent, length_m: {state: 'E', value: -0.05}},
     }}})));
-    // The project file reader's own repair (`repaired`) already drops a negative entry; the load
-    // repair pass is the same rule for a record that reaches it another way (a stored session).
-    expect(loadRepairs).toEqual([]);
-    expect(project.box.vented.vent.length_m.value).toBe(before.box.vented.vent.length_m.value);
+    const {vent, tuning_goal_hz: tuning} = project.box.vented;
+    expect(vent.length_m.value).toBe(-0.05);
+    expect(vent.length_m.entered).toBe(true);
+    expect(vent.length_m.dq).toContainEqual(expect.objectContaining({kind: 'result-refused', target: 'length_m'}));
+    expect(tuning.value).toBe(Fb);
+    expect(tuning.entered).toBe(true);
+    const plan = project.sweepPlan(DEFAULT_GRID);
+    if (plan.kind !== 'ready') throw new Error('The sweep should use the saved tuning');
+    expect(plan.job.sweep.Fb).toBe(Fb);
+    expect(plan.job.sweep.Leff).toBeCloseTo(before.box.vented.vent.effectiveLength_m() ?? NaN, 9);
+    expect(plan.job.issues).toContainEqual(expect.objectContaining({kind: 'approximate-charts', target: 'Fb'}));
     expectCharts(project);
   });
 
-  it('the record repair empties a negative entered port length, so the resolve works it out from the tuning', () => {
-    const r = loadProject('vented').cloneSession().saved;
-    const {record, notes} = repairedRecord({...r, box: {...r.box, vented: {...r.box.vented, vent: {...r.box.vented.vent, length_m: {state: 'E', value: -0.05}}}}});
-    expect(notes.map(n => n.text)).toEqual(['Vent length -5 cm in the file: emptied, so the box shows the length worked out from the tuning']);
-    expect(record.box.vented.vent.length_m).toBeUndefined();
-  });
-
-  it('a 6th-order bandpass rear tuning (Frc) entered as 0 Hz opens worked out from the rear port', () => {
-    const {project, loadRepairs} = opened(owprWith('bandpass6', r => ({...r, box: {...r.box, bandpass6: {...r.box.bandpass6,
+  it('a 6th-order bandpass saved with Frc 0 Hz keeps it and charts the rear chamber at 35 Hz', () => {
+    const {project} = opened(owprWith('bandpass6', r => ({...r, box: {...r.box, bandpass6: {...r.box.bandpass6,
       rear: {...r.box.bandpass6.rear, tuning_goal_hz: {state: 'E', value: 0}},
+      rearVent: {...r.box.bandpass6.rearVent, length_m: undefined},
     }}})));
-    expect(loadRepairs.map(n => n.text)).toEqual(['Tuning freq (Frc) 0 Hz in the file: emptied, so the box shows the tuning worked out from the port']);
-    expect(project.box.bandpass6.chambers.rear.tuning_goal_hz.value).toBeCloseTo(42, 6);
+    expect(project.box.bandpass6.chambers.rear.tuning_goal_hz.value).toBe(0);
+    expect(project.box.bandpass6.chambers.rear.tuning_goal_hz.dq.length).toBeGreaterThan(0);
+    const plan = project.sweepPlan(DEFAULT_GRID);
+    expect(plan.kind === 'ready' && plan.job.sweep.Fr).toBe(35);
+    expect(project.sweep(DEFAULT_GRID).issues).toContainEqual(expect.objectContaining({kind: 'approximate-charts', target: 'Fr'}));
     expectCharts(project);
   });
 
-  it('a passive radiator count of 0 opens as 1, an added mass of -0.01 kg as 0 g, a 4th-order bandpass Qicl 0 at 100', () => {
+  it('a passive radiator count of 0 is refused, and an added mass of -0.01 kg opens as saved and charts with 0 g', () => {
     const pr = opened(owprWith('passive radiator', r => ({...r, box: {...r.box, passiveRadiator: {...r.box.passiveRadiator,
       count: 0, addedMass_kg: {state: 'E', value: -0.01}}}})));
-    expect(pr.loadRepairs.map(n => n.text)).toEqual([
-      'Num. of PRs 0 in the file: set to 1, the fewest',
-      'Added mass to cone -10 g in the file: set to 0 g, no added mass',
-    ]);
-    expectCharts(pr.project);
-    const bp4 = opened(owprWith('bandpass4', r => ({...r, box: {...r.box, bandpass4: {...r.box.bandpass4, Qiclfr: 0}}})));
-    expect(bp4.loadRepairs.map(n => n.text)).toEqual(["Interchamber Qicl 0 in the file: set to 100, WinISD's default"]);
-    expectCharts(bp4.project);
+    expect(pr.project.box.passiveRadiator.count.value).toBe(0);
+    expect(pr.project.box.passiveRadiator.addedMass_kg.value).toBe(-0.01);
+    expect(pr.project.box.passiveRadiator.countDq.length).toBe(1);
+    expect(pr.project.box.passiveRadiator.addedMass_kg.dq).toContainEqual(expect.objectContaining({kind: 'negative-value'}));
+    // No design has no radiators: the sweep is refused with one sentence and nothing stands in for the count.
+    const refused = pr.project.sweep(DEFAULT_GRID);
+    expect(refused.values).toBeNull();
+    expect(refused.issues.map(i => i.text)).toEqual(["Can't draw: Num. of PRs must be at least 1"]);
+    // With a legal count the negative added mass is the one stand-in left.
+    const legal = opened(owprWith('passive radiator', r => ({...r, box: {...r.box, passiveRadiator: {...r.box.passiveRadiator,
+      count: 1, addedMass_kg: {state: 'E', value: -0.01}}}}))).project;
+    const plan = legal.sweepPlan(DEFAULT_GRID);
+    expect(plan.kind === 'ready' && plan.job.sweep.prMadd).toBe(0);
+    expect(legal.sweep(DEFAULT_GRID).issues).toEqual(expect.arrayContaining([
+      expect.objectContaining({kind: 'approximate-charts', target: 'prMadd'}),
+    ]));
+    expectCharts(legal);
   });
 
-  it('a project opened from a repaired file (an emptied tuning) copies with nothing left to repair', () => {
-    const {project} = opened(owprWith('vented', r => ({...r, box: {...r.box, vented: {...r.box.vented, chamber: {...r.box.vented.chamber, tuning_goal_hz: {state: 'E', value: 0}}}}})));
-    expect(opened(project.toOwprText()).loadRepairs).toEqual([]);
-    expect(opened(project.toStoredText()).loadRepairs).toEqual([]);
+  it('an ABC connecting port length of -0.01 m opens as saved and charts with the 5 cm starting length', () => {
+    const {project} = opened(owprWith('abc', r => ({...r, box: {...r.box, abc: {...r.box.abc,
+      intraVent: {...r.box.abc.intraVent, length_m: {state: 'E', value: -0.01}}}}})));
+    expect(project.box.abc.vents.intra.length_m.value).toBe(-0.01);
+    expect(project.box.abc.vents.intra.length_m.dq).toContainEqual(expect.objectContaining({kind: 'invalid-value'}));
+    const plan = project.sweepPlan(DEFAULT_GRID);
+    expect(plan.kind === 'ready' && plan.job.sweep.LeffIntra).toBeCloseTo(0.05 + (project.box.abc.vents.intra.endCorrectionLength_m() ?? NaN), 9);
+    expect(project.sweep(DEFAULT_GRID).issues).toContainEqual(expect.objectContaining({kind: 'approximate-charts', target: 'LeffIntra'}));
+    expectCharts(project);
+  });
+
+  it('a 4th-order bandpass Qicl of 0 opens as the file states it, with the warning on the field and approximate charts', () => {
+    const bp4 = opened(owprWith('bandpass4', r => ({...r, box: {...r.box, bandpass4: {...r.box.bandpass4, Qiclfr: 0}}})));
+    expect(bp4.project.box.bandpass4.Qiclfr.value).toBe(0);
+    const [group] = bp4.project.box.lossGroupsOf('bandpass4');
+    expect(group.dq.Qicl).toContainEqual(expect.objectContaining({kind: 'invalid-value', value: 0}));
+    expect(group.dq.Ql).toEqual([]);
+    expectCharts(bp4.project);
+    expect(bp4.project.sweep(DEFAULT_GRID).issues).toContainEqual(expect.objectContaining({kind: 'approximate-charts'}));
+  });
+
+  it.each(['Ql', 'Qa', 'Qp'] as const)('a vented box with a saved %s of 0 shows the warning on that loss only', loss => {
+    const {project} = opened(owprWith('vented', r => ({...r, box: {...r.box, vented: {
+      ...r.box.vented, chamber: {...r.box.vented.chamber, losses: {...r.box.vented.chamber.losses, [loss]: 0}}}}})));
+    const [group] = project.box.lossGroupsOf('vented');
+    expect(group[loss]?.value).toBe(0);
+    for (const key of ['Ql', 'Qa', 'Qp', 'Qicl'] as const) {
+      if (key === loss) expect(group.dq[key]).toContainEqual(expect.objectContaining({kind: 'invalid-value', value: 0}));
+      else expect(group.dq[key]).toEqual([]);
+    }
+  });
+});
+
+describe('a .wpr that states tuning 0 Hz beside a port length (QO972)', () => {
+  const wpr = wprText('vented').replace(/^Fr=.*$/m, 'Fr=0').replace(/^(\[VentRear\][^[]*?)Fb=.*$/m, '$1Fb=0').replace(/^(\[VentRear\][^[]*?)len=.*$/m, '$1len=0.2');
+
+  it('opens with the 0 Hz and the 0.2 m both as the file states them, the 0 Hz marked', () => {
+    const project = importWprText('vented tuning 0 with a port length', wpr);
+    expect(project.box.vented.tuning_goal_hz.value).toBe(0);
+    expect(project.box.vented.tuning_goal_hz.entered).toBe(true);
+    expect(project.box.vented.tuning_goal_hz.dq.length).toBeGreaterThan(0);
+    expect(project.box.vented.vent.length_m.value).toBe(0.2);
+    expect(project.box.vented.vent.length_m.entered).toBe(true);
+  });
+});
+
+describe('a bandpass or ABC .wpr that states a chamber tuning of 0 Hz beside its port length', () => {
+  /** `name`'s file with the chamber tuning `key` and its vent section's read-out at 0 and the vent's saved length 0.2 m. */
+  const zeroTuned = (name: ProjectName, key: 'Fr' | 'Ff', section: 'VentRear' | 'VentFront'): string => {
+    const text = wprText(name).replace(/\r/g, '');
+    const changed = text
+      .replace(new RegExp(`^${key}=.*$`, 'm'), `${key}=0`)
+      .replace(new RegExp(String.raw`^(\[${section}\][^[]*?)Fb=.*$`, 'm'), '$1Fb=0')
+      .replace(new RegExp(String.raw`^(\[${section}\][^[]*?)len=.*$`, 'm'), '$1len=0.2');
+    expect(changed).not.toBe(text);
+    return changed;
+  };
+  const PORTS = [
+    {name: 'bandpass4', key: 'Ff', section: 'VentFront', sweepKey: 'Ff',
+      chamber: (p: OpenISDProject) => p.box.bandpass4.chambers.front, vent: (p: OpenISDProject) => p.box.bandpass4.vents.front},
+    {name: 'bandpass6', key: 'Fr', section: 'VentRear', sweepKey: 'Fr',
+      chamber: (p: OpenISDProject) => p.box.bandpass6.chambers.rear, vent: (p: OpenISDProject) => p.box.bandpass6.vents.rear},
+    {name: 'bandpass6', key: 'Ff', section: 'VentFront', sweepKey: 'Ff',
+      chamber: (p: OpenISDProject) => p.box.bandpass6.chambers.front, vent: (p: OpenISDProject) => p.box.bandpass6.vents.front},
+    {name: 'abc', key: 'Fr', section: 'VentRear', sweepKey: 'Fr',
+      chamber: (p: OpenISDProject) => p.box.abc.chambers.rear, vent: (p: OpenISDProject) => p.box.abc.vents.rear},
+    {name: 'abc', key: 'Ff', section: 'VentFront', sweepKey: 'Ff',
+      chamber: (p: OpenISDProject) => p.box.abc.chambers.front, vent: (p: OpenISDProject) => p.box.abc.vents.front},
+  ] as const;
+
+  it.each(PORTS)('$name $key: the 0 Hz and the 0.2 m both open as the file states them and the charts use the tuning the port gives', port => {
+    const project = importWprText(`${port.name} ${port.key} 0 with a port length`, zeroTuned(port.name, port.key, port.section));
+    const chamber = port.chamber(project);
+    const vent = port.vent(project);
+    expect(chamber.tuning_goal_hz.value).toBe(0);
+    expect(chamber.tuning_goal_hz.entered).toBe(true);
+    expect(chamber.tuning_goal_hz.dq.length).toBeGreaterThan(0);
+    expect(vent.length_m.value).toBe(0.2);
+    expect(vent.length_m.entered).toBe(true);
+    const fromLength = vent.tuningIn_hz(chamber.volume_m3.value);
+    const plan = project.sweepPlan(DEFAULT_GRID);
+    expect(plan.kind).toBe('ready');
+    if (plan.kind === 'ready') expect(plan.job.sweep[port.sweepKey]).toBeCloseTo(fromLength ?? NaN, 9);
   });
 });

@@ -118,11 +118,11 @@ describe('boxFields', () => {
     });
 
     it('keeps a zero-or-less volume as entered with the domain\'s own ⚠, never coerced', () => {
-      const {engine, project} = createCompleteProject();
+      const {project} = createCompleteProject();
       const cell = volumeOf(project, 'sealed');
       cell.set(0);
       expect(cell.value).toBe(0);
-      expect(cell.dq).toEqual([engine.issues.positiveValueIssue(0)]);
+      expect(cell.dq).toEqual([expect.objectContaining({kind: 'invalid-value', value: 0, text: 'Box volume must be greater than 0'})]);
       cell.set(0.02);
       expect(cell.dq).toEqual([]);
     });
@@ -264,6 +264,15 @@ describe('boxFields', () => {
       expect(g!.heading).toBeNull();
       expect(g!.Qp).toBeNull();
       expect(g!.Qicl).toBeNull();
+    });
+    it('a loss that is not above zero carries a warning for its field, and a usable one carries none', () => {
+      const {project, projectChanged, hook} = losses('sealed');
+      hook.lossesOpen.value = 'whole';
+      expect(hook.openLossGroup.value!.dq.Ql).toEqual([]);
+      project.box.sealed.losses.Ql.set(0);
+      projectChanged.value++;
+      expect(hook.openLossGroup.value!.dq.Ql).toContainEqual(expect.objectContaining({kind: 'invalid-value', value: 0}));
+      expect(hook.openLossGroup.value!.dq.Qa).toEqual([]);
     });
     it('bandpass6: the rear link shows the Rear chamber set only, the front link the Front set only', () => {
       const {hook} = losses('bandpass6');

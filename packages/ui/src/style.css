@@ -65,7 +65,60 @@ canvas { display:block; width:100%; height:100% }
 .drv-issues.is-error .drv-warn-x { border-color:var(--bad); color:var(--bad) }
 .drv-warn-x:hover { background:var(--acc2); color:var(--bg) }
 .drv-issues.is-error .drv-warn-x:hover { background:var(--bad); color:var(--bg) }
-.flash { position:fixed; top:50%; left:50%; transform:translate(-50%,-50%); background:#fff; color:var(--fg); border:2px solid var(--acc); font-weight:600; padding:14px 28px; border-radius:8px; font-size:15px; box-shadow:0 4px 20px rgba(0,0,0,.25); z-index:80; transition:opacity .4s; pointer-events:none ; white-space:pre-line; box-sizing:border-box; max-width:calc(100vw - 32px); overflow-wrap:anywhere }
+.flash {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(36rem, calc(100vw - 32px));
+  padding: 4px 8px 4px 14px;
+  background: var(--panel);
+  color: var(--fg);
+  border: 2px solid var(--acc);
+  border-radius: 8px;
+  font-size: 15px;
+  font-weight: 600;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, .25);
+  z-index: 80;
+  pointer-events: none;
+}
+.flash-message {
+  display: block;
+  flex: 1;
+  min-width: 0;
+  max-height: 3.9em;
+  line-height: 1.3;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  pointer-events: auto;
+}
+.flash-dismiss {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid currentColor;
+  border-radius: 5px;
+  background: transparent;
+  color: inherit;
+  font-size: 22px;
+  line-height: 1;
+  pointer-events: auto;
+}
+.flash-dismiss::before { content: '×'; }
+@media (hover: hover) and (pointer: fine) {
+  .flash .flash-dismiss { width: 36px; height: 36px; }
+}
+@media (min-width: 700px) and (max-height: 700px) {
+  .flash { top: 20%; }
+}
 fieldset { border:1px solid var(--line); border-radius:6px; margin:0 0 10px; padding:8px 10px }
 legend { color:var(--acc); font-weight:600; font-size:11px; text-transform:uppercase; letter-spacing:.5px; padding:0 4px }
 /* A box type OpenISD has not finished (`IMPLEMENTED_BOX_TYPES`): dim grey, still selectable. */
@@ -127,7 +180,8 @@ button.pri { background:var(--acc); color:#06223a; border-color:var(--acc); font
 .stat b { color:var(--fg) }
 .hint { color:var(--mut); font-size:10.5px; margin:2px 0 6px }
 a { color:var(--acc) }
-.overlay { position:fixed; inset:0; background:rgba(4,8,14,.66); display:none; align-items:center; justify-content:center; z-index:50 }
+.overlay, dialog.modal::backdrop { background:rgba(4,8,14,.66) }
+.overlay { position:fixed; inset:0; display:none; align-items:center; justify-content:center; z-index:50 }
 .overlay.on { display:flex }
 .modal { width:min(720px,92vw); max-height:86vh; display:flex; flex-direction:column; background:var(--panel); border:1px solid var(--line); border-radius:9px; overflow:hidden }
 .modal h2 { margin:0; font-size:14px; padding:11px 14px; border-bottom:1px solid var(--line); display:flex; align-items:center; gap:8px }
@@ -318,13 +372,16 @@ a { color:var(--acc) }
 .mob-classic .mob-band { display: flex; align-items: center; justify-content: space-between; box-sizing: border-box; height: 28px; margin-top: 12px; padding: 0 16px; background: #ececec; color: #333; font-size: 12px; font-weight: 600; letter-spacing: 0.5px; text-transform: uppercase; }
 .mob-classic > .mob-band:first-child, .mob-classic > .mob-csection:first-child > .mob-band:first-child { margin-top: 0; }
 .mob-classic .mob-band-help { width: 22px; height: 22px; padding: 0; border: 1px solid #999; border-radius: 50%; background: #fff; color: #333; font: inherit; font-size: 12px; font-weight: 600; line-height: 1; cursor: pointer; }
-.mob-help-overlay { position: absolute; inset: 0; z-index: 215; display: flex; align-items: flex-end; background: rgba(0, 0, 0, 0.35); }
-.mob-help-sheet { width: 100%; max-height: 80%; overflow-y: auto; box-sizing: border-box; padding: 0 16px 16px; background: #fff; border-radius: 8px 8px 0 0; font-size: 14px; line-height: 1.5; color: #333; }
-.mob-help-head { display: flex; align-items: center; justify-content: space-between; height: 48px; font-size: 16px; font-weight: 600; }
+.mob-help-overlay, .problem-list-sheet::backdrop { background: rgba(0, 0, 0, 0.35); }
+.mob-help-overlay { position: absolute; inset: 0; z-index: 215; display: flex; align-items: flex-end; }
+.mob-help-sheet, .problem-list-sheet { width: 100%; box-sizing: border-box; background: #fff; border-radius: 8px 8px 0 0; font-size: 14px; line-height: 1.5; color: #333; }
+.mob-help-sheet { max-height: 80%; overflow-y: auto; padding: 0 16px 16px; }
+.mob-help-head, .problem-list-sheet-head { display: flex; align-items: center; justify-content: space-between; height: 48px; font-size: 16px; font-weight: 600; }
 .mob-help-close { all: unset; cursor: pointer; padding: 8px; color: var(--mut); }
 .mob-help-intro, .mob-help-row { margin: 0 0 8px; }
 .mob-help-links { margin: 0; padding-left: 18px; overflow-wrap: anywhere; }
 .mob-help-links a { color: var(--acc); }
+.mob-help-more-below { display: none; }
 .mob-help-more { all: unset; cursor: pointer; color: var(--acc); text-decoration: underline; text-underline-offset: 2px; white-space: nowrap; }
 
 .mob-classic .mob-crow { display: flex; align-items: center; box-sizing: border-box; height: var(--mob-row-min); padding: 0 var(--mob-edge); box-shadow: inset 0 -1px 0 #e6e6e6; }
@@ -362,3 +419,7 @@ a { color:var(--acc) }
 .modal-footer .footer-buttons button, .opt-footer button, .what-if-btns button {
   box-sizing: border-box; min-width: var(--ctl-btn-w); height: var(--ctl-btn-h);
 }
+
+/* The chart-input dot's entry in a colour key. */
+.chart-key { display: inline-flex; align-items: center; gap: 4px; }
+.chart-key i.chart-key-dot { background: var(--engine-dot-colour); border: var(--chart-input-dot-border, 0); box-sizing: border-box; display: inline-block; width: 8px; height: 8px; margin: 0; border-radius: 50%; }

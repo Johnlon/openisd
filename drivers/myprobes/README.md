@@ -16,7 +16,7 @@
 > the tables below or in its own `Comment=` field (see the
 > [index of embedded comments](#index-of-embedded-comments-and-manual-edits)).
 
-This directory contains WDR files used to reverse-engineer WinISD 0.7.0.950's internal
+This directory contains WDR files used to work out WinISD 0.7.0.950's internal
 behaviour. **Not real drivers** — dummy/sentinel values only.
 
 Most files were created directly in WinISD and are genuine captures of its behaviour. A
@@ -36,7 +36,7 @@ ones that are.
 | `per_field_and_misc/` | 73 files — the single-parameter `s-*.wdr` probes, the `probe-*` whole-form fixtures, and the `s-connection-*` / `s-dia-*` / `s-roo-*` special-case probes |
 | `inconsistencies/`     | 8 files — hand-fabricated and WinISD-resaved fixtures that deliberately violate T/S group relationships, for exercising OpenISD's DQ/consistency checks |
 | `text/`                | 4 files — character-set, multi-line comment, and INI-escaping fixtures                                     |
-| `PARSTATE-FINDINGS.md` | Earlier-phase ParState analysis. Its per-field position tables are superseded by this README, but its behavioural findings (E/C/N semantics, cascade rules, the WinISD save bugs, and the decompiled identities of slots 20/46) are current and are cross-referenced below |
+| `PARSTATE-FINDINGS.md` | Earlier-phase ParState analysis. Its per-field position tables are superseded by this README, but its behavioural findings (E/C/N semantics, cascade rules, the WinISD save bugs, and the identities of slots 20/46 found by study) are current and are cross-referenced below |
 | `RENAME_MAP.txt`       | A **proposed, not-yet-applied** rename/cleanup plan for this directory. Its factual observations (byte-identical duplicates, misnamed files) were re-verified while writing this README and are folded in below; its proposed target filenames have not been acted on |
 
 Two stray files sit at the top level and are editor artefacts, not fixtures:
@@ -186,7 +186,7 @@ Pos  Field       Source
  17  Sd          s-sd
  18  Vd          s-vd
  19  Vas         s-vas
- 20  Dia         s-dia-natural / s-dia-roundtrip-123 (identity via decompile; mark is always N)
+ 20  Dia         s-dia-natural / s-dia-roundtrip-123 (identity via study; mark is always N)
  21  Dd          s-dd
  22  no          s-no
  23  numVC       s-voicecoils (already E in blank)
@@ -212,15 +212,15 @@ Pos  Field       Source
  43  Outer       s-outer
  44  Vcd         s-vcd
  45  DVol        s-dvol
- 46  VCCon       identity via decompile (PARSTATE-FINDINGS.md); mark never observed as E in any probe here
+ 46  VCCon       identity via study (PARSTATE-FINDINGS.md); mark never observed as E in any probe here
  47  c           s-c
  48  roo         s-roo
 ```
 
 **Coverage: 49/49 identified.** Positions 20 (`Dia`) and 46 (`VCCon`) were the two
 unresolved slots as of the black-box probing phase; both were subsequently identified by
-decompiling `winisd.exe` (recorded in `PARSTATE-FINDINGS.md`). Both remain **behaviourally
-always `N`** in every file in this directory — decompilation tells you *which* field a slot
+studying WinISD (recorded in `PARSTATE-FINDINGS.md`). Both remain **behaviourally
+always `N`** in every file in this directory — the study tells you *which* field a slot
 belongs to, not that the UI ever exercises it. The strongest evidence that a hand-set `E` at
 either slot actually survives real WinISD I/O comes from the `inconsistencies/` fixtures
 (see below): `inconsistency-test.wdr` (hand-authored, `E` at both 20 and 46) round-tripped
@@ -256,7 +256,7 @@ Notable mismatches:
 
 - **Qts** is written first in WDR but is at ParState pos 14 (after Qms=12, Qes=13)
 - **EBP** appears in WDR near the dims block but is at ParState pos 33 (thermal group)
-- **VCCon** appears in WDR between Gloss and c, and its ParState slot (46, per decompile) is
+- **VCCon** appears in WDR between Gloss and c, and its ParState slot (46, per the study) is
   never observed to flip via the UI
 
 ### `no` (η₀) is at pos 22 and IS enterable
@@ -277,7 +277,7 @@ the WinISD UI, including `probe-all-set-to-sequential-values.wdr` where every vi
 was entered. Both fields have a *reason* they can't be marked E through the UI — `Dia` has no
 visible control (`eddia`, `Visible = False`), and `VCCon`'s combo box apparently doesn't route
 through whatever marks a field entered — but neither reason is confirmed by anything short of
-decompilation.
+study of WinISD.
 
 ---
 

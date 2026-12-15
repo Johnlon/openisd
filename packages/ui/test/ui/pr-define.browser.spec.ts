@@ -95,6 +95,49 @@ function suite(skin: 'desktop' | 'phone') {
     await expectName(page, `My new PR ${skin}`);
   });
 
+  test.describe('replacing the radiator', () => {
+    if (skin === 'phone') {
+      test.beforeEach(async ({appPage: page}) => {
+        await page.setViewportSize({width: 390, height: 844});
+      });
+    }
+
+    test('a newly defined radiator keeps its comment empty', async ({appPage: page}) => {
+      await open(page);
+      await page.locator('.pr-lib-name', {hasText: 'ND140-PR'}).first().click();
+      await expectName(page, /ND140-PR/);
+
+      const edit = page.locator(skin === 'desktop' ? '#og-pr-edit' : '#mob-pr-edit');
+      const editor = page.getByRole('dialog', {name: "Edit Project's Passive Radiator"});
+      const comment = editor.locator('#pr-editor-comment');
+      const note = 'Bench note for the old ND140 only';
+      await edit.click();
+      await editor.getByRole('tab', {name: 'General'}).click();
+      await comment.fill(note);
+      await editor.getByRole('button', {name: 'OK', exact: true}).click();
+      await edit.click();
+      await editor.getByRole('tab', {name: 'General'}).click();
+      await expect(comment).toHaveValue(note);
+      await editor.getByRole('button', {name: 'Cancel', exact: true}).click();
+
+      await open(page);
+      await page.getByRole('button', {name: /Define new passive radiator/}).click();
+      const replacement = page.getByRole('dialog', {name: 'Define new passive radiator'});
+      await replacement.locator('#pr-editor-name').fill('Replacement radiator');
+      await expect(replacement.locator('#pr-editor-comment')).toHaveValue('');
+      await replacement.getByRole('button', {name: 'OK', exact: true}).click();
+      await expectName(page, 'Replacement radiator');
+
+      await edit.click();
+      await editor.getByRole('tab', {name: 'General'}).click();
+      try {
+        await expect(comment).toHaveValue('');
+      } finally {
+        await editor.getByRole('button', {name: 'Cancel', exact: true}).click();
+      }
+    });
+  });
+
   test('Copy to My PRs files the new radiator in the library; the project keeps its own until OK', async ({appPage: page}) => {
     await open(page);
     await page.getByRole('button', {name: /Define new passive radiator/}).click();

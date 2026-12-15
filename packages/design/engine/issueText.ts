@@ -15,16 +15,17 @@ export function pct(relative: number): string {
   return `${p.toFixed(1)}%`;
 }
 
-/** The real relative gap between a stated and an implied value, as the fraction of the larger. */
-export function relativeGap(expected: number, actual: number): number {
-  return Math.abs(expected - actual) / Math.max(Math.abs(expected), Math.abs(actual));
-}
-
 /** Readable at a glance: one decimal for anything a person would read as a number, two
  *  significant figures for the very small values an extrapolated alignment produces. */
 export function decimal(v: number): string {
   if (!Number.isFinite(v)) return String(v);
   return Math.abs(v) < 0.1 && v !== 0 ? v.toPrecision(2) : String(Math.round(v * 10) / 10);
+}
+
+/** A stated figure quoted in a sentence: six significant figures and no padding zeros (3 reads "3", 1234567 reads
+ *  "1234570"). The one place the engine rounds a figure for a sentence this way (dupscan display-rounding home). */
+export function significantText(v: number): string {
+  return String(Number(v.toPrecision(6)));
 }
 
 /** The value as the user reads it on screen: volumes in litres, tunings in hertz. */
@@ -63,6 +64,8 @@ function plainName(key: string): string {
     case 'BL_terminal_Tm': return 'force factor at the terminals (BL)';
     case 'BL_Tm': return 'force factor (BL)';
     case 'Xmax_m': return 'peak excursion (Xmax)';
+    case 'roo_kg_per_m3': return 'air density (rho)';
+    case 'c_m_per_s': return 'speed of sound (c)';
     case 'Vb_m3': return 'box volume (Vb)';
     case 'volume_m3': return 'box volume';
     case 'length_m': return 'vent length';

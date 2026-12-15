@@ -132,6 +132,9 @@ export function edgeCases(): Case[] {
         ...['uuid', 'manufacturer', 'brand', 'model', 'sku', 'driver_type', 'data_sources', 'specs']
             .map((k): [string, (string | number)[], unknown] => [`missing ${k}`, [k], DELETE]),
         ['unknown top key', ['bogus'], 1],
+        ['disable automatic calculation', ['autoCalculate'], false],
+        ['reject automatic calculation true', ['autoCalculate'], true],
+        ['reject numeric automatic calculation flag', ['autoCalculate'], 0],
         ['unknown key in woofer', [...woofer, 'Bogus_x'], {state: 'E', value: 1}],
         ['unknown key in entry', [...fsEntry, 'bogus'], 1],
         ['unknown key in reading', [...reading, 'bogus'], 1],
@@ -208,8 +211,9 @@ export function edgeCases(): Case[] {
         ...[
             ['quality', {missing: [], invalid: [], parse_errors: [], cross_source_only: []}],
             ['categories', {value: [{label: 'Woofers', url: 'https://acme.example/woofers'}]}],
-            ['nominal_size_cm', {value: 20}],
         ].map(([key, v]): [string, (string | number)[], unknown] => [`${String(key)} present`, [String(key)], v]),
+        ['nominal size present', ['nominal_size_cm'], {value: 20}],
+        ['nominal size not a number', ['nominal_size_cm'], {value: '8 in'}],
         ['sku grounds present', ['sku', 'grounds'], [{origin: 'x', reading: 'X1'}]],
         ['manufacturer origin present', ['manufacturer', 'origin'], 'manufacturer_product_page'],
         ['description note present', ['description', 'note'], null],

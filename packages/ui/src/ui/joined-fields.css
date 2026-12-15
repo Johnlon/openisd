@@ -67,10 +67,19 @@
 .joined-fields:not(.app-root-mobile) .ui-field:is([data-field],.joined-field):has(input.de-input-mandatory:not(.de-input-empty,.inp-bad,.dq-flag)) {--joined-border-color:#767676;--joined-border-style:inset;}
 .joined-fields .ui-field:is([data-field],.joined-field):has(input.dq-flag) {--joined-border-color:var(--bad);}
 .joined-fields .ui-field:is([data-field],.joined-field):has(input.dq-symptom) {--joined-border-color:color-mix(in srgb,var(--bad) 65%,orange);}
+.joined-fields .ui-field:is([data-field],.joined-field):has(input.dq-flag[data-dq-severity="note"]:not(.inp-bad)) {--joined-border-color:#888;}
+.joined-fields .ui-field:is([data-field],.joined-field):has(input.dq-flag[data-dq-severity="caution"]:not(.inp-bad)) {--joined-border-color:var(--acc2);}
 /* A kept value outside its normal band is a warning, not a conflict: amber like its ⚠, never red (QO953.c14). */
 .joined-fields .ui-field.ui-field:is([data-field],.joined-field):has(input.dq-warn) {--joined-border-color:var(--acc2);}
 .joined-fields .ui-field.ui-field:is([data-field],.joined-field):has(input:is(.de-input-empty,.inp-bad)) {--joined-border-color:var(--bad);}
 .joined-fields .ui-field.ui-field:is([data-field],.joined-field) input:is(.de-input-empty,.inp-bad) {border-color:var(--joined-border-color) !important;}
+/* Keep the problem border continuous through the unit chip in the driver editor. */
+.joined-fields .de-modal .ui-field.ui-field[data-field][data-problem="error"] {
+  --joined-border-color:#b3261e;--joined-border-width:2px;--joined-border-style:solid;
+}
+.joined-fields.app-root-mobile .de-modal .ui-field.ui-field[data-field][data-problem="error"] {
+  --joined-border-color:var(--bad);
+}
 /* Reserve one cue track for the whole phone page, keeping all value and spinner edges aligned. */
 .joined-fields.app-root-mobile .mob-classic:has(.ui-field-dev) .ui-field:is([data-field],.joined-field) {--joined-model:24px;padding-right:2px;}
 
@@ -95,11 +104,11 @@
 /* Warning buttons share one rendition in numeric and nonnumeric field rows. */
 .joined-fields .ui-field.ui-field:is([data-field],.joined-field) .ui-field-dq-btn {
   border:none;background:none;padding:0 2px;margin:0;
-  font-family:inherit;font-size:15px;line-height:1;color:#d68a00;cursor:help;
+  font-family:inherit;font-size:15px;line-height:1;color:var(--field-dq-color,#d68a00);cursor:help;
 }
 
 /* Intrinsically narrow controls keep their model cue beside their own edge. */
-.joined-fields.app-root-mobile .ui-field.ui-field.joined-field:has(input[type=checkbox],[role=checkbox],input[type=color],.catalogue-colour-readout) {
+.joined-fields.app-root-mobile .ui-field.ui-field.joined-field:has(input[type=checkbox],[role=checkbox]) {
   --joined-box:max-content;--joined-buttons:minmax(0,1fr);
 }
 
@@ -161,6 +170,12 @@
 /* Every desktop label is one line, in a column as wide as its group's longest label plus the warning slot
    (labelColumns.ts, DesktopSizes.labelColumnPx): the slot is the only blank before the box (QO466.c12). */
 .joined-fields:not(.app-root-mobile) .ui-field.ui-field:is([data-field],.joined-field) > label {margin-right:var(--ctl-label-slot,22px);max-width:calc(100% - var(--ctl-label-slot,22px));white-space:nowrap;}
+/* A box the charts read has a red dot after its label's text (QO532): the label keeps room for it, so a label column sized by its
+   widest label (the driver editor's max-content track) holds the dot clear of the warning mark. The text does not move. */
+.joined-fields:not(.app-root-mobile) .ui-field.ui-field.ui-field-drives-charts:is([data-field],.joined-field) > label {padding-right:var(--engine-dot-room);}
+/* Phone: the label's own box holds its dot (QO532), so a label is never measured as cut. The phone column already leaves this room
+   (ChartInputs.phoneDotRoomPx), so no column, box or text moves. */
+.joined-fields.app-root-mobile .ui-field.ui-field.ui-field-drives-charts:is([data-field],.joined-field) > label {padding-right:calc(var(--engine-dot-gap) + var(--engine-dot-size));}
 
 /* Text and choice rows reserve the same warning rail as numeric rows. */
 .joined-fields:not(.app-root-mobile) .ui-pick-field:not(.mob-ui-field) {

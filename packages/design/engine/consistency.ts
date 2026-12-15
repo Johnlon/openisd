@@ -1,7 +1,10 @@
-import {decimal, pct, plainNames, relativeGap} from './issueText.js';
+import {decimal, pct, plainNames, significantText} from './issueText.js';
 import type {MaxCurvesResult, SweepResult, Wiring} from './types.js';
 import type {VentedPlausibilityIssue} from './plausibility.js';
 import type {NonFiniteResultIssue} from '../calculatedResult.js';
+import {disagreementText, relativeGap} from '../fields/disagreementText.js';
+import {NumberField} from '../fields/field.js';
+import {missingVentAreaText} from '../fields/entryRefusal.js';
 
 /** One route to a derivable quantity: the formula, everything it needs, and whatever of that
  *  is still absent. `missing` is empty exactly when the route is usable. */
@@ -35,6 +38,8 @@ export type CalculationIssue<Q extends string> =
       readonly expected: number;
       readonly actual: number;
       readonly relative: number;
+      /** The real gap between the stated and the implied value, as printed: "7.7%". */
+      readonly gap: string;
       readonly text: string;
     }
   | {
@@ -53,7 +58,7 @@ export type CalculationIssue<Q extends string> =
     };
 
 /** A stated value outside its field's normal band (`NumberField.plausible`): odd but possible, so
- *  it is kept and used. A warning, not a conflict (QO953.c14, "refuse impossible, warn odd"). */
+ *  it is kept and used. A warning, not a conflict (QO953.c14). */
 export interface NormalBandIssue<Q extends string> {
   readonly kind: 'outside-normal-band';
   readonly target: Q;
@@ -72,8 +77,8 @@ export interface TargetUnreachableIssue {
   readonly text: string;
 }
 
-/** An entered driver field outside its physically possible band (D5/D14) — `PHYSICAL_RANGE`'s
- *  own `lo`/`hi`, not a plausibility opinion. Shares the `'out-of-range'` literal with
+/** An entered driver field outside the usual band for loudspeaker drivers (`NumberField.plausible`: typical
+ *  measured values, not a law of physics) — not a plausibility opinion on the box. Shares the `'out-of-range'` literal with
  *  `VentedPlausibilityIssue`'s own variant (same event, two different domains); the two are
  *  never confused because their OTHER fields differ (`field`/`limit`/`side` here,
  *  `quantity`/`min`/`max` there) — every switch on `DqIssue.kind` narrows the `'out-of-range'`
@@ -82,7 +87,8 @@ export interface OutOfRangeIssue {
   readonly kind: 'out-of-range';
   readonly field: string;
   readonly value: number;
-  readonly limit: number;
+  readonly lo: number;
+  readonly hi: number;
   readonly side: 'below' | 'above';
   readonly text: string;
 }
@@ -185,6 +191,23 @@ export function missingDependencies<Q extends string>(
   };
 }
 
+/** A target that cannot be calculated because inputs it is worked out from are blank or not above 0: one plain
+ *  sentence naming the target and what to enter, never the formula. The routes are kept for what names the fields. */
+export function missingInputs<Q extends string>(target: Q, routes: readonly SolveRoute<Q>[]): CalculationIssue<Q> {
+  const issue = missingDependencies(target, routes);
+  const named = plainNames(target);
+  const missing = [...new Set(routes.flatMap(r => r.missing))];
+  if (missing.length === 1 && missing[0] === 'area_m2') {
+    return {...issue, text: missingVentAreaText};
+  }
+  const needsVentDimensions = missing.some(key => key === 'area_m2');
+  const names = missing.filter(key => key !== 'area_m2').map(plainNames);
+  const list = names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+  const enter = list === '' ? '' : ` Enter ${list}.`;
+  const dimensions = needsVentDimensions ? ` ${missingVentAreaText}` : '';
+  return {...issue, text: `${named.charAt(0).toUpperCase()}${named.slice(1)} can't be calculated yet.${enter}${dimensions}`};
+}
+
 /** Stated values that contradict the formula relating them — every field in the group is marked.
  *  The sentence states the real gap between the stated and implied values; `relative` is only
  *  the part of it left after rounding uncertainty and tolerance, which decided whether to warn. */
@@ -192,15 +215,12 @@ export function inconsistentInputs<Q extends string>(
   target: Q, fields: readonly Q[], formula: string, expected: number, actual: number,
   relative: number,
 ): CalculationIssue<Q> {
-  return {
-    kind: 'inconsistent-inputs', target, fields, formula, expected, actual, relative,
-    text: plainNames(`${fields.join(', ')} disagree by ${pct(relativeGap(expected, actual))}: ${formula}. Every field in the `
-      + 'group is marked - correct one of them, or clear one to let it be calculated.'),
-  };
+  const details = {target, fields, formula, expected, actual, relative, gap: pct(relativeGap(expected, actual))};
+  return {kind: 'inconsistent-inputs', ...details, text: disagreementText(details, true)};
 }
 
 /** The charts are drawn, but from a fallback standing in for values the driver does not state. */
-export function approximateCharts<Q extends string>(target: Q, fields: readonly Q[], text: string): CalculationIssue<Q> {
+export function approximateCharts<Q extends string>(target: Q, fields: readonly Q[], text: string): Extract<CalculationIssue<Q>, {kind: 'approximate-charts'}> {
   return {kind: 'approximate-charts', target, fields, text};
 }
 
@@ -215,13 +235,19 @@ export function outsideNormalBand<Q extends string>(target: Q, text: string): No
   return {kind: 'outside-normal-band', target, fields: [target], text};
 }
 
-/** A driver field outside its physically possible band (D14). */
+/** A driver field outside the usual band `lo`..`hi` for loudspeaker drivers (SI values). The sentence names the
+ *  field's unit when the field is known, and leaves the unit out when it is not. */
 export function outOfRange(
-  field: string, value: number, limit: number, side: 'below' | 'above',
+  field: string, value: number, lo: number, hi: number, side: 'below' | 'above',
 ): OutOfRangeIssue {
+  const spec = NumberField.named(field);
+  const show = (si: number): string => significantText(spec === undefined ? si : spec.toDisplay(si));
+  const unit = spec === undefined ? '' : spec.unitLabel();
+  const withUnit = (text: string): string => `${text} ${unit}`.trim();
+  const label = spec === undefined ? plainNames(field) : spec.fullLabel;
   return {
-    kind: 'out-of-range', field, value, limit, side,
-    text: plainNames(`${field} ${decimal(value)} is ${side} the physical limit ${decimal(limit)}.`),
+    kind: 'out-of-range', field, value, lo, hi, side,
+    text: `${label} is ${withUnit(show(value))}, ${side} the usual range for loudspeaker drivers (${show(lo)}–${withUnit(show(hi))}).`,
   };
 }
 
@@ -260,14 +286,25 @@ export function targetUnreachable(target: string, maxReachable_hz: number): Targ
   };
 }
 
+/** The field a bad value belongs to, as the user sees it: its label and the value with its unit as shown.
+ *  `least` is the smallest allowed value where that is not "above 0" (a count that must be at least 1).
+ *  `standIn` is a whole sentence naming the value the charts are drawn from instead ("The dashed curve is
+ *  for 1 driver."); it takes the place of the sentence stating the limit, which the fix already states. */
+export interface NamedValue {
+  readonly label: string;
+  readonly shown: string;
+  readonly least?: string;
+  readonly standIn?: string;
+}
+
 /** Zero, negative or not finite where the physics requires strictly positive. */
-export function invalidValue(value: number): InvalidValueIssue {
-  return {
-    kind: 'invalid-value', value,
-    text: Number.isFinite(value)
-      ? 'Bad data: zero or less is not a physical value here. It is kept and saved exactly as entered - clear the field to fix it.'
-      : 'Bad data: this value is not finite. Clear the field to fix it.',
-  };
+export function invalidValue(value: number, named?: NamedValue): InvalidValueIssue {
+  const label = named?.label ?? 'This value';
+  const text = !Number.isFinite(value) ? `${label} is not a number. Type a number.`
+    : named?.least !== undefined ? `${named.standIn === undefined ? `${label} must be at least ${named.least}` : `${label} is ${named.shown}. ${named.standIn} Pick ${named.least} or more.`}`
+    : named?.shown === '' || named?.standIn === undefined ? `${label} must be greater than 0`
+    : `${label} is ${named.shown}. ${named.standIn} Change it to a number above 0.`;
+  return {kind: 'invalid-value', value, text};
 }
 
 /** How a blank required value can be filled other than by typing it — the sealed and vented box
@@ -284,12 +321,12 @@ export function requiredValue(label: string, fill: FillRoute): RequiredValueIssu
 }
 
 /** Negative or not finite where zero is a legitimate stated value. */
-export function negativeValue(value: number): NegativeValueIssue {
-  return {
-    kind: 'negative-value', value,
-    text: 'Bad data: less than zero is not a physical value here. It is kept and saved exactly as '
-      + 'entered - clear the field to fix it.',
-  };
+export function negativeValue(value: number, named?: NamedValue): NegativeValueIssue {
+  const label = named?.label ?? 'This value';
+  const text = Number.isFinite(value)
+    ? (named?.standIn === undefined ? `${label} must be at least 0` : `${label} is ${named.shown}. ${named.standIn} Change it to 0 or more.`)
+    : `${label} is not a number. Type a number.`;
+  return {kind: 'negative-value', value, text};
 }
 
 /** Every field one `CalculationIssue` names — the target, plus (for `missing-dependencies`)
@@ -314,8 +351,8 @@ export function issueFormula<Q extends string>(issue: CalculationIssue<Q>): stri
  *  (BUG_20260927_driver-bad-value-decided-in-ui.md): zero, negative or not a finite number is
  *  not physical, whatever field it is. `null` is a valid answer to "any issue?" — the value
  *  passing this check. */
-export function positiveValueIssue(value: number): InvalidValueIssue | null {
-  return Number.isFinite(value) && value > 0 ? null : invalidValue(value);
+export function positiveValueIssue(value: number, named?: NamedValue): InvalidValueIssue | null {
+  return Number.isFinite(value) && value > 0 ? null : invalidValue(value, named);
 }
 
 /** A geometry value the vent and passive-radiator solves can use: a number above 0. Blank, zero or
@@ -326,23 +363,24 @@ export function isPositiveGeometry(value: number | null): value is number {
 
 /** The tuning goal's own floor, the one check the vent and passive-radiator solves share: a goal of
  *  0 Hz or below is refused on the goal alone. `null` is the goal passing (or blank). */
-export function tuningGoalIssue(tuning: number | null): CalculationIssue<'tuning_goal_hz'> | null {
-  return tuning !== null && tuning <= 0
-    ? inconsistentInputs('tuning_goal_hz', ['tuning_goal_hz'], 'Tuning frequency must be greater than zero', 0, tuning, 1)
-    : null;
+export function tuningGoalIssue(tuning: number | null, field: NumberField = NumberField.BOX_FB_HZ): CalculationIssue<'tuning_goal_hz'> | null {
+  if (tuning === null || tuning > 0) return null;
+  const issue = inconsistentInputs('tuning_goal_hz', ['tuning_goal_hz'], 'Tuning frequency must be greater than zero', 0, tuning, 1);
+  const shown = `${field.toDisplay(tuning)} ${field.unitLabel()}`.trim();
+  return {...issue, text: invalidValue(tuning, {label: field.label, shown}).text};
 }
 
 /** The positive floor for a value that may also be blank: blank is `requiredValue(label)`. */
-export function requiredPositiveIssue(label: string, value: number | null, fill: FillRoute = 'none'): RequiredValueIssue | InvalidValueIssue | null {
-  return value === null ? requiredValue(label, fill) : positiveValueIssue(value);
+export function requiredPositiveIssue(label: string, value: number | null, fill: FillRoute = 'none', shown?: string): RequiredValueIssue | InvalidValueIssue | null {
+  return value === null ? requiredValue(label, fill) : positiveValueIssue(value, {label, shown: shown ?? ''});
 }
 
 /** The weaker floor: negative or not a finite number is not physical, but zero is a legitimate
  *  stated value (BUG_20260927_driver-bad-value-decided-in-ui.md — `Le_H`, `KLe_H_sqrtHz`,
  *  `Znom_ohm`, `alfaVC_per_K`). `null` is a valid answer to "any issue?" — the value passing
  *  this check. */
-export function nonNegativeValueIssue(value: number): NegativeValueIssue | null {
-  return Number.isFinite(value) && value >= 0 ? null : negativeValue(value);
+export function nonNegativeValueIssue(value: number, named?: NamedValue): NegativeValueIssue | null {
+  return Number.isFinite(value) && value >= 0 ? null : negativeValue(value, named);
 }
 
 /**

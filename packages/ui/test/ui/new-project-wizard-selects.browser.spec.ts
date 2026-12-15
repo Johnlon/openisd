@@ -105,6 +105,49 @@ for (const skin of SKINS) {
   });
 }
 
+for (const width of [320, 390]) {
+  test.describe(`Phone wizard alignment at ${width}px`, () => {
+    test.use({viewport: {width, height: 844}});
+
+    for (const {box, option} of [
+      {box: 'sealed', option: '0.707 Max flat amplitude response'},
+      {box: 'vented', option: 'EBS3 extended bass shelf -3 dB'},
+    ]) {
+      test(`${box} label sits above a full-width alignment list`, async ({page}) => {
+        await forceMobileSkin(page);
+        await page.goto('/');
+        await toStep(page, true, 4, box);
+        const alignment = page.getByRole('combobox', {name: 'Alignment'});
+        await alignment.selectOption({label: option});
+        const layout = await alignment.evaluate((control: HTMLSelectElement) => {
+          const label = control.labels![0];
+          const row = control.closest('.mob-crow')!;
+          const bounds = control.getBoundingClientRect();
+          const labelBounds = label.getBoundingClientRect();
+          const rowBounds = row.getBoundingClientRect();
+          const rowStyle = getComputedStyle(row);
+
+          // Chromium's content-sized native select measures the selected text and its dropdown arrow together.
+          const probe = document.createElement('select');
+          probe.className = control.className;
+          probe.add(new Option(control.selectedOptions[0].text));
+          Object.assign(probe.style, {position: 'absolute', visibility: 'hidden', fieldSizing: 'content', width: 'auto'});
+          row.appendChild(probe);
+          const textAndArrow = probe.getBoundingClientRect().width;
+          probe.remove();
+          return {labelBottom: labelBounds.bottom, selectTop: bounds.top, labelLeft: labelBounds.left,
+            selectLeft: bounds.left, selectRight: bounds.right, rowRight: rowBounds.right - parseFloat(rowStyle.paddingRight),
+            selectWidth: bounds.width, textAndArrow};
+        });
+        expect(layout.labelBottom, 'label is above the list').toBeLessThanOrEqual(layout.selectTop + 0.5);
+        expect(layout.selectLeft).toBeCloseTo(layout.labelLeft, 0);
+        expect(layout.selectRight, 'list reaches the right inset').toBeCloseTo(layout.rowRight, 0);
+        expect(layout.selectWidth, 'selected option and arrow fit').toBeGreaterThanOrEqual(layout.textAndArrow);
+      });
+    }
+  });
+}
+
 test.describe('Desktop wizard pick list widths', () => {
   test.beforeEach(async ({page}) => { await page.goto('/'); });
 

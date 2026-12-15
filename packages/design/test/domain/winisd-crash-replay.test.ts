@@ -4,8 +4,6 @@
  * and include proper limits on the UI). OpenISD must not do any of
  * them: no throw, no NaN or Infinity in what the charts draw, no slow call. A sweep the app refuses
  * with a message is allowed: that is the app saying what is missing.
- *
- * A replay that breaks today runs under `it.fails` naming bugs/BUG_20261118_input-limits-sweep.md.
  */
 import {describe, expect, it} from 'vitest';
 import {createEngine} from '../../engine/Engine.js';

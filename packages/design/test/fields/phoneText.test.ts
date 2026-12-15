@@ -87,6 +87,15 @@ describe('phone text', () => {
     expect(twoBl?.difference).toBe(WinisdDifference.forDeviation(WinisdDeviation.DRIVER_MODEL));
   });
 
+  it('the Two-BL help identifies the implied BL as the default for the chart', () => {
+    const field = ToggleField.ADV_WINISDDRIVERMODEL;
+    const row = PhoneHelp.ADVANCED_WINISD_BUGS.rows.find(r => r.label === field.label);
+    expect(field.description).toContain('OpenISD uses the implied BL for both');
+    expect(field.description).toContain('typed 7.17 Tm, implied 7.384 Tm');
+    expect(row?.text).toContain('OpenISD charts both from the BL implied by Re, Fs, Qes and Vas');
+    expect(row?.difference?.openisd).toContain('for both the cone force and the damping');
+  });
+
   it('the transmission line option line links to the TL port entry', () => {
     const tl = PhoneHelp.ADVANCED_SIMULATION.rows.find(r => r.label === ToggleField.ADV_TLPORTMODEL.label);
     expect(tl?.difference).toBe(WinisdDifference.forDeviation(WinisdDeviation.TL_PORT_END_CORRECTION));
@@ -97,6 +106,11 @@ describe('phone text', () => {
     expect(PhoneEditorText.disagreeHeading(1)).toBe('1 value disagrees');
   });
 
+  it('the phone editor hint describes a touch action instead of arrow keys', () => {
+    expect(PhoneEditorText.HINT_SPIN).toMatch(/tap|touch/i);
+    expect(PhoneEditorText.HINT_SPIN).not.toMatch(/arrow keys/i);
+  });
+
   it('an inspector badge shows the label, the value to the field\'s precision and its unit', () => {
     expect(PhoneEditorText.valueBadge('Qes', 0.42)).toBe('Qes = 0.42');
     expect(PhoneEditorText.valueBadge('Fs_hz', 45)).toBe('Fs = 45.00 Hz');
@@ -105,17 +119,18 @@ describe('phone text', () => {
   });
 
   // Section labels are consistent: both the driver page and the passive radiator page say "User options".
-  it('the Driver tab has one User options band over the driver count, as the passive radiator\'s; its help names all four rows (the project Coil wiring, no Connection row: several drivers are not wired, QO941), and Key figures says tap to edit', () => {
+  it('the Driver tab names every User options help row and explains how to edit key figures', () => {
     expect(PhoneHelp.DRIVER.title).toBe('User options');
     expect(PhoneHelp.DRIVER.title).toBe(PhoneHelp.USER_OPTIONS.title);
-    expect(PhoneHelp.DRIVER.rows.map(r => r.label)).toEqual(['Select driver', 'Edit', 'Drivers', 'Driver wiring', 'Coil wiring']);
+    expect(PhoneHelp.DRIVER.rows.map(r => r.label)).toEqual(['Select driver', 'Edit', 'Drivers', 'Iso-Barik', 'Driver wiring', 'Coil wiring']);
+    expect(PhoneHelp.driver(true, true).rows.map(r => r.label)).toEqual(['Select driver', 'Edit', 'Iso-Barik pairs', 'Iso-Barik', 'Driver wiring', 'Coil wiring']);
     expect(PhoneHelp.KEY_FIGURES.intro).toContain('Tap one to edit the driver.');
   });
 
 describe('the passive radiator\'s 2× rule line', () => {
   it('names the displacement the radiators need and how many of this radiator give it', () => {
-    expect(PhoneBoxText.twoTimesRule(173.9e-6, 1)).toBe('2× rule: radiators need ≥ 174 cm³ — 1 of these is enough');
-    expect(PhoneBoxText.twoTimesRule(400e-6, 3)).toBe('2× rule: radiators need ≥ 400 cm³ — needs 3 of these');
+    expect(PhoneBoxText.twoTimesRule(173.9e-6, 1)).toBe('2× guideline at driver Xmax: radiators need ≥ 174 cm³ — 1 radiator');
+    expect(PhoneBoxText.twoTimesRule(400e-6, 3)).toBe('2× guideline at driver Xmax: radiators need ≥ 400 cm³ — 3 radiators');
   });
 });
 });

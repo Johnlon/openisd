@@ -26,7 +26,6 @@ import {OpenISDDriver} from './driver/openISDDriver.js';
 import {type DriverFromRecord} from './driverRoundTripDiffs.js';
 import {OpenISDPassiveRadiatorStandalone} from './passiveRadiator/openISDPassiveRadiatorStandalone.js';
 import {OpenISDProject} from './project/openISDProject.js';
-import type {LoadRepairNote} from './project/loadRepair.js';
 import {ProjectBuilder} from './openisdTransforms.js';
 import {type DriverError, type Engine, type Filter} from '../engine/index.js';
 import {ToggleField} from '../fields/field.js';
@@ -35,7 +34,7 @@ import {WINISD_MAX_FILTER_ORDER} from '../fields/filterLimits.js';
 import {openIsdDriverToWinIsdDriver} from './driverRecordConverter.js';
 import {WinISDDriver} from '../winisd/winisdDriver.js';
 import {WinISDProject} from '../winisd/winisdProject.js';
-import {type RadiatorDeviceJson, type SpecEntryJson} from './openisdSchema.js';
+import {type OpenISDProjectJson, type OpenISDProjectSessionJson, type RadiatorDeviceJson, type SpecEntryJson} from './openisdSchema.js';
 import {winISDDriverToOpenISDDeviceJson} from './winIsdDriverImport.js';
 import {dateStamp} from './appContext.js';
 
@@ -249,12 +248,73 @@ function importVentGeometry(
   if (endcorrection != null) vent.endCorrection_m.set(endcorrection);
 }
 
-/** A `.wpr` imported: the project (null when it could not be read), what was wrong with the file,
- *  and every value the load repaired, one line each for the opening message (QO953.c31). */
+/** WinISD tunes from the chamber's tuning on load and writes `len` only as a read-out, so a usable
+ *  tuning decides the length and the saved `len` is dropped. The saved length is kept when the tuning
+ *  gives no finite positive length (0.25 m saved at Fr = 1000 Hz, or Fr = 0). */
+function keepSavedLengthWithoutTuning(wpr: WinISDProject, section: string, vent: Vent): void {
+  const length = wpr.number(section, 'len');
+  if (length == null) return;
+  const derived = vent.length_m.value;
+  const tuningDecides = derived !== null && Number.isFinite(derived) && derived > 0;
+  if (!tuningDecides) vent.length_m.set(length);
+}
+
+/** One tuned port of a box: its `.wpr` vent section, and where its chamber and vent sit in the project and in the record. */
+interface TunedPort {
+  readonly section: 'VentRear' | 'VentFront';
+  readonly vent: (project: OpenISDProject) => Vent;
+  /** `box` with this port's chamber tuning and vent length both stated as entered. */
+  readonly stated: (box: OpenISDProjectJson['box'], tuning: SpecEntryJson, length: SpecEntryJson) => OpenISDProjectJson['box'];
+}
+
+const VENTED_PORT: TunedPort = Object.freeze({
+  section: 'VentRear',
+  vent: (p: OpenISDProject) => p.box.vented.vent,
+  stated: (box: OpenISDProjectJson['box'], tuning_goal_hz: SpecEntryJson, length_m: SpecEntryJson) => ({...box, vented: {
+    ...box.vented, chamber: {...box.vented.chamber, tuning_goal_hz}, vent: {...box.vented.vent, length_m}}}),
+});
+const BANDPASS4_FRONT_PORT: TunedPort = Object.freeze({
+  section: 'VentFront',
+  vent: (p: OpenISDProject) => p.box.bandpass4.vents.front,
+  stated: (box: OpenISDProjectJson['box'], tuning_goal_hz: SpecEntryJson, length_m: SpecEntryJson) => ({...box, bandpass4: {
+    ...box.bandpass4, front: {...box.bandpass4.front, tuning_goal_hz}, frontVent: {...box.bandpass4.frontVent, length_m}}}),
+});
+const BANDPASS6_REAR_PORT: TunedPort = Object.freeze({
+  section: 'VentRear',
+  vent: (p: OpenISDProject) => p.box.bandpass6.vents.rear,
+  stated: (box: OpenISDProjectJson['box'], tuning_goal_hz: SpecEntryJson, length_m: SpecEntryJson) => ({...box, bandpass6: {
+    ...box.bandpass6, rear: {...box.bandpass6.rear, tuning_goal_hz}, rearVent: {...box.bandpass6.rearVent, length_m}}}),
+});
+const BANDPASS6_FRONT_PORT: TunedPort = Object.freeze({
+  section: 'VentFront',
+  vent: (p: OpenISDProject) => p.box.bandpass6.vents.front,
+  stated: (box: OpenISDProjectJson['box'], tuning_goal_hz: SpecEntryJson, length_m: SpecEntryJson) => ({...box, bandpass6: {
+    ...box.bandpass6, front: {...box.bandpass6.front, tuning_goal_hz}, frontVent: {...box.bandpass6.frontVent, length_m}}}),
+});
+const ABC_REAR_PORT: TunedPort = Object.freeze({
+  section: 'VentRear',
+  vent: (p: OpenISDProject) => p.box.abc.vents.rear,
+  stated: (box: OpenISDProjectJson['box'], tuning_goal_hz: SpecEntryJson, length_m: SpecEntryJson) => ({...box, abc: {
+    ...box.abc, rear: {...box.abc.rear, tuning_goal_hz}, rearVent: {...box.abc.rearVent, length_m}}}),
+});
+const ABC_FRONT_PORT: TunedPort = Object.freeze({
+  section: 'VentFront',
+  vent: (p: OpenISDProject) => p.box.abc.vents.front,
+  stated: (box: OpenISDProjectJson['box'], tuning_goal_hz: SpecEntryJson, length_m: SpecEntryJson) => ({...box, abc: {
+    ...box.abc, front: {...box.abc.front, tuning_goal_hz}, frontVent: {...box.abc.frontVent, length_m}}}),
+});
+
+/** `session` with `port`'s tuning and port length both stated, as a file that states both is read. */
+function withTuningAndLength(session: OpenISDProjectSessionJson, port: TunedPort, tuning_hz: number, length_m: number): OpenISDProjectSessionJson {
+  const stated = (record: OpenISDProjectJson): OpenISDProjectJson =>
+    ({...record, box: port.stated(record.box, {state: 'E', value: tuning_hz}, {state: 'E', value: length_m})});
+  return {...session, saved: stated(session.saved), edited: session.edited === null ? null : stated(session.edited)};
+}
+
+/** A `.wpr` imported: the project (null when it could not be read), what was wrong with the file, and notes for the user. */
 export interface ImportedWinIsdProject {
   readonly value: OpenISDProject | null;
   readonly errors: DriverError[];
-  readonly loadRepairs: readonly LoadRepairNote[];
   readonly notes?: readonly string[];
 }
 
@@ -265,6 +325,30 @@ export class WinIsdProjectConverter {
     private readonly engine: Engine,
     private readonly driverFromRecord: DriverFromRecord = OpenISDDriver.fromConformingRecord,
   ) {}
+
+  /** When a tuning cannot determine a positive port length, retain the file's tuning beside its saved length:
+   *  writing the length through the project's fields takes the tuning's entry, so both are stated through the saved record. */
+  #keepUnusableTuningBesideLength(project: OpenISDProject, wpr: WinISDProject, port: TunedPort, tuning_hz: number, tuningCanSetLength: boolean, errors: DriverError[]): OpenISDProject {
+    const length = wpr.number(port.section, 'len');
+    if (length == null || !(Number.isFinite(length) && length > 0)) return project;
+    if (tuningCanSetLength) return project;
+    if (port.vent(project).length_m.value !== length) return project;
+    errors.push({
+      level: 'warn', field: `${port.section} Fr`,
+      message: `${tuning_hz} Hz cannot determine a positive port length; the stated tuning and saved port length were kept.`,
+    });
+    return OpenISDProject.wrapSession(withTuningAndLength(project.cloneSession(), port, tuning_hz, length), this.engine);
+  }
+
+  /** The saved length of a tuned port whose tuning gives none, and an unusable tuning kept beside it: the two steps
+   *  every tuned port's import ends with, after its geometry and count are in. */
+  #withSavedPortLength(project: OpenISDProject, wpr: WinISDProject, port: TunedPort, tuning_hz: number, errors: DriverError[]): OpenISDProject {
+    const derivedLength = port.vent(project).length_m.value;
+    const tuningCanSetLength = Number.isFinite(tuning_hz) && tuning_hz > 0
+      && derivedLength !== null && Number.isFinite(derivedLength) && derivedLength > 0;
+    keepSavedLengthWithoutTuning(wpr, port.section, port.vent(project));
+    return this.#keepUnusableTuningBesideLength(project, wpr, port, tuning_hz, tuningCanSetLength, errors);
+  }
 
   /**
    * `OpenISDProject` -> a `WinISDProject` ready to render as `.wpr` text.
@@ -283,6 +367,12 @@ export class WinIsdProjectConverter {
     const driverErrors: DriverError[] = [];
     const wdrDriver = openIsdDriverToWinIsdDriver(project.coilWiring.driverAtMine(), driverErrors);
     errors.push(...driverErrors);
+
+    // WinISD's [Box] has a driver count and an isobaric flag, but no array wiring field. Its
+    // default connection is parallel, so a series array cannot be represented faithfully.
+    if (project.nDrivers.value > 1 && project.driverWiring.value === 'series') {
+      errors.push({level: 'warn', field: 'Box driver wiring', message: 'Series driver wiring is not represented in WinISD .wpr files; WinISD will use its default parallel wiring'});
+    }
 
     const box = project.box;
     const boxType = box.boxType.value;
@@ -341,13 +431,15 @@ export class WinIsdProjectConverter {
       const qms = radiator.spec.Qms.value;
       const fs = radiator.spec.Fs_hz.value;
       const sd = radiator.spec.Sd_m2.value;
-      const xmax = radiator.spec.Xmax_m.value;
+      const xmax = radiator.spec.excursionLimit('Xmax', this.engine.pr).value;
       if (vas != null) prValues.Vas = vas;
       if (qms != null) prValues.Qms = qms;
       if (fs != null) prValues.Fs = fs;
       if (sd != null) prValues.Sd = sd;
       if (xmax != null) prValues.Xmax = xmax;
       prValues.Me = box.passiveRadiator.addedMass_kg.value ?? 0;
+      const radiatorComment = radiator.comment.value;
+      if (radiatorComment != null) prValues.Comment = radiatorComment;
       values.PassiveRadiator = prValues;
     }
 
@@ -378,7 +470,7 @@ export class WinIsdProjectConverter {
     const driverOrErrors = this.driverFromRecord(record, this.engine);
     if (Array.isArray(driverOrErrors)) {
       for (const problem of driverOrErrors) errors.push({level: 'error', field: 'driver', message: problem});
-      return {value: null, errors, loadRepairs: []};
+      return {value: null, errors};
     }
     const driver: OpenISDDriver = driverOrErrors;
 
@@ -391,14 +483,14 @@ export class WinIsdProjectConverter {
     // read yet.
     if (bTypeRaw == null) {
       errors.push({level: 'error', field: 'BType', message: unsupportedBType(bTypeRaw)});
-      return {value: null, errors, loadRepairs: []};
+      return {value: null, errors};
     }
     switch (bTypeRaw) {
       case 0: {
         const Vr = wpr.number('Box', 'Vr');
         if (Vr == null) {
           errors.push({level: 'error', field: 'Vr', message: 'Closed box: [Box] Vr is missing or not numeric'});
-          return {value: null, errors, loadRepairs: []};
+          return {value: null, errors};
         }
         project = builder.sealed().volume_m3(Vr).build();
         const Qlr = wpr.number('Box', 'Qlr');
@@ -415,7 +507,7 @@ export class WinIsdProjectConverter {
             level: 'error', field: 'Vr/Fr',
             message: 'Vented box: [Box] Vr and/or Fr is missing or not numeric',
           });
-          return {value: null, errors, loadRepairs: []};
+          return {value: null, errors};
         }
         project = builder.vented().volume_m3(Vr).tuning_goal_hz(Fr).build();
         const Qlr = wpr.number('Box', 'Qlr');
@@ -429,6 +521,7 @@ export class WinIsdProjectConverter {
         importVentGeometry(wpr, 'VentRear', project.box.vented.vent, errors);
         const Num = wpr.number('VentRear', 'Num');
         if (Num != null) project.box.vented.vent.count.set(Num);
+        project = this.#withSavedPortLength(project, wpr, VENTED_PORT, Fr, errors);
         break;
       }
       case 2: {
@@ -440,7 +533,7 @@ export class WinIsdProjectConverter {
             level: 'error', field: 'Vr/Vf/Ff',
             message: '4th Order Bandpass box: [Box] Vr, Vf and/or Ff is missing or not numeric',
           });
-          return {value: null, errors, loadRepairs: []};
+          return {value: null, errors};
         }
         project = builder.bandpass4().rearVolume_m3(Vr).frontVolume_m3(Vf).frontTuning_hz(Ff).build();
         const rearLosses = project.box.bandpass4.chambers.rear.losses;
@@ -461,6 +554,7 @@ export class WinIsdProjectConverter {
         importVentGeometry(wpr, 'VentFront', project.box.bandpass4.vents.front, errors);
         const Num = wpr.number('VentFront', 'Num');
         if (Num != null) project.box.bandpass4.vents.front.count.set(Num);
+        project = this.#withSavedPortLength(project, wpr, BANDPASS4_FRONT_PORT, Ff, errors);
         break;
       }
       case 4: {
@@ -472,12 +566,13 @@ export class WinIsdProjectConverter {
         const fs = wpr.number('PassiveRadiator', 'Fs');
         const sd = wpr.number('PassiveRadiator', 'Sd');
         const xmax = wpr.number('PassiveRadiator', 'Xmax');
+        const radiatorComment = wpr.value('PassiveRadiator', 'Comment');
         if (Vr == null || Fr == null) {
           errors.push({
             level: 'error', field: 'Vr/Fr',
             message: 'Passive Radiator box: [Box] Vr and/or Fr is missing or not numeric',
           });
-          return {value: null, errors, loadRepairs: []};
+          return {value: null, errors};
         }
         const manual = (v: number): SpecEntryJson => ({state: 'E', value: v});
         // The .wpr states only Vas/Qms/Fs/Sd/Xmax; the project's resolve derives Mms, Cms and Rms.
@@ -486,6 +581,7 @@ export class WinIsdProjectConverter {
           manufacturer: {value: 'WinISD import'}, driver_type: {value: ['passive-radiator']},
           uuid: {value: '00000000-0000-4000-8000-000000000002'},
           sku: {value: ''},
+          ...(radiatorComment != null ? {comment: {value: radiatorComment}} : {}),
           data_sources: {value: {}},
           specs: {
             'passive-radiator': {
@@ -493,7 +589,7 @@ export class WinIsdProjectConverter {
               ...(qms != null ? {Qms: manual(qms)} : {}),
               ...(fs != null ? {Fs_hz: manual(fs)} : {}),
               ...(sd != null ? {Sd_m2: manual(sd)} : {}),
-              ...(xmax != null ? {Xmax_m: manual(xmax)} : {}),
+              ...(xmax != null ? {Xmax_m: manual(xmax), Xmax_convention: {state: 'L'}} : {}),
             },
           },
         };
@@ -507,9 +603,7 @@ export class WinIsdProjectConverter {
         // check involved — lets `systemTuning_hz` recompute Fr as the OUTPUT it already is, self-
         // consistently, instead of fighting the pair the other way.
         project = builder.passiveRadiator().volume_m3(Vr).tuning_goal_hz(Fr).radiator(radiator).build();
-        // The file's count is written after the build, like the other loaded values, so the repair
-        // pass at the end (`repairImported`) names a count it repairs; the builder's own repair is
-        // silent (T928).
+        // The file's count is written after the build, like the other loaded values.
         project.box.passiveRadiator.count.set(Npr);
         const me = wpr.number('PassiveRadiator', 'Me');
         if (me != null) project.box.passiveRadiator.addedMass_kg.set(me);
@@ -529,7 +623,7 @@ export class WinIsdProjectConverter {
             level: 'error', field: 'Vr/Fr/Vf/Ff',
             message: '6th Order Bandpass box: [Box] Vr, Fr, Vf and/or Ff is missing or not numeric',
           });
-          return {value: null, errors, loadRepairs: []};
+          return {value: null, errors};
         }
         project = builder.bandpass6()
           .rearVolume_m3(Vr).rearTuning_hz(Fr).frontVolume_m3(Vf).frontTuning_hz(Ff).build();
@@ -547,6 +641,8 @@ export class WinIsdProjectConverter {
         const NumR = wpr.number('VentRear', 'Num'); if (NumR != null) project.box.bandpass6.vents.rear.count.set(NumR);
         importVentGeometry(wpr, 'VentFront', project.box.bandpass6.vents.front, errors);
         const NumF = wpr.number('VentFront', 'Num'); if (NumF != null) project.box.bandpass6.vents.front.count.set(NumF);
+        project = this.#withSavedPortLength(project, wpr, BANDPASS6_REAR_PORT, Fr, errors);
+        project = this.#withSavedPortLength(project, wpr, BANDPASS6_FRONT_PORT, Ff, errors);
         break;
       }
       case 5: {
@@ -559,7 +655,7 @@ export class WinIsdProjectConverter {
             level: 'error', field: 'Vr/Fr/Vf/Ff',
             message: 'ABC box: [Box] Vr, Fr, Vf and/or Ff is missing or not numeric',
           });
-          return {value: null, errors, loadRepairs: []};
+          return {value: null, errors};
         }
         project = builder.abc()
           .rearVolume_m3(Vr).rearTuning_hz(Fr).frontVolume_m3(Vf).frontTuning_hz(Ff).build();
@@ -587,11 +683,13 @@ export class WinIsdProjectConverter {
         // display-only until that follow-up wiring lands, same as `RearPort`'s own chart-menu gap).
         const lenIntra = wpr.number('VentIntra', 'len');
         if (lenIntra != null) project.box.abc.vents.intra.length_m.set(lenIntra);
+        project = this.#withSavedPortLength(project, wpr, ABC_REAR_PORT, Fr, errors);
+        project = this.#withSavedPortLength(project, wpr, ABC_FRONT_PORT, Ff, errors);
         break;
       }
       default: {
         errors.push({level: 'error', field: 'BType', message: unsupportedBType(bTypeRaw)});
-        return {value: null, errors, loadRepairs: []};
+        return {value: null, errors};
       }
     }
 
@@ -625,9 +723,14 @@ export class WinIsdProjectConverter {
     if (TLPorts != null) project.useTransmissionLinePortModel.set(TLPorts === 1);
 
     const P = wpr.number('SignalSource', 'P');
-    // P can be stated only against a usable Re; without one the voltage stands alone.
+    // Preserve the file's stated power even when Re prevents calculations from using it.
     const Re_ohm = project.driver.specs.Re_ohm.value;
-    const powerRepairs = P != null && Re_ohm !== null && Re_ohm > 0 ? project.loadPowerDrive_W(P) : [];
+    if (P != null) {
+      project.loadPowerDrive_W(P);
+      if (Re_ohm === null || Re_ohm <= 0) {
+        errors.push({level: 'warn', field: 'Signal power', message: `Signal power was ${P} W, but cannot be used because driver Re is ${Re_ohm ?? 'blank'} Ω; the stated power was preserved.`});
+      }
+    }
     const description = wpr.value('ProjectInfo', 'Description');
     const creator = wpr.value('ProjectInfo', 'Creator');
     const created = wpr.value('ProjectInfo', 'CreateDate');
@@ -638,14 +741,11 @@ export class WinIsdProjectConverter {
     if (modified != null) project.modified.set(modified);
 
     project.filters.set(this.#importFilters(wpr,  errors));
-    // Every value the file gave that a field cannot hold (an air pressure of 0, a driver count of 0)
-    // is repaired as any opened project's is, and named in the opening message.
-    const loadRepairs = [...powerRepairs, ...project.repairImported()];
 
     const notes = project.loading.value === 'isobaric'
-      ? [`Opened with the coils in parallel. Tick "${ToggleField.PROJECT_WINISDISOBARIK.label}" in the Driver tab to see WinISD's result: 6 dB quieter than one driver at the same voltage, with one driver's impedance.`]
+      ? [`Opened with the pair wired in parallel. Tick "${ToggleField.ADV_WINISDISOBARIK.label}" under Advanced → Enable WinISD bugs to see WinISD's result: 6 dB quieter than one driver at the same voltage, with one driver's impedance.`]
       : [];
-    return {value: project, errors, loadRepairs, notes};
+    return {value: project, errors, notes};
   }
 
   /** `[Filters]` values: `Count`, plus `filter<i>type`/`filter<i>params` renumbered sequentially
@@ -681,7 +781,12 @@ export class WinIsdProjectConverter {
    * import/export dispatch").
    */
   #importFilters(wpr: WinISDProject, errors: DriverError[]): Filter[] {
-    const count = wpr.number('Filters', 'Count') ?? 0;
+    const stated = wpr.number('Filters', 'Count') ?? 0;
+    // A count with a fraction states no extra entry: load the whole entries and say so.
+    const count = Math.floor(stated);
+    if (count !== stated) {
+      errors.push({level: 'warn', field: 'Filters', message: `Count ${stated} is not a whole number — only the ${count} complete filter entries were loaded`});
+    }
     const filters: Filter[] = [];
     for (let i = 0; i < count; i++) {
       const typeRaw = wpr.value('Filters', `filter${i}type`);

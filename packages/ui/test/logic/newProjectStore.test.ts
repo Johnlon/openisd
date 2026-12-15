@@ -56,6 +56,25 @@ describe('startStoringNewProjects', () => {
     expect(projectRepo.isStored(p)).toBe(true);
   });
 
+  it('keeps a received project outside the collection when opened or restored', () => {
+    const {appState, projectRepo, made, stop} = setup();
+    const shared = made('Received by link');
+    appState.applyState({project: shared, view: {ui: {}}});
+    expect(projectRepo.isStored(shared)).toBe(false);
+
+    projectRepo.saveOpenProjects(appState.openProjects(), shared, new Set(), appState.sharedProjects());
+    const session = projectRepo.loadOpenProjects();
+    if (session === null || Array.isArray(session)) throw new Error('the open session must load');
+    stop();
+    appState.restoreProjects(session.projects, session.focusedIndex, session.traceHidden, session.shared);
+    const stopRestored = startStoringNewProjects({appState, projectRepo, onFailed: () => undefined});
+    stopRestored();
+
+    expect(appState.requireFocusedProject().uuid()).toBe(shared.uuid());
+    expect(appState.isSharedProject(appState.requireFocusedProject())).toBe(true);
+    expect(projectRepo.listStoredProjects()).toHaveLength(0);
+  });
+
   it('a project the store will not take is not created, and the user is told', async () => {
     const storage = createMemoryStorage();
     const {appState, projectRepo, onFailed, made} = setup(storage);

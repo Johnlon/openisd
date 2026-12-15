@@ -11,11 +11,7 @@ import {
   assertReadout, chartRules, loadBase, loadEditCapture, sweepAfterEdit,
 } from '../fixtures/winisdEditCapture.js';
 import type {PrEditTarget, Quantity} from '../fixtures/winisdEditCapture.js';
-
-const BUG_PR_SD = 'winisd_research/archive/findings/FINDING_20261003_pr-sd-edit-ignored.md';
-
-/** A check that deviates, pinned: `it.fails` names the bug file. Key: `<fixture>|<check label>`. */
-const KNOWN: ReadonlyMap<string, string> = new Map<string, string>([['pr-prsd|prexcursion', BUG_PR_SD]]);
+import {itPrSdEditTakesEffectAndWinisdIgnoresIt} from '../fixtures/winisdPrSdEdit.js';
 
 interface Run { readonly fixture: string; readonly title: string; readonly edit: PrEditTarget }
 
@@ -37,10 +33,9 @@ function describeRun(run: Run): void {
       {label: 'Box tab: Fp', check: () => assertReadout(capture, PR_TUNING, pr.systemTuning_hz.value, 'Box tab: Fp')},
     ];
     for (const c of checks) {
-      const bug = KNOWN.get(`${run.fixture}|${c.label}`);
-      if (bug === undefined) it(`${c.label} matches`, c.check);
-      // `bug` is a BUG_ file from KNOWN (BUG_PR_SD)
-      else it.fails(`${c.label} after PR ${run.edit.field} — ${bug}`, c.check);
+      // WinISD ignores a typed PR Sd, so its radiator excursion is not the typed Sd's: see winisdPrSdEdit.ts.
+      if (run.fixture === 'pr-prsd' && c.label === 'prexcursion') itPrSdEditTakesEffectAndWinisdIgnoresIt('sb15sfcr-00', capture, run.edit);
+      else it(`${c.label} matches`, c.check);
     }
   });
 }

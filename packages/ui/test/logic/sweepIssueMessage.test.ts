@@ -7,7 +7,7 @@
  */
 import {describe, it} from 'vitest';
 import assert from 'node:assert/strict';
-import {driverPrerequisiteMessage, sweepIssueMessage} from '../../src/logic/sweepIssueMessage.js';
+import {driverPrerequisiteMessage, isStandInIssue, sweepIssueMessage} from '../../src/logic/sweepIssueMessage.js';
 import type {DriverPrerequisite, SweepIssue} from '@openisd/design/engine';
 import {createEngine} from '@openisd/design/engine';
 
@@ -39,17 +39,32 @@ describe('sweepIssueMessage — SweepIssue projected to a DriverError for the ex
     assert.match(error.message, /Qts/);
     assert.match(error.message, /Qes/);
     assert.match(error.message, /Qms/);
-    assert.match(error.message, /disagree by 24\.0%/);
+    assert.match(error.message, /Qts differs by 24\.0%\. Using Qes and Qms gives/);
   });
 });
 
 describe('driverPrerequisiteMessage — DriverPrerequisite projected to a non-blocking DriverError', () => {
-  it('names the output and what would bound it, at warn level — not a blocking error (QO143)', () => {
+  it('says in plain words which chart has no limit and what would give it one, at warn level — not a blocking error (QO143)', () => {
     const prereq: DriverPrerequisite = { output: 'maxspl', missing: ['Pe_W', 'Xmax_m'] };
     const error = driverPrerequisiteMessage(prereq);
     assert.equal(error.level, 'warn');
     assert.equal(error.field, 'maxspl');
-    assert.match(error.message, /Pe_W/);
-    assert.match(error.message, /Xmax_m/);
+    assert.equal(error.message, 'Maximum SPL has no limit yet. Enter a power rating (Pe) or an excursion limit (Xmax) in Driver > Edit.');
+    assert.equal(error.chartFix?.phone, 'Enter a power rating (Pe) or an excursion limit (Xmax) in Driver tab > Edit.');
+    assert.doesNotMatch(error.message, /maxspl|Pe_W|Xmax_m/);
+  });
+});
+
+describe('a chart drawn from a stand-in value', () => {
+  it('marks a working-value issue as a stand-in, and leaves entry notes, signal notes and refusals unmarked', () => {
+    const working = engine.issues.approximateCharts('nDrivers', ['nDrivers'], 'Num. of drivers must be at least 1. Charts are calculated using 1.');
+    assert.equal(isStandInIssue(working), true);
+    assert.equal(sweepIssueMessage(working).standIn, true);
+    assert.equal(sweepIssueMessage(working).level, 'warn');
+    for (const target of ['numeric-entry', 'eg'] as const) {
+      const note = engine.issues.approximateCharts(target, [target], 'A note about a value the calculation uses as it is.');
+      assert.equal(isStandInIssue(note), false);
+    }
+    assert.equal(isStandInIssue({kind: 'result-refused', target: 'filterOrder'}), false);
   });
 });

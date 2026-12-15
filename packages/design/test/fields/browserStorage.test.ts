@@ -111,14 +111,31 @@ describe('the storage popup', () => {
     expect(popup).toEqual({
       kind: 'risk',
       condition: 'refused:Firefox',
-      title: 'Your projects may not be kept',
-      message: "Firefox has not granted persistent storage for this site, so it could clear your OpenISD projects if your disk gets nearly full. Best: turn on Google Drive sync, so your projects live in Drive. Otherwise export your projects.",
+      title: 'Browser storage protection',
+      message: "The browser rejected the request to protect storage from low disk space cleanup. Turn on Google Drive sync or back up your projects regularly to avoid data loss if disk space runs low. Estimated room for about 184 more projects at 20.0 KB each (3.6 MB available).",
     });
     expect(storagePopup({...quiet, outcome: 'unsupported', browser: 'Safari'})).toMatchObject({
       kind: 'risk',
       condition: 'unsupported:Safari',
-      message: "Safari cannot guarantee that this site's data will be kept, so it could clear your OpenISD projects if your disk gets nearly full. Best: turn on Google Drive sync, so your projects live in Drive. Otherwise export your projects.",
+      message: "The browser cannot protect this site's storage from low disk space cleanup. Turn on Google Drive sync or back up your projects regularly to avoid data loss if disk space runs low. Estimated room for about 184 more projects at 20.0 KB each (3.6 MB available).",
     });
+  });
+
+  it('uses the smaller of the project space and the browser site allowance', () => {
+    const popup = storagePopup({...quiet, outcome: 'refused', estimate: {usage: mb, quota: 4 * mb}});
+    expect(popup.kind).toBe('risk');
+    expect(popup.kind === 'risk' ? popup.message : '').toContain('Estimated room for about 153 more projects at 20.0 KB each (3.0 MB available).');
+  });
+
+  it('estimates the number of additional projects from the size of saved projects', () => {
+    const popup = storagePopup({
+      ...quiet,
+      outcome: 'refused',
+      use: {...twelve, averageProjectBytes: 64 * 1024},
+      estimate: {usage: mb, quota: 4 * mb},
+    });
+    expect(popup.kind).toBe('risk');
+    expect(popup.kind === 'risk' ? popup.message : '').toContain('Estimated room for about 48 more projects at 64.0 KB each, based on your saved projects (3.0 MB available).');
   });
 
   it('stays quiet once this condition was closed, and shows again when the condition changes', () => {

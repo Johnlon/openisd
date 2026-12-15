@@ -30,8 +30,9 @@ const title = computed(() => faultLog.faults.length ? 'Something went wrong' : f
   <MobilePaneDialog v-if="open && phone" :title="title" @close="open = false">
     <PhoneDialogPage>
       <div v-for="(r, i) in faultLog.repairs" :key="'r' + i" class="dg-fix dg-phone-card">
-        <strong>“{{ r.projectName }}” loaded with {{ r.fields.length }} field(s) reset to the default</strong>
-        <div class="dg-loses">Reset: {{ r.fields.join(', ') }}</div>
+        <strong>“{{ r.projectName }}” loaded with {{ r.blanked?.length ? 'data-quality notes' : `${r.fields.length} field(s) reset to the default` }}</strong>
+        <div v-if="r.fields.length" class="dg-loses">Reset: {{ r.fields.join(', ') }}</div>
+        <div v-if="r.blanked?.length" class="dg-loses">Left blank: {{ r.blanked.join(', ') }}</div>
         <button v-if="r.backupKey" type="button" class="dg-phone-btn" @click="downloadOriginal(r)">Download the original</button>
       </div>
       <div v-for="f in faultLog.faults" :key="f.id" class="dg-fault dg-phone-card">
@@ -80,10 +81,11 @@ const title = computed(() => faultLog.faults.length ? 'Something went wrong' : f
       <section v-if="faultLog.repairs.length" class="dg-repaired">
         <div v-for="(r, i) in faultLog.repairs" :key="i" class="dg-fix">
           <div class="dg-fix-head">
-            <strong>“{{ r.projectName }}” loaded with {{ r.fields.length }} field(s) reset to the default</strong>
+            <strong>“{{ r.projectName }}” loaded with {{ r.blanked?.length ? 'data-quality notes' : `${r.fields.length} field(s) reset to the default` }}</strong>
             <button v-if="r.backupKey" @click="downloadOriginal(r)">Download the original</button>
           </div>
-          <div class="dg-loses">Reset: {{ r.fields.join(', ') }}</div>
+          <div v-if="r.fields.length" class="dg-loses">Reset: {{ r.fields.join(', ') }}</div>
+          <div v-if="r.blanked?.length" class="dg-loses">Left blank: {{ r.blanked.join(', ') }}</div>
         </div>
       </section>
 

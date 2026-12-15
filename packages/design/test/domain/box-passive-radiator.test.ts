@@ -32,6 +32,23 @@ describe('the passive radiator a box holds', () => {
     expect(r.dataSource('manufacturer_datasheet')).toBeNull();
   });
 
+  it('replaces the radiator record when the edited radiator has no comment', () => {
+    const box = project().box.passiveRadiator;
+    box.radiator.comment.set('Original radiator note');
+    box.count.set(2);
+    box.addedMass_kg.set(0.05);
+    const replacement = OpenISDPassiveRadiatorStandalone.empty(fixedAppContext('replacement'));
+    replacement.model.set('Replacement radiator');
+    expect(replacement.clonePassiveRadiator()).not.toHaveProperty('comment');
+
+    box.holdEditedPR(replacement);
+
+    expect(box.radiator.model.value).toBe('Replacement radiator');
+    expect(box.radiator.comment.value).toBe(replacement.comment.value);
+    expect(box.count.value).toBe(2);
+    expect(box.addedMass_kg.value).toBe(0.05);
+  });
+
   it('a box switched to passive radiator solves its blank radiator rather than skipping it', () => {
     const p = project();
     p.box.boxType.set('box-passive-radiator');
@@ -232,7 +249,7 @@ describe('the passive radiator a box holds', () => {
     expect(p.box.passiveRadiator.addedMassForTuning_kg(15).value).toBeNull();
   });
 
-  it.each(['Sd_m2', 'Cms_m_per_N'] as const)('addedMassForTuning_kg is not available, never NaN, when the radiator %s is 0', (field) => {
+  it.each(['Sd_m2', 'Cms_m_per_N'] as const)('a radiator %s of 0 is kept with the warning and addedMassForTuning_kg is finite, from the reference figure', (field) => {
     const p = project();
     const library = OpenISDPassiveRadiatorStandalone.fromConformingRecord(prJson());
     if (Array.isArray(library)) throw new Error(`fixture radiator is invalid: ${library.join(', ')}`);
@@ -244,10 +261,20 @@ describe('the passive radiator a box holds', () => {
     p.box.passiveRadiator.radiator.spec[field].set(0);
 
     const answer = p.box.passiveRadiator.addedMassForTuning_kg(15);
-    expect(Number.isNaN(answer.value)).toBe(false);
-    expect(answer.value).toBeNull();
-    // Absent, not a calculated answer: nothing is claimed as calculated from a radiator with no geometry.
-    expect(answer.calculated).toBe(false);
+    expect(p.box.passiveRadiator.radiator.spec[field].value).toBe(0);
+    expect(p.box.passiveRadiator.radiator.spec[field].dq).toContainEqual(expect.objectContaining({kind: 'invalid-value', value: 0}));
+    const mechanics = p.box.passiveRadiator.chartMechanics();
+    if (field === 'Sd_m2') {
+      // No other figure gives the area, and none is invented: nothing is calculated from it and the charts are refused.
+      expect(answer.value === null || Number.isFinite(answer.value)).toBe(true);
+      expect(mechanics.Sd_m2).toBeNull();
+      expect(mechanics.warning).toBeNull();
+      expect(mechanics.refusal).toBe("Can't draw: Passive radiator Sd must be greater than 0");
+    } else {
+      expect(Number.isFinite(answer.value)).toBe(true);
+      expect(mechanics.refusal).toBeNull();
+      expect(mechanics.warning).toMatch(/^Passive radiator Cms is 0 mm\/N\. The dashed curve is for the radiator's other figures\. Change it to a number above 0\.$/);
+    }
   });
 
   // Regression for bugs/archive/BUG_20261003*.md

@@ -51,23 +51,34 @@ export function measureFieldLayoutRules(root: Element, minStepperGapPx: number):
     if (gap < minStepperGapPx - 0.5) issues.push(`R10 ${field.closest('.ui-field')?.querySelector('label')?.textContent?.trim().slice(0, 16)} box to buttons gap is ${Math.round(gap)}px, needs ${minStepperGapPx}px`);
   }
 
-  // Groups: a group is the controls of one column that share a label edge.
+  // Groups: inline controls share a label edge; a dropdown below its label has its own alignment.
   // The rules cover number boxes, counts and dropdowns; the radiator's free-text name is none of these.
   const columnSelector = '.vent-col,.pr-controls > div,.driver-columns > div,.box-fields-col,.what-if-panel,[role=dialog],.mob-np-body,.modal-body,.mob-content,.mob-sheet-body';
   const fields = [...root.querySelectorAll<HTMLElement>('.ui-field input:not([type=checkbox]):not([type=radio]):not([type=file]):not(.np-pr-name),select')].filter(shown).map(control => {
     const row = control.closest('.ui-field,.field,.mob-crow,.vpf-row,.what-if-fld,.ui-pick-field');
     const label = row?.querySelector('label');
     const box = control.getBoundingClientRect();
+    const labelBox = label?.getBoundingClientRect();
+    const stacked = row?.classList.contains('mob-crow-stack') === true
+      && control instanceof HTMLSelectElement && labelBox !== undefined && box.top >= labelBox.bottom - 0.5;
+    if (stacked && labelBox !== undefined && Math.round(box.x) !== Math.round(labelBox.x)) {
+      issues.push('R3 stacked dropdown ' + name(control) + ' does not start at its label edge');
+    }
+    const wide = control.matches('select.mob-cselect-wide') && row !== null;
+    if (wide) {
+      const rowRight = row.getBoundingClientRect().right - parseFloat(view.getComputedStyle(row).paddingRight);
+      if (Math.abs(box.right - rowRight) > 1) issues.push(`R4 wide dropdown ${name(control)} must extend to the row's right inset`);
+    }
     const column = control.closest(columnSelector);
     return {
-      control, tag: control.tagName, label: (label?.textContent ?? '').trim().slice(0, 22), labelX: label === null || label === undefined ? -1 : Math.round(label.getBoundingClientRect().x),
+      stacked, wide, control, tag: control.tagName, label: (label?.textContent ?? '').trim().slice(0, 22), labelX: label === null || label === undefined ? -1 : Math.round(label.getBoundingClientRect().x),
       column: column === null ? 'root' : `${column.className}`.slice(0, 20), x: Math.round(box.x), right: Math.round(box.right), width: Math.round(box.width), height: Math.round(box.height), y: Math.round(box.y),
     };
   });
   const groups = new Map<string, typeof fields>();
   for (const f of fields) {
     if (f.labelX < 0) continue;
-    const key = `${f.column}@${f.labelX}`;
+    const key = `${f.column}@${f.labelX}` + (f.stacked ? ' stacked' : '') + (f.wide ? ' full-width dropdowns' : '');
     groups.set(key, [...(groups.get(key) ?? []), f]);
   }
   const needsMore = (select: HTMLSelectElement, width: number) => {
@@ -81,11 +92,23 @@ export function measureFieldLayoutRules(root: Element, minStepperGapPx: number):
     if (group.length < 2) continue;
     const list = (pick: (f: (typeof group)[number]) => string) => group.map(f => `${f.label}:${pick(f)}`).join(', ');
     if (new Set(group.map(f => f.x)).size > 1) issues.push(`R3 ${key} value left edges differ: ${list(f => String(f.x))}`);
-    const narrow = Math.min(...group.map(f => f.width));
-    const widest = Math.max(...group.map(f => f.width));
-    // A pick list may be wider than the narrowest box when its text needs it, or narrower than the widest when its text still fits (the 90 px short dropdowns, QO428).
-    const sameEdge = group.filter(f => !(f.control instanceof HTMLSelectElement && ((f.width > narrow && needsMore(f.control, narrow)) || (f.width < widest && !needsMore(f.control, f.width)))));
-    if (new Set(sameEdge.map(f => f.right)).size > 1 || new Set(sameEdge.map(f => f.width)).size > 1) issues.push(`R4 ${key} value widths differ: ${list(f => `${f.width}/${f.right}`)}`);
+    if (root.matches('.what-if-panel')) {
+      for (const f of group) {
+        const expected = 102;
+        if (f.width !== expected) issues.push(`R4 ${key} ${f.label} is ${f.width}px wide, needs ${expected}px`);
+        const wrapper = f.control.closest('.num-input-wrap');
+        if (wrapper !== null) {
+          const width = Math.round(wrapper.getBoundingClientRect().width);
+          if (width !== expected) issues.push(`R4 ${key} ${f.label} input wrapper is ${width}px wide, needs ${expected}px`);
+        }
+      }
+    } else {
+      const narrow = Math.min(...group.map(f => f.width));
+      const widest = Math.max(...group.map(f => f.width));
+      // A pick list may be wider than the narrowest box when its text needs it, or narrower than the widest when its text still fits (the 90 px short dropdowns, QO428).
+      const sameEdge = group.filter(f => !(f.control instanceof HTMLSelectElement && ((f.width > narrow && needsMore(f.control, narrow)) || (f.width < widest && !needsMore(f.control, f.width)))));
+      if (new Set(sameEdge.map(f => f.right)).size > 1 || new Set(sameEdge.map(f => f.width)).size > 1) issues.push(`R4 ${key} value widths differ: ${list(f => `${f.width}/${f.right}`)}`);
+    }
     for (const tag of ['INPUT', 'SELECT']) {
       const same = group.filter(f => f.tag === tag);
       if (new Set(same.map(f => f.height)).size > 1) issues.push(`R5 ${key} ${tag.toLowerCase()} heights differ: ${same.map(f => `${f.label}:${f.height}`).join(', ')}`);
@@ -129,8 +152,14 @@ export function measureFieldLayoutRules(root: Element, minStepperGapPx: number):
  * text and its box is at most `maxGapPx`, and no label wraps onto a second line. A fault is one line naming the group.
  */
 export function measureLabelGaps(root: Element, maxGapPx: number): string[] {
-  const issues: string[] = [];
   const doc = root.ownerDocument;
+  /** A box the charts read has a red dot after its label's text (QO532): the dot, its gap before and the same gap after count as text. */
+  const dotRoom = (label: Element): number => {
+    const dot = doc.defaultView?.getComputedStyle(label, '::after');
+    if (dot === undefined) return 0;
+    return dot.content === 'none' || dot.position !== 'absolute' ? 0 : 2 * parseFloat(dot.marginLeft) + parseFloat(dot.width);
+  };
+  const issues: string[] = [];
   const shown = (el: Element) => el.checkVisibility({visibilityProperty: true, opacityProperty: true}) && el.getBoundingClientRect().width > 0;
   const columnSelector = '.vent-col,.pr-controls > div,.driver-columns > div,.box-fields-col,.what-if-panel,[role=dialog],.modal-body,.two-col > div,.tab-section';
   const rows = [...root.querySelectorAll<HTMLElement>('.ui-field,.field,.mob-crow')].filter(shown).flatMap(row => {
@@ -142,7 +171,7 @@ export function measureLabelGaps(root: Element, maxGapPx: number): string[] {
     const lines = new Set([...text.getClientRects()].filter(r => r.width > 0).map(r => Math.round(r.top))).size;
     const column = row.closest(columnSelector);
     return [{
-      label: (label.textContent ?? '').trim().slice(0, 24), labelX: Math.round(label.getBoundingClientRect().x), textRight: text.getBoundingClientRect().right,
+      label: (label.textContent ?? '').trim().slice(0, 24), labelX: Math.round(label.getBoundingClientRect().x), textRight: text.getBoundingClientRect().right + dotRoom(label),
       boxX: control.getBoundingClientRect().x, lines, column: column === null ? 'root' : `${column.className}`.slice(0, 20),
     }];
   });

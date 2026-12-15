@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {dirname, join} from 'node:path';
-import {WinISDProject} from '@openisd/design/winisd';
+import {WinISDDriver, WinISDProject} from '@openisd/design/winisd';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const GOLDEN_SEALED_SMALL = join(here, 'fixtures', 'winisd-parity', 'goldens', 'sealed-small.wpr');
@@ -55,6 +55,35 @@ describe('fromWprIni — keys the file does not carry are absent, never fabricat
 });
 
 describe('fromWprIni — every key the file states is kept, known to this class or not', () => {
+  it('reads driver keys from repeated embedded headings without losing intervening box values', () => {
+    const text = '[Driver]\nFs=37.2\n[Box]\nVr=10\n[driver]\nQes=0.40\n[Box]\nVf=20\n';
+    const project = WinISDProject.fromWprIni(text);
+    const driver = WinISDDriver.fromWdrIni(project.driverWdrText());
+    assert.equal(driver.cell('Fs').value, '37.2');
+    assert.equal(driver.cell('Qes').value, '0.40');
+    assert.equal(project.number('Box', 'Vr'), 10);
+    assert.equal(project.number('Box', 'Vf'), 20);
+    assert.equal(project.toWpr(), text);
+  });
+
+  it('reads distinct keys across repeated section headings', () => {
+    const wpr = WinISDProject.fromWprIni('[Box]\nVr=10\n[Box]\nVf=20\n');
+    assert.equal(wpr.number('Box', 'Vr'), 10);
+    assert.equal(wpr.number('Box', 'Vf'), 20);
+  });
+
+  it('uses the later section value when the same key is spelled with different case', () => {
+    const wpr = WinISDProject.fromWprIni('[Box]\nVr=10\n[Box]\nvr=20\n');
+    assert.equal(wpr.number('Box', 'Vr'), 20);
+    assert.equal(wpr.number('Box', 'vr'), 20);
+  });
+
+  it('keeps exact-spelling lookups for differently cased keys within the same section block', () => {
+    const wpr = WinISDProject.fromWprIni('[Box]\nVr=10\nvr=20\n');
+    assert.equal(wpr.number('Box', 'Vr'), 10);
+    assert.equal(wpr.number('Box', 'vr'), 20);
+  });
+
   it('a key nothing consumes still reads back — nothing is silently destroyed', () => {
     const wpr = WinISDProject.fromWprIni('[Box]\nBType=1\ncrosscalc_of_the_future=7\n');
     assert.equal(wpr.value('Box', 'crosscalc_of_the_future'), '7');
@@ -62,5 +91,22 @@ describe('fromWprIni — every key the file states is kept, known to this class 
   it('vent provenance (crosscalc) survives a read — the key the old reader dropped', () => {
     const wpr = WinISDProject.fromWprIni('[VentRear]\nNum=1\ndia1=0.05\ncrosscalc=0\n');
     assert.equal(wpr.number('VentRear', 'crosscalc'), 0);
+  });
+});
+
+describe('fromWprIni — project files with many comment lines', () => {
+  const comments = '; comment\n'.repeat(200_000);
+  const driver = '[Driver]\r\nFs=37.2';
+  const box = '[Box]\nVr=10\n';
+
+  it.each([
+    {where: 'in a file without a driver', text: box + comments, expectedDriver: ''},
+    {where: 'before the driver', text: comments + driver + '\n' + box, expectedDriver: driver},
+    {where: 'after the driver', text: driver + '\n' + box + comments, expectedDriver: driver},
+  ])('reads the box and driver with comments $where', ({text, expectedDriver}) => {
+    const wpr = WinISDProject.fromWprIni(text);
+    assert.equal(wpr.number('Box', 'Vr'), 10);
+    assert.equal(wpr.driverWdrText(), expectedDriver);
+    assert.equal(wpr.toWpr(), text);
   });
 });

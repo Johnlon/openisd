@@ -7,7 +7,7 @@ set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 # shellcheck source=./can-draw.sh
 . scripts/visual/can-draw.sh
-visual_can_draw || { echo "ci-draw: this is not the visual-retake test machine; baselines are drawn only there (scripts/visual/update.sh asks it to)" >&2; exit 1; }
+visual_can_draw || { echo "ci-draw: this is not the visual-retake test machine; baselines are drawn only there" >&2; exit 1; }
 out="${1:?usage: ci-draw.sh <out-dir>}"
 # shellcheck source=./lib.sh
 . scripts/visual/lib.sh

@@ -1,6 +1,7 @@
-import {clearWithKeyboard} from '../fixtures/numField.js';
+import {clearWithKeyboard, fillAndBlur} from '../fixtures/numField.js';
 import type {Locator, Page} from '@playwright/test';
 import {expect, openAProject, setFocusedBoxType, test} from '../fixtures.js';
+import {expectNoProblemBar} from '../fixtures/problemBar.js';
 
 /** The two number boxes that used to be hand-built in OriginalShell.vue: the Signal Generator Hz box and
  *  the sealed alignment dialog Volume are field rows with ▲▼ step buttons (BUG_20261005_no-common-ui-field-component). */
@@ -46,6 +47,22 @@ test.describe('Signal Generator Hz', () => {
     await box.focus();
     await box.press('Escape');
     await expect(box).toHaveValue(before);
+  });
+
+  test('a generator frequency below the playback floor stays saved and reports the working frequency', async ({appPage: page}) => {
+    const box = row(page).locator('input');
+    const before = await box.inputValue();
+    await fillAndBlur(box, '5');
+    await expect(box).toHaveClass(/inp-bad/);
+    // A caution with a destination, not an error: it is the bar's quiet note, never the red bar.
+    await expect(page.locator('.bar-note')).toContainText('The signal generator is set to 5 Hz and plays at 20 Hz when enabled.');
+    await expectNoProblemBar(page);
+    await page.reload();
+    expect(Number(await box.inputValue())).toBe(5);
+    await expect(box).toHaveClass(/inp-bad/);
+    await page.locator('.bar-note').click();
+    await expect(box).toBeFocused();
+    await fillAndBlur(box, before);
   });
 
   for (const [width, height] of [[1880, 1000], [1280, 800]] as const) {

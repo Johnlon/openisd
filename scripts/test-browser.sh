@@ -24,7 +24,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 if [ -z "${OPENISD_IN_OWN_GROUP:-}" ]; then
   export OPENISD_IN_OWN_GROUP=1
   # The run this one belongs to, recorded before setsid takes it out of its caller's group: the
-  # housekeeper stops it when that owner is gone (scripts/browser-runs.sh). post-land/run.sh sets its own.
+  # owner record lets a supervisor distinguish an orphan from a live run.
   [ -n "${OPENISD_BROWSER_OWNER:-}" ] \
     || export OPENISD_BROWSER_OWNER="$PPID $(awk '{print $22}' "/proc/$PPID/stat" 2> /dev/null)"
   # The run starts in a new session as a background child (setsid execs in place, so $! is the

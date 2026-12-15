@@ -29,7 +29,7 @@ see the doc comment on `readingJsonSchema` in
 | --- | --- |
 | **WH** | WinISD Pro help, `Thiele/Small Specs — What They Mean` (`docs/winisd_helpfiles/help/thielesmall.html`). The parameter explanations there were "originally written by Claus Futtrup and used here with permission"; the page itself is by JJ Richard, revised by Janne Ahonen. |
 | **CF** | Claus Futtrup, *DPC Formulas* — <https://www.cfuttrup.com/dpc/formulas.htm> |
-| **GH** | This project's own decompilation of the WinISD binary, `winisd_research/archive/GHIDRA_FINDINGS.md`, with each relation confirmed against live runs of the real program. |
+| **GH** | This project's own study of WinISD, `winisd_research/archive/TECH_FINDINGS.md`, with each relation confirmed against live runs of the real program. |
 | **BX** | WinISD Pro help, `Box design` (`docs/winisd_helpfiles/help/boxdesign.html`). |
 
 WH and CF share an author for the parameter definitions, so where they agree that is one
@@ -54,6 +54,7 @@ program.
 | `KLe_H_sqrtHz` | `KLe` | H·√Hz | Voice-coil **semi**-inductance, after Vanderkooy. `KLe = Le·√(2π·fLe)`. WH · CF · GH |
 | `BL_Tm` | `BL` | T·m | Magnetic induction crossed with the wire length in the airgap — the motor force factor. WH |
 | `Mms_kg` | `Mms` | kg | Mechanical mass of the moving parts, **including** the air load. WH |
+| `Mmd_kg` | `Mmd` | kg | Optional moving mass without air load, displayed in grams. Used with Sd and air density to calculate a missing Mms. |
 | `Cms_m_per_N` | `Cms` | m/N | Compliance of the driver — the inverse of spring stiffness. WH |
 | `Rms_kg_per_s` | `Rms` | kg/s | Mechanical damping from friction, including the resistive part of the radiation load. Larger `Qms` gives smaller `Rms`. WH |
 | `Sd_m2` | `Sd` | m² | Effective surface area of the diaphragm. WH |
@@ -145,7 +146,7 @@ Calculated summaries of how good the motor is. WinISD shows them; nothing simula
 | API name | Record | Unit | Meaning |
 | --- | --- | --- | --- |
 | `Thick_m` | `Thick` | m | Thickness of the basket plate. WH |
-| `Depth_m` | `Depth` | m | Overall depth of the driver. WH |
+| `Depth_m` | `Depth` | m | Driver depth, overall or mounting depth as printed. WH |
 | `MagDepth_m` | `MagDepth` | m | Magnet depth — the cylinder height. WH |
 | `Magnet_m` | `Magnet` | m | Magnet diameter. WH |
 | `Basket_m` | `Basket` | m | Basket diameter — **the hole to cut in the baffle**. WH |
@@ -178,6 +179,13 @@ It states: `Fs_hz`, `Qms`, `Cms_m_per_N`, `Mms_kg`, `Rms_kg_per_s`, `Sd_m2`, `Va
 `Xmax_m`, `Xlim_m`, `Dd_m`, `DVol_m3`, plus the mounting dimensions `Thick_m`,
 `Depth_m`, `Basket_m`, `Outer_m`, `OuterX_m`, `OuterY_m`, `weight_kg` — and `brand` / `model`,
 because a radiator is a product you buy. Each means exactly what the driver table above says.
+
+## Nominal size
+
+`nominal_size_cm`, on a driver or radiator record (not in `specs`): the nominal size the maker prints, in cm. Absent
+where none is printed. The driver library's size chips use it; only where it is absent do they use a size class worked out
+from `Sd`. A list row shows the printed size ("maker's size") and the class from `Sd` ("from Sd"), in inches or
+millimetres as the size heading is set. Not written to a `.wdr`.
 
 ## Box losses
 

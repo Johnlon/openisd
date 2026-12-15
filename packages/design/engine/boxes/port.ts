@@ -20,7 +20,7 @@ export function tunedChamber(V_m3: number, f_Hz: number, rho: number, c: number,
   return {Cab, w0, Map, Zport: cAdd(cx(w0 * Map / Qp, 0), cx(0, w * Map))};
 }
 
-/** One chamber of a WinISD band-pass box in the `winisd-lossy` form (winisd_research/archive/GHIDRA_FINDINGS.md, 4th- and
+/** One chamber of a WinISD band-pass box in the `winisd-lossy` form (winisd_research/archive/TECH_FINDINGS.md, 4th- and
  *  6th-order bandpass and ABC): compliance `Cab`, vented to `f_Hz` through a port of area `Sp`, with WinISD's fixed losses
  *  at that tuning. The front chamber of `Bandpass4Box` and both chambers of `Bandpass6Box` and `AbcBox`.
  *    w0 = 2 pi f   Map = 1/(w0^2 Cab)   Ral = Ql w0 Map   Raa = w0 Map/Qa   Rap = w0 Map/Qp

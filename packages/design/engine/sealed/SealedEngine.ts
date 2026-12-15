@@ -8,7 +8,7 @@ import type {SealedAlignmentOption} from '../types.js';
 import type {SealedParams} from '../sealedResonance.js';
 import {arrayVas, sealedResonanceLossless, sealedResonanceWinisd} from '../sealedResonance.js';
 import type {SealedAlignmentSolverParams} from '../solverTypes.js';
-import {missingDependencies} from '../consistency.js';
+import {missingDependencies, resultRefused} from '../consistency.js';
 import type {CalculationIssue} from '../consistency.js';
 
 /** The source resistance WinISD's sealed picker folds into Qes, whatever the project's Rg is. */
@@ -37,7 +37,7 @@ export interface SealedEngine {
    *  falls as the box grows). Null when `Fsc` is not above the driver's own `Fs`: no box reaches it. */
   volumeForResonance(p: Omit<SealedParams, 'Vb'>, Fsc: number): number | null;
   /** The box volume whose lossy `resonance` gives system Q `Qtc`, found by bisection. Null when the
-   *  lossless form reaches no volume (`Qtc ≤ Qts`) or the losses let no volume reach `Qtc`. */
+   *  losses let no volume reach `Qtc`. A `Qtc` below `Qts` can be reached when Ql or Qa load the driver. */
   volumeForLossyQtc(p: Omit<SealedParams, 'Vb'>, Qtc: number): number | null;
   /** The volume WinISD's sealed alignment picker (winisd.exe 0x45c140) gives for system Q `Qtc`: a fixed
    *  Rg of 0.1 Ω folded into Qes, a fixed Qa of 100 folded into Qt, box losses Ql left out.
@@ -109,6 +109,37 @@ function bisectVolume(guess: number, quantityAt: (Vb_m3: number) => number, targ
   return Math.sqrt(lo * hi);
 }
 
+/** The search gives up below this fraction of Vas: a ratio of two volumes, not a unit conversion. */
+const SMALLEST_BOX_FRACTION_OF_VAS = 1e-6;
+
+/** The smallest volume at which the lossy `quantityAt` has fallen to `target`, or null when it never does.
+ *  The lossy Qtc falls as the box grows, reaches a minimum (which can lie below the driver Qts), then
+ *  creeps back up towards Qts, so a target just under Qts has two volumes; the smaller is the box a person
+ *  means. Starts at a tenth of `Vas`, halving it while the quantity there is already at or below `target` (a
+ *  low-Qts driver needs a smaller box for a high target: Qts 0.20 reaches 0.707 at Vas/11.5), down to a
+ *  millionth of `Vas`, where the lossless Q is a thousand times Qts. Then steps up by 5 % until the quantity is at
+ *  or below `target` and bisects the last step. Stops at 50·Vas: past it the box adds under 1 % to the lossless Q
+ *  and the lossy dip is a rounding of Qts, not a design. */
+function firstVolumeAtOrBelow(Vas_m3: number, quantityAt: (Vb_m3: number) => number, target: number): number | null {
+  let lo = Vas_m3 / 10;
+  const smallest = Vas_m3 * SMALLEST_BOX_FRACTION_OF_VAS;
+  while (!(quantityAt(lo) > target) && lo > smallest) lo /= 2;
+  if (!(quantityAt(lo) > target)) return null;
+  const limit = Vas_m3 * 50;
+  for (let hi = lo * 1.05; lo < limit; lo = hi, hi *= 1.05) {
+    if (!(quantityAt(hi) > target)) {
+      let a = lo;
+      let b = hi;
+      for (let i = 0; i < 100; i++) {
+        const mid = Math.sqrt(a * b);
+        if (quantityAt(mid) > target) a = mid; else b = mid;
+      }
+      return Math.sqrt(a * b);
+    }
+  }
+  return null;
+}
+
 export class SealedEngineImpl implements SealedEngine {
   readonly resonance = sealedResonanceWinisd;
 
@@ -128,8 +159,8 @@ export class SealedEngineImpl implements SealedEngine {
   }
 
   volumeForLossyQtc(p: Omit<SealedParams, 'Vb'>, Qtc: number): number | null {
-    const lossless = this.volumeForQtc(p.Qts, p.Vas, Qtc);
-    return lossless === null ? null : bisectVolume(lossless, Vb => this.resonance({...p, Vb}).Qtc, Qtc);
+    if (!(p.Vas > 0)) return null;
+    return firstVolumeAtOrBelow(p.Vas, Vb => this.resonance({...p, Vb}).Qtc, Qtc);
   }
 
   winisdPickerVolume(p: {Vas: number; Qes: number; Qms: number; Re: number}, Qtc: number): number | null {
@@ -155,10 +186,12 @@ export class SealedEngineImpl implements SealedEngine {
   }
 
   solve(params: SealedAlignmentSolverParams): SealedAlignmentIssue[] {
+    const issues: SealedAlignmentIssue[] = [];
     const Qts = params.Qts.value;
     const Vas = params.Vas_m3.value;
     const Qtc = params.Qtc.value;
     const Vb = params.Vb_m3.value;
+    const Fsc = params.Fsc_hz?.value;
 
     const Fs = params.Fs_hz.value;
     if (Qtc != null && !params.Vb_m3.entered) {
@@ -171,6 +204,9 @@ export class SealedEngineImpl implements SealedEngine {
           params.Vb_m3.setCalculated(v);
         } else {
           params.Vb_m3.setNotAvailable();
+          issues.push(resultRefused('Vb_m3', Qtc <= Qts
+            ? `Target Qtc ${Qtc} cannot be reached by a sealed box: Qtc must be greater than driver Qts ${Qts}.`
+            : `Target Qtc ${Qtc} cannot be reached by a sealed box with these driver values and losses.`));
         }
       } else {
         params.Vb_m3.setNotAvailable();
@@ -199,12 +235,25 @@ export class SealedEngineImpl implements SealedEngine {
       params.Qtc.setNotAvailable();
     }
 
+    // The project derives Vb from entered Fsc in its box window. It still comes through this
+    // solve so the same problem channel can explain a target that leaves that volume blank.
+    if (Fsc != null && params.Fsc_hz?.entered && params.Vb_m3.value == null && Qts != null && Vas != null) {
+      issues.push(resultRefused('Vb_m3', Fs != null && Fsc <= Fs
+        ? `Target Fsc ${Fsc} Hz cannot be reached by a sealed box: Fsc must be greater than driver Fs ${Fs} Hz.`
+        : `Target Fsc ${Fsc} Hz cannot be reached by a sealed box with these driver values and losses.`));
+    } else if (Qtc != null && params.Qtc.entered && params.Vb_m3.value == null && Qts != null && Vas != null
+      && !issues.some(issue => issue.target === 'Vb_m3')) {
+      issues.push(resultRefused('Vb_m3', Qtc <= Qts
+        ? `Target Qtc ${Qtc} cannot be reached by a sealed box: Qtc must be greater than driver Qts ${Qts}.`
+        : `Target Qtc ${Qtc} cannot be reached by a sealed box with these driver values and losses.`));
+    }
+
     const solved: SealedAlignmentWorkingSet = {
       Qts: Qts ?? undefined,
       Vas_m3: Vas ?? undefined,
       Qtc: params.Qtc.value ?? undefined,
       Vb_m3: params.Vb_m3.value ?? undefined,
     };
-    return checkSealedAlignment(solved);
+    return [...issues, ...checkSealedAlignment(solved)];
   }
 }

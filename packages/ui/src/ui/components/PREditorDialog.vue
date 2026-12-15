@@ -8,17 +8,21 @@
 import {onMounted, ref} from 'vue';
 import type {PassiveRadiatorEditorView, PassiveRadiatorFigure} from '../../hooks/passiveRadiatorEditor.js';
 import type {PassiveRadiatorStepCells} from '../../hooks/OriginalNewProject-hooks.js';
-import {DateField, NumberField, TextField, WinisdDeviation} from '@openisd/design/fields';
+import {ChartInputs, DateField, NumberField, TextField, WinisdDeviation} from '@openisd/design/fields';
 import type {PassiveRadiatorIdentityKey} from '../../hooks/passiveRadiatorEditor.js';
 import UIField from './UIField.vue';
+import ExcursionTypeSelect from './ExcursionTypeSelect.vue';
+import {excursionChoiceOf, excursionTypeView} from '../../logic/excursionTypeView.js';
 import {inputFrom, inputValue} from '../../logic/domEvents.js';
 import {provideCellScope} from './cellScope.js';
 import {PHONE_DRIVER_EDITOR_SKIN} from './driverEditorSkin.js';
-import {useEscToClose} from '../../logic/useEscToClose.js';
+import {useModalClose} from '../../logic/modalClose.js';
+import {useApp} from '../../logic/app.js';
 
-const props = defineProps<{ editor: PassiveRadiatorEditorView; cells: PassiveRadiatorStepCells; phone?: boolean }>();
+const {appState} = useApp();
+const props = defineProps<{ editor: PassiveRadiatorEditorView; cells: PassiveRadiatorStepCells; phone?: boolean; initialField?: string | null }>();
 const {title, name, savedNote, autoCalculate, inspect, provenance, identity, setIdentity, ok, cancel, reset, saveToMyPRs,
-  setAutoCalculate, setInspect, inspectField, exportFile, importText} = props.editor;
+  xmaxConvention, setXmaxConvention, setAutoCalculate, setInspect, inspectField, exportFile, importText} = props.editor;
 
 // The copy's cells do not announce their writes (as the driver editor's draft), so this dialog is its own scope:
 // without it a typed figure is committed but its box redraws blank.
@@ -28,12 +32,22 @@ provideCellScope({ revision, written: () => { revision.value++; } });
 // A new radiator starts on General at its name; an existing one opens on Parameters without the keyboard.
 const tab = ref<'general' | 'parameters'>(name.value === '' ? 'general' : 'parameters');
 const panelEl = ref<HTMLElement | null>(null);
-onMounted(() => { if (name.value === '') panelEl.value?.querySelector<HTMLInputElement>('#pr-editor-name')?.focus(); });
+onMounted(() => {
+  if (props.initialField) {
+    const row = ROWS.find(item => item.key === props.initialField);
+    if (row) panelEl.value?.querySelector<HTMLInputElement>(`#${row.id}`)?.focus();
+  } else if (name.value === '') panelEl.value?.querySelector<HTMLInputElement>('#pr-editor-name')?.focus();
+});
 const more = ref(false);
 function fromMore(action: () => void): void { more.value = false; action(); }
-useEscToClose(() => true, cancel);
+// Cancel discards the editor's draft without a confirmation, so backdrop dismissal is unsafe.
+const modalClose = useModalClose(() => true, cancel, false);
 
 const fileEl = ref<HTMLInputElement | null>(null);
+function setXmaxType(value: string): void {
+  const choice = excursionChoiceOf(value);
+  if (choice !== undefined) setXmaxConvention(choice);
+}
 function pickImport(): void { fileEl.value?.click(); }
 async function onImport(e: Event): Promise<void> {
   const input = inputFrom(e);
@@ -64,17 +78,18 @@ const ROWS: readonly FigureRow[] = [
   {key: 'Rms_kg_per_s', id: 'pr-editor-rms', field: NumberField.RMS_KG_PER_S},
   {key: 'Xmax_m', id: 'pr-editor-xmax', field: NumberField.PR_XMAX_MM},
 ];
+const radiatorChartInputs = ChartInputs.RADIATOR;
 </script>
 
 <template>
-  <div class="prd-scrim" :class="{'prd-phone-scrim': phone}" @click.self="cancel">
+  <div class="prd-scrim" :class="{'prd-phone-scrim': phone}">
     <div ref="panelEl" class="prd-panel" :class="{'prd-phone': phone, 'mob-classic': phone}" role="dialog" :aria-label="title" :style="props.phone ? PHONE_DRIVER_EDITOR_SKIN.rowVars : undefined">
-      <div class="prd-head"><h3>{{ title }}</h3><button type="button" class="prd-x" aria-label="Close" title="Discard edits made in this session and close" @click="cancel">&#10005;</button></div>
+      <div class="prd-head"><h3>{{ title }}</h3><button type="button" class="prd-x" aria-label="Close" title="Discard edits made in this session and close" @click="modalClose.close">&#10005;</button></div>
       <div class="prd-tabs" role="tablist">
         <button type="button" role="tab" :aria-selected="tab === 'general'" :class="{on: tab === 'general'}" @click="tab = 'general'">General</button>
         <button type="button" role="tab" :aria-selected="tab === 'parameters'" :class="{on: tab === 'parameters'}" @click="tab = 'parameters'">Parameters</button>
       </div>
-      <div class="prd-legend"><i class="g"></i>Entered <i class="b"></i>Calculated <i class="k"></i>Not Available</div>
+      <div class="prd-legend"><i class="g"></i>Entered <i class="b"></i>Calculated <i class="k"></i>Not Available <span class="prd-key chart-key"><i class="chart-key-dot"></i>{{ ChartInputs.KEY_TEXT }}</span></div>
       <div class="prd-scroll">
         <template v-if="tab === 'general'">
           <div class="prd-band">General</div>
@@ -95,7 +110,9 @@ const ROWS: readonly FigureRow[] = [
             <div v-for="r in ROWS" :key="r.key" class="prd-fig"
                  :class="{'prd-inspected': provenance?.key === r.key, 'prd-feeds': provenance?.inputs.includes(r.key)}"
                  @click.capture="inspectField(r.key)" @focusin="inspectField(r.key)">
-              <UIField :class="phone ? 'mob-ui-field' : undefined" stepper :input-id="r.id" :field="r.field" :cell="cells[r.key]" :deviation="r.deviation" />
+              <UIField :class="phone ? 'mob-ui-field' : undefined" stepper :input-id="r.id" :field="r.field" :cell="cells[r.key]" :deviation="r.deviation" :chart-inputs="radiatorChartInputs" />
+              <ExcursionTypeSelect v-if="r.key === 'Xmax_m'" class="prd-type" :class="phone ? 'mob-ui-field' : undefined" v-bind="excursionTypeView('Xmax', xmaxConvention, cells.Xmax_m, appState.defaultExcursionConvention())"
+                input-id="pr-editor-xmax-convention" @change="setXmaxType" />
             </div>
           </div>
         </template>
@@ -118,11 +135,11 @@ const ROWS: readonly FigureRow[] = [
         <span class="prd-gap"></span>
         <button type="button" class="pri prd-ok" title="Apply changes and close the editor" @click="ok">OK</button>
         <button type="button" title="Put back what the editor opened with" @click="reset">Reset</button>
-        <button type="button" class="prd-cancel" title="Discard edits made in this session and close" @click="cancel">Cancel</button>
+        <button type="button" class="prd-cancel" title="Discard edits made in this session and close" @click="modalClose.close">Cancel</button>
       </div>
       <div v-else class="prd-foot">
         <button type="button" class="pri prd-ok mob-btn mob-btn-primary" @click="ok">OK</button>
-        <button type="button" class="prd-cancel mob-btn mob-btn-plain" @click="cancel">Cancel</button>
+        <button type="button" class="prd-cancel mob-btn mob-btn-plain" @click="modalClose.close">Cancel</button>
         <button type="button" class="prd-more mob-btn mob-btn-secondary" aria-haspopup="menu" :aria-expanded="more" @click="more = !more">More &#9650;</button>
         <template v-if="more">
           <div class="prd-more-scrim" @click="more = false"></div>
@@ -140,7 +157,7 @@ const ROWS: readonly FigureRow[] = [
 
 <style scoped>
 .prd-scrim { position: fixed; inset: 0; z-index: 1300; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, .35); }
-.prd-panel { box-sizing: border-box; width: 1100px; max-width: calc(100% - 24px); max-height: calc(100% - 24px); display: flex; flex-direction: column; background: #f7f7f7; color: #222; border: 1px solid #bbb; border-radius: 4px; box-shadow: 0 6px 22px rgba(0,0,0,.35); font-size: 13px; }
+.prd-panel { box-sizing: border-box; width: 1160px; max-width: calc(100% - 24px); max-height: calc(100% - 24px); display: flex; flex-direction: column; background: #f7f7f7; color: #222; border: 1px solid #bbb; border-radius: 4px; box-shadow: 0 6px 22px rgba(0,0,0,.35); font-size: 13px; }
 .prd-head { display: flex; align-items: center; gap: 10px; height: 46px; padding: 0 12px; background: #e8e8e8; border-bottom: 1px solid #d0d0d0; }
 .prd-head h3 { flex: 1 1 auto; margin: 0; font-size: 15px; font-weight: 600; }
 .prd-x { width: 38px; height: 30px; border: 1px solid #aaa; border-radius: 4px; background: #fff; font-size: 18px; cursor: pointer; }
@@ -155,7 +172,8 @@ const ROWS: readonly FigureRow[] = [
 .prd-text input, .prd-text textarea { box-sizing: border-box; width: 100%; padding: 5px 8px; font: inherit; font-size: 13px; border: 1px solid #bbb; border-radius: 3px; background: #fff; color: #222; }
 .prd-comment { grid-column: 1 / -1; }
 .prd-comment textarea { min-height: 60px; resize: vertical; }
-.prd-fields { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px 20px; }
+.prd-fields { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px 8px; }
+.prd-panel:not(.prd-phone) .prd-type { grid-template-columns: max-content minmax(0, 1fr) 16px; gap: 8px; margin-top: 6px; }
 .prd-panel:not(.prd-phone) .prd-fields :deep(.ui-field) { --joined-chip: 60px !important; }
 .prd-checks { display: flex; gap: 16px; padding: 8px 14px; border-top: 1px solid #ddd; }
 .prd-checks label { display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px; border: 1px solid #ccc; border-radius: 3px; background: #fff; }

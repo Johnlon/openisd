@@ -16,7 +16,7 @@ async function renderHook(emit = vi.fn()): Promise<{api: PRBrowserAPI; emit: Ret
     read: () => ({ kind: 'ok', passiveRadiators: [], broken: [] }),
     list: () => [],
     replaceAll: () => 'done',
-    upsert: () => null,
+    upsert: () => 'refused',
     remove: vi.fn((): 'done' => 'done'),
     removeBroken: () => 'done',
     exportRaw: () => null,
@@ -71,11 +71,11 @@ describe('PRBrowser-hooks — favourites', () => {
     const myPassiveRadiators = myPassiveRadiatorRepoOn(createMemoryStorage());
     const pr = OpenISDPassiveRadiatorStandalone.empty();
     pr.model.set('Saved PR');
-    const saved = myPassiveRadiators.upsert(pr);
-    if (saved === null) throw new Error('memory storage refused the save');
+    const saved = myPassiveRadiators.upsert(pr, undefined);
+    if (typeof saved === 'string') throw new Error('memory storage refused the save');
     const other = OpenISDPassiveRadiatorStandalone.empty();
     other.model.set('Other PR');
-    myPassiveRadiators.upsert(other);
+    myPassiveRadiators.upsert(other, undefined);
     const bundledPassiveRadiators: BundledPassiveRadiatorRepo = {
       index: () => Promise.resolve([]),
       load: () => Promise.reject(new Error('load not used in this test')),
@@ -121,7 +121,7 @@ describe('PRBrowser-hooks — favourites', () => {
     expect(api.fSaved.value.map(r => r.name)).not.toContain('Filed by the editor');
     const pr = OpenISDPassiveRadiatorStandalone.empty();
     pr.model.set('Filed by the editor');
-    myPassiveRadiators.upsert(pr);
+    myPassiveRadiators.upsert(pr, undefined);
 
     savedRevision.value++;
     await nextTick();

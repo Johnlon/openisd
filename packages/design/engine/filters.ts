@@ -4,6 +4,7 @@
 import {cMul, cx} from './complex.js';
 import type {Complex, Filter, WinisdFilterErrors} from './types.js';
 import {filterModel} from './filters/index.js';
+import {workingFilter} from './filters/FilterEngine.js';
 
 
 /**
@@ -11,7 +12,7 @@ import {filterModel} from './filters/index.js';
  * Returns complex H(jω) — multiply onto Hc, UD, UP in sweep.js.
  */
 export function evalFilter(f: number, flt: Filter, errors: WinisdFilterErrors): Complex {
-  return filterModel(flt, errors).response(f);
+  return filterModel(workingFilter(flt), errors).response(f);
 }
 
 /**

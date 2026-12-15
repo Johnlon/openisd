@@ -8,6 +8,8 @@ import {createEngine} from '@openisd/design/engine';
 import {ProjectBuilder, type FrequencyGrid, type SweepJob} from '@openisd/design';
 import {sweepTransport} from '../../src/logic/sweepTransport.js';
 import {SweepComputer, type SweepReply, type SweepRequest} from '../../src/logic/sweepRequest.js';
+import {LatestSweepRunner} from '../../src/logic/latestSweepRunner.js';
+import {errorEventOf} from '../../src/logic/telemetry/events.js';
 
 interface WorkerErrorEvent {
   readonly message: string;
@@ -59,6 +61,26 @@ afterEach(() => {
 });
 
 describe('sweepTransport — the worker fails', () => {
+  it('reports a worker startup failure and calculates the requested curve asynchronously on this thread', async () => {
+    const fault = new DOMException('Worker startup blocked', 'SecurityError');
+    vi.stubGlobal('Worker', class {
+      constructor() { throw fault; }
+    });
+    const request: SweepRequest = {id: 7, job: job(), withMax: false};
+    const replies: SweepReply[] = [];
+    const onFault = vi.fn<(fault: Error) => void>();
+    const computer = new SweepComputer(engine.simulation);
+    const send = sweepTransport(computer, reply => replies.push(reply), onFault);
+
+    send(request);
+    expect(replies).toEqual([]);
+    await Promise.resolve();
+
+    expect(onFault.mock.calls).toEqual([[fault]]);
+    expect(replies).toEqual([computer.run(request)]);
+    expect(replies[0]?.sweep.values).not.toBeNull();
+  });
+
   it('reports the fault with the worker\'s message and place, stops the event, and answers on this thread', async () => {
     vi.stubGlobal('Worker', FakeWorker);
     const request: SweepRequest = {id: 7, job: job(), withMax: false};
@@ -75,6 +97,10 @@ describe('sweepTransport — the worker fails', () => {
     expect(preventDefault).toHaveBeenCalled();
     expect(worker?.terminated).toBe(true);
     expect(faultMessage(onFault)).toBe('sweep worker failed: ReferenceError: x is not defined at https://openisd.app/assets/sweepWorker-1.js:3:9');
+    const fault = onFault.mock.calls[0]?.[0];
+    expect(fault === undefined ? '' : errorEventOf(fault, {
+      box: 'none', screen: 'none', dialog: 'none', projects: 0, actions: '', device: 'other',
+    }).frames).toContain('https://openisd.app/assets/sweepWorker-1.js:3:9');
     await Promise.resolve();
     expect(replies.map(r => r.id)).toEqual([7]);
   });
@@ -85,5 +111,58 @@ describe('sweepTransport — the worker fails', () => {
     sweepTransport(new SweepComputer(engine.simulation), () => {}, onFault);
     FakeWorker.instances[0]?.fail({message: 'Script error.', filename: '', lineno: 0, colno: 0, preventDefault: vi.fn()});
     expect(faultMessage(onFault)).toBe('sweep worker failed: Script error.');
+  });
+});
+
+/** A computer whose engine throws for every request while `broken` is set. */
+class BreakableComputer extends SweepComputer {
+  broken = true;
+  override run(req: SweepRequest): SweepReply {
+    if (this.broken) throw new Error('engine fault probe-171717');
+    return super.run(req);
+  }
+}
+
+describe('sweepTransport — the calculation itself throws', () => {
+  it('with no worker, answers the request as failed and reports the fault, instead of throwing out of the microtask', async () => {
+    const replies: SweepReply[] = [];
+    const onFault = vi.fn<(fault: Error) => void>();
+    const send = sweepTransport(new BreakableComputer(engine.simulation), reply => replies.push(reply), onFault);
+
+    send({id: 3, job: job(), withMax: true});
+    await Promise.resolve();
+
+    expect(replies).toEqual([{id: 3, sweep: {values: null, issues: []}, max: null, failed: 'engine fault probe-171717'}]);
+    expect(faultMessage(onFault)).toBe('engine fault probe-171717');
+  });
+
+  it('after the worker failed on a request, the rerun on this thread failing too still answers it', async () => {
+    vi.stubGlobal('Worker', FakeWorker);
+    const replies: SweepReply[] = [];
+    const send = sweepTransport(new BreakableComputer(engine.simulation), reply => replies.push(reply), () => {});
+    send({id: 9, job: job(), withMax: false});
+
+    FakeWorker.instances[0]?.fail({message: 'Error: engine fault probe-171717', filename: '', lineno: 0, colno: 0, preventDefault: vi.fn()});
+    await Promise.resolve();
+
+    expect(replies.map(r => [r.id, r.failed])).toEqual([[9, 'engine fault probe-171717']]);
+  });
+
+  it('a failed request does not stop the next one: the runner sends it and delivers its curves', async () => {
+    const computer = new BreakableComputer(engine.simulation);
+    const delivered: SweepReply[] = [];
+    const runner: LatestSweepRunner<string> = new LatestSweepRunner<string>(
+      sweepTransport(computer, reply => runner.replied(reply), () => {}),
+      (_key, reply) => delivered.push(reply),
+    );
+
+    runner.run('p', job(), false);
+    await Promise.resolve();
+    computer.broken = false;
+    runner.run('p', job(), false);
+    await Promise.resolve();
+
+    expect(delivered.map(r => r.failed)).toEqual(['engine fault probe-171717', undefined]);
+    expect(delivered[1]?.sweep.values).not.toBeNull();
   });
 });

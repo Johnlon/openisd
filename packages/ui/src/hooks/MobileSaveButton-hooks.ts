@@ -15,7 +15,7 @@ export interface MobileSaveButtonApi {
 
 export function useMobileSaveButton(): MobileSaveButtonApi {
   const { appState, designIO } = useApp();
-  const state = computed(() => saveButtonState(appState.isModified.value));
+  const state = computed(() => saveButtonState(designIO.focusedProjectNeedsSave.value));
   const note = ref('');
   let timer: ReturnType<typeof setTimeout> | undefined;
   async function save(): Promise<void> {

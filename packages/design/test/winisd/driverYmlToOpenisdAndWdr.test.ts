@@ -211,7 +211,7 @@ describe('driverYmlToOpenisdAndWdr', () => {
       const parsedWdr = WinISDDriver.fromWdrIni(wdr);
       assert.equal(parsedWdr.cell('Xlim').state, 'not-available');
       const commentLine = wdr.split(/\r?\n/).find(l => l.startsWith('Comment='));
-      assert.ok(commentLine !== undefined && commentLine.includes('Xlim_m: manufacturer_datasheet banana — no-numeric-value'), `comment contains Xlim_m: manufacturer_datasheet banana — no-numeric-value, got: ${commentLine}`);
+      assert.ok(commentLine !== undefined && commentLine.includes('Xlim_m: manufacturer_datasheet banana - no-numeric-value'), `comment contains Xlim_m: manufacturer_datasheet banana — no-numeric-value, got: ${commentLine}`);
     });
 
     it('a reading rejected as unit-not-recognised keeps its printed text in the comment, with no unknown-reason warning', () => {
@@ -223,7 +223,7 @@ describe('driverYmlToOpenisdAndWdr', () => {
       assert.ok(wdr !== null, `wdr produced; errors: ${JSON.stringify(errors)}`);
       assert.deepEqual(errors.filter(e => e.message.includes('unrecognised rejection reason')), []);
       const commentLine = wdr.split(/\r?\n/).find(l => l.startsWith('Comment='));
-      assert.ok(commentLine?.includes('Xlim_m: manufacturer_datasheet 0.06 ft.³ — unit-not-recognised'), `got: ${commentLine}`);
+      assert.ok(commentLine?.includes('Xlim_m: manufacturer_datasheet 0.06 ft.³ - unit-not-recognised'), `got: ${commentLine}`);
     });
 
     it('a multiple-values refusal is known, preserved, and not warned as an unknown reason', () => {
@@ -255,7 +255,7 @@ describe('driverYmlToOpenisdAndWdr', () => {
       assert.equal(parsedWdr.cell('Hg').value, '0');
       assert.equal(parsedWdr.cell('Hg').state, 'not-available');
       const commentLine = wdr.split(/\r?\n/).find(l => l.startsWith('Comment='));
-      assert.ok(commentLine !== undefined && commentLine.includes('Hg_m: manufacturer_datasheet 143c cm² — no-numeric-value'), `comment contains Hg_m: manufacturer_datasheet 143c cm² — no-numeric-value, got: ${commentLine}`);
+      assert.ok(commentLine !== undefined && commentLine.includes('Hg_m: manufacturer_datasheet 143c cm² - no-numeric-value'), `comment contains Hg_m: manufacturer_datasheet 143c cm² — no-numeric-value, got: ${commentLine}`);
     });
 
     it('a scraper entry with every reading rejected is not available and keeps the text', () => {
@@ -271,7 +271,7 @@ describe('driverYmlToOpenisdAndWdr', () => {
       assert.equal(at(re, 'readings', 'manufacturer_datasheet', 'actual_reading'), 'banana');
     });
 
-    // The scraper refuses a reading that parses outside the field's physical band (QO934/QO935):
+    // The scraper refuses a reading that parses outside the field's usual band (QO934/QO935):
     // wavecor/tw030wa21 Fs printed "750 kHz" on the sheet and "750 Hz" on the page.
     it('a reading refused as out-of-physical-range is a known reason: kept, no unknown-reason warning, the other source wins', () => {
       const record: unknown = parse(daytonDriverYml());
@@ -285,7 +285,7 @@ describe('driverYmlToOpenisdAndWdr', () => {
       const {openisd, errors} = new DriverRecordConverter(engine).driverYmlToOpenisdAndWdr(stringifyYaml(record));
       assert.ok(openisd !== null, `errors: ${JSON.stringify(errors)}`);
       assert.deepEqual(errors.filter(e => e.message.includes('unrecognised rejection reason')), []);
-      assert.deepEqual(errors.filter(e => e.message.includes('physical limit') && e.field.endsWith('Fs_hz')), []);
+      assert.deepEqual(errors.filter(e => e.message.includes('usual range') && e.field.endsWith('Fs_hz')), []);
       const fs = at(parse(openisd), 'specs', 'woofer', 'Fs_hz');
       assert.equal(at(fs, 'state'), 'E');
       assert.equal(at(fs, 'value'), 750);
@@ -304,7 +304,7 @@ describe('driverYmlToOpenisdAndWdr', () => {
       assert.equal(at(re, 'state'), 'N');
       assert.equal(at(re, 'readings', 'manufacturer_datasheet', 'rejected'), 'out-of-physical-range');
       const commentLine = wdr.split(/\r?\n/).find(l => l.startsWith('Comment='));
-      assert.ok(commentLine?.includes('Xlim_m: manufacturer_datasheet 750 kHz — out-of-physical-range'), `got: ${commentLine}`);
+      assert.ok(commentLine?.includes('Xlim_m: manufacturer_datasheet 750 kHz - out-of-physical-range'), `got: ${commentLine}`);
     });
 
     it('an unknown rejection reason loads and raises one named warning', () => {
@@ -613,7 +613,7 @@ describe('driverYmlToOpenisdAndWdr', () => {
       // derives on load, and — since driver.yml stopped carrying them (D15) — the `origin`/
       // `corroboration` a spec entry now gets computed for it here rather than supplied. Since
       // openisd.json is the slim model (QO395) it also drops what stays in driver.json: `readings`,
-      // `quality`, `dq_scraper`, `sku.grounds`, `categories`, `nominal_size_cm`, `authoritative`, and
+      // `quality`, `dq_scraper`, `sku.grounds`, `categories`, `authoritative`, and
       // takes the stated `precision` off the winning reading. Anything else that changed is a silent
       // loss, and this is the assertion that names it.
       const source = daytonDriverYml();
@@ -621,7 +621,7 @@ describe('driverYmlToOpenisdAndWdr', () => {
       assert.ok(openisd !== null);
       const isCalculatedEntry = (v: unknown): boolean =>
         isRecord(v) && !Array.isArray(v) && v.state === 'C';
-      const SLIM_DROPS = ['readings', 'quality', 'dq_scraper', 'grounds', 'categories', 'nominal_size_cm', 'authoritative', 'precision'];
+      const SLIM_DROPS = ['readings', 'quality', 'dq_scraper', 'grounds', 'categories', 'authoritative', 'precision'];
       const stripDeep = (v: unknown): unknown => {
         if (Array.isArray(v)) return v.map(stripDeep);
         if (!isRecord(v)) return v;

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import {computed, onMounted, onUnmounted, ref, shallowRef, watch, type CSSProperties} from 'vue';
+import {computed, nextTick, onMounted, onUnmounted, ref, shallowRef, watch, type CSSProperties} from 'vue';
 import {useFocusedProject} from '../../logic/focusedProjectContext.js';
 import type {Design, FrequencyAxis, FrequencyDragMode, LevelAxis, LevelDragMode, SnapDirection, SnapExtremum} from '@openisd/design/chart';
 import type {Geo} from '../../types.js';
@@ -9,6 +9,7 @@ import {DESKTOP_DRAW_STYLE, drawOne, PHONE_DRAW_STYLE} from '../canvas.js';
 import {useGraphPanel} from '../../hooks/GraphPanel-hooks.js';
 import {useApp} from '../../logic/app.js';
 import {inputChecked} from '../../logic/domEvents.js';
+import RefusedChart from './RefusedChart.vue';
 import ChartDataDialog from './ChartDataDialog.vue';
 
 // `bare`/`primaryColor` are the WinISD chart mode: a clean single trace with no
@@ -32,10 +33,7 @@ defineExpose({ setAutoY: graph.setAutoY });
 const canvasEl = ref<HTMLCanvasElement | null>(null);
 const readEl   = ref<HTMLElement | null>(null);
 const meta = graph.meta;
-const blockText = graph.blockText;
 const blocked = graph.blocked;
-const warnings = graph.warnings;
-const warningsDismissed = graph.warningsDismissed;
 
 // The drawn plot (with this chart's Y-axis override, when it has one) and the Auto Y switch.
 const viewPlot = graph.viewPlot;
@@ -109,7 +107,7 @@ const localDragRange = computed(() => {
 
 function redraw() {
   if (!canvasEl.value) return;
-  if (blocked.value || !viewPlot.value) { geoRef.value = null; return; }
+  if (blocked.value || !viewPlot.value) { geoRef.value = drawOne(canvasEl.value, null, null, readEl.value, null); return; }
   geoRef.value = drawOne(canvasEl.value, viewPlot.value, localDragRange.value ? null : effectiveF.value, readEl.value, localDragRange.value,
     props.classic ? PHONE_DRAW_STYLE : DESKTOP_DRAW_STYLE);
 }
@@ -229,12 +227,20 @@ function onPointerCancel() {
 
 // ── context menu ──────────────────────────────────────────────
 const ctxMenu = ref<{ visible: boolean; x: number; y: number; f: number | null }>({ visible: false, x: 0, y: 0, f: null });
+const ctxMenuEl = ref<HTMLDivElement | null>(null);
 
 function onContextMenu(e: MouseEvent) {
   e.preventDefault();
   const p = project.value;
   const f = p.cursorF.value ?? p.pinnedF.value;
   ctxMenu.value = { visible: true, x: e.clientX, y: e.clientY, f };
+  void nextTick(() => {
+    const menu = ctxMenuEl.value;
+    if (!menu || !ctxMenu.value.visible) return;
+    const rect = menu.getBoundingClientRect();
+    ctxMenu.value.x = Math.max(0, Math.min(e.clientX, window.innerWidth - rect.width));
+    ctxMenu.value.y = Math.max(0, Math.min(e.clientY, window.innerHeight - rect.height));
+  });
 }
 
 function closeMenu() { ctxMenu.value.visible = false; }
@@ -267,6 +273,10 @@ function onDocClick() {
   if (ctxMenu.value.visible) closeMenu();
 }
 
+function onDocContextMenu(e: MouseEvent) {
+  if (!(e.target instanceof Node && canvasEl.value?.contains(e.target))) closeMenu();
+}
+
 let ro: ResizeObserver | undefined;
 onMounted(() => {
   // Draw the mounted canvas before it can receive pointer input. The observer's first
@@ -277,6 +287,7 @@ onMounted(() => {
   ro = new ResizeObserver(() => requestAnimationFrame(redraw));
   ro.observe(canvasEl.value!);
   document.addEventListener('click', onDocClick);
+  document.addEventListener('contextmenu', onDocContextMenu);
   document.addEventListener('keydown', onDocKey);
   // Canvas text is rasterized at draw time — a draw made before its font is in used a fallback
   // font. Redraw whenever a font finishes loading: a draw itself can start a font's download.
@@ -286,6 +297,7 @@ onUnmounted(() => {
   ro?.disconnect();
   document.fonts.removeEventListener('loadingdone', redraw);
   document.removeEventListener('click', onDocClick);
+  document.removeEventListener('contextmenu', onDocContextMenu);
   document.removeEventListener('keydown', onDocKey);
 });
 
@@ -379,23 +391,16 @@ watch([viewPlot, effectiveF, localDragRange, blocked, canvasStyles], redraw, { f
       </label>
     </div>
     <ChartDataDialog v-if="dataOpen && chartData" :data="chartData" :phone="classic === true" @close="dataOpen = false" />
-    <div v-if="warnings.length && !warningsDismissed" class="gwarn gwarn-pill" :title="warnings.map(w => w.message).join('\n')">
-      <span class="gwarn-icon">⚠</span>
-      <span class="gwarn-text">{{ warnings[0].message }}</span>
-      <button class="gwarn-x" @click.stop="warningsDismissed = true" title="Dismiss warning">✕</button>
-    </div>
     <div ref="readEl" class="gread"></div>
-    <div v-if="blocked" class="gmsg">
-      <div class="gmsg-title">Can’t plot {{ meta.name }}</div>
-      <div class="gmsg-foot">{{ blockText.fix }}</div>
-      <button v-if="blockText.canEditDriverParameters" type="button" class="gmsg-edit" @click="graph.editDriverParameters()">Edit driver parameters</button>
-      <div v-if="blockText.summary" class="gmsg-summary">{{ blockText.summary }}</div>
-      <div v-for="e in blockText.details" :key="e.field" class="gmsg-line">{{ e.text }}</div>
-    </div>
+    <!-- A chart that cannot be drawn lists every problem that stops it, in the bottom bar's own sentences. -->
+    <RefusedChart v-if="blocked" class="gblocked" :sentences="graph.blockSentences.value" :phone="classic === true" />
+    <RefusedChart v-else-if="graph.limitNotice.value" class="gblocked" :caution="graph.limitNotice.value" :phone="classic === true" />
+    <RefusedChart v-else-if="graph.emptyReason.value" class="gblocked" :reason="graph.emptyReason.value" :phone="classic === true" />
   </div>
 
   <Teleport to="body">
     <div v-if="ctxMenu.visible"
+         ref="ctxMenuEl"
          class="ctx-menu"
          :style="{ left: ctxMenu.x + 'px', top: ctxMenu.y + 'px' }"
          @click.stop>
@@ -421,10 +426,7 @@ watch([viewPlot, effectiveF, localDragRange, blocked, canvasStyles], redraw, { f
 <style scoped>
 canvas { touch-action: none; }
 
-.gpanel { position: relative; }
-/* Classic phone page: no title on the chart, so a warning pill sits at the left edge. */
-.gpanel.classic .gwarn-pill { left: 8px; max-width: calc(100% - 16px); }
-
+.gpanel { position: relative; container-type: inline-size; }
 .axis-overlay {
   pointer-events: auto;
 }
@@ -470,79 +472,9 @@ canvas { touch-action: none; }
 .gautoy:hover { color: var(--fg); }
 .gautoy input { margin: 0; width: 11px; height: 11px; cursor: pointer; }
 
-/* Blocking message shown in place of the chart when the driver has no derivable
-   value (a core T/S parameter is missing). Opaque so any stale curve is hidden. */
-.gmsg {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  grid-template-columns: minmax(0, max-content);
-  justify-content: center;
-  align-content: safe center;
-  gap: 4px;
-  padding: 12px;
-  overflow-y: auto;
-  text-align: left;
-  overflow-wrap: anywhere;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 6px;
-}
-.gmsg-title { font-size: 13px; font-weight: 600; color: var(--fg); }
-.gmsg-line, .gmsg-summary { font-size: 11px; color: var(--mut); line-height: 1.4; }
-.gmsg-foot  { font-size: 15px; font-weight: 700; color: var(--fg); margin-bottom: 6px; }
-.gmsg-edit { justify-self: start; max-width: 100%; margin-bottom: 4px; font-size: 14px; text-align: inherit; }
-.classic .gmsg-edit { min-height: var(--mob-touch-min); }
-
-/* Non-blocking warning pill in the chart header: sits cleanly beside the title
-   without obscuring graph curves, axis tick labels, or cursor readouts.
-   `min(120px, 30%)` matches the old flat 120px on any container ≥400px wide (every desktop
-   width `original-shell-layout.browser.spec.ts` tests, down to 780px, and every use before the mobile
-   shell existed), and shrinks proportionally instead of eating a fixed 240px budget on a
-   narrow phone-width container, where the flat value left little or no room for the pill. */
-.gwarn-pill {
-  position: absolute;
-  left: min(120px, 30%);
-  top: 3px;
-  max-width: calc(100% - 2 * min(120px, 30%) - 8px);
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 2px 6px;
-  background: color-mix(in srgb, var(--panel) 90%, var(--acc2) 10%);
-  border: 1px solid var(--acc2);
-  border-radius: 3px;
-  z-index: 3;
-  pointer-events: auto;
-}
-.gwarn-icon {
-  font-size: 11px;
-  color: var(--acc2);
-  flex-shrink: 0;
-}
-.gwarn-text {
-  font-size: 10px;
-  line-height: 1.2;
-  color: var(--acc2);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.gwarn-x {
-  background: transparent;
-  border: none;
-  color: var(--acc2);
-  cursor: pointer;
-  font-size: 11px;
-  line-height: 1;
-  padding: 0 2px;
-  margin-left: 2px;
-  flex-shrink: 0;
-  opacity: 0.8;
-}
-.gwarn-x:hover {
-  opacity: 1;
-}
+/* In place of a chart that cannot be drawn: grey, covering any stale curve, with the problems listed in it
+   (RefusedChart.vue). The title row stays above it. */
+.gblocked { position: absolute; inset: 0; }
 
 .ctx-menu {
   position: fixed;

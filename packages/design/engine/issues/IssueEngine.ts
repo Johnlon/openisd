@@ -5,31 +5,37 @@
  * inside the engine calls them directly; this area publishes them, unchanged, as the door.
  */
 import type {
-  CalculationIssue, FillRoute, InvalidValueIssue, NegativeValueIssue, OutOfRangeIssue, RequiredValueIssue, SolveRoute,
+  CalculationIssue, FillRoute, InvalidValueIssue, NamedValue, NegativeValueIssue, OutOfRangeIssue, RequiredValueIssue, SolveRoute,
   TargetUnreachableIssue, WiringInferredIssue, WiringNotStatedIssue, MultiCoilWithoutNumVCIssue,
 } from '../consistency.js';
 import {
-  inconsistentInputs, issueFormula, missingDependencies, nonNegativeValueIssue, outOfRange,
-  multiCoilWithoutNumVC, positiveValueIssue, requiredPositiveIssue, targetUnreachable, wiringInferred, wiringNotStated,
+  approximateCharts, inconsistentInputs, issueFormula, missingDependencies, missingInputs, nonNegativeValueIssue, outOfRange,
+  multiCoilWithoutNumVC, positiveValueIssue, requiredPositiveIssue, resultRefused, targetUnreachable, wiringInferred, wiringNotStated,
 } from '../consistency.js';
 import type {Wiring} from '../types.js';
 import type {VentedDesignQuantity, VentedPlausibilityIssue} from '../plausibility.js';
 import {nonPhysicalQuantity, quantityOutOfBand} from '../plausibility.js';
-import {pct, plainNames, relativeGap} from '../issueText.js';
+import {pct, plainNames} from '../issueText.js';
+import {relativeGap} from '../../fields/disagreementText.js';
 
 export interface IssueEngine {
   /** A sentence with every internal field key replaced by the name a person reads. */
   plainNames(text: string): string;
   /** How far apart two values are, as the percentage text a sentence quotes (fraction of the larger). */
   percentApart(expected: number, actual: number): string;
+  approximateCharts<Q extends string>(target: Q, fields: readonly Q[], text: string): Extract<CalculationIssue<Q>, {kind: 'approximate-charts'}>;
+  /** `target` cannot be worked out, for the reason `text` gives; nothing stands in for it. */
+  resultRefused<Q extends string>(target: Q, text: string): CalculationIssue<Q>;
   /** A target no route can reach yet, naming every blocked route and what it still needs. */
   missingDependencies<Q extends string>(target: Q, routes: readonly SolveRoute<Q>[]): CalculationIssue<Q>;
+  /** `missingDependencies` read as one plain sentence: what cannot be calculated and what to enter, with no formula. */
+  missingInputs<Q extends string>(target: Q, routes: readonly SolveRoute<Q>[]): CalculationIssue<Q>;
   /** Stated values that contradict the formula relating them — every field in the group is marked. */
   inconsistentInputs<Q extends string>(
     target: Q, fields: readonly Q[], formula: string, expected: number, actual: number, relative: number,
   ): CalculationIssue<Q>;
-  /** A driver field outside its physically possible band (D14). */
-  outOfRange(field: string, value: number, limit: number, side: 'below' | 'above'): OutOfRangeIssue;
+  /** A driver field outside the usual band `lo`..`hi` for loudspeaker drivers (SI values). */
+  outOfRange(field: string, value: number, lo: number, hi: number, side: 'below' | 'above'): OutOfRangeIssue;
   /** A stated target past the maximum this geometry can produce. */
   targetUnreachable(target: string, maxReachable_hz: number): TargetUnreachableIssue;
   /** A driver with `numVC` ≥ 2 coils whose measured wiring is not stated (warning). */
@@ -47,14 +53,14 @@ export interface IssueEngine {
    *  share this one constructor (BUG_20260927_box-volume-validity-decided-in-ui.md,
    *  BUG_20260927_driver-bad-value-decided-in-ui.md). Vented's own volume additionally judges a
    *  design band on top of this floor — `VentedEngine.volumeIssue`, which is not this. */
-  positiveValueIssue(value: number): InvalidValueIssue | null;
+  positiveValueIssue(value: number, named?: NamedValue): InvalidValueIssue | null;
   /** `positiveValueIssue` for a value the owner must state and has left blank: blank says so,
    *  naming `label` and what to enter — and, for `fill: 'alignment'`, the Alignment button. Every box volume. */
-  requiredPositiveIssue(label: string, value: number | null, fill?: FillRoute): RequiredValueIssue | InvalidValueIssue | null;
+  requiredPositiveIssue(label: string, value: number | null, fill?: FillRoute, shown?: string): RequiredValueIssue | InvalidValueIssue | null;
   /** The weaker floor some driver fields carry instead: negative or non-finite is not physical,
    *  but zero is a legitimate stated value. Which floor applies to which field is the field's own
    *  `NumberField.floor`. */
-  nonNegativeValueIssue(value: number): NegativeValueIssue | null;
+  nonNegativeValueIssue(value: number, named?: NamedValue): NegativeValueIssue | null;
   /** The formula text for one issue — the single formula for `inconsistent-inputs`, or every
    *  blocked route's formula joined for `missing-dependencies`. */
   issueFormula<Q extends string>(issue: CalculationIssue<Q>): string;
@@ -65,7 +71,10 @@ export class IssueEngineImpl implements IssueEngine {
   percentApart(expected: number, actual: number): string {
     return pct(relativeGap(expected, actual));
   }
+  readonly approximateCharts = approximateCharts;
+  readonly resultRefused = resultRefused;
   readonly missingDependencies = missingDependencies;
+  readonly missingInputs = missingInputs;
   readonly inconsistentInputs = inconsistentInputs;
   readonly outOfRange = outOfRange;
   readonly targetUnreachable = targetUnreachable;

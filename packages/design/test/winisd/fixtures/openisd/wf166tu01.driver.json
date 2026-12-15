@@ -1,0 +1,475 @@
+{
+  "added": {
+    "definition": "when this record was added, ISO yyyy-mm-dd",
+    "origin": "openisd",
+    "value": "2026-09-12"
+  },
+  "brand": {
+    "definition": "the selling brand; equals the manufacturer except for house brands",
+    "origin": "manufacturer_product_page",
+    "value": "Wavecor"
+  },
+  "data_sources": {
+    "definition": "the record-wide provenance index — every source role used anywhere in this file resolves to a URL here",
+    "value": {
+      "manufacturer_datasheet": "https://www.wavecor.com/Driver%20specifications%20PDF/WF166TU01.pdf",
+      "manufacturer_product_page": "https://www.wavecor.com/html/wf166tu01.html"
+    }
+  },
+  "description": {
+    "definition": "the manufacturer's own product blurb, page chrome stripped",
+    "origin": "manufacturer_product_page",
+    "value": "WF166TU01     6½\" neodymium die cast car mid/woofer, 4 ohm"
+  },
+  "discontinued": false,
+  "driver_type": {
+    "definition": "what kind of driver this is (closed vocabulary); decides which specs section applies",
+    "origin": "manufacturer_product_page",
+    "value": [
+      "woofer",
+      "mid-woofer"
+    ]
+  },
+  "manufacturer": {
+    "definition": "the company that makes the driver; a second-order descriptive field, shown only when it differs from the brand",
+    "origin": "manufacturer_product_page",
+    "value": "Wavecor"
+  },
+  "model": {
+    "definition": "the vendor's exact designation including the impedance variant — unique within a brand, and the name shown in the driver browser",
+    "origin": "manufacturer_product_page",
+    "value": "WF166TU01"
+  },
+  "nominal_size_cm": {
+    "definition": "nominal (marketing) diameter in cm",
+    "origin": "manufacturer_product_page",
+    "value": 16.51
+  },
+  "printed": [
+    {
+      "actual_reading": "WF166TU01",
+      "label": "Product title",
+      "locator": "https://www.wavecor.com/html/wf166tu01.html: <title>",
+      "origin": "manufacturer_product_page"
+    },
+    {
+      "actual_reading": "WF166TU01     6½\" neodymium die cast car mid/woofer, 4 ohm",
+      "label": "Product type description",
+      "locator": "https://www.wavecor.com/html/wf166tu01.html: img[alt] containing WF166TU01",
+      "origin": "manufacturer_product_page"
+    },
+    {
+      "actual_reading": "139 sq.cm",
+      "label": "Effective radiating area, Sd",
+      "locator": "https://www.wavecor.com/html/wf166tu01.html: specifications table: Effective radiating area, Sd",
+      "origin": "manufacturer_product_page"
+    },
+    {
+      "actual_reading": "0.47 -",
+      "label": "Electrical Q, Qe",
+      "locator": "https://www.wavecor.com/html/wf166tu01.html: specifications table: Electrical Q, Qe",
+      "origin": "manufacturer_product_page"
+    },
+    {
+      "actual_reading": "23.2 lit.",
+      "label": "Equiv. air volume, Vas",
+      "locator": "https://www.wavecor.com/html/wf166tu01.html: specifications table: Equiv. air volume, Vas",
+      "origin": "manufacturer_product_page"
+    },
+    {
+      "actual_reading": "102 g",
+      "label": "Magnet weight (dual neodymium)",
+      "locator": "https://www.wavecor.com/html/wf166tu01.html: specifications table: Magnet weight (dual neodymium)",
+      "origin": "manufacturer_product_page"
+    },
+    {
+      "actual_reading": "11 -",
+      "label": "Mechanical Q, Qm",
+      "locator": "https://www.wavecor.com/html/wf166tu01.html: specifications table: Mechanical Q, Qm",
+      "origin": "manufacturer_product_page"
+    },
+    {
+      "actual_reading": "6.5 inch.",
+      "label": "Nominal size",
+      "locator": "https://www.wavecor.com/html/wf166tu01.html: specifications table: Nominal size",
+      "origin": "manufacturer_product_page"
+    },
+    {
+      "actual_reading": "60 W",
+      "label": "Power handling, continuous, IEC 268-5",
+      "locator": "https://www.wavecor.com/html/wf166tu01.html: specifications table: Power handling, continuous, IEC 268-5",
+      "origin": "manufacturer_product_page"
+    },
+    {
+      "actual_reading": "3.5 kHz",
+      "label": "Recommended upper frequency limit",
+      "locator": "https://www.wavecor.com/html/wf166tu01.html: specifications table: Recommended upper frequency limit",
+      "origin": "manufacturer_product_page"
+    },
+    {
+      "actual_reading": "50 Hz",
+      "label": "Resonance freq., Fs",
+      "locator": "https://www.wavecor.com/html/wf166tu01.html: specifications table: Resonance freq., Fs",
+      "origin": "manufacturer_product_page"
+    },
+    {
+      "actual_reading": "0.45 -",
+      "label": "Total Q, Qt",
+      "locator": "https://www.wavecor.com/html/wf166tu01.html: specifications table: Total Q, Qt",
+      "origin": "manufacturer_product_page"
+    },
+    {
+      "actual_reading": "139 sq.cm",
+      "label": "Effective radiating area, Sd",
+      "locator": "https://www.wavecor.com/Driver%20specifications%20PDF/WF166TU01.pdf: Effective radiating area, Sd",
+      "origin": "manufacturer_datasheet"
+    },
+    {
+      "actual_reading": "0.47 -",
+      "label": "Electrical Q, Qe",
+      "locator": "https://www.wavecor.com/Driver%20specifications%20PDF/WF166TU01.pdf: Electrical Q, Qe",
+      "origin": "manufacturer_datasheet"
+    },
+    {
+      "actual_reading": "23.2 lit.",
+      "label": "Equiv. air volume, Vas",
+      "locator": "https://www.wavecor.com/Driver%20specifications%20PDF/WF166TU01.pdf: Equiv. air volume, Vas",
+      "origin": "manufacturer_datasheet"
+    },
+    {
+      "actual_reading": "102 g",
+      "label": "Magnet weight (dual neodymium)",
+      "locator": "https://www.wavecor.com/Driver%20specifications%20PDF/WF166TU01.pdf: Magnet weight (dual neodymium)",
+      "origin": "manufacturer_datasheet"
+    },
+    {
+      "actual_reading": "11 -",
+      "label": "Mechanical Q, Qm",
+      "locator": "https://www.wavecor.com/Driver%20specifications%20PDF/WF166TU01.pdf: Mechanical Q, Qm",
+      "origin": "manufacturer_datasheet"
+    },
+    {
+      "actual_reading": "6½ inch.",
+      "label": "Nominal size",
+      "locator": "https://www.wavecor.com/Driver%20specifications%20PDF/WF166TU01.pdf: Nominal size",
+      "origin": "manufacturer_datasheet"
+    },
+    {
+      "actual_reading": "60 W",
+      "label": "Power handling, continuous, IEC 268-5",
+      "locator": "https://www.wavecor.com/Driver%20specifications%20PDF/WF166TU01.pdf: Power handling, continuous, IEC 268-5",
+      "origin": "manufacturer_datasheet"
+    },
+    {
+      "actual_reading": "3.5 kHz",
+      "label": "Recommended upper frequency limit",
+      "locator": "https://www.wavecor.com/Driver%20specifications%20PDF/WF166TU01.pdf: Recommended upper frequency limit",
+      "origin": "manufacturer_datasheet"
+    },
+    {
+      "actual_reading": "50 Hz",
+      "label": "Resonance freq., Fs",
+      "locator": "https://www.wavecor.com/Driver%20specifications%20PDF/WF166TU01.pdf: Resonance freq., Fs",
+      "origin": "manufacturer_datasheet"
+    },
+    {
+      "actual_reading": "0.45 -",
+      "label": "Total Q, Qt",
+      "locator": "https://www.wavecor.com/Driver%20specifications%20PDF/WF166TU01.pdf: Total Q, Qt",
+      "origin": "manufacturer_datasheet"
+    }
+  ],
+  "provided_by": {
+    "definition": "who supplied this record — the OpenISD project for a pipeline-emitted record",
+    "origin": "openisd",
+    "value": "OpenIsd"
+  },
+  "quality": {},
+  "scraper_meta": {
+    "scraper": {
+      "definition": "the vendor scraper/extraction method that produced this record",
+      "value": "wavecor_html_extractor"
+    }
+  },
+  "sku": {
+    "definition": "the canonical identity code — the vendor designation slugified, impedance variant included; names the record directory (guard-enforced equal) and is unique within the manufacturer",
+    "grounds": [
+      {
+        "definition": "the printed designation the code was derived from",
+        "origin": "manufacturer_product_page",
+        "reading": "WF166TU01"
+      },
+      {
+        "definition": "the source URL that corroborated the derivation",
+        "origin": "manufacturer_product_page",
+        "reading": "https://www.wavecor.com/html/wf166tu01.html"
+      }
+    ],
+    "value": "wf166tu01"
+  },
+  "specs": {
+    "woofer": {
+      "BL_Tm": {
+        "definition": "motor force factor (T·m)",
+        "readings": {
+          "manufacturer_datasheet": {
+            "actual_reading": "5.2 Tm",
+            "read_precision": 0.05,
+            "read_value": 5.2
+          },
+          "manufacturer_product_page": {
+            "actual_reading": "5.2 Tm",
+            "read_precision": 0.05,
+            "read_value": 5.2
+          }
+        }
+      },
+      "Cms_m_per_N": {
+        "definition": "suspension compliance (m/N)",
+        "readings": {
+          "manufacturer_datasheet": {
+            "actual_reading": "0.85 mm/N",
+            "read_precision": 5e-06,
+            "read_value": 0.00085
+          },
+          "manufacturer_product_page": {
+            "actual_reading": "0.85 mm/N",
+            "read_precision": 5e-06,
+            "read_value": 0.00085
+          }
+        }
+      },
+      "Fs_hz": {
+        "definition": "free-air resonance frequency (Hz)",
+        "readings": {
+          "manufacturer_datasheet": {
+            "actual_reading": "50 Hz",
+            "read_precision": 0.5,
+            "read_value": 50.0
+          },
+          "manufacturer_product_page": {
+            "actual_reading": "50 Hz",
+            "read_precision": 0.5,
+            "read_value": 50.0
+          }
+        }
+      },
+      "Hc_m": {
+        "definition": "voice-coil winding height — stored in m, not mm",
+        "readings": {
+          "manufacturer_datasheet": {
+            "actual_reading": "11 mm",
+            "read_precision": 0.0005,
+            "read_value": 0.011
+          },
+          "manufacturer_product_page": {
+            "actual_reading": "11 mm",
+            "read_precision": 0.0005,
+            "read_value": 0.011
+          }
+        }
+      },
+      "Hg_m": {
+        "definition": "magnetic air-gap height — stored in m, not mm",
+        "readings": {
+          "manufacturer_datasheet": {
+            "actual_reading": "4.0 mm",
+            "read_precision": 5e-05,
+            "read_value": 0.004
+          },
+          "manufacturer_product_page": {
+            "actual_reading": "4.0 mm",
+            "read_precision": 5e-05,
+            "read_value": 0.004
+          }
+        }
+      },
+      "Le_H": {
+        "definition": "voice-coil inductance (H)",
+        "readings": {
+          "manufacturer_datasheet": {
+            "actual_reading": "0.16 mH",
+            "read_precision": 5e-06,
+            "read_value": 0.00016
+          },
+          "manufacturer_product_page": {
+            "actual_reading": "0.16 mH",
+            "read_precision": 5e-06,
+            "read_value": 0.00016
+          }
+        }
+      },
+      "Mms_kg": {
+        "definition": "moving mass including air load — stored in kg, not g",
+        "readings": {
+          "manufacturer_datasheet": {
+            "actual_reading": "12.5 g",
+            "read_precision": 5e-05,
+            "read_value": 0.0125
+          },
+          "manufacturer_product_page": {
+            "actual_reading": "12.5 g",
+            "read_precision": 5e-05,
+            "read_value": 0.0125
+          }
+        }
+      },
+      "Qes": {
+        "definition": "electrical Q factor at Fs (dimensionless)",
+        "readings": {
+          "manufacturer_datasheet": {
+            "actual_reading": "0.47 -",
+            "read_precision": 0.005,
+            "read_value": 0.47
+          },
+          "manufacturer_product_page": {
+            "actual_reading": "0.47 -",
+            "read_precision": 0.005,
+            "read_value": 0.47
+          }
+        }
+      },
+      "Qms": {
+        "definition": "mechanical Q factor at Fs (dimensionless)",
+        "readings": {
+          "manufacturer_datasheet": {
+            "actual_reading": "11 -",
+            "read_precision": 0.5,
+            "read_value": 11.0
+          },
+          "manufacturer_product_page": {
+            "actual_reading": "11 -",
+            "read_precision": 0.5,
+            "read_value": 11.0
+          }
+        }
+      },
+      "Qts": {
+        "definition": "total Q factor at Fs (dimensionless)",
+        "readings": {
+          "manufacturer_datasheet": {
+            "actual_reading": "0.45 -",
+            "read_precision": 0.005,
+            "read_value": 0.45
+          },
+          "manufacturer_product_page": {
+            "actual_reading": "0.45 -",
+            "read_precision": 0.005,
+            "read_value": 0.45
+          }
+        }
+      },
+      "Re_ohm": {
+        "definition": "DC voice coil resistance (Ω)",
+        "readings": {
+          "manufacturer_datasheet": {
+            "actual_reading": "3.2 ohm",
+            "read_precision": 0.05,
+            "read_value": 3.2
+          },
+          "manufacturer_product_page": {
+            "actual_reading": "3.2 ohm",
+            "read_precision": 0.05,
+            "read_value": 3.2
+          }
+        }
+      },
+      "SPL_dB": {
+        "definition": "sensitivity (dB)",
+        "readings": {
+          "manufacturer_datasheet": {
+            "actual_reading": "91.5 dB",
+            "note": "2.83V/1m",
+            "read_precision": 0.05,
+            "read_value": 91.5
+          },
+          "manufacturer_product_page": {
+            "actual_reading": "91.5 dB",
+            "note": "2.83V/1m",
+            "read_precision": 0.05,
+            "read_value": 91.5
+          }
+        }
+      },
+      "Sd_m2": {
+        "definition": "effective piston area — stored in m², not cm²",
+        "readings": {
+          "manufacturer_datasheet": {
+            "actual_reading": "139 sq.cm",
+            "read_precision": 5e-05,
+            "read_value": 0.0139
+          },
+          "manufacturer_product_page": {
+            "actual_reading": "139 sq.cm",
+            "read_precision": 5e-05,
+            "read_value": 0.0139
+          }
+        }
+      },
+      "Vas_m3": {
+        "definition": "equivalent compliance volume — stored in m³, not litres",
+        "readings": {
+          "manufacturer_datasheet": {
+            "actual_reading": "23.2 lit.",
+            "read_precision": 5e-05,
+            "read_value": 0.0232
+          },
+          "manufacturer_product_page": {
+            "actual_reading": "23.2 lit.",
+            "read_precision": 5e-05,
+            "read_value": 0.0232
+          }
+        }
+      },
+      "Vcd_m": {
+        "definition": "voice coil diameter — stored in m, not mm",
+        "readings": {
+          "manufacturer_datasheet": {
+            "actual_reading": "32.5 mm",
+            "read_precision": 5e-05,
+            "read_value": 0.0325
+          },
+          "manufacturer_product_page": {
+            "actual_reading": "32.5 mm",
+            "read_precision": 5e-05,
+            "read_value": 0.0325
+          }
+        }
+      },
+      "Znom_ohm": {
+        "definition": "nominal impedance (Ω)",
+        "readings": {
+          "manufacturer_datasheet": {
+            "actual_reading": "4 ohm",
+            "read_precision": 0.5,
+            "read_value": 4.0
+          },
+          "manufacturer_product_page": {
+            "actual_reading": "4 ohm",
+            "read_precision": 0.5,
+            "read_value": 4.0
+          }
+        }
+      },
+      "weight_kg": {
+        "definition": "net driver weight (kg)",
+        "readings": {
+          "manufacturer_datasheet": {
+            "actual_reading": "0.71 kg",
+            "read_precision": 0.005,
+            "read_value": 0.71
+          },
+          "manufacturer_product_page": {
+            "actual_reading": "0.71 kg",
+            "read_precision": 0.005,
+            "read_value": 0.71
+          }
+        }
+      }
+    }
+  },
+  "uuid": {
+    "definition": "stable record identity, minted by the pipeline at first emit and never re-derived",
+    "value": "0b8339da-936f-4e33-bd2b-9d7304c5fd00"
+  }
+}

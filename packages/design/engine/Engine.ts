@@ -61,21 +61,23 @@ export interface Engine {
 
 class EngineImpl implements Engine {
   readonly environment: EnvironmentEngine;
-  readonly driver: DriverEngine = createDriverEngine();
+  readonly driver: DriverEngine;
   readonly signal: SignalEngine = new SignalEngineImpl();
   readonly issues: IssueEngine = new IssueEngineImpl();
   readonly sealed: SealedEngine = new SealedEngineImpl();
   readonly vented: VentedEngine;
   readonly vent: VentEngine = new VentEngineImpl();
-  readonly pr: PrEngine = new PrEngineImpl(
-    new RouteGroup(RADIATOR_ROUTES), new ConsistencyCheck(RADIATOR_RELATIONS));
+  readonly pr: PrEngine;
   readonly filters: FilterEngine = new FilterEngineImpl();
-  readonly simulation: SimulationEngine = new SimulationEngineImpl(this.driver);
+  readonly simulation: SimulationEngine;
   readonly box: BoxEngine = new BoxEngineImpl();
 
   constructor(settings: AppSettings) {
     this.environment = new EnvironmentEngineImpl(settings);
     this.vented = new VentedEngineImpl(settings);
+    this.driver = createDriverEngine(settings);
+    this.pr = new PrEngineImpl(new RouteGroup(RADIATOR_ROUTES), new ConsistencyCheck(RADIATOR_RELATIONS), settings);
+    this.simulation = new SimulationEngineImpl(this.driver);
   }
 }
 

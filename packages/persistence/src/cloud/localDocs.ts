@@ -22,6 +22,7 @@ export interface LocalDocs {
   /** The name a person knows the item by: a project's or driver's name, '' when it has none
    *  (Options, Favourites and Bin marks are named by what they are, or by their project). */
   nameOf(doc: LocalDoc): string;
+  prepareConflictCopy(doc: LocalDoc, from: DeviceName, at_ms: number): PreparedConflict | null;
   /** The keep-both copy: a new uuid, a visible name mark. Never called when hashes are equal. */
   putConflictCopy(doc: LocalDoc, from: DeviceName, at_ms: number): KeptCopy | 'refused';
 }
@@ -32,4 +33,11 @@ export interface KeptCopy {
   readonly body: string;
   readonly item: string;
   readonly name: string;
+}
+
+/** A conflict copy prepared for upload without writing the local store. */
+export interface PreparedConflict {
+  readonly copy: KeptCopy;
+  save(): 'done' | 'refused';
+  kept(): void;
 }

@@ -7,7 +7,9 @@
 import type {Air, AirWorkingName} from '../air.js';
 import {END_CORRECTION, airCompliance} from '../air.js';
 import type {VentSolverParams} from '../solverTypes.js';
-import {isPositiveGeometry, missingDependencies, targetUnreachable, tuningGoalIssue} from '../consistency.js';
+import {negativeVentLengthText} from '../../fields/entryRefusal.js';
+import type {NumberField} from '../../fields/field.js';
+import {isPositiveGeometry, missingInputs, resultRefused, targetUnreachable, tuningGoalIssue} from '../consistency.js';
 import type {CalculationIssue, TargetUnreachableIssue} from '../consistency.js';
 
 export type VentQuantityName = keyof VentSolverParams | AirWorkingName;
@@ -48,8 +50,9 @@ export interface VentEngine {
    *  entered, write it onto its `SolverField` via `setCalculated`, and return the issues the
    *  stated values carry. An entered value is never overwritten; an underivable member becomes
    *  `not-available`. With `air` not available, a value that needs it stays `not-available` and
-   *  its issue names `c_m_per_s` and `roo_kg_per_m3`; an entered value is kept. */
-  solve(params: VentSolverParams, air: Air): VentIssue[];
+   *  its issue names `c_m_per_s` and `roo_kg_per_m3`; an entered value is kept.
+   *  `params.tuningField` is the box the tuning is typed in: a tuning at or below 0 is named by its label. */
+  solve(params: VentSolverParams & {readonly tuningField?: NumberField}, air: Air): VentIssue[];
   /** The vent tube's own first (organ-pipe) resonance — the open-open duct fundamental
    *  `c/(2·L)`. Uses the PHYSICAL length, NOT the end-corrected `Leff` (`effectiveLength`), to
    *  match WinISD's own "1st port resonance" readout exactly. `null` for a non-positive length —
@@ -86,7 +89,7 @@ export class VentEngineImpl implements VentEngine {
     return length_m > 0 ? air.c() / (2 * length_m) : null;
   }
 
-  solve(params: VentSolverParams, air: Air): VentIssue[] {
+  solve(params: VentSolverParams & {readonly tuningField?: NumberField}, air: Air): VentIssue[] {
     const tuning = params.tuning_goal_hz.value;
     const length = params.length_m.value;
     const Vb = params.Vb_m3.value;
@@ -96,42 +99,63 @@ export class VentEngineImpl implements VentEngine {
 
     const issues: VentIssue[] = [];
 
-    const goalIssue = tuningGoalIssue(tuning);
+    const goalIssue = tuningGoalIssue(tuning, params.tuningField);
     if (goalIssue !== null) issues.push(goalIssue);
 
     const geometryComplete = isPositiveGeometry(Vb) && isPositiveGeometry(area);
     const missingGeometry = VENT_GEOMETRY.filter(f => !isPositiveGeometry(params[f].value));
+    const tuningEntered = params.tuning_goal_hz.entered;
+    const negativeLength = length !== null && Number.isFinite(length) && length < 0;
 
     if (tuning != null && !params.length_m.entered) {
       if (geometryComplete && tuning > 0) {
         const L = this.lengthForTuning(Vb, tuning, area, count, air, endCorrection);
         if (L >= 0) {
           params.length_m.setCalculated(L);
+          if (L === 0) issues.push(resultRefused('length_m',
+            'Zero port length: a tuned port must be longer than 0 m. Lower the tuning or change the box or port dimensions.'));
         } else {
           params.length_m.setNotAvailable();
           issues.push(targetUnreachable('length_m',
             this.tuningFromLength(Vb, 0, area, count, air, endCorrection)));
         }
       } else {
-        params.length_m.setNotAvailable();
+        // A saved calculated length stays when only the tuning is at or below zero: the sweep takes its working tuning from it.
+        const keepsSavedLength = geometryComplete && tuning <= 0 && length !== null && Number.isFinite(length) && length > 0;
+        if (!keepsSavedLength) params.length_m.setNotAvailable();
         // Either the geometry is incomplete, and every way it can be — Vb or area null/≤0 — is also
         // a way VENT_GEOMETRY's own >0 filter counts that same field.
-        issues.push(missingDependencies('length_m',
-          [{ formula: 'length_m from tuning_goal_hz + Vb_m3 + area_m2 (Helmholtz)',
-            required: ['tuning_goal_hz', ...VENT_GEOMETRY], missing: missingGeometry }]));
+        // With the geometry complete the tuning itself is what stops the solve: a goal at or below
+        // zero already has its own note (`goalIssue`), and one that is not a number is named here.
+        const missing: (keyof VentSolverParams)[] = missingGeometry.length > 0 || goalIssue !== null ? missingGeometry : ['tuning_goal_hz'];
+        if (missing.length > 0) {
+          issues.push(missingInputs('length_m',
+            [{ formula: 'length_m from tuning_goal_hz + Vb_m3 + area_m2 (Helmholtz)',
+              required: ['tuning_goal_hz', ...VENT_GEOMETRY], missing }]));
+        }
       }
-    } else if (length != null && !params.tuning_goal_hz.entered) {
+    } else if (length != null && (!tuningEntered || (params.length_m.entered && negativeLength))) {
+      if (negativeLength) {
+        // Keep an entered tuning or a usable saved calculated tuning for the working port.
+        if (!tuningEntered && !(tuning !== null && Number.isFinite(tuning) && tuning > 0)) {
+          params.tuning_goal_hz.setNotAvailable();
+        }
+        issues.push({kind: 'result-refused', target: 'length_m',
+          fields: tuningEntered ? ['length_m'] : ['length_m', 'tuning_goal_hz'],
+          text: negativeVentLengthText(length)});
+        return issues;
+      }
       const tuningFromLength = geometryComplete ? this.tuningFromLength(Vb, length, area, count, air, endCorrection) : null;
       if (tuningFromLength !== null && !(length >= 0 && Number.isFinite(tuningFromLength))) {
         // A negative length: the effective length can go below zero and the tuning's square root is NaN.
         params.tuning_goal_hz.setNotAvailable();
         issues.push({kind: 'result-refused', target: 'length_m', fields: ['length_m', 'tuning_goal_hz'],
-          text: `Port length ${length} m is below zero: a port has length, so the tuning cannot be worked out. Enter a length of 0 m or more.`});
+          text: `Port length ${length} m is below zero: a port has length, so the tuning cannot be worked out.`});
       } else if (tuningFromLength !== null) {
         params.tuning_goal_hz.setCalculated(tuningFromLength);
       } else {
         params.tuning_goal_hz.setNotAvailable();
-        issues.push(missingDependencies('tuning_goal_hz',
+        issues.push(missingInputs('tuning_goal_hz',
           [{ formula: 'tuning_goal_hz from length_m + Vb_m3 + area_m2 (Helmholtz)',
             required: ['length_m', ...VENT_GEOMETRY], missing: missingGeometry }]));
       }

@@ -1,5 +1,6 @@
 import type { CloudSession } from './cloudStore.js';
 import type { AccountNamer } from './accountNamer.js';
+import type { SyncLedger } from './syncLedger.js';
 import type { RunOutcome, SyncEngine } from './syncRun.js';
 
 export interface SyncTriggers {
@@ -22,6 +23,7 @@ export interface RunLock {
 export interface SyncSchedulerDeps {
   readonly engine: SyncEngine;
   readonly session: CloudSession;
+  readonly ledger: SyncLedger;
   /** Names an unnamed account before each run. */
   readonly namer: AccountNamer;
   readonly timer: Timer;
@@ -36,6 +38,7 @@ export interface SyncSchedulerDeps {
 
 export type SyncScheduler = SyncTriggers & {
   syncNow(): Promise<void>;
+  startSyncing(account: string): Promise<void>;
   /** When the next run is due: the end of a save debounce, or the next tick, whichever is sooner. */
   nextRunAt(): number | null;
 };
@@ -57,7 +60,18 @@ export function createSyncScheduler(deps: SyncSchedulerDeps): SyncScheduler {
         return;
       }
       await deps.namer.nameIfUnknown();
+      const grant = deps.session.grant();
+      const previous = deps.ledger.account();
+      if (grant.kind === 'connected' && previous && grant.account !== previous) {
+        deps.onOutcome({ kind: 'reconnect', pendingLocal: deps.engine.pendingLocal() });
+        return;
+      }
       const outcome = await deps.engine.run();
+      const current = deps.session.grant();
+      if (outcome.kind === 'synced' && grant.kind === 'connected' && grant.account !== '' &&
+          current.kind === 'connected' && current.account === grant.account) {
+        deps.ledger.useAccount(grant.account);
+      }
       deps.onOutcome(outcome);
     });
   }
@@ -172,11 +186,19 @@ export function createSyncScheduler(deps: SyncSchedulerDeps): SyncScheduler {
     void requestRun();
   }
 
-  function syncNow(): Promise<void> {
-    if (deps.session.grant().kind === 'none') {
-      return Promise.resolve();
-    }
-    return requestRun();
+  async function startSyncing(account: string): Promise<void> {
+    const accepted = await deps.lock.withLock('openisd-cloud-sync', async () => {
+      const grant = deps.session.grant();
+      if (grant.kind === 'none' || grant.account !== account || account === '' ||
+          !deps.ledger.useAccount(account)) return false;
+      if (grant.kind === 'reconnect') {
+        // Consent applies to this account. A different account chosen during sign-in will pause again.
+        deps.session.beginConnect('reconnect');
+        return false;
+      }
+      return true;
+    });
+    if (accepted) await requestRun();
   }
 
   deps.timer.every(deps.tick_ms, () => {
@@ -195,7 +217,8 @@ export function createSyncScheduler(deps: SyncSchedulerDeps): SyncScheduler {
     onSave,
     onReconnect,
     onTick,
-    syncNow,
+    syncNow: requestRun,
+    startSyncing,
     nextRunAt,
   };
 }

@@ -21,6 +21,40 @@ const EDITED: VentedDesignLimits = Object.freeze({
 });
 
 describe('createAppSettingsRepo', () => {
+  describe('default excursion convention', () => {
+    it('uses one-way when the record is missing or predates this option', () => {
+      assert.equal(appSettingsRepoOn(createMemoryStorage()).defaultExcursionConvention(), 'one-way');
+      const storage = createMemoryStorage({[APP_SETTINGS_KEY]: JSON.stringify({vented: EDITED})});
+      assert.equal(appSettingsRepoOn(storage).defaultExcursionConvention(), 'one-way');
+    });
+
+    it('round-trips all three choices, preserves them on other settings writes and resets to one-way', () => {
+      const storage = createMemoryStorage();
+      const repo = appSettingsRepoOn(storage);
+      for (const value of ['not-stated', 'one-way', 'peak-to-peak'] as const) {
+        repo.setDefaultExcursionConvention(value);
+        repo.setVentedLimits(EDITED);
+        const reloaded = appSettingsRepoOn(storage);
+        assert.equal(reloaded.defaultExcursionConvention(), value);
+        assert.deepEqual(reloaded.ventedLimits(), EDITED);
+      }
+      assert.equal(repo.reset(), true);
+      assert.equal(repo.defaultExcursionConvention(), 'one-way');
+    });
+
+    it('reports and preserves a malformed stored member before replacing it', () => {
+      const text = JSON.stringify({vented: EDITED, defaultExcursionConvention: 'unknown'});
+      const faults: StoredDataFault[] = [];
+      const storage = createMemoryStorage({[APP_SETTINGS_KEY]: text});
+      const repo = appSettingsRepoOn(storage, fault => faults.push(fault));
+      assert.equal(repo.defaultExcursionConvention(), 'one-way');
+      assert.equal(faults.length, 1);
+      repo.setDefaultExcursionConvention('not-stated');
+      assert.equal(backupOn(storage).readPreRepairCopy('appSettings'), text);
+      assert.deepEqual(repo.ventedLimits(), EDITED);
+    });
+  });
+
   it('answers the factory band when nothing is stored', () => {
     const repo = appSettingsRepoOn(createMemoryStorage());
     assert.deepEqual(repo.ventedLimits(), DEFAULT_VENTED_DESIGN_LIMITS);
@@ -55,16 +89,16 @@ describe('createAppSettingsRepo', () => {
       DEFAULT_VENTED_DESIGN_LIMITS);
   });
 
-  it('falls back on a band that is inside out or not positive', () => {
+  it('keeps a band that is inside out or not positive', () => {
     const insideOut = JSON.stringify({vented: {...EDITED, minVb_m3: 0.9, maxVb_m3: 0.1}});
     assert.deepEqual(
       appSettingsRepoOn(createMemoryStorage({[APP_SETTINGS_KEY]: insideOut})).ventedLimits(),
-      DEFAULT_VENTED_DESIGN_LIMITS);
+      {...EDITED, minVb_m3: 0.9, maxVb_m3: 0.1});
 
     const negative = JSON.stringify({vented: {...EDITED, minFb_hz: -5}});
     assert.deepEqual(
       appSettingsRepoOn(createMemoryStorage({[APP_SETTINGS_KEY]: negative})).ventedLimits(),
-      DEFAULT_VENTED_DESIGN_LIMITS);
+      {...EDITED, minFb_hz: -5});
   });
 
   it('reads back exactly what it stored, not a live reference', () => {
@@ -100,19 +134,19 @@ describe('createAppSettingsRepo', () => {
       assert.deepEqual(repo.envDefaults(), EDITED_ENV);
     });
 
-    it('falls back to factory env defaults on out-of-range storage', () => {
+    it('preserves out-of-range stored humidity', () => {
       const outOfRange = JSON.stringify({vented: DEFAULT_VENTED_DESIGN_LIMITS, env: {...EDITED_ENV, humidityPct: 150}});
       assert.deepEqual(
         appSettingsRepoOn(createMemoryStorage({[APP_SETTINGS_KEY]: outOfRange})).envDefaults(),
-        DEFAULT_ENV_DEFAULTS);
+        {...EDITED_ENV, humidityPct: 150});
     });
 
-    it('repairs a stored 1 Pa pressure or 2000 K temperature to the default instead of keeping it', () => {
+    it('retains stored 1 Pa pressure and 2000 K temperature', () => {
       for (const bad of [{...EDITED_ENV, pressurePa: 1}, {...EDITED_ENV, tempK: 2000}]) {
         const stored = JSON.stringify({vented: DEFAULT_VENTED_DESIGN_LIMITS, env: bad});
         assert.deepEqual(
           appSettingsRepoOn(createMemoryStorage({[APP_SETTINGS_KEY]: stored})).envDefaults(),
-          DEFAULT_ENV_DEFAULTS);
+          bad);
       }
     });
 

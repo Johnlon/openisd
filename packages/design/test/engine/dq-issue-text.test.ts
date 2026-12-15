@@ -23,13 +23,26 @@ describe('DqIssue text', () => {
       assert.match(issue.text, /Target tuning frequency \(Fh\) cannot be higher than the natural box tuning of 63.3 Hz \(with 0 added mass\)/);
     });
 
-    it('invalid-value and negative-value say what is kept', () => {
+    it('invalid-value and negative-value name the field, its value and what to change', () => {
       // Both answer `null` for a value that passes their floor; -1 passes neither.
-      const invalid = engine.issues.positiveValueIssue(-1);
-      const negative = engine.issues.nonNegativeValueIssue(-1);
+      const named = {label: 'Re', shown: '-1 Ω'};
+      const invalid = engine.issues.positiveValueIssue(-1, named);
+      const negative = engine.issues.nonNegativeValueIssue(-1, named);
       assert.ok(invalid !== null && negative !== null, '-1 must break both floors');
-      assert.match(invalid.text, /zero or less is not a physical value/);
-      assert.match(negative.text, /less than zero is not a physical value/);
+      expect(invalid.text).toBe('Re must be greater than 0');
+      expect(negative.text).toBe("Re must be at least 0");
+      expect(engine.issues.positiveValueIssue(NaN, named)?.text).toBe('Re is not a number. Type a number.');
+      expect(engine.issues.positiveValueIssue(0, {label: 'Num. of drivers', shown: '0', least: '1'})?.text)
+        .toBe('Num. of drivers must be at least 1');
+    });
+
+    it('a bad value the charts stand in for names the stand-in in place of the limit', () => {
+      expect(engine.issues.positiveValueIssue(0, {label: 'Num. of drivers', shown: '0', least: '1', standIn: 'The dashed curve is for 1 driver.'})?.text)
+        .toBe('Num. of drivers is 0. The dashed curve is for 1 driver. Pick 1 or more.');
+      expect(engine.issues.nonNegativeValueIssue(-2, {label: 'Series resistance', shown: '-2 Ω', standIn: 'The dashed curve is for 0 Ω.'})?.text)
+        .toBe('Series resistance is -2 Ω. The dashed curve is for 0 Ω. Change it to 0 or more.');
+      expect(engine.issues.positiveValueIssue(-1, {label: 'Re', shown: '-1 Ω', standIn: 'The dashed curve is for 6 Ω.'})?.text)
+        .toBe('Re is -1 Ω. The dashed curve is for 6 Ω. Change it to a number above 0.');
     });
   });
 
@@ -42,12 +55,12 @@ describe('DqIssue text', () => {
       );
     });
 
-    it('renders an inconsistent-inputs issue as "<fields> disagree by <pct>: <formula>. Every field..."', () => {
+    it('renders an inconsistent-inputs issue with the target, the other boxes, and how to resolve it', () => {
       const issue: CalculationIssue<string> = engine.issues.inconsistentInputs<string>(
         'Qts', ['Qts', 'Qes', 'Qms'], 'Qts = Qes·Qms/(Qes+Qms)', 1, 1.953, 0.953);
       expect(issue.text).toBe(
-        'Qts, Qes, Qms disagree by 48.8%: Qts = Qes·Qms/(Qes+Qms). Every field in the group is marked '
-        + '- correct one of them, or clear one to let it be calculated.',
+        'Qts differs by 48.8%. Using Qes and Qms gives 1.00. The box shows 1.953. '
+        + 'Fix any incorrect value. To recalculate a value from the remaining inputs, empty its box.',
       );
     });
   });
@@ -98,7 +111,7 @@ describe('DqIssue text', () => {
   describe('every DqIssue kind carries its own sentence', () => {
     it('each factory decides the text at construction, so no reader has to dispatch on kind', () => {
       expect(engine.issues.missingDependencies<string>('Qts', []).text).toMatch(/Qts/);
-      expect(engine.issues.inconsistentInputs<string>('Qts', ['Qts'], 'f', 1, 2, 1).text).toMatch(/disagree/);
+      expect(engine.issues.inconsistentInputs<string>('Qts', ['Qts'], 'f', 1, 2, 1).text).toBe('f');
       expect(engine.issues.nonPhysicalQuantity('Vb', -1).text).toMatch(/not a physical/i);
       expect(engine.issues.quantityOutOfBand('Fb', 1, 10, 20).text).toMatch(/plausible/);
       expect(engine.issues.targetUnreachable('length_m', 42).text).toMatch(/42 Hz/);
@@ -108,18 +121,22 @@ describe('DqIssue text', () => {
   describe('the gap an inconsistent-inputs warning prints', () => {
     it('a tiny nonzero gap keeps enough digits to be nonzero, never 0.0%', () => {
       const text = (actual: number): string => engine.issues.inconsistentInputs<string>('Qts', ['Qts', 'Qes'], 'f', 1, actual, 0).text;
-      expect(text(1.0004)).toContain('disagree by 0.040%');
-      expect(text(1.000004)).toContain('disagree by 0.00040%');
-      expect(text(1.5)).toContain('disagree by 33.3%');
-      expect(text(1.002)).toContain('disagree by 0.2%');
+      expect(text(1.0004)).toContain('Qts differs by 0.040%.');
+      expect(text(1.000004)).toContain('Qts differs by 0.00040%.');
+      expect(text(1.5)).toContain('Qts differs by 33.3%.');
+      expect(text(1.002)).toContain('Qts differs by 0.2%.');
     });
 
     // BUG_20261104_driver-consistency-gap-shown-as-zero: BL stated 24.7 Tm, implied 26.748 Tm.
-    it('B&C 18NW100-4 BL states the real stated-vs-implied gap (7.7%), not 0.0%', () => {
+    it('B&C 18NW100-4 BL names the disagreeing figures and shows the two BL values 7.7% apart', () => {
       const driver = OpenISDDriver.fromConformingRecord(JSON.parse(BC_18NW100_4), engine);
       if (Array.isArray(driver)) throw new Error(driver.join('; '));
       const bl = driver.dataQualityWarnings().find(w => w.field === 'BL_Tm');
-      expect(bl?.message).toMatch(/disagree by 7\.7%/);
+      expect(bl?.level).toBe('warn');
+      expect(bl?.message).toBe(
+        'BL differs by 7.7%. Using Re, Fs, Qes and Cms gives 26.75 Tm. The box shows 24.70 Tm. '
+        + 'Fix any incorrect value. To recalculate a value from the remaining inputs, empty its box.',
+      );
       expect(bl?.message).not.toMatch(/0\.0%/);
     });
   });

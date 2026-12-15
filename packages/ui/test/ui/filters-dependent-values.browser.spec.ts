@@ -4,10 +4,11 @@ import {PHONE_FILTER_CHIPS} from '@openisd/design/fields';
 import type {BoxReadings} from '../fixtures/dependentValues.js';
 import type {FilterType} from '@openisd/design/engine';
 import {
-  backAtStart, differences, field, openScreen, openSweepProject, readAllBoxes,
+  backAtStart, field, openScreen, openSweepProject, readAllBoxes,
   type SweepInput, type SweepScreen, type SweepViewport,
 } from '../fixtures/dependentValues.js';
-import {entrySteps, freshVisit, innerProblems, judge, startingBox, visit, type Surface} from '../fixtures/dependentValuesSurfaces.js';
+import {entrySteps, freshVisit, startingBox, visit, type Surface} from '../fixtures/dependentValuesSurfaces.js';
+import {checkSurfaceStep, highOf} from '../fixtures/negativeFromFile.js';
 
 /**
  * Dependent-value sweep, slice 4: the Filters tab (docs/plans/PLAN_20261117_DEPENDENT_VALUE_SWEEP.md). Same method as slices 1 to 3: per input the steps normal, tiny, top accepted, absurdly high,
@@ -41,9 +42,6 @@ const KEY: Readonly<Record<string, string>> = {
   Cutoff: 'filter_Fc_hz', fc: 'filter_Fc_hz', f0: 'filter_Fc_hz', fp: 'filter_Fc_hz', fpk: 'filter_Fc_hz',
 };
 const PHONE_KEY: Readonly<Record<string, string>> = {...KEY, Cutoff: 'phone_Filter_Fc_hz', fc: 'phone_Filter_Fc_hz', f0: 'phone_Filter_Fc_hz', fp: 'phone_Filter_Fc_hz', fpk: 'phone_Filter_Fc_hz'};
-
-/** Journeys that fail because of an app bug: the bug file, red until fixed (`test.fail`). Key: "<viewport> <filter type> <input label>". */
-const KNOWN: ReadonlyMap<string, string> = new Map([]);
 
 /**
  * Inputs that cannot change the SPL chart (the first chart, the one on screen) in the state the filter is added in, so after a normal change the chart
@@ -116,12 +114,12 @@ function filtersSurface(type: FilterType): Surface {
 const locateRow = (label: string) => (page: Page) =>
   page.locator('.filter-edit-body .ui-field, .mob-fcard-body .ui-field').filter({has: page.locator('label').filter({hasText: new RegExp(`^${label}$`)})}).locator('input[data-numinput]:visible').first();
 
-/** The chart's picture; the phone shows no chart beside the Filters tab, so every phone reading is the same text. */
-async function chartNow(page: Page, viewport: SweepViewport): Promise<string> {
+/** The chart's picture, once it has drawn a curve (unless `mustBeDrawn` is false: a refused entry leaves it empty); the phone shows no chart beside the Filters tab, so every phone reading is the same text. */
+async function chartNow(page: Page, viewport: SweepViewport, mustBeDrawn = true): Promise<string> {
   if (viewport === 'phone') return 'no chart beside the phone Filters tab';
   // A flash message ("Project imported") sits over the chart for a few seconds and is part of its picture.
   await expect(page.locator('.flash')).toHaveCount(0);
-  await expectChartDrawn(page);
+  if (mustBeDrawn) await expectChartDrawn(page);
   let last = '';
   await expect.poll(async () => { const now = await chartPicture(page); const same = now === last; last = now; return same; }, {message: 'the chart has stopped changing'}).toBe(true);
   return last;
@@ -134,7 +132,6 @@ for (const viewport of ['desktop', 'phone'] as const satisfies readonly SweepVie
 
     test.describe(`${viewport} ${chip.short} filter: every box follows its inputs`, () => {
       for (const label of ROWS[chip.type]) {
-        const name = `${viewport} ${chip.type} ${label}`;
         const key = (viewport === 'phone' ? PHONE_KEY : KEY)[label] ?? '';
         const input: SweepInput = {label, field: field(key), screen: 'Filters', locate: locateRow(label)};
         /** Whether a normal change must draw a new SPL picture: only on the desktop, and not for an input that cannot change it. */
@@ -142,7 +139,6 @@ for (const viewport of ['desktop', 'phone'] as const satisfies readonly SweepVie
         const homeKey = `Filters|${key}#${ROWS[chip.type].filter(l => (viewport === 'phone' ? PHONE_KEY : KEY)[l] === key).indexOf(label)}`;
 
         test(`${label}: normal, tiny, top, absurdly high, absurdly low, back`, async ({appPage: page, browser}) => {
-          test.fail(KNOWN.has(name), KNOWN.get(name) ?? '');
           await openSweepProject(page, viewport, 'vented');
 
           const start = await visit(page, viewport, surface, input, '', screens, null);
@@ -152,18 +148,16 @@ for (const viewport of ['desktop', 'phone'] as const satisfies readonly SweepVie
           await surface.open(page, viewport);
           const startChart = await chartNow(page, viewport);
 
-          let accepted = start;
           const pictures = new Map<string, string>();
-          for (const [step, text] of entrySteps(input, Number(original) === 0 ? '1' : original, [])) {
-            const live = await visit(page, viewport, surface, input, '', screens, text);
-            const typed = await freshVisit(browser, baseUrl(), viewport, 'vented', surface, input, '', screens, text);
-            const verdict = judge(typed, accepted, homeKey, text, original);
-            accepted = verdict.accepted;
-            const surfaceDiffs = innerProblems(verdict.expectedInner, live);
-            await expect.poll(async () => [...surfaceDiffs, ...differences(verdict.expectedOuter, await readAllBoxes(page, viewport, screens), 'exact', true)],
-              {message: `${label} typed ${step} (${text}): every box must show what a fresh project shows`, timeout: 20_000}).toEqual([]);
+          const steps = entrySteps(input, Number(original) === 0 ? '1' : original, []).map(([step, text]) =>
+            // An Order is a whole number (even for Linkwitz-Riley): its normal change is two up. A fraction is kept and flagged on the chart.
+            [step, step === 'normal' && label === 'Order' ? String(Number(original) + 2) : text] as const);
+          const high = highOf(steps);
+          for (const [step, text] of steps) {
+            await checkSurfaceStep({page, browser, baseURL: baseUrl(), viewport, surface, input, tab: '', screens, key, high}, step, text);
             await surface.open(page, viewport);
-            pictures.set(step, await chartNow(page, viewport));
+            // An order the filters do not offer refuses the sweep: the chart is then empty, and the bottom bar says why.
+            pictures.set(step, await chartNow(page, viewport, !(label === 'Order' && step !== 'normal')));
           }
           expect(pictures.get('normal') !== startChart, `${label}: the chart is ${chartChanges ? 'redrawn' : 'the same picture'} after a normal change`).toBe(chartChanges);
 

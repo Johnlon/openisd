@@ -23,7 +23,7 @@ const emit = defineEmits<{
   define: [];
 }>();
 
-const {filter, fSaved, fBundled, bundledStatus, favoritesOnly, isFavorite, toggleFavorite, toggleFavoritesOnly, remove, close} = usePRBrowser(() => emit('close'), props.editor.savedRevision);
+const {filter, fSaved, fBundled, bundledStatus, savedStatus, favoritesOnly, isFavorite, toggleFavorite, toggleFavoritesOnly, remove, close} = usePRBrowser(() => emit('close'), props.editor.savedRevision);
 function onBackdrop(e: MouseEvent) { if (e.target === e.currentTarget) close(); }
 useEscToClose(() => true, close);
 </script>
@@ -41,7 +41,8 @@ useEscToClose(() => true, close);
 
         <div class="pr-lib">
           <div class="pr-lib-hdr">Saved</div>
-          <div v-if="!fSaved.length" style="color:var(--mut);font-size:11px;padding:4px 8px">
+          <div v-if="savedStatus" class="pr-lib-status" role="alert" style="color:var(--bad);font-size:11px;padding:4px 8px">{{ savedStatus }}</div>
+          <div v-else-if="!fSaved.length" style="color:var(--mut);font-size:11px;padding:4px 8px">
             {{ filter ? 'No saved passive radiators match.' : 'No saved passive radiators yet — define one below, or Save from the passive radiator editor.' }}
           </div>
           <div v-for="e in fSaved" :key="e.id" class="pr-lib-item">
@@ -112,7 +113,7 @@ useEscToClose(() => true, close);
 .pr-phone .pr-lib-hdr { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; padding: 8px 0 4px; margin-top: 4px; border-bottom: 1px solid #eee; }
 .pr-phone .pr-lib-item { gap: 8px; min-height: 44px; padding: 4px 8px; font-size: 14px; }
 .pr-phone .pr-lib-info { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.pr-phone .pr-lib-name { flex: none; font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pr-phone .pr-lib-name { flex: none; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
 .pr-phone .pr-lib-specs { font-size: 12px; color: var(--mut); }
 .pr-phone .fav-btn { font-size: 18px; padding: 0 2px; }
 .pr-phone .pr-footer { gap: 8px; padding: 10px 14px; }

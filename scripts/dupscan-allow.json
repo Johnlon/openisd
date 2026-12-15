@@ -47,29 +47,11 @@
   "count": 1,
   "was": "copy|packages/ui/src/ui/components/StorageHistory.vue|packages/ui/src/ui/components/StorageHistory.vue|efd771347a2e"
  },
- "copy|packages/ui/src/ui/components/CloudSyncBadge.vue|packages/ui/src/ui/components/CloudSyncDialog.vue|1f2b2f64a4f5": {
-  "reason": "baseline 2026-11-18 (QO946.c256)",
-  "where": "packages/ui/src/ui/components/CloudSyncBadge.vue:13-25 = packages/ui/src/ui/components/CloudSyncDialog.vue:24-35",
-  "count": 1,
-  "was": "copy|packages/ui/src/ui/components/CloudSyncBadge.vue|packages/ui/src/ui/components/CloudSyncDialog.vue|ace67f6cb311"
- },
- "copy|packages/ui/src/ui/components/ChartDataDialog.vue|packages/ui/src/ui/components/ConfirmDialog.vue|bfaad0e56377": {
-  "reason": "baseline 2026-11-18 (QO946.c256)",
-  "where": "packages/ui/src/ui/components/ChartDataDialog.vue:52-60 = packages/ui/src/ui/components/ConfirmDialog.vue:76-84",
-  "count": 1,
-  "was": "copy|packages/ui/src/ui/components/ChartDataDialog.vue|packages/ui/src/ui/components/ConfirmDialog.vue|58a879706da5"
- },
  "copy|packages/persistence/src/cloud/drive/driveStore.ts|packages/persistence/src/cloud/drive/driveStore.ts|1c7620e75622": {
   "reason": "baseline 2026-11-18 (QO946.c256)",
   "where": "packages/persistence/src/cloud/drive/driveStore.ts:351-368 = packages/persistence/src/cloud/drive/driveStore.ts:290-308",
   "count": 1,
   "was": "copy|packages/persistence/src/cloud/drive/driveStore.ts|packages/persistence/src/cloud/drive/driveStore.ts|57988b520efb"
- },
- "copy|packages/persistence/src/cloud/docs/savedEntryDocs.ts|packages/persistence/src/cloud/docs/singletonDocs.ts|e4182eaf8bf4": {
-  "reason": "baseline 2026-11-18 (QO946.c256)",
-  "where": "packages/persistence/src/cloud/docs/savedEntryDocs.ts:54-67 = packages/persistence/src/cloud/docs/singletonDocs.ts:41-54",
-  "count": 1,
-  "was": "copy|packages/persistence/src/cloud/docs/savedEntryDocs.ts|packages/persistence/src/cloud/docs/singletonDocs.ts|b998acc3e8dc"
  },
  "copy|packages/persistence/src/cloud/auth/implicitSession.ts|packages/persistence/src/cloud/auth/implicitSession.ts|643843271d4b": {
   "reason": "baseline 2026-11-18 (QO946.c256)",
@@ -100,12 +82,6 @@
   "where": "packages/ui/src/hooks/SealedAlignment-hooks.ts:66-71 = packages/ui/src/hooks/VentedAlignment-hooks.ts:60-65",
   "count": 1,
   "was": "copy|packages/ui/src/hooks/SealedAlignment-hooks.ts|packages/ui/src/hooks/VentedAlignment-hooks.ts|494037c4ef0f"
- },
- "copy|packages/ui/src/hooks/SealedAlignment-hooks.ts|packages/ui/src/hooks/VentedAlignment-hooks.ts|406df8228d5b": {
-  "reason": "baseline 2026-11-18 (QO946.c256)",
-  "where": "packages/ui/src/hooks/SealedAlignment-hooks.ts:71-83 = packages/ui/src/hooks/VentedAlignment-hooks.ts:65-76",
-  "count": 1,
-  "was": "copy|packages/ui/src/hooks/SealedAlignment-hooks.ts|packages/ui/src/hooks/VentedAlignment-hooks.ts|c576fa1fa226"
  },
  "copy|packages/ui/src/hooks/OriginalNewProject-hooks.ts|packages/ui/src/hooks/passiveRadiatorEditor.ts|8b87e319df8c": {
   "reason": "baseline 2026-11-18 (QO946.c256)",
@@ -143,29 +119,11 @@
   "count": 1,
   "was": "copy|packages/ui/src/hooks/MobileBoxTab-hooks.ts|packages/ui/src/hooks/OriginalShell-hooks.ts|7e174c05b920"
  },
- "copy|packages/ui/src/hooks/MobileBoxTab-hooks.ts|packages/ui/src/ui/shells/mobile/MobileBoxTab.vue|c2d2cd3a8458": {
-  "reason": "baseline 2026-11-18 (QO946.c256)",
-  "where": "packages/ui/src/hooks/MobileBoxTab-hooks.ts:60-70 = packages/ui/src/ui/shells/mobile/MobileBoxTab.vue:23-33",
-  "count": 1,
-  "was": "copy|packages/ui/src/hooks/MobileBoxTab-hooks.ts|packages/ui/src/ui/shells/mobile/MobileBoxTab.vue|9b9de9c29ee9"
- },
  "copy|packages/ui/src/hooks/MobileAdvancedTab-hooks.ts|packages/ui/src/hooks/OriginalShell-hooks.ts|124d263e2325": {
   "reason": "baseline 2026-11-18 (QO946.c256)",
   "where": "packages/ui/src/hooks/MobileAdvancedTab-hooks.ts:29-41 = packages/ui/src/hooks/OriginalShell-hooks.ts:780-792",
   "count": 1,
   "was": "copy|packages/ui/src/hooks/MobileAdvancedTab-hooks.ts|packages/ui/src/hooks/OriginalShell-hooks.ts|e8430a26876f"
- },
- "copy|packages/ui/src/hooks/GraphPanel-hooks.ts|packages/ui/src/hooks/OriginalShell-hooks.ts|bdfd434e5dbb": {
-  "reason": "baseline 2026-11-18 (QO946.c256)",
-  "where": "packages/ui/src/hooks/GraphPanel-hooks.ts:76-84 = packages/ui/src/hooks/OriginalShell-hooks.ts:535-537",
-  "count": 1,
-  "was": "copy|packages/ui/src/hooks/GraphPanel-hooks.ts|packages/ui/src/hooks/OriginalShell-hooks.ts|a1bbf327291b"
- },
- "copy|packages/persistence/src/repos/myDriverRepo.ts|packages/persistence/src/repos/myPassiveRadiatorRepo.ts|a7b704cf3f31": {
-  "reason": "baseline 2026-11-18 (QO946.c256)",
-  "where": "packages/persistence/src/repos/myDriverRepo.ts:75-96 = packages/persistence/src/repos/myPassiveRadiatorRepo.ts:67-88",
-  "count": 1,
-  "was": "copy|packages/persistence/src/repos/myDriverRepo.ts|packages/persistence/src/repos/myPassiveRadiatorRepo.ts|2822dfcaa5dc"
  },
  "copy|packages/persistence/src/repos/layoutSteps.ts|packages/persistence/src/repos/layoutSteps.ts|0cf77845b79d": {
   "reason": "baseline 2026-11-18 (QO946.c256)",
@@ -202,12 +160,6 @@
   "where": "packages/persistence/src/cloud/syncEngine.ts:743-753 = packages/persistence/src/cloud/syncEngine.ts:711-720",
   "count": 1,
   "was": "copy|packages/persistence/src/cloud/syncEngine.ts|packages/persistence/src/cloud/syncEngine.ts|ff202df1ddd4"
- },
- "copy|packages/persistence/src/cloud/syncEngine.ts|packages/persistence/src/cloud/syncEngine.ts|4ef72b9c7915": {
-  "reason": "baseline 2026-11-18 (QO946.c256)",
-  "where": "packages/persistence/src/cloud/syncEngine.ts:797-808 = packages/persistence/src/cloud/syncEngine.ts:648-660",
-  "count": 1,
-  "was": "copy|packages/persistence/src/cloud/syncEngine.ts|packages/persistence/src/cloud/syncEngine.ts|1a3759b3f699"
  },
  "copy|packages/persistence/src/cloud/syncEngine.ts|packages/persistence/src/cloud/syncEngine.ts|f26b8f6672c3": {
   "reason": "baseline 2026-11-18 (QO946.c256)",
@@ -296,12 +248,6 @@
   "resolved_by": "T934",
   "ruling": "QO949"
  },
- "copy|packages/design/engine/boxes/AbcBox.ts|packages/design/engine/boxes/AbcBox.ts|05f7cfecf7d2": {
-  "reason": "baseline 2026-11-18 (QO946.c256)",
-  "where": "packages/design/engine/boxes/AbcBox.ts:117-124 = packages/design/engine/boxes/AbcBox.ts:43-50",
-  "count": 1,
-  "was": "copy|packages/design/engine/boxes/AbcBox.ts|packages/design/engine/boxes/AbcBox.ts|9c572365934c"
- },
  "copy|packages/design/domain/project/singleEnteredVentPairs.ts|packages/design/domain/project/withoutImportSku.ts|1235a73180eb": {
   "reason": "baseline 2026-11-18 (QO946.c256)",
   "where": "packages/design/domain/project/singleEnteredVentPairs.ts:58-63 = packages/design/domain/project/withoutImportSku.ts:37-42",
@@ -313,12 +259,6 @@
   "where": "packages/design/domain/project/retiredLossMode.ts:50-55 = packages/design/domain/project/withoutImportSku.ts:37-42",
   "count": 1,
   "was": "copy|packages/design/domain/project/retiredLossMode.ts|packages/design/domain/project/withoutImportSku.ts|9220d69b56a5"
- },
- "copy|packages/design/domain/driver/openIsdDriverSpec.ts|packages/design/engine/driver/DriverEngine.ts|0cd295b74a82": {
-  "reason": "baseline 2026-11-18 (QO946.c256)",
-  "where": "packages/design/domain/driver/openIsdDriverSpec.ts:111-117 = packages/design/engine/driver/DriverEngine.ts:64-71",
-  "count": 1,
-  "was": "copy|packages/design/domain/driver/openIsdDriverSpec.ts|packages/design/engine/driver/DriverEngine.ts|7da05087891c"
  },
  "copy|packages/design/domain/driver/openIsdDriverSpec.ts|packages/design/domain/passiveRadiator/openIsdPassiveRadiatorSpec.ts|3fc814366dc2": {
   "reason": "baseline 2026-11-18 (QO946.c256)",
@@ -334,12 +274,6 @@
   "resolved_to": "packages/design/domain/box/openISDBox.ts:resetVentedAlignment",
   "resolved_by": "T921",
   "ruling": "QO949"
- },
- "copy|packages/design/domain/driver/openIsdDriverSpec.ts|packages/design/engine/physicalRange.ts|a34072a74806": {
-  "reason": "baseline 2026-11-18 (QO946.c256)",
-  "where": "packages/design/engine/physicalRange.ts:30-37 = packages/design/domain/driver/openIsdDriverSpec.ts:111-71",
-  "count": 1,
-  "was": "copy|packages/design/domain/driver/openIsdDriverSpec.ts|packages/design/engine/physicalRange.ts|f45079f8a209"
  },
  "copy|packages/design/domain/winIsdProjectConverter.ts|packages/design/domain/winIsdProjectConverter.ts|f72c0e6de927": {
   "reason": "baseline 2026-11-18 (QO946.c256)",
@@ -461,12 +395,6 @@
   "count": 1,
   "was": "copy|packages/design/cloud/docMigrate.ts|packages/design/cloud/docMigrate.ts|ec894b8773d6"
  },
- "copy|packages/design/chart/series.ts|packages/design/chart/series.ts|2374c4cb5a8b": {
-  "reason": "baseline 2026-11-18 (QO946.c256)",
-  "where": "packages/design/chart/series.ts:272-279 = packages/design/chart/series.ts:259-266",
-  "count": 1,
-  "was": "copy|packages/design/chart/series.ts|packages/design/chart/series.ts|b8bc9c8f0375"
- },
  "sig|unit-factor|packages/design/chart/axis.ts|return f >= 1000 ? (f / 1000).toFixed(f < 10000 ? 2 : 1) + 'k' : f.toFixed(0);": {
   "reason": "baseline 2026-11-18 (QO946.c256)",
   "where": "packages/design/chart/axis.ts:134",
@@ -487,16 +415,6 @@
   "where": "packages/design/chart/axis.ts:144",
   "count": 1
  },
- "sig|unit-factor|packages/design/chart/axis.ts|if (a >= 1000) return (v / 1000).toFixed(1) + 'k';": {
-  "reason": "baseline 2026-11-18 (QO946.c256)",
-  "where": "packages/design/chart/axis.ts:209",
-  "count": 1
- },
- "sig|display-rounding|packages/design/chart/axis.ts|if (a >= 1000) return (v / 1000).toFixed(1) + 'k';": {
-  "reason": "baseline 2026-11-18 (QO946.c256)",
-  "where": "packages/design/chart/axis.ts:209",
-  "count": 1
- },
  "sig|display-rounding|packages/design/chart/axis.ts|if (a >= 10) return v.toFixed(0);": {
   "reason": "baseline 2026-11-18 (QO946.c256)",
   "where": "packages/design/chart/axis.ts:210",
@@ -505,16 +423,6 @@
  "sig|display-rounding|packages/design/chart/axis.ts|if (a >= 1) return v.toFixed(1);": {
   "reason": "baseline 2026-11-18 (QO946.c256)",
   "where": "packages/design/chart/axis.ts:211",
-  "count": 1
- },
- "sig|display-rounding|packages/design/chart/axis.ts|return v.toFixed(2);": {
-  "reason": "baseline 2026-11-18 (QO946.c256)",
-  "where": "packages/design/chart/axis.ts:212",
-  "count": 1
- },
- "sig|display-rounding|packages/design/chart/axis.ts|return v.toFixed(a >= 100 ? 0 : a >= 10 ? 1 : 2) + ' ' + unit;": {
-  "reason": "baseline 2026-11-18 (QO946.c256)",
-  "where": "packages/design/chart/axis.ts:219",
   "count": 1
  },
  "sig|display-rounding|packages/design/chart/axis.ts|return v.toFixed(1);": {
@@ -617,11 +525,6 @@
  "sig|circle-area|packages/design/domain/project/projectResolve.ts|vent.area_m2.setCalculated(Math.PI * (vent.diameter_m.value! / 2) ** 2);": {
   "reason": "baseline 2026-11-18 (QO946.c256)",
   "where": "packages/design/domain/project/projectResolve.ts:237",
-  "count": 1
- },
- "sig|drive-voltage-power|packages/design/domain/project/projectSweep.ts|maxCurves: sweepParamsOf(source, P, 2.83, box, Vb),": {
-  "reason": "baseline 2026-11-18 (QO946.c256)",
-  "where": "packages/design/domain/project/projectSweep.ts:365",
   "count": 1
  },
  "sig|end-correction|packages/design/engine/air.ts|export const END_CORRECTION = 0.732;": {
@@ -1639,5 +1542,107 @@
   "reason": "help text, no code (QO950: the old help-text entry on the known-copies list is replaced with the new text, marked help text, no code)",
   "where": "packages/design/fields/field.ts:1580",
   "count": 1
+ },
+ "copy|packages/ui/src/ui/components/CloudSyncBadge.vue|packages/ui/src/ui/components/CloudSyncDialog.vue|be5b18ee88f5": {
+  "reason": "baseline 2026-11-18 (QO946.c256)",
+  "where": "packages/ui/src/ui/components/CloudSyncBadge.vue:13-26 = packages/ui/src/ui/components/CloudSyncDialog.vue:24-36",
+  "count": 1,
+  "was": "copy|packages/ui/src/ui/components/CloudSyncBadge.vue|packages/ui/src/ui/components/CloudSyncDialog.vue|1f2b2f64a4f5"
+ },
+ "copy|packages/ui/src/ui/components/ChartDataDialog.vue|packages/ui/src/ui/components/ConfirmDialog.vue|6c9360255824": {
+  "reason": "baseline 2026-11-18 (QO946.c256)",
+  "where": "packages/ui/src/ui/components/ChartDataDialog.vue:54-62 = packages/ui/src/ui/components/ConfirmDialog.vue:67-75",
+  "count": 1,
+  "was": "copy|packages/ui/src/ui/components/ChartDataDialog.vue|packages/ui/src/ui/components/ConfirmDialog.vue|bfaad0e56377"
+ },
+ "copy|packages/persistence/src/cloud/docs/savedEntryDocs.ts|packages/persistence/src/cloud/docs/singletonDocs.ts|2b6e1a184fc9": {
+  "reason": "baseline 2026-11-18 (QO946.c256)",
+  "where": "packages/persistence/src/cloud/docs/savedEntryDocs.ts:55-68 = packages/persistence/src/cloud/docs/singletonDocs.ts:41-54",
+  "count": 1,
+  "was": "copy|packages/persistence/src/cloud/docs/savedEntryDocs.ts|packages/persistence/src/cloud/docs/singletonDocs.ts|e4182eaf8bf4"
+ },
+ "copy|packages/ui/src/hooks/SealedAlignment-hooks.ts|packages/ui/src/hooks/VentedAlignment-hooks.ts|513e4c1fc58f": {
+  "reason": "baseline 2026-11-18 (QO946.c256)",
+  "where": "packages/ui/src/hooks/SealedAlignment-hooks.ts:69-82 = packages/ui/src/hooks/VentedAlignment-hooks.ts:76-89",
+  "count": 1,
+  "was": "copy|packages/ui/src/hooks/SealedAlignment-hooks.ts|packages/ui/src/hooks/VentedAlignment-hooks.ts|406df8228d5b"
+ },
+ "copy|packages/ui/src/hooks/MobileBoxTab-hooks.ts|packages/ui/src/ui/shells/mobile/MobileBoxTab.vue|76be7fdc5add": {
+  "reason": "baseline 2026-11-18 (QO946.c256)",
+  "where": "packages/ui/src/hooks/MobileBoxTab-hooks.ts:60-69 = packages/ui/src/ui/shells/mobile/MobileBoxTab.vue:23-32",
+  "count": 1,
+  "was": "copy|packages/ui/src/hooks/MobileBoxTab-hooks.ts|packages/ui/src/ui/shells/mobile/MobileBoxTab.vue|c2d2cd3a8458"
+ },
+ "copy|packages/persistence/src/repos/myDriverRepo.ts|packages/persistence/src/repos/myPassiveRadiatorRepo.ts|b4681b0a48cc": {
+  "reason": "baseline 2026-11-18 (QO946.c256)",
+  "where": "packages/persistence/src/repos/myDriverRepo.ts:63-84 = packages/persistence/src/repos/myPassiveRadiatorRepo.ts:55-76",
+  "count": 1,
+  "was": "copy|packages/persistence/src/repos/myDriverRepo.ts|packages/persistence/src/repos/myPassiveRadiatorRepo.ts|a7b704cf3f31"
+ },
+ "copy|packages/design/engine/boxes/AbcBox.ts|packages/design/engine/boxes/AbcBox.ts|7114778e3536": {
+  "reason": "baseline 2026-11-18 (QO946.c256)",
+  "where": "packages/design/engine/boxes/AbcBox.ts:89-96 = packages/design/engine/boxes/AbcBox.ts:37-46",
+  "count": 1,
+  "was": "copy|packages/design/engine/boxes/AbcBox.ts|packages/design/engine/boxes/AbcBox.ts|05f7cfecf7d2"
+ },
+ "copy|packages/design/domain/driver/openIsdDriverSpec.ts|packages/design/engine/driver/DriverEngine.ts|0122f67b388c": {
+  "reason": "baseline 2026-11-18 (QO946.c256)",
+  "where": "packages/design/domain/driver/openIsdDriverSpec.ts:119-125 = packages/design/engine/driver/DriverEngine.ts:101-108",
+  "count": 1,
+  "was": "copy|packages/design/domain/driver/openIsdDriverSpec.ts|packages/design/engine/driver/DriverEngine.ts|0cd295b74a82"
+ },
+ "copy|packages/design/domain/driver/openIsdDriverSpec.ts|packages/design/engine/physicalRange.ts|e03c54529f2c": {
+  "reason": "baseline 2026-11-18 (QO946.c256)",
+  "where": "packages/design/engine/physicalRange.ts:31-38 = packages/design/domain/driver/openIsdDriverSpec.ts:119-108",
+  "count": 1,
+  "was": "copy|packages/design/domain/driver/openIsdDriverSpec.ts|packages/design/engine/physicalRange.ts|a34072a74806"
+ },
+ "copy|packages/design/chart/series.ts|packages/design/chart/series.ts|f26fa3f4494d": {
+  "reason": "baseline 2026-11-18 (QO946.c256)",
+  "where": "packages/design/chart/series.ts:289-296 = packages/design/chart/series.ts:276-287",
+  "count": 1,
+  "was": "copy|packages/design/chart/series.ts|packages/design/chart/series.ts|2374c4cb5a8b"
+ },
+ "copy|packages/ui/src/hooks/GraphPanel-hooks.ts|packages/ui/src/hooks/OriginalShell-hooks.ts|13bb2f316869": {
+  "reason": "baseline 2026-11-18 (QO946.c256)",
+  "where": "packages/ui/src/hooks/GraphPanel-hooks.ts:85-91 = packages/ui/src/hooks/OriginalShell-hooks.ts:551-553",
+  "count": 1,
+  "was": "copy|packages/ui/src/hooks/GraphPanel-hooks.ts|packages/ui/src/hooks/OriginalShell-hooks.ts|bdfd434e5dbb"
+ },
+ "copy|packages/persistence/src/cloud/syncEngine.ts|packages/persistence/src/cloud/syncEngine.ts|410be15ac7bf": {
+  "reason": "baseline 2026-11-18 (QO946.c256)",
+  "where": "packages/persistence/src/cloud/syncEngine.ts:974-983 = packages/persistence/src/cloud/syncEngine.ts:867-876",
+  "count": 1,
+  "was": "copy|packages/persistence/src/cloud/syncEngine.ts|packages/persistence/src/cloud/syncEngine.ts|4ef72b9c7915"
+ },
+ "sig|unit-factor|packages/design/chart/axis.ts|if (a >= 1000) return (v / 1000).toFixed(Math.max(1, decimalsForStep(step / 1000))) + 'k';": {
+  "reason": "baseline 2026-11-18 (QO946.c256)",
+  "where": "packages/design/chart/axis.ts:229",
+  "count": 1,
+  "was": "sig|unit-factor|packages/design/chart/axis.ts|if (a >= 1000) return (v / 1000).toFixed(1) + 'k';"
+ },
+ "sig|display-rounding|packages/design/chart/axis.ts|if (a >= 1000) return (v / 1000).toFixed(Math.max(1, decimalsForStep(step / 1000))) + 'k';": {
+  "reason": "baseline 2026-11-18 (QO946.c256)",
+  "where": "packages/design/chart/axis.ts:229",
+  "count": 1,
+  "was": "sig|display-rounding|packages/design/chart/axis.ts|if (a >= 1000) return (v / 1000).toFixed(1) + 'k';"
+ },
+ "sig|display-rounding|packages/design/chart/axis.ts|return v.toFixed(Math.max(a >= 10 ? 0 : a >= 1 ? 1 : 2, decimalsForStep(step)));": {
+  "reason": "baseline 2026-11-18 (QO946.c256)",
+  "where": "packages/design/chart/axis.ts:230",
+  "count": 1,
+  "was": "sig|display-rounding|packages/design/chart/axis.ts|return v.toFixed(a >= 100 ? 0 : a >= 10 ? 1 : 2) + ' ' + unit;"
+ },
+ "sig|display-rounding|packages/design/chart/axis.ts|return v.toFixed(a >= 100 ? 0 : a >= 10 ? 1 : small) + ' ' + unit;": {
+  "reason": "baseline 2026-11-18 (QO946.c256)",
+  "where": "packages/design/chart/axis.ts:239",
+  "count": 1,
+  "was": "sig|display-rounding|packages/design/chart/axis.ts|return v.toFixed(2);"
+ },
+ "sig|drive-voltage-power|packages/design/domain/project/projectSweep.ts|const maxCurves = sweepParamsOf(source, P, 2.83, box, Vb);": {
+  "reason": "baseline 2026-11-18 (QO946.c256)",
+  "where": "packages/design/domain/project/projectSweep.ts:634",
+  "count": 1,
+  "was": "sig|drive-voltage-power|packages/design/domain/project/projectSweep.ts|maxCurves: sweepParamsOf(source, P, 2.83, box, Vb),"
  }
 }

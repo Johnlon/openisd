@@ -19,6 +19,18 @@ async function selectDriver(page: Page, file: Buffer): Promise<void> {
   await expect(page.locator('.wb-modal')).toHaveCount(0);
 }
 
+test('phone: tapping the unstated wiring warning opens its note', async ({page}) => {
+  await PHONE.open(page);
+  await selectDriver(page, UNSTATED);
+  await PHONE.edit(page);
+  await editorTab(page, 'Parameters');
+
+  const row = page.locator('.de-body [data-field-key="VCCon"]');
+  await row.locator('.ui-field-dq-btn').click();
+  await expect(row.getByRole('note')).toBeVisible();
+  await expect(row.getByRole('note')).toHaveText('Measured wiring not stated: the datasheet gives 2 voice coils but not how they were wired when Re and BL were measured.');
+});
+
 const DESKTOP = {open: async (page: Page) => { await page.goto('/'); await openAProject(page); await page.locator('.project-nav li', {hasText: 'Driver'}).click(); await page.getByRole('button', {name: 'Select Driver'}).click(); }, edit: async (page: Page) => { await page.locator('.edit-btn[title^="Full editor for this driver"]').click(); }};
 const PHONE = {open: async (page: Page) => { await forceMobileSkin(page); await page.goto('/'); await openAMobileProject(page); await page.locator('.mob-tab', {hasText: 'Driver'}).click(); await page.getByText('Select driver').click(); }, edit: async (page: Page) => { await page.getByRole('button', {name: 'Edit', exact: true}).click(); }};
 

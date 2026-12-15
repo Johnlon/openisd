@@ -8,6 +8,7 @@ import type {
   LocalDoc,
   LocalDocs,
   LocalRead,
+  PreparedConflict,
 } from '../../src/cloud/localDocs.js';
 
 export class FakeLocalDocs implements LocalDocs {
@@ -81,10 +82,12 @@ export class FakeLocalDocs implements LocalDocs {
   }
 
   putConflictCopy(doc: LocalDoc, from: DeviceName, at_ms: number): KeptCopy | 'refused' {
-    if (this.refuseConflict) {
-      return 'refused';
-    }
-    this.conflictCalls.push({ doc, from, at_ms });
+    const prepared = this.prepareConflictCopy(doc, from, at_ms);
+    return prepared !== null && prepared.save() === 'done' ? prepared.copy : 'refused';
+  }
+
+  prepareConflictCopy(doc: LocalDoc, from: DeviceName, at_ms: number): PreparedConflict | null {
+    if (this.refuseConflict) return null;
 
     let conflictId: DocId;
     if (doc.id.kind === 'project' || doc.id.kind === 'driver' || doc.id.kind === 'pr') {
@@ -114,8 +117,15 @@ export class FakeLocalDocs implements LocalDocs {
       body: modifiedBody,
       layout: doc.layout,
     };
-    this.docs.push(copyDoc);
-    return { id: conflictId, body: modifiedBody, item, name };
+    return {
+      copy: { id: conflictId, body: modifiedBody, item, name },
+      kept() {},
+      save: () => {
+        this.conflictCalls.push({ doc, from, at_ms });
+        this.docs.push(copyDoc);
+        return 'done';
+      },
+    };
   }
 
   private idsEqual(a: DocId, b: DocId): boolean {

@@ -2,6 +2,7 @@ import {clearFocusedEnvironment, expect, openAProject, setFocusedBoxType, test} 
 import type {BoxTypeName} from '../fixtures.js';
 import type {Page} from '@playwright/test';
 import {fillAndBlur, fillAndCommit} from '../fixtures/numField.js';
+import {expectProblemBox, problemBarText} from '../fixtures/problemBar.js';
 
 /**
  * The Original shell's Advanced tab: the air constants and their calculated readouts, the loss
@@ -268,20 +269,27 @@ test.describe('Original Advanced tab', () => {
       expect(parseFloat(await vel.inputValue())).toBeGreaterThan(velAt301_30);
       expect(parseFloat(await density.inputValue())).toBeLessThan(rhoAt301_30);
 
-      // 153 % is impossible air, so it is refused like every box (QO953.c14: refuse impossible,
-      // warn odd): red with the refusal note, and 80 % stays in
-      // the sums, so sound velocity and density do not move.
+      // 153 % is impossible air. It is kept as typed and flagged: red with the note, the sums use the value on screen, and Esc
+      // leaves it there. Typing 80 again restores the readouts.
       const velAt80 = await vel.inputValue();
       const rhoAt80 = await density.inputValue();
       await fillAndBlur(hum, '153');
+      await expect(hum).toHaveValue(/^153(\.0+)?$/);
       await expect(hum).toHaveClass(/inp-bad/);
-      await expect(page.locator('.ui-field', { hasText: 'Relative humidity' }).locator('.ui-field-dq-btn'))
-        .toHaveAttribute('title', 'Relative humidity is above its maximum — enter a value between 0.00 and 100.00 %.');
-      await expect(vel).toHaveValue(velAt80);
-      await expect(density).toHaveValue(rhoAt80);
+      await expectProblemBox(hum);
+      await expect(problemBarText(page)).toHaveText(/^Relative humidity must be at (?:most 100|least 0) %$/);
+      await expect(vel).not.toHaveValue(velAt80);
+      expect(parseFloat(await vel.inputValue())).toBeGreaterThan(parseFloat(velAt80));
+      await expect(density).not.toHaveValue(rhoAt80);
       await hum.focus();
       await hum.press('Escape');
+      await expect(hum).toHaveValue(/^153(\.0+)?$/);
+      await expect(hum).toHaveClass(/inp-bad/);
+      await fillAndBlur(hum, '80');
       await expect(hum).toHaveValue(/80/);
+      await expect(hum).not.toHaveClass(/inp-bad/);
+      await expect(vel).toHaveValue(velAt80);
+      await expect(density).toHaveValue(rhoAt80);
     });
 
     test('moves density with pressure while sound velocity stays flat', async ({ appPage: page }) => {
@@ -327,14 +335,29 @@ test.describe('Original Advanced tab', () => {
     test('WinISD\'s inductance model has no switch of its own — "Two-BL driver" covers it', async ({ appPage: page }) => {
       await expect(page.locator('[data-field-key="winisdInductance"]')).toHaveCount(0);
       const driverCalcs = page.locator('[data-field-key="winisdDriverModel"]');
-      await expect(driverCalcs).toHaveAttribute('title', /inductance/);
+      await expect(driverCalcs).toHaveAttribute('title', /implied by Re, Fs, Qes and Vas/);
       await expect(driverCalcs).toHaveAttribute('title', /WinISD bug/);
     });
 
     test('WinISD Compatibility labels say "optional" or "bug" and are unclipped', async ({ appPage: page }) => {
       const panel = page.locator('.sim-options-box');
       const labels = panel.locator('label[data-field-key]');
-      await expect(labels).toHaveText([/Phase wrapping/, /Uncapped flat response/, /Simplified ABC intra-port velocity/, /Impedance of one driver/, /Two-BL driver/, /Re without Rg/, /PR Npr resonance/, /Bessel high-pass/, /ABC group delay/, /Sealed picker volume/, /Coil wiring: Re and BL only/, /Coil coefficient from project/, /TL port without end correction/]);
+      await expect(labels).toHaveText([
+        /Phase wrapping/,
+        /Uncapped flat response/,
+        /Simplified ABC intra-port velocity/,
+        /Impedance of one driver/,
+        /Iso-Barik ignores pair wiring/,
+        /Two-BL driver/,
+        /Re without Rg/,
+        /PR Npr resonance/,
+        /Bessel high-pass/,
+        /ABC group delay/,
+        /Sealed picker volume/,
+        /Coil wiring: Re and BL only/,
+        /Coil coefficient from project/,
+        /TL port without end correction/,
+      ]);
       // A pane too narrow for every column scrolls sideways: scrolled to its right end, nothing is clipped.
       await page.locator('.tab-section.active').evaluate(el => { el.scrollLeft = el.scrollWidth; });
       const panelBox = (await panel.boundingBox())!;
@@ -494,7 +517,7 @@ test.describe('Original Advanced tab', () => {
         await page.setViewportSize({width, height});
         await showAdvancedOn(page, 'abc');
         const labels = page.locator('.sim-switches label[data-field-key]');
-        await expect(labels).toHaveCount(13);
+        await expect(labels).toHaveCount(14);
         for (const label of await labels.all()) {
           const m = await label.evaluate(el => {
             const r = document.createRange(); r.selectNodeContents(el);

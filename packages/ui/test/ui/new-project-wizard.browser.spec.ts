@@ -1,4 +1,4 @@
-import {dirtyFocusedDesign, expect, openAProject, shownBoxVolume, shownDrivePower, shownFilterCount, shownProjectName, test, W5_1138SMF} from '../fixtures.js';
+import {dirtyFocusedDesign, expect, openAProject, seedNewVisitorFeedback, shownBoxVolume, shownDrivePower, shownFilterCount, shownProjectName, test, W5_1138SMF} from '../fixtures.js';
 import type {Page} from '@playwright/test';
 import {readFileSync} from 'node:fs';
 import {z} from 'zod';
@@ -456,6 +456,7 @@ test.describe('New Project wizard', () => {
         const page = await context.newPage();
         const pageErrors: string[] = [];
         page.on('pageerror', e => pageErrors.push(e.message));
+        await seedNewVisitorFeedback(page);
         await page.addInitScript(() => {
           try { localStorage.setItem('openisd_view', JSON.stringify({ ui: { splashSeen: true } })); } catch { /* storage disabled */ }
           try { localStorage.setItem('openisd_persist_warning_dismissed', '1'); } catch { /* storage disabled */ }

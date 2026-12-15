@@ -62,6 +62,11 @@ const NOT_A_SPEC_ENTRY_BY_DESIGN: Readonly<Record<string, string>> = {
   // calculation through its own wiring field (`OpenIsdDriverSpec.VCCon`, passed as `wiring` in
   // `resolve()` and `solverParams()`), not through the numeric bag.
   VCCon: 'WiringEntryJson: "series" | "parallel", read by OpenIsdDriverSpec.VCCon (QO914)',
+  // The solver reads Xmax_m and Xlim_m as numbers. Their conventions are stored
+  // metadata. The numeric setters consult the matching key to clear a legacy
+  // marker when the corresponding value is edited.
+  Xmax_convention: 'ExcursionConventionEntryJson: metadata for Xmax_m, read by its setter in OpenIsdDriverSpec',
+  Xlim_convention: 'ExcursionConventionEntryJson: metadata for Xlim_m, read by its setter in OpenIsdDriverSpec',
 };
 
 function specSectionMembers() {

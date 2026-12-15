@@ -1,14 +1,14 @@
 <script setup lang="ts">
 // "Driver wiring" on both skins (ticket 519, plan 3.1): how the project's several drivers are wired to the amplifier.
-// Placement and Iso-Barik compatibility share this control group on both skins.
+// Placement and wiring share this control group on both skins.
 import UIPickField from './UIPickField.vue';
-import ToggleLabel from './ToggleLabel.vue';
-import {EnumField, ToggleField} from '@openisd/design/fields';
+import WinisdDeviationCue from './WinisdDeviationCue.vue';
+import {EnumField, WinisdDeviation} from '@openisd/design/fields';
 import {useDriverWiring} from '../../hooks/DriverWiring-hooks.js';
 
 const help = EnumField.PROJECT_DRIVERWIRING.description;
 defineProps<{phone?: boolean}>();
-const {shown, mine, options, onSelect, loading, winisdIsobarik, selectLoading, selectWinisdIsobarik, loadingField} = useDriverWiring();
+const {shown, mine, options, onSelect, loading, selectLoading, isobarikDeviationShown, loadingField} = useDriverWiring();
 </script>
 
 <template>
@@ -17,11 +17,8 @@ const {shown, mine, options, onSelect, loading, winisdIsobarik, selectLoading, s
       <input type="radio" name="driver-placement" :value="option.value" :checked="loading === option.value" @change="selectLoading(option.value)">
       {{ option.label }}
     </label>
+    <WinisdDeviationCue v-if="isobarikDeviationShown" class="isobarik-deviation" :deviation="WinisdDeviation.ISOBARIK_WIRING" />
   </div>
-  <label v-if="loading === 'isobaric'" class="isobarik-switch" :title="ToggleField.PROJECT_WINISDISOBARIK.description">
-    <input type="checkbox" :checked="winisdIsobarik" @change="selectWinisdIsobarik">
-    <ToggleLabel :field="ToggleField.PROJECT_WINISDISOBARIK" />
-  </label>
   <template v-if="shown && phone">
     <div class="mob-crow">
       <label class="mob-crow-label" for="mob-driver-wiring">{{ EnumField.PROJECT_DRIVERWIRING.label }}</label>
@@ -42,10 +39,5 @@ const {shown, mine, options, onSelect, loading, winisdIsobarik, selectLoading, s
 </template>
 
 <style scoped>
-.isobarik-switch {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-block: 4px;
-}
+.isobarik-deviation { margin-inline-start: 6px; }
 </style>

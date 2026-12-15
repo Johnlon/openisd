@@ -10,6 +10,8 @@
 import {expect, openAMobileProject, openAProject, test} from '../fixtures.js';
 import type {Locator, Page} from '@playwright/test';
 import {forceMobileSkin} from '../fixtures/mobileSkin.js';
+import {clearWithKeyboard} from '../fixtures/numField.js';
+import {PIXEL_9} from '../fixtures/phoneSizes.js';
 
 declare global {
   interface Window {
@@ -106,6 +108,20 @@ function suite(skin: 'desktop' | 'phone') {
     await expectProjectName(page, new RegExp(LOADED));
   });
 
+  // Desktop controls fit within the dialog at 1880 × 1000, including the wider label column for the red chart-input dot.
+  // The phone editor uses a single full-width column.
+  if (skin === 'desktop') test('every figure\'s box, unit and steppers lie inside the editor at 1880 x 1000', async ({appPage: page}) => {
+    await page.setViewportSize({width: 1880, height: 1000});
+    const editor = await openEditor(page);
+    const right = await editor.locator('.prd-fields').evaluate(el => el.getBoundingClientRect().right);
+    for (const f of FIGURES) {
+      const row = editor.locator('.prd-fig', {has: page.locator(`#pr-editor-${f}`)});
+      const ends = await row.evaluate(el => Array.from(el.querySelectorAll('*')).map(c => c.getBoundingClientRect().right));
+      expect(Math.max(...ends), f).toBeLessThanOrEqual(right + 0.5);
+    }
+    await editor.getByRole('button', {name: 'Cancel', exact: true}).click();
+  });
+
   test('the editor holds every radiator figure and the name, the driver editor\'s buttons, and no build choice', async ({appPage: page}) => {
     const editor = await openEditor(page);
     await expect(editor.getByRole('tab', {name: 'Parameters'})).toHaveAttribute('aria-selected', 'true');
@@ -159,6 +175,18 @@ function suite(skin: 'desktop' | 'phone') {
     await editor.getByRole('button', {name: 'Cancel', exact: true}).click();
   });
 
+  if (skin === 'desktop') test('a backdrop press cannot silently discard the passive-radiator draft', async ({appPage: page}) => {
+    const editor = await openEditor(page);
+    const before = await page.locator('#og-pr-name').inputValue();
+    await tab(editor, 'General');
+    await editor.locator('#pr-editor-name').fill('Backdrop draft');
+    await page.mouse.click(2, 2);
+    await expect(editor).toBeVisible();
+    await expect(editor.locator('#pr-editor-name')).toHaveValue('Backdrop draft');
+    await editor.getByRole('button', {name: 'Cancel', exact: true}).click();
+    await expectProjectName(page, before);
+  });
+
   test('Copy to My PRs files the radiator in My passive radiators and says so; the project changes only on OK', async ({appPage: page}) => {
     const editor = await openEditor(page);
     await tab(editor, 'General');
@@ -191,17 +219,35 @@ function suite(skin: 'desktop' | 'phone') {
     await editor.getByRole('button', {name: 'Cancel', exact: true}).click();
   });
 
+  // Clear the stated Cms so the solver can fill that field during the edit.
   test('Auto calculate unknowns: ticked, a typed figure recalculates the others; unticked, it does not', async ({appPage: page}) => {
     const editor = await openEditor(page);
     const mms = editor.locator('#pr-editor-mms');
-    const cmsBefore = await editor.locator('#pr-editor-cms').inputValue();
+    const cms = editor.locator('#pr-editor-cms');
     await editor.getByRole('checkbox', {name: 'Auto calculate unknowns'}).uncheck();
+    await clearWithKeyboard(cms);
+    await cms.press('Tab');
     await editor.locator('#pr-editor-vas').fill('54');
     await editor.locator('#pr-editor-vas').press('Tab');
-    await expect(editor.locator('#pr-editor-cms')).toHaveValue(cmsBefore);
+    await expect(cms).toHaveValue('');
     await editor.getByRole('checkbox', {name: 'Auto calculate unknowns'}).check();
-    await expect(editor.locator('#pr-editor-cms')).not.toHaveValue(cmsBefore);
+    await expect(cms).not.toHaveValue('');
     await expect(mms).not.toHaveValue('');
+    await editor.getByRole('button', {name: 'Cancel', exact: true}).click();
+  });
+
+  // Keep the entered value and mark all fields in the disagreement.
+  test('Auto calculate unknowns never replaces a stated Cms: a typed Vas leaves it, and both carry the warning mark', async ({appPage: page}) => {
+    const editor = await openEditor(page);
+    const cms = editor.locator('#pr-editor-cms');
+    const vas = editor.locator('#pr-editor-vas');
+    await expect(editor.getByRole('checkbox', {name: 'Auto calculate unknowns'})).toBeChecked();
+    await expect(cms).toHaveValue('0.46');
+    await vas.fill('54');
+    await vas.press('Tab');
+    await expect(cms).toHaveValue('0.46');
+    await expect(cms).toHaveClass(/dq-flag/);
+    await expect(vas).toHaveClass(/dq-flag/);
     await editor.getByRole('button', {name: 'Cancel', exact: true}).click();
   });
 
@@ -228,6 +274,21 @@ function suite(skin: 'desktop' | 'phone') {
     await expect(info.locator('input')).toHaveCount(0);
     await info.locator('.pri-close').click();
     await expect(info).toHaveCount(0);
+  });
+
+  if (skin === 'phone') test('Info aligns Xmax and its convention with the left value column on a Pixel 9', async ({appPage: page}) => {
+    await page.setViewportSize({width: PIXEL_9.width, height: PIXEL_9.height});
+    await page.locator('#mob-pr-info').click();
+    const info = page.getByRole('dialog', {name: new RegExp(LOADED)});
+    await expect(info).toBeVisible();
+    const rightEdges = await info.locator(
+      '.pri-grid > .pri-cell:first-child .pri-v, [data-figure-label="Xmax"] .pri-v, [data-figure-label="Xmax type"] .pri-t',
+    ).evaluateAll(values => values.map(value => {
+      const text = document.createRange();
+      text.selectNodeContents(value);
+      return Math.round(text.getBoundingClientRect().right);
+    }));
+    expect(rightEdges).toEqual([rightEdges[0], rightEdges[0], rightEdges[0]]);
   });
 }
 
@@ -268,12 +329,12 @@ test.describe('phone', () => {
     await expect(page.locator('#mob-pr-key-sd')).toHaveValue('202.00');
     await expect(page.locator('#mob-pr-key-vd')).toHaveValue(/^242/);   // 202 cm² × 12 mm = 242.4 cm³
     // Hand-worked (plan): driver Tang Band W5-1138SMF Vd 86.95 cm³, one driver → radiators need ≥ 173.9 cm³; ASP190 Vd 242.4 cm³ → one is enough.
-    await expect(page.locator('#mob-pr-two-times')).toHaveText('2× rule: radiators need ≥ 174 cm³ — 1 of these is enough');
+    await expect(page.locator('#mob-pr-two-times')).toHaveText('2× guideline at driver Xmax: radiators need ≥ 174 cm³ — 1 radiator');
     // Three drivers need ≥ 3 × 2 × 86.95 = 521.7 cm³: 521.7 / 242.4 = 2.15, so three of these.
     await page.locator('.mob-tab', {hasText: 'Driver'}).click();
     await page.locator('#mob-n-drivers').selectOption('3');
     await page.locator('.mob-tab', {hasText: 'Box'}).click();
-    await expect(page.locator('#mob-pr-two-times')).toHaveText('2× rule: radiators need ≥ 522 cm³ — needs 3 of these');
+    await expect(page.locator('#mob-pr-two-times')).toHaveText('2× guideline at driver Xmax: radiators need ≥ 522 cm³ — 3 radiators');
     await page.locator('#mob-pr-key-mms').click();
     await expect(page.getByRole('dialog', {name: EDITOR})).toBeVisible();
     await page.getByRole('dialog', {name: EDITOR}).getByRole('button', {name: 'Cancel', exact: true}).click();

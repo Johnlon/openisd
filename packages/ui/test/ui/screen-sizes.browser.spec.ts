@@ -21,13 +21,29 @@ function modeFor(group: 'must-fit' | 'may-scroll', skin: SizeSkin): AuditMode {
 }
 
 async function audit(page: Page, label: string, mode: AuditMode): Promise<string[]> {
+  // Loading a project can show a short-lived status message. Let it clear before checking
+  // persistent controls, since the message intentionally sits above the screen content.
+  await page.locator('.flash').waitFor({state: 'hidden'});
   return (await page.evaluate(auditScreen, mode)).map(fault => `${label}: ${fault}`);
+}
+
+/**
+ * Opening a project raises its "Project imported" message a moment AFTER the screen is up, so waiting for the
+ * message to be hidden straight away can return before it has appeared. The caller starts watching for it
+ * before opening the project (so a short-lived message is never missed); this waits for it to show, then for
+ * it to go, so the audit never runs while it covers the controls.
+ */
+async function importMessageGone(page: Page, shown: Promise<void>): Promise<void> {
+  await shown;
+  await expect(page.getByText(/^Project imported from/)).toBeHidden();
 }
 
 async function startDesktop(page: Page, size: ScreenSize, box: BoxTypeName): Promise<void> {
   await page.setViewportSize(size);
   await page.goto('/');
+  const imported = expect(page.getByText(/^Project imported from/)).toBeVisible();
   await openAProject(page, COMPLETE_DRIVER_PROJECT_OWPR);
+  await importMessageGone(page, imported);
   await setFocusedBoxType(page, box);
 }
 
@@ -35,23 +51,12 @@ async function startPhone(page: Page, size: ScreenSize, box: BoxTypeName): Promi
   await page.setViewportSize(size);
   await forceMobileSkin(page);
   await page.goto('/');
+  const imported = expect(page.getByText(/^Project imported from/)).toBeVisible();
   await openAMobileProject(page, COMPLETE_DRIVER_PROJECT_OWPR);
+  await importMessageGone(page, imported);
   await page.locator('.mob-tab', {hasText: 'Box'}).click();
   await page.locator('#mob-box-type').selectOption(box);
 }
-
-/** The screens a size is walked through. */
-type ScreenKind = BoxTypeName | 'options' | 'driver-editor';
-
-/** A fault found by this gate and not yet fixed: its test expects the fault (test.fail) and turns red when the app is fixed; delete the entry then. */
-interface KnownFault {readonly group: 'must-fit' | 'may-scroll'; readonly skin: SizeSkin; readonly size: string; readonly screens: readonly ScreenKind[]; readonly bug: string}
-const KNOWN: readonly KnownFault[] = [
-  {group: 'must-fit', skin: 'desktop', size: '1536x864 screen (dpr 1.25)', screens: ['options'], bug: 'BUG_20261108_desktop-options-dialog-taller-than-short-window'},
-  {group: 'must-fit', skin: 'desktop', size: '1366x768 screen', screens: ['options'], bug: 'BUG_20261108_desktop-options-dialog-taller-than-short-window'},
-  {group: 'may-scroll', skin: 'desktop', size: '800x600', screens: ['vented', 'box-passive-radiator'], bug: 'BUG_20261108_desktop-800x600-driver-tab-buttons-overlap-fields'},
-  {group: 'may-scroll', skin: 'desktop', size: '800x600', screens: ['driver-editor'], bug: 'BUG_20261108_desktop-800x600-driver-editor-footer-overlaps-fields'},
-  {group: 'may-scroll', skin: 'desktop', size: 'text zoom 200% (640x360 window)', screens: ['vented', 'box-passive-radiator', 'options', 'driver-editor'], bug: 'BUG_20261108_desktop-640x360-save-revert-cut-off-and-unreachable'},
-];
 
 /** How a user opens the Options dialog in each skin. */
 const OPEN_OPTIONS: Readonly<Record<SizeSkin, (page: Page) => Promise<void>>> = {
@@ -65,6 +70,25 @@ const OPEN_OPTIONS: Readonly<Record<SizeSkin, (page: Page) => Promise<void>>> = 
     await page.locator('.mob-dlg[aria-label="Options"]').waitFor();
   },
 };
+
+function optionsAuditMode(skin: SizeSkin, mode: AuditMode): AuditMode {
+  if (skin === 'desktop' && mode.kind === 'must-fit') return {...mode, verticalPane: '.opt-modal .opt-body'};
+  return mode;
+}
+
+async function checkDesktopOptionsReset(page: Page, skin: SizeSkin): Promise<void> {
+  if (skin !== 'desktop') return;
+  const dialog = page.locator('.opt-modal');
+  await dialog.getByRole('button', {name: 'Units & conventions'}).click();
+  const pane = dialog.locator('.opt-body');
+  await expect(pane.getByLabel('Default excursion convention')).toBeInViewport({ratio: 1});
+  const reset = pane.getByRole('button', {name: /^Reset to Metric/});
+  await reset.scrollIntoViewIfNeeded();
+  await expect(reset).toBeInViewport({ratio: 1});
+  await reset.click();
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('button', {name: 'OK', exact: true})).toBeInViewport({ratio: 1});
+}
 
 /** How a user opens the Driver Editor in each skin. */
 const OPEN_DRIVER_EDITOR: Readonly<Record<SizeSkin, (page: Page) => Promise<void>>> = {
@@ -90,17 +114,10 @@ for (const {group, sizes} of GROUPS) {
     test.use({hasTouch: skin === 'phone'});
     for (const size of sizes[skin]) {
       const mode = modeFor(group, skin);
-      /** A screen with a recorded fault expects it; the bug file is named in the title. */
-      const known = (screen: ScreenKind): string => {
-        const k = KNOWN.find(f => f.group === group && f.skin === skin && f.size === size.name && f.screens.includes(screen));
-        return k === undefined ? '' : ` (${k.bug})`;
-      };
-      const expectFault = (screen: ScreenKind): void => { if (known(screen) !== '') test.fail(); };
       const start = (page: Page, box: BoxTypeName) => skin === 'desktop' ? startDesktop(page, size, box) : startPhone(page, size, box);
 
       for (const box of PROJECTS) {
-        test(`${group} ${skin} ${size.name}: ${box} project, every tab${known(box)}`, async ({page}) => {
-          expectFault(box);
+        test(`${group} ${skin} ${size.name}: ${box} project, every tab`, async ({page}) => {
           await start(page, box);
           const tabs = page.locator(TAB_SELECTOR[skin]);
           const names = (await tabs.allInnerTexts()).map(t => t.trim()).filter(t => t !== '');
@@ -113,15 +130,14 @@ for (const {group, sizes} of GROUPS) {
         });
       }
 
-      test(`${group} ${skin} ${size.name}: Options dialog${known('options')}`, async ({page}) => {
-        expectFault('options');
+      test(`${group} ${skin} ${size.name}: Options dialog`, async ({page}) => {
         await start(page, 'vented');
         await OPEN_OPTIONS[skin](page);
-        expect(await audit(page, 'Options', mode)).toEqual([]);
+        expect(await audit(page, 'Options', optionsAuditMode(skin, mode))).toEqual([]);
+        await checkDesktopOptionsReset(page, skin);
       });
 
-      test(`${group} ${skin} ${size.name}: Driver Editor${known('driver-editor')}`, async ({page}) => {
-        expectFault('driver-editor');
+      test(`${group} ${skin} ${size.name}: Driver Editor`, async ({page}) => {
         await start(page, 'vented');
         await OPEN_DRIVER_EDITOR[skin](page);
         expect(await audit(page, 'Driver Editor', mode)).toEqual([]);

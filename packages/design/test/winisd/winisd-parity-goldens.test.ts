@@ -67,26 +67,6 @@ interface Scenario {
   signal: { Rg: number; P: number };
 }
 
-/**
- * One field openisd is known to compute differently from WinISD, on purpose or pending a fix.
- *
- * A recorded divergence is not an exemption — it is a BOUND. The field must still differ (or
- * the entry is stale and the test says so) and must not differ by MORE than `maxRelative`, so
- * a known 1.8e-6 constant truncation cannot quietly grow into a 3 % formula error under cover
- * of its own entry.
- */
-interface KnownDivergence {
-  /** A scenario id, or `*` for a difference that is a property of the code rather than the case. */
-  scenario: string;
-  field: string;
-  /** Largest relative difference this cause can account for. Omitted for non-numeric fields (ParState slots). */
-  maxRelative?: number;
-  /** Why they differ. A divergence with no mechanism named is an unexplained failure, not a known one. */
-  cause: string;
-  /** Where the decision or the open question lives. */
-  reference: string;
-}
-
 function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null;
 }
@@ -107,27 +87,9 @@ function asScenarios(v: unknown): Scenario[] {
   return v;
 }
 
-function isKnownDivergence(v: unknown): v is KnownDivergence {
-  return isRecord(v)
-    && typeof v.scenario === 'string'
-    && typeof v.field === 'string'
-    && (v.maxRelative === undefined || typeof v.maxRelative === 'number')
-    && typeof v.cause === 'string'
-    && typeof v.reference === 'string';
-}
-
-function asKnownDivergences(v: unknown): KnownDivergence[] {
-  if (!Array.isArray(v) || !v.every(isKnownDivergence)) throw new Error('expected a KnownDivergence[] value');
-  return v;
-}
-
 const parsedScenariosFile: unknown = JSON.parse(readFileSync(join(fixtures, 'scenarios.json'), 'utf8'));
 if (!isRecord(parsedScenariosFile)) throw new Error('expected scenarios.json to parse to an object');
 const scenarios: Scenario[] = asScenarios(parsedScenariosFile.scenarios);
-
-const parsedDivergencesFile: unknown = JSON.parse(readFileSync(join(fixtures, 'divergences.json'), 'utf8'));
-if (!isRecord(parsedDivergencesFile)) throw new Error('expected divergences.json to parse to an object');
-const divergences: KnownDivergence[] = asKnownDivergences(parsedDivergencesFile.divergences);
 
 /**
  * Scenario ids with no golden and none obtainable — confirmed by a bug record documenting an
@@ -277,10 +239,6 @@ function num(drv: OpenISDDriver, field: string): number | null {
   return typeof v === 'number' && Number.isFinite(v) ? v : null;
 }
 
-function findDivergence(scenario: string, field: string): KnownDivergence | undefined {
-  return divergences.find(d => (d.scenario === scenario || d.scenario === '*') && d.field === field);
-}
-
 /**
  * A golden's `[Driver]` block is NOT all WinISD's arithmetic. It also echoes the input back and
  * writes 0 for a key the input omitted, and its own ParState says which is which: `C` is a value
@@ -316,25 +274,46 @@ function report(field: string, winisd: number, openisd: number): string {
        + `(relative ${relative(winisd, openisd).toExponential(3)})`;
 }
 
+interface ProjectAir {
+  readonly c: number;
+  readonly rho: number;
+}
+
 /**
- * Compare one field. A field with no recorded divergence must AGREE; a field with one must
- * still differ, and by no more than the cause can account for.
+ * openisd's air for a project at a temperature other than WinISD's Options 20 °C, at 30 % and
+ * 101325 Pa. The values are the moist-air model's, recorded once (2026-12-07). That model
+ * reproduces real WinISD's own saved pairs exactly at 273.15, 293.15 and 313.15 K (air.test.ts
+ * 'reproduces real WinISD at every measured environment, EXACTLY'); no WinISD capture exists at
+ * 303.15 K. WinISD's file keeps the 20 °C pair (c 1.80 % lower, rho 3.51 % higher).
  */
+const PROJECT_AIR: ReadonlyMap<number, ProjectAir> = new Map([
+  [303.15, {c: 349.8713343332376, rho: 1.1588518688101408}],
+]);
+
+/** Compare one field: openisd agrees with what WinISD wrote. */
 function compare(scenarioId: string, field: string, winisd: number, openisd: number): void {
-  const known = findDivergence(scenarioId, field);
-  if (!known) {
-    assert.ok(close(winisd, openisd), `${scenarioId}: ${report(field, winisd, openisd)}`);
-    return;
-  }
-  assert.ok(!close(winisd, openisd),
-    `${scenarioId}: ${field} is recorded in divergences.json as differing (${known.cause}), but the ` +
-    `two now AGREE (${openisd}). The entry is stale — delete it, do not loosen the test.`);
-  assert.ok(known.maxRelative != null,
-    `${scenarioId}: the divergence entry for ${field} states no maxRelative, so it bounds nothing`);
-  const rel = relative(winisd, openisd);
-  assert.ok(rel <= known.maxRelative,
-    `${scenarioId}: ${report(field, winisd, openisd)} — recorded cause "${known.cause}" accounts for ` +
-    `at most ${known.maxRelative.toExponential(3)}. The difference has GROWN beyond its explanation.`);
+  assert.ok(close(winisd, openisd), `${scenarioId}: ${report(field, winisd, openisd)}`);
+}
+
+/**
+ * ParState slots where openisd's own mark is right and WinISD's is not, each with openisd's mark.
+ * Every golden was made by opening a 22-key .wdr with no ParState line and letting WinISD save it.
+ * On that path WinISD marks E (entered) every slot it neither read nor calculated, a value nobody
+ * typed (bugs/archive/BUG_20260813_parstate-writer-emits-n-for-the-34-slots-the-driver-does-not-model.md).
+ * openisd marks such a slot N (not available) or, where it supplies or works out the value, C.
+ */
+function openisdOwnMark(scenario: Scenario, slot: number): string | undefined {
+  // c and roo: worked out from the project's air (WinISD's own New->Save marks them C too,
+  // drivers/mysamples/winisd/probe-all-defaults.wdr). Their values are compared as air.c, air.roo.
+  if (slot === 47 || slot === 48) return 'C';
+  // Mcost = Rme·(1 + Xmax/min(Hc, Hg)) has no value at Hc = Hg = 0. With a gap stated WinISD
+  // calculates it as well, and both mark it C (gap-geometry).
+  if (slot === 36) return Number(scenario.driver.Hc) === 0 || Number(scenario.driver.Hg) === 0 ? 'N' : undefined;
+  // Never entered by a scenario and never derived from the T/S set: fLe (6), KLe (7), Xlim (10),
+  // alfaVC (29), Rt (30), Ct (31) and the dimensions Thick, Depth, MagDepth, Magnet, Basket, Outer,
+  // Vcd, DVol (38-45). Slot 20 has no WDR key at all (packages/design/winisd/parstate.ts).
+  if ([6, 7, 10, 20, 29, 30, 31, 38, 39, 40, 41, 42, 43, 44, 45].includes(slot)) return 'N';
+  return undefined;
 }
 
 describe('WinISD parity (functional) — field calculations against goldens WinISD itself wrote', () => {
@@ -374,15 +353,6 @@ describe('WinISD parity (functional) — field calculations against goldens WinI
       `provenance.json names ${p.scenarios.length} scenarios but ${capturedCount} have goldens ` +
       `(${scenarios.length} total minus ${UNCAPTURABLE.length} UNCAPTURABLE) — some goldens are ` +
       'from a different run than others, or UNCAPTURABLE is out of date');
-  });
-
-  it('every known divergence still names a scenario and a field that exist', () => {
-    for (const d of divergences) {
-      assert.ok(d.scenario === '*' || scenarios.some(s => s.id === d.scenario),
-        `divergence names unknown scenario ${d.scenario}`);
-      assert.ok(d.cause.length > 20, `divergence ${d.scenario}/${d.field} states no mechanism`);
-      assert.ok(d.reference.length > 0, `divergence ${d.scenario}/${d.field} cites nothing`);
-    }
   });
 
   for (const s of scenarios) {
@@ -437,10 +407,8 @@ describe('WinISD parity (functional) — field calculations against goldens WinI
             // answer, not a number, so it is only acceptable when WinISD had no route either
             // (its ParState slot says the value was echoed, not calculated) or when the
             // difference is recorded as deliberate.
-            if (winisdDeclined(s, goldenDriver, key)) return;
-            assert.ok(findDivergence(s.id, key),
-              `${s.id}: openisd produced no ${key} at all, but WinISD wrote ${winisd}. ` +
-              'Either openisd is missing a route or this belongs in divergences.json with its cause.');
+            assert.ok(winisdDeclined(s, goldenDriver, key),
+              `${s.id}: openisd produced no ${key} at all, but WinISD wrote ${winisd}: openisd is missing a route.`);
             return;
           }
           compare(s.id, key, winisd, openisd);
@@ -459,15 +427,25 @@ describe('WinISD parity (functional) — field calculations against goldens WinI
       });
 
       it('air — openisd against the pair WinISD stored', () => {
-        // The goldens were captured with the environment at factory defaults, so the harness
-        // feeds the reference values directly into the engine. The project's temperature stays
-        // its own — the env-t-303 divergence entry bounds that leg.
-        const air = createEngine().environment.solve({
-          ...REFERENCE_CONDITIONS,
-          tempK: s.environment.T,
-        }).values;
-        for (const [key, got] of [['c', air.c], ['roo', air.rho]] as const) {
+        // WinISD stores the air of its Options environment, which every golden left at its factory
+        // 20 °C / 30 % / 101325 Pa; a project's own temperature never moves it (env-t-303's stored
+        // pair is byte-identical to its 20 °C twin env-rh-30). So the stored pair is compared with
+        // openisd's air at those same conditions.
+        const engine = createEngine();
+        const options = engine.environment.solve(REFERENCE_CONDITIONS).values;
+        for (const [key, got] of [['c', options.c], ['roo', options.rho]] as const) {
           compare(s.id, `air.${key}`, parseFloat(golden.Driver[key]), got);
+        }
+        // openisd's air for the project follows the project's own temperature (QO88).
+        if (s.environment.T !== REFERENCE_CONDITIONS.tempK) {
+          const project = engine.environment.solve({...REFERENCE_CONDITIONS, tempK: s.environment.T}).values;
+          const want = PROJECT_AIR.get(s.environment.T);
+          assert.ok(want, `${s.id}: no stated air for a project at ${s.environment.T} K`);
+          assert.equal(project.c, want.c, `${s.id}: c at ${s.environment.T} K`);
+          assert.equal(project.rho, want.rho, `${s.id}: rho at ${s.environment.T} K`);
+          // A second route to rho: WinISD's model takes it from c as rho = gamma·p/c² (air.test.ts).
+          const fromC = 1.4 * REFERENCE_CONDITIONS.pressurePa / (project.c * project.c);
+          assert.ok(Math.abs(project.rho - fromC) <= 5e-15 * fromC, `${s.id}: rho ${project.rho} vs gamma·p/c² ${fromC}`);
         }
       });
 
@@ -502,12 +480,10 @@ describe('WinISD parity (functional) — field calculations against goldens WinI
           `${s.id}: ParState length ${openisd.length} vs WinISD's ${winisd.length}`);
         const mismatches: string[] = [];
         for (let i = 0; i < winisd.length; i++) {
-          if (winisd[i] === openisd[i]) continue;
-          if (findDivergence(s.id, `ParState[${i}]`)) continue;
-          mismatches.push(`slot ${i}: WinISD ${winisd[i]} vs openisd ${openisd[i]}`);
+          const expected = openisdOwnMark(s, i) ?? winisd[i];
+          if (openisd[i] !== expected) mismatches.push(`slot ${i}: expected ${expected} (WinISD ${winisd[i]}) vs openisd ${openisd[i]}`);
         }
-        assert.deepEqual(mismatches, [],
-          `${s.id}: ParState differs where no divergence is recorded — ${mismatches.join('; ')}`);
+        assert.deepEqual(mismatches, [], `${s.id}: ParState — ${mismatches.join('; ')}`);
       });
     });
   }

@@ -51,6 +51,19 @@ describe('the stamped store', () => {
     assert.equal(inner.get(OPENISD_STORAGE_LAYOUT_KEY), '3');
   });
 
+  it('an older tab cannot remove a data key from a store a newer build has taken', () => {
+    const inner = createMemoryStorage({[OPENISD_STORAGE_LAYOUT_KEY]: '3', [OPENISD_MY_DRIVERS_KEY]: 'newer drivers'});
+    const store = createStampedStore(inner, stamp, false);
+    assert.throws(() => { store.remove(OPENISD_MY_DRIVERS_KEY); }, /Reload this tab/);
+    assert.equal(inner.get(OPENISD_MY_DRIVERS_KEY), 'newer drivers');
+  });
+
+  it('a restore may remove a data key from a newer store', () => {
+    const inner = createMemoryStorage({[OPENISD_STORAGE_LAYOUT_KEY]: '3', [OPENISD_MY_DRIVERS_KEY]: 'newer drivers'});
+    createStampedStore(inner, stamp, true).remove(OPENISD_MY_DRIVERS_KEY);
+    assert.equal(inner.get(OPENISD_MY_DRIVERS_KEY), null);
+  });
+
   it('a restore that replaces the whole store may take it to a lower layout', () => {
     const inner = createMemoryStorage({[OPENISD_STORAGE_LAYOUT_KEY]: '3'});
     createStampedStore(inner, stamp, true).set(OPENISD_MY_DRIVERS_KEY, 'restored');

@@ -84,6 +84,8 @@ export interface SealedAlignmentSolverParams {
   Qts: SolverInput;
   Vas_m3: SolverInput;
   Fs_hz: SolverInput;
+  /** A sealed-box system resonance target, when entered; used to report an unreachable target. */
+  Fsc_hz?: SolverInput;
   Ql: SolverInput;
   Qa: SolverInput;
   Qtc: SolverField;
@@ -130,9 +132,11 @@ export interface DriverSolverParams {
   Dd_m: SolverField;
   BL_Tm: SolverField;
   Mms_kg: SolverField;
+  Mmd_kg: SolverField;
   Cms_m_per_N: SolverField;
   Rms_kg_per_s: SolverField;
   EBP_hz: SolverField;
+  /** One-way excursion, standardised before the field enters the solver. */
   Xmax_m: SolverField;
   Vd_m3: SolverField;
   Hc_m: SolverField;

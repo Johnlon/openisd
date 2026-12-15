@@ -10,7 +10,7 @@ import {createEngine} from '@openisd/design/engine';
 const engine = createEngine();
 import type {SweepDriver, SweepParams} from '@openisd/design/engine';
 import {ProjectBuilder} from '@openisd/design';
-import {buildPlotData, type Design, type PlotParams} from '@openisd/design/chart';
+import {buildPlotData, STAND_IN_TRACE, type Design, type PlotParams} from '@openisd/design/chart';
 import {REFERENCE_AIR} from '../fixtures/referenceAir.js';
 
 const RAW: Record<string, number> = {
@@ -50,6 +50,15 @@ describe('buildPlotData — the axes it draws on', () => {
     const out = buildPlotData(engine, 'Zmag', 0, 0, design('a', '#4fb0ff'), []).value!;
     assert.deepEqual([out.freqAxis.fmin, out.freqAxis.fmax], [10, 1000]);
   });
+
+  it('draws a large sweep without spreading every point into a function call', () => {
+    const values = Array.from({length: 200_000}, (_, i) => i + 1);
+    const curves = {...SW, zmag: values};
+    const out = buildPlotData(engine, 'Zmag', 10, 2000, {...design('large', '#4fb0ff'), curves}, []).value;
+    assert.ok(out);
+    assert.equal(out.ymin, 0.9);
+    assert.equal(out.ymax, 200_000 * 1.15);
+  });
 });
 
 describe('buildPlotData — comparing two or more designs', () => {
@@ -68,6 +77,11 @@ describe('buildPlotData — comparing two or more designs', () => {
   it('names a lone design\'s entry after the project too', () => {
     const out = buildPlotData(engine, 'Zmag', 10, 2000, design('W5 sealed', '#4fb0ff'), []).value!;
     assert.equal(out.series[0].name, 'W5 sealed');
+  });
+
+  it('gives projects with the same name distinct chart labels', () => {
+    const out = buildPlotData(engine, 'Zmag', 10, 2000, design('Same', '#4fb0ff'), [design('Same', '#ffb454')]).value!;
+    assert.deepEqual(out.series.map(s => s.name), ['Same', 'Same (2)']);
   });
 
   it('orders series by sortIndex, not by current-first — matches the sidebar project list', () => {
@@ -182,5 +196,33 @@ describe('buildPlotData — the phase cut-over segments', () => {
     assert.deepEqual(phase.series[0].wraps, phase.series[0].ys.map((_, i) => i).filter(i => i > 0));
     const spl = buildPlotData(engine, 'SPL', 10, 2000, design('a', '#4fb0ff'), []).value!;
     assert.equal(spl.series[0].wraps, undefined);
+  });
+});
+
+describe('buildPlotData — a design drawn from a stand-in value', () => {
+  it('draws every computed curve grey and marks it as a stand-in, on every chart; reference lines keep their colour', () => {
+    for (const chart of engine.box.chartsFor('sealed')) {
+      const plain = buildPlotData(engine, chart, 10, 2000, design('a', '#4fb0ff'), []).value;
+      const standIn = buildPlotData(engine, chart, 10, 2000, {...design('a', '#4fb0ff'), standIn: true}, [], [], {primaryColor: '#ffd000'}).value;
+      if (plain === null || standIn === null) continue;
+      for (const [i, s] of standIn.series.entries()) {
+        if (s.reference) {
+          assert.equal(s.standIn, undefined, `${chart} reference line ${s.name}`);
+          assert.equal(s.color, plain.series[i]?.color, `${chart} reference line ${s.name}`);
+        } else {
+          assert.equal(s.standIn, true, `${chart} curve ${s.name}`);
+          assert.equal(s.color, STAND_IN_TRACE, `${chart} curve ${s.name}`);
+          assert.equal(s.xlim, undefined, `${chart} curve ${s.name} keeps no limit colouring`);
+        }
+      }
+      assert.ok(plain.series.every(s => s.standIn === undefined), `${chart} without a stand-in`);
+    }
+  });
+
+  it('greys only the design that uses a stand-in when two are compared', () => {
+    const both = buildPlotData(engine, 'SPL', 10, 2000, {...design('a', '#4fb0ff', 0), standIn: true}, [design('b', '#ffb454', 1)]).value!;
+    const [a, b] = both.series;
+    assert.deepEqual([a?.standIn, a?.color], [true, STAND_IN_TRACE]);
+    assert.deepEqual([b?.standIn, b?.color], [undefined, '#ffb454']);
   });
 });

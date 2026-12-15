@@ -134,19 +134,24 @@ export class AppUpdate {
   }
 
   /** Loads the newest build whatever state the worker is in. Projects, drivers and settings stay: only
-   *  this scope's worker and caches go. */
+   *  this scope's worker and caches go, and only once the check for a newer build has reached the
+   *  server. When it cannot (offline), the installed worker and caches are the only copy of the app
+   *  that can start offline, so they stay and the page just reloads. */
   async forceRefresh(): Promise<void> {
     const {registration} = this;
     if (registration !== null) {
+      let reached = true;
       try {
         await registration.update();
       } catch {
-        // Carry on: the caches go anyway.
+        reached = false;
       }
-      await registration.unregister();
-      const {caches} = this.deps;
-      const names = await caches.keys();
-      await Promise.all(names.filter(name => name.endsWith(registration.scope)).map(name => caches.delete(name)));
+      if (reached) {
+        await registration.unregister();
+        const {caches} = this.deps;
+        const names = await caches.keys();
+        await Promise.all(names.filter(name => name.endsWith(registration.scope)).map(name => caches.delete(name)));
+      }
     }
     this.deps.reload();
   }

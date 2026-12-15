@@ -239,12 +239,39 @@ async function libraryContents(page: Page): Promise<Record<keyof typeof LIBRARY_
  *  the next, so whatever a test imported, saved or starred would otherwise be in the next test's lists. This
  *  does not depend on the test having registered what it made (T922). */
 async function emptyLibraries(page: Page): Promise<void> {
-  const held = await libraryContents(page);
-  if (held.drivers > 0 || held.starredDrivers > 0) await emptyDriverLibrary(page, held.starredDrivers);
-  if (held.radiators > 0 || held.starredRadiators > 0) await emptyRadiatorLibrary(page, held.starredRadiators);
-  const after = await libraryContents(page);
-  const left = Object.entries(after).filter(([, n]) => n > 0).map(([k, n]) => `${k}: ${n}`);
-  if (left.length > 0) throw new Error(`resetApp: the libraries still hold ${left.join(', ')} after emptying them`);
+  // A removal can be lost when the machine is busy and the page redraws under the click: look again and remove what is left,
+  // up to three times, before judging the result.
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const held = await libraryContents(page);
+    if (Object.values(held).every(n => n === 0)) break;
+    if (held.drivers > 0 || held.starredDrivers > 0) await emptyDriverLibrary(page, held.starredDrivers);
+    if (held.radiators > 0 || held.starredRadiators > 0) await emptyRadiatorLibrary(page, held.starredRadiators);
+    for (let wait = 0; wait < 20 && Object.values(await libraryContents(page)).some(n => n > 0); wait++) await page.waitForTimeout(100);
+  }
+  // The last removal reaches storage a moment after its click; on a busy machine that moment can be long. Wait for it, then judge.
+  let after = await libraryContents(page);
+  for (let wait = 0; wait < 40 && Object.values(after).some(n => n > 0); wait++) {
+    await page.waitForTimeout(100);
+    after = await libraryContents(page);
+  }
+  const leftOf = (held: Record<keyof typeof LIBRARY_KEYS, number>): string[] => Object.entries(held).filter(([, n]) => n > 0).map(([k, n]) => `${k}: ${n}`);
+  if (leftOf(after).length > 0) {
+    // The list on screen and the browser's storage disagree (the list was drawn before the entry reached storage, or kept an older
+    // copy). Open the app afresh, as a person would, so the list is read from storage again, and remove what it then shows.
+    await page.reload();
+    await page.locator('.original-root, .mobile-root').first().waitFor({ state: 'visible' });
+    await dismissOverlays(page);
+    const held = await libraryContents(page);
+    if (held.drivers > 0 || held.starredDrivers > 0) await emptyDriverLibrary(page, held.starredDrivers);
+    if (held.radiators > 0 || held.starredRadiators > 0) await emptyRadiatorLibrary(page, held.starredRadiators);
+    for (let wait = 0; wait < 20 && Object.values(await libraryContents(page)).some(n => n > 0); wait++) await page.waitForTimeout(100);
+    after = await libraryContents(page);
+  }
+  const left = leftOf(after);
+  if (left.length > 0) {
+    const stored = await page.evaluate(keys => keys.map(k => `${k}=${(globalThis.localStorage.getItem(k) ?? '').slice(0, 300)}`), Object.values(LIBRARY_KEYS));
+    throw new Error(`resetApp: the libraries still hold ${left.join(', ')} after emptying them and reopening the app. Stored: ${stored.join(' | ')}`);
+  }
 }
 
 async function emptyDriverLibrary(page: Page, starred: number): Promise<void> {
@@ -260,8 +287,12 @@ async function emptyDriverLibrary(page: Page, starred: number): Promise<void> {
     if (/active/.test(await filter.getAttribute('class') ?? '')) await filter.click();
   }
   const rows = library.locator('.my-ditem');
-  for (let guard = 0; guard < 500 && await rows.count() > 0; guard++) {
+  for (let guard = 0; guard < 500; guard++) {
+    const before = await rows.count();
+    if (before === 0) break;
     await rows.first().locator('.my-del').click();
+    // Wait for the removal to show before the next click: on a busy machine a second click on the same row lands before the first has acted.
+    for (let wait = 0; wait < 30 && await rows.count() >= before; wait++) await page.waitForTimeout(100);
   }
   await dismissOverlays(page);
 }
@@ -304,6 +335,7 @@ async function restoreOptions(page: Page): Promise<void> {
     if (await reset.isEnabled()) await reset.click();
   }
   await modal.getByTestId('difference-cues').getByRole('checkbox').check();
+  await modal.getByRole('button', { name: 'Units & conventions', exact: true }).click();
   await modal.getByRole('button', { name: /Reset to Metric/ }).click();
   await modal.getByTestId('settings-apply').click();
   await modal.waitFor({ state: 'hidden' });
@@ -331,15 +363,25 @@ async function clearHash(page: Page): Promise<void> {
   });
 }
 
-/** Where a test's browser starts with the feedback question. The question is offered from the 3rd launch of the app, and one
+/** Where a test's browser starts with the feedback question. New visitors are asked on launch 3; returning users on launch 1, and one
  *  browser tab (the worker's shared page, or a spec that reloads) launches the app again at each reload, so without this the
- *  question would land over whichever test is the 3rd launch and take its clicks. A user who has answered it once is not asked for
+ *  question would land over whichever test launches the app and take its clicks. A user who has answered it once is not asked for
  *  90 days: the tab starts as that user's (the same way it starts with the welcome screen seen). feedback.browser.spec.ts is the
  *  spec about the question and starts with a fresh browser (`feedbackQuestionQuiet: false`). */
 const FEEDBACK_ASK_ANSWERED_ALREADY = JSON.stringify({shownAtMs: null, quietUntilMs: 4102444800000, launches: 0});
 
+/** Give a page created outside the shared fixtures the same quiet, new-visitor feedback state. */
+export async function seedNewVisitorFeedback(page: Page): Promise<void> {
+  await page.addInitScript(answered => {
+    try {
+      if (localStorage.getItem('openisd_feedback_ask_v1') === null) localStorage.setItem('openisd_feedback_ask_v1', answered);
+      if (localStorage.getItem('openisd_feedback_existing_user_v1') === null) localStorage.setItem('openisd_feedback_existing_user_v1', '0');
+    } catch { /* storage disabled */ }
+  }, FEEDBACK_ASK_ANSWERED_ALREADY);
+}
+
 export const test = base.extend<
-  { browserLog: BrowserLog; context: BrowserContext; page: Page; appPage: Page; feedbackQuestionQuiet: boolean },
+  { browserLog: BrowserLog; context: BrowserContext; page: Page; appPage: Page; feedbackQuestionQuiet: boolean; feedbackQuestionExistingUser: boolean },
   { workerAppPage: Page; testAdditions: TestAdditions }
 >({
   workerAppPage: [async ({ browser }, use) => {
@@ -387,23 +429,37 @@ export const test = base.extend<
   },
 
   feedbackQuestionQuiet: [true, { option: true }],
+  feedbackQuestionExistingUser: [false, { option: true }],
 
-  page: async ({ page, browserLog, feedbackQuestionQuiet }, use) => {
+  page: async ({ page, browserLog, feedbackQuestionQuiet, feedbackQuestionExistingUser }, use) => {
     await stubAnnouncements(page);
-    await page.addInitScript(({ANSWERED, quiet}) => {
+    await page.addInitScript(({ANSWERED, quiet, existingUser}) => {
       if (quiet) {
         try { if (localStorage.getItem('openisd_feedback_ask_v1') === null) localStorage.setItem('openisd_feedback_ask_v1', ANSWERED); }
+        catch { /* storage disabled */ }
+      } else {
+        try { if (localStorage.getItem('openisd_feedback_ask_v1') === ANSWERED) localStorage.removeItem('openisd_feedback_ask_v1'); }
         catch { /* storage disabled */ }
       }
       try { if (!localStorage.getItem('openisd_view')) localStorage.setItem('openisd_view', JSON.stringify({ ui: { splashSeen: true } })); }
       catch { /* storage disabled */ }
+      // The tab starts with the welcome screen seen, which the app reads as a returning user. A new visitor is
+      // marked as one before the app's first start; an existing user is left for the app to recognise itself.
+      if (!existingUser) {
+        try { if (localStorage.getItem('openisd_feedback_existing_user_v1') === null) localStorage.setItem('openisd_feedback_existing_user_v1', '0'); }
+        catch { /* storage disabled */ }
+      }
       try { if (localStorage.getItem('openisd_persist_warning_dismissed') === null) localStorage.setItem('openisd_persist_warning_dismissed', '1'); }
       catch { /* storage disabled */ }
       // The suite starts each tab with the startup storage notice already shown, as it does the
       // persist warning dismissed; storage-notice.browser.spec.ts opens a fresh tab to see it.
       try { if (sessionStorage.getItem('openisd_usage_notice_shown') === null) sessionStorage.setItem('openisd_usage_notice_shown', '1'); }
       catch { /* storage disabled */ }
-    }, {ANSWERED: FEEDBACK_ASK_ANSWERED_ALREADY, quiet: feedbackQuestionQuiet});
+    }, {
+      ANSWERED: FEEDBACK_ASK_ANSWERED_ALREADY,
+      quiet: feedbackQuestionQuiet,
+      existingUser: feedbackQuestionExistingUser,
+    });
     const detach = browserLog._attach?.(page);
     try {
       await use(page);

@@ -12,5 +12,5 @@ test('the passive radiator readout explains why its resonance is unavailable aft
   await expect(readout).toHaveValue('—');
   const row = page.locator('.ui-field', {has: readout});
   await row.getByRole('button', {name: 'Why this value is flagged'}).click();
-  await expect(row.getByText(/passive radiator resonance with added mass.*infinite/i)).toBeVisible();
+  await expect(row.getByText(/passive radiator resonance with added mass could not be calculated\. This is a fault in OpenISD\./i)).toBeVisible();
 });

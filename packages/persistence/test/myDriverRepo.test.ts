@@ -35,8 +35,8 @@ describe('myDriverRepo', () => {
     const repo = myDriverRepoOn(storage, engine);
     const project = ProjectBuilder.empty(engine);
 
-    repo.upsert(project.driver.detach());
-    repo.upsert(project.driver.detach());
+    repo.upsert(project.driver.detach(), undefined);
+    repo.upsert(project.driver.detach(), undefined);
 
     const written: unknown = JSON.parse(storage.raw(MY_DRIVERS_KEY) ?? 'null');
     if (!isRecord(written) || !Array.isArray(written.entries)) throw new Error('the bucket must hold entries');
@@ -54,7 +54,7 @@ describe('myDriverRepo', () => {
     const storage = memoryStorage();
     const repo = myDriverRepoOn(storage, engine);
 
-    repo.upsert(aDriver());
+    repo.upsert(aDriver(), undefined);
 
     const written: unknown = JSON.parse(storage.raw(MY_DRIVERS_KEY) ?? 'null');
     if (!isRecord(written)) throw new Error('the bucket must hold an object');
@@ -76,7 +76,7 @@ describe('myDriverRepo', () => {
     const repo = myDriverRepoOn(storage, engine);
     const driver = aDriver();
     driver.specs.Basket_m.set(-Infinity);
-    repo.upsert(driver);
+    repo.upsert(driver, undefined);
 
     const back = myDriverRepoOn(storage, engine).list();
     assert.equal(back.length, 1);
@@ -92,8 +92,8 @@ describe('myDriverRepo', () => {
       let savedCount = 0;
       const repo = createMyDriverRepo(storage, engine, backupOn(storage), () => { savedCount++; });
 
-      const res = repo.upsert(aDriver());
-      assert.ok(res !== null);
+      const res = repo.upsert(aDriver(), undefined);
+      assert.ok(typeof res !== 'string');
       assert.equal(savedCount, 1);
 
       repo.remove(res.uuid);
@@ -110,8 +110,8 @@ describe('myDriverRepo', () => {
         { key: MY_DRIVERS_KEY, open: r => r, snapshot: v => v },
         backupOn(storage),
       );
-      const res = cloudEntries.upsert({ brand: 'Test', model: 'M1' });
-      assert.ok(res !== null);
+      const res = cloudEntries.upsert({ brand: 'Test', model: 'M1' }, undefined);
+      assert.ok(typeof res !== 'string');
       assert.equal(savedCount, 0);
 
       cloudEntries.removeById(res.uuid);

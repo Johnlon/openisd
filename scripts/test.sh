@@ -9,9 +9,7 @@
 # `npm run test:unit && bash scripts/test-browser.sh`. npm appends a script's arguments to the
 # END of that string, so `npm test <one-file>` ran the WHOLE unit suite (vitest never saw the
 # path) and then handed the path to Playwright — which for a vitest file matches nothing. A
-# request for one file therefore ran everything, or ran everything and then failed. AGENTS.md:42
-# tells every contributor and agent to run the single target file during the TDD loop, and this
-# is the command they reach for; it has to mean what it says.
+# request for one file therefore ran everything, or ran everything and then failed.
 #
 # The two suites take DIFFERENT runners, so one path cannot simply be forwarded to both. The
 # suffix decides, using playwright.config.js's own testMatch convention: *.browser.spec.ts is a
@@ -24,8 +22,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-# ── Baseline pictures are drawn by CI's test machine only (T799) ─────────────────────────────
-# A picture drawn here is not what the suite's browser job draws; T791 committed 37 of them and main went red.
+# ── In-place snapshot updates remain restricted ──────────────────────────────
 # --update-snapshots / -u is refused on every machine that cannot draw like CI, whatever spec it names.
 if ! bash "$SCRIPT_DIR/visual/can-draw.sh"; then
   for arg in "$@"; do
@@ -35,9 +32,8 @@ if ! bash "$SCRIPT_DIR/visual/can-draw.sh"; then
   done
   if [ -n "${update_flag:-}" ] || [ -n "${npm_config_update_snapshots:-}" ]; then
     cat >&2 <<EOF
-ERROR: this machine cannot draw baseline pictures: they must be what CI's test machine draws (docs/design/VISUAL_BASELINES.md).
-Commit your work, then run:  bash scripts/visual/update.sh
-It has CI draw every screen on your commit and brings the pictures back, stamped; nothing is drawn here.
+ERROR: in-place screenshot updates are restricted.
+Use bash scripts/visual/local-retake.sh <new evidence directory> to prepare and verify references separately.
 EOF
     exit 1
   fi
@@ -80,15 +76,25 @@ ERROR: the full suite is not run by hand. Name the specs for your change:
   bash scripts/test.sh packages/design/test/engine/circuit.test.ts
   bash scripts/test.sh packages/ui/test/ui/visual.browser.spec.ts
 
-The full suite runs in the post-land run only (.claude/rules/verify.md).
+Use OPENISD_FULL_GATE=1 for a full run.
 EOF
     exit 1
   fi
-  # Both halves always run, then the verdict (a flaky spec is a red; there is no rerun).
-  unit=0; browser=0
+  # Every part always runs, then the verdict (a flaky spec is a red; there is no rerun). The announcements worker's
+  # node:test file and every scripts/ *.test.sh run here, except dupscan.test.sh: that is an on-demand QA check,
+  # not part of the unit or UI test suite.
+  unit=0; browser=0; worker=0; shell=0
   bash "$SCRIPT_DIR/quiet-test.sh" npx vitest run || unit=$?
+  while IFS= read -r t; do
+    s=0; bash "$SCRIPT_DIR/quiet-test.sh" node --test "$t" || s=$?
+    echo "SPEC END $t status=$([ "$s" = 0 ] && echo passed || echo failed)"; [ "$s" = 0 ] || worker=$s
+  done < <(find cloudflare -name '*.test.mjs' -not -path '*/node_modules/*' 2> /dev/null | sort)
+  while IFS= read -r t; do
+    s=0; bash "$SCRIPT_DIR/quiet-test.sh" bash "$t" || s=$?
+    echo "SPEC END $t status=$([ "$s" = 0 ] && echo passed || echo failed)"; [ "$s" = 0 ] || shell=$s
+  done < <(find scripts -name '*.test.sh' ! -path 'scripts/test/dupscan.test.sh' | sort)
   bash "$SCRIPT_DIR/test-browser.sh" || browser=$?
-  [ "$unit" = 0 ] && [ "$browser" = 0 ] || exit 1
+  [ "$unit" = 0 ] && [ "$browser" = 0 ] && [ "$worker" = 0 ] && [ "$shell" = 0 ] || exit 1
   exit 0
 fi
 
@@ -96,7 +102,7 @@ fi
 for arg in "$@"; do
   case "$arg" in
     *.browser.spec.ts)
-      exec bash "$SCRIPT_DIR/suite-lock.sh" shared -- bash "$SCRIPT_DIR/quiet-test.sh" bash "$SCRIPT_DIR/test-browser.sh" "$@"
+      exec bash "$SCRIPT_DIR/quiet-test.sh" bash "$SCRIPT_DIR/test-browser.sh" "$@"
       ;;
     *.test.sh)
       exec bash "$SCRIPT_DIR/quiet-test.sh" bash "$@"

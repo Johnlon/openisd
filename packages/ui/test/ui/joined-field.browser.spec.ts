@@ -133,7 +133,7 @@ test('a stepperless model cue hugs the control with one two-pixel gap', async ({
 });
 
 for (const skin of ['phone','desktop'] as const) {
-  test(`${skin}: a missing mandatory parameter retains its whole warning outline`,async ({page})=>{
+  test(`${skin}: a blank Fs has no warning outline and keeps the field joined`,async ({page})=>{
     const hosts={phone:{prepare:forceMobileSkin,open:openAMobileProject,nav:'.mob-tab',viewport:{width:374,height:705}},desktop:{prepare:async()=>{},open:openAProject,nav:'.project-nav li',viewport:{width:1280,height:900}}};
     await page.setViewportSize(hosts[skin].viewport);
     await hosts[skin].prepare(page);await page.goto('/');await hosts[skin].open(page,COMPLETE_DRIVER_PROJECT_OWPR);
@@ -143,7 +143,10 @@ for (const skin of ['phone','desktop'] as const) {
     await modal.getByRole('button',{name:'Parameters',exact:true}).click();
     const input=modal.locator('.ui-field[data-field="Fs_hz"] input');
     await clearWithKeyboard(input);await input.blur();
-    await expect(input).toHaveClass(/de-input-empty/);
+    await expect(input).toHaveValue('');
+    await expect(input).not.toHaveClass(/de-input-empty|dq-flag|inp-bad/);
+    await expect(input).toHaveCSS('outline-style', 'none');
+    await expect(modal.locator('.ui-field[data-field="Fs_hz"]').getByRole('button', {name:'Why this value is flagged'})).toHaveCount(0);
     expect((await modal.evaluate(measureFieldBorders)).issues).toEqual([]);
   });
 }

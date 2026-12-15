@@ -1,4 +1,4 @@
-.PHONY: help start start-fast fast build build-only drivers stop preview check \
+.PHONY: help start start-fast fast build build-only drivers preview check \
         electron electron-deps electron-build electron-run electron-clean
 
 # Default target is help
@@ -10,8 +10,7 @@ help:
 	@echo "  make build      - Run lint, typecheck, unit tests, then build the app"
 	@echo "  make build-only - Build the app without tests"
 	@echo "  make drivers    - Rebuild the driver bundle only"
-	@echo "  make stop       - Stop the running dev server on port 4000"
-	@echo "  make preview    - Build the app and serve it via Vite preview on port 4000"
+	@echo "  make preview    - Build and serve the app on port 4000"
 	@echo "  make check      - Run ESLint, typecheck, and unit tests"
 	@echo ""
 	@echo "Optional desktop shell (never touches the web build):"
@@ -33,10 +32,6 @@ start-fast: start
 drivers:
 	bash scripts/sync-driver-snapshot.sh
 
-.PHONY: start-4000
-start-4000:
-	bash scripts/preview-4000.sh
-
 fast: start
 
 # Full application build gate: checks first, then emits packages/ui/dist.
@@ -55,14 +50,10 @@ build-only: start
 	node scripts/version-info.mjs
 	npm_config_ignore_scripts=true npm run build
 
-# Stop the dev server on port 4000
-stop:
-	systemctl --user stop openisd-preview
-
 # Build the app and serve it via Vite preview on port 4000
 preview:
 	npm run build
-	bash scripts/preview-4000.sh
+	npm run preview -- --host --port 4000 --strictPort
 
 # Run ESLint, Typecheck, and Unit tests
 check:

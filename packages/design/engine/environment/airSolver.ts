@@ -28,10 +28,11 @@ import type {ValueFloor} from '../../fields/field.js';
 import {GAMMA, soundSpeedAt, temperatureIssues} from '../air.js';
 import type {AppAir} from '../air.js';
 import {inconsistentInputs, missingDependencies, outsideNormalBand} from '../consistency.js';
-import type {CalculationIssue, NormalBandIssue} from '../consistency.js';
+import type {CalculationIssue, NormalBandIssue, OutOfRangeIssue} from '../consistency.js';
 
 export type AirQuantityName = 'tempK' | 'humidityPct' | 'pressurePa' | 'c' | 'rho';
-export type AirIssue = CalculationIssue<AirQuantityName> | NormalBandIssue<AirQuantityName>;
+export type AirIssue = CalculationIssue<AirQuantityName> | NormalBandIssue<AirQuantityName>
+  | (OutOfRangeIssue & {readonly target: AirQuantityName; readonly fields: readonly AirQuantityName[]});
 
 /** One air quantity as the caller states it: typed, with the half-width (SI) that typing states,
  *  or open to be calculated. */
@@ -292,9 +293,8 @@ function unavailable(target: AirQuantityName, relation: AirRelation, why: string
 export function airFloorIssues(name: AirQuantityName, value: number): readonly AirIssue[] {
   const floor = AIR_FLOORS[name];
   if (floor !== 'positive' || value > 0) return [];
-  const said = `${SAYS[name][0]?.toUpperCase() ?? ''}${SAYS[name].slice(1)}`;
   const base = missingDependencies(name, [{formula: `${SAYS[name]} greater than 0`, required: [name], missing: [name]}]);
-  return [{...base, fields: [name], text: `${said} must be greater than 0: air with no ${SAYS[name]} carries no sound, so the charts are not drawn.`}];
+  return [{...base, fields: [name], text: `${AIR_FIELDS[name].fullLabel} must be greater than 0`}];
 }
 
 /** The Advanced-pane field of each air quantity. */
@@ -307,8 +307,7 @@ const AIR_FIELDS: Readonly<Record<AirQuantityName, NumberField>> = Object.freeze
 });
 
 /** A stated air quantity inside its field's limits but outside its normal band
- *  (`NumberField.plausible`): kept and used, with a warning that names the band (QO953.c14, "refuse
- *  impossible, warn odd"). Empty inside the band, and outside the limits, where the solver's own
+ *  (`NumberField.plausible`): kept and used, with a warning that names the band (QO953.c14). Empty inside the band, and outside the limits, where the solver's own
  *  range issue or the temperature issue already speaks. */
 export function airBandIssues(name: AirQuantityName, value: number): readonly AirIssue[] {
   const field = AIR_FIELDS[name];
@@ -403,14 +402,20 @@ export function solveAir(inputs: AirInputs, appAir: AppAir): AirSolution {
   }
 
   // c and ρ follow from the three. One a relation gave up on (a typed c of zero leaves no density
-  // to compute) is the model's own, beside the issue that says why.
+  // to compute) is the model's own, beside the issue that says why. Where the three give no air at
+  // all (a temperature at or below 0 K, no pressure) the model has no number either: the app's own
+  // air stands in, as the issue says, so no NaN, zero or Infinity reaches a calculated box.
+  const usable = (v: number): boolean => Number.isFinite(v) && v > 0;
+  const appC = (): number => soundSpeedAt(appAir.temperature(), appAir.humidity(), appAir.pressure());
   if (!known.has('c')) {
     const {tempK, humidityPct, pressurePa} = snapshotOf(known);
-    record('c', soundSpeedAt(tempK.value, humidityPct.value, pressurePa.value), 0);
+    const c = soundSpeedAt(tempK.value, humidityPct.value, pressurePa.value);
+    record('c', usable(c) ? c : appC(), 0);
   }
   if (!known.has('rho')) {
     const {tempK, humidityPct, pressurePa} = snapshotOf(known);
-    record('rho', GAMMA * pressurePa.value / soundSpeedAt(tempK.value, humidityPct.value, pressurePa.value) ** 2, 0);
+    const rho = GAMMA * pressurePa.value / soundSpeedAt(tempK.value, humidityPct.value, pressurePa.value) ** 2;
+    record('rho', usable(rho) ? rho : GAMMA * appAir.pressure() / appC() ** 2, 0);
   }
 
   // A relation that solved nothing but has all its quantities known must agree with them.
@@ -448,8 +453,14 @@ export function solveAir(inputs: AirInputs, appAir: AppAir): AirSolution {
       continue;
     }
     if (Number.isFinite(typed.value) && typed.value >= min && typed.value <= max) continue;
-    const base = missingDependencies(name, [{formula: `${SAYS[name]} between ${min} and ${max}`, required: [name], missing: [name]}]);
-    issues.push({...base, fields: [name], text: `${SAYS[name][0]?.toUpperCase() ?? ''}${SAYS[name].slice(1)} is outside the sane range (${min}–${max}).`});
+    const field = AIR_FIELDS[name];
+    const shownAt = (v: number): string => `${field.toDisplay(v)} ${field.unitLabel()}`.trim();
+    const above = typed.value > max;
+    const text = !Number.isFinite(typed.value) ? `${field.fullLabel} is not a number. Type a number.`
+      : above ? `${field.fullLabel} must be at most ${shownAt(max)}`
+        : `${field.fullLabel} must be at least ${shownAt(min)}`;
+    issues.push({kind: 'out-of-range', field: name, target: name, fields: [name], value: typed.value,
+      side: above ? 'above' : 'below', lo: min, hi: max, text});
   }
 
   return {

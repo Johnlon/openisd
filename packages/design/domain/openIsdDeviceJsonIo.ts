@@ -8,9 +8,11 @@
 import {newUuid} from './newUuid.js';
 import {withoutScraperOnlyFields} from './withoutScraperOnlyFields.js';
 import {openISDDeviceJsonSchema} from './openisdSchema.js';
+import {blankInvalidNumbers, type FieldPath} from './schemaRepair.js';
 import {stringifyWithOverflow} from '../json/stringifyWithOverflow.js';
 import {CURRENT_SCHEMA_VERSION, upgradeToCurrent} from './schemaVersion.js';
 import type {OpenISDDeviceJson as OpenISDDeviceJsonRecord} from './openisdSchema.js';
+import type {DriverError} from '../engine/index.js';
 
 // A local type alias, not a re-export statement: the re-export form (`export type {X} from 'Y'`)
 // creates its own local binding for X, which then collides with the `export const OpenISDDeviceJson`
@@ -31,8 +33,7 @@ const DRIVER_YML_ONLY_KEYS: readonly string[] = Object.freeze(['definition', 'sc
  *  `unknown` IN AND OUT IS APPROVED HERE, AND ONLY BECAUSE THIS FUNCTION IS PRIVATE. It runs between the YAML parse and the strict schema, where the value genuinely
  *  has no type yet: the strip must happen first, because `z.strictObject` REFUSES an undeclared
  *  key rather than dropping it, and zod 4's loose mode passes unknown keys through instead of
- *  removing them. Because the function is not exported and `fromDriverYmlRecord` is the only way
- *  to reach it, no caller ever holds the untyped value — they get a validated
+ *  removing them. Because the function is not exported and only these readers call it, no caller ever holds the untyped value — they get a validated
  *  `OpenISDDeviceJson`. Export this and the approval no longer holds.
  *
  *  Rebuilt rather than deleted from: the parsed object is the caller's own reference and must not
@@ -71,15 +72,41 @@ export function sortKeysDeep(value: unknown): unknown {
     );
 }
 
+type OpenedDevice = {json: OpenISDDeviceJson; blanked: readonly FieldPath[]} | {problems: string[]};
+
+/** What a device file import tells the user about each number field it left blank — one note per
+ *  field, the same for a driver's `.owdr` and a passive radiator's. */
+export function blankedFieldNotes(blanked: readonly FieldPath[]): DriverError[] {
+    return blanked.map(path => {
+        const field = path.join('.');
+        return {level: 'warn', field, message: `${field} was not a number and was left blank.`};
+    });
+}
+
+function readDeviceRecord(record: unknown, fromFile: boolean): OpenedDevice {
+    const upgraded = upgradeToCurrent(record);
+    if ('refusal' in upgraded) return {problems: [upgraded.refusal]};
+    const {value, blanked} = fromFile
+        ? blankInvalidNumbers(openISDDeviceJsonSchema, upgraded.value, () => false)
+        : {value: upgraded.value, blanked: []};
+    const result = openISDDeviceJsonSchema.safeParse(value);
+    if (result.success) return {json: result.data, blanked};
+    return {
+        problems: result.error.issues.map(issue => issue.path.length === 0
+            ? issue.message
+            : `'${issue.path.join('.')}': ${issue.message}`),
+    };
+}
+
 export const OpenISDDeviceJson = Object.freeze({
-    fromOpenisdDriverJson(jsonText: string): { json: OpenISDDeviceJson } | { problems: string[] } {
+    fromOpenisdDriverJson(jsonText: string): OpenedDevice {
         let parsed: unknown;
         try {
             parsed = JSON.parse(jsonText);
         } catch (e) {
             return {problems: [`not valid JSON: ${String(e)}`]};
         }
-        return OpenISDDeviceJson.fromDriverYmlRecord(parsed);
+        return readDeviceRecord(freshDriverRecord(stripDriverYmlOnlyFields(parsed)), true);
     },
 
     toOpenisdDriverJson(json: OpenISDDeviceJson): string {
@@ -89,15 +116,8 @@ export const OpenISDDeviceJson = Object.freeze({
     },
 
     fromConformingRecord(record: unknown): { json: OpenISDDeviceJson } | { problems: string[] } {
-        const upgraded = upgradeToCurrent(record);
-        if ('refusal' in upgraded) return {problems: [upgraded.refusal]};
-        const result = openISDDeviceJsonSchema.safeParse(upgraded.value);
-        if (result.success) return {json: result.data};
-        return {
-            problems: result.error.issues.map(issue => issue.path.length === 0
-                ? issue.message
-                : `'${issue.path.join('.')}': ${issue.message}`),
-        };
+        const result = readDeviceRecord(record, false);
+        return 'problems' in result ? result : {json: result.json};
     },
 
     /** A `driver.yml` record as an openisd one: drop the keys `driver.yml` carries and an openisd

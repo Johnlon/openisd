@@ -4,9 +4,17 @@
  */
 import {COMPLETE_DRIVER_PROJECT_OWPR, expect, openAMobileProject, renameFocusedProject, test} from '../fixtures.js';
 import {forceMobileSkin, openMobileMenu, tapMobileMenuItem} from '../fixtures/mobileSkin.js';
-import type {Page} from '@playwright/test';
+import type {Locator, Page} from '@playwright/test';
 
 /** Count distinct opaque colours drawn on the chart: a second trace is a second colour. */
+/** A real mouse click on the middle of `box`. (A script-dispatched click event flips even a disabled
+ *  checkbox's `checked` property in Chromium; a real click on a disabled box is never delivered.) */
+async function realClick(page: Page, box: Locator): Promise<void> {
+  const r = await box.boundingBox();
+  if (r === null) throw new Error('the box is not on screen');
+  await page.mouse.click(r.x + r.width / 2, r.y + r.height / 2);
+}
+
 const inkColours = (page: Page) => page.evaluate(() => {
   const c = document.querySelector<HTMLCanvasElement>('.mob-chart-cell canvas');
   const g = c?.getContext('2d');
@@ -34,11 +42,13 @@ test.describe('MobileProjectList', () => {
     await expect(rows.first()).toHaveClass(/active/);
   });
 
-  test('an open project has a show-on-graphs checkbox, ticked by default', async ({ page }) => {
+  test('an open project has a show-on-graphs checkbox, ticked by default; the active one\'s is locked', async ({ page }) => {
     await tapMobileMenuItem(page, 'Projects');
-    await expect(page.locator('.mob-project-show').first()).toBeChecked();
-    await page.locator('.mob-project-show').first().uncheck();
-    await expect(page.locator('.mob-project-show').first()).not.toBeChecked();
+    const box = page.locator('.mob-project-show').first();
+    await expect(box).toBeChecked();
+    await expect(box).toBeDisabled();
+    await realClick(page, box); // a disabled box takes no click: nothing changes
+    await expect(box).toBeChecked();
   });
 
   test('opening the same project twice leaves one row', async ({ page }) => {
@@ -138,13 +148,46 @@ test.describe('The menu\'s open projects', () => {
   });
 
   test('the colour of a hidden project can still be changed', async ({ page }) => {
+    await openAMobileProject(page, COMPLETE_DRIVER_PROJECT_OWPR);
     await openMobileMenu(page);
-    const row = page.locator('.mob-open-project').first();
+    const row = page.locator('.mob-open-project:not(.focused)');
     await row.locator('.mob-open-project-show').uncheck();
     const swatch = row.locator('.mob-open-project-colour');
     const before = await swatch.evaluate(el => getComputedStyle(el).backgroundColor);
     await swatch.click();
     await expect.poll(() => swatch.evaluate(el => getComputedStyle(el).backgroundColor)).not.toBe(before);
+  });
+
+  // TASK-2548 (Codex app review finding 14): the charts always draw the project being worked on,
+  // so its box is ticked and locked, and only another project's box hides a curve.
+  test('TASK-2548 the focused project\'s box is ticked and locked; an overlay\'s box still hides its curve', async ({ page }) => {
+    await openAMobileProject(page, COMPLETE_DRIVER_PROJECT_OWPR);
+    await expect(page.getByTestId('flash-strip')).toHaveCount(0);
+    await graphTab(page).click();
+    await expect.poll(() => inkColours(page)).toBeGreaterThan(0);
+    const both = await inkColours(page);
+    await boxTab(page).click();
+
+    await openMobileMenu(page);
+    const focused = page.locator('.mob-open-project.focused');
+    await expect(focused).toHaveCount(1);
+    const own = focused.locator('.mob-open-project-show');
+    await expect(own).toBeChecked();
+    await expect(own).toBeDisabled();
+    await expect(own).toHaveAttribute('title', 'The project you are working on is always drawn on the graph');
+    await realClick(page, own); // a disabled box takes no click: nothing changes
+    await expect(own).toBeChecked();
+
+    const overlay = page.locator('.mob-open-project:not(.focused) .mob-open-project-show');
+    await expect(overlay).toBeEnabled();
+    await overlay.uncheck();
+    await expect(overlay).not.toBeChecked();
+    const size = page.viewportSize();
+    await page.locator('.mob-menu-overlay').click({position: {x: (size?.width ?? 360) - 4, y: 300}});
+    await expect(page.locator('.mob-menu')).toHaveCount(0);
+    await graphTab(page).click();
+    // The focused project's curve stays; only the overlay's goes.
+    await expect.poll(async () => { const ink = await inkColours(page); return ink > 0 && ink < both; }).toBe(true);
   });
 
   test('a tap on a name switches to that project and closes the menu', async ({ page }) => {

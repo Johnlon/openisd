@@ -1,7 +1,6 @@
 # Testing strategy
 
 How OpenISD is tested: the rules, the tiers, the patterns, and what runs when.
-`.claude/rules/testing.md` points here.
 
 ## Principles
 
@@ -112,7 +111,7 @@ the tracked tree.
 - **What-if? is its own feature.** Never open the What-if? panel to enter driver parameters for
   a Box test. `what-if-panel` specs own the panel's contract: live edits that never change the
   project, Close/✕/Reset, the Q-group completion and two-way sync with the project.
-- **Lowest layer that proves it** (`.claude/rules/tdd.md`). A browser spec proves a seam is wired;
+- **Lowest layer that proves it**. A browser spec proves a seam is wired;
   it does not re-check maths a unit test already pins.
 - **WinISD bug and option switches:** the `domain/winisd-*` file tests the switch (default, saved); the `engine/` file tests what the switch does to the numbers. Not both in both.
 - **Generated fixtures.** `sample-project.owpr` is generated at test time by
@@ -139,12 +138,28 @@ Each has a gate test where it can be enforced:
 - **A test of a test helper:** asserting a mock factory's own defaults.
 - **The same behaviour pinned twice at the same layer:** keep the stronger test, remove the other.
 - **A test that asserts the current wrong behaviour:** a test asserts the RIGHT behaviour, never the
-  current wrong one. A defect we cannot fix now is the right
-  expectation under `it.fails` / `test.fails`, whose title or adjacent comment names its bug file
-  (`BUG_<date>_<slug>`); a test that pins a defect as correct is itself a defect and gets a bug file.
+  current wrong one.
+  The answer to a failing test is to fix the app and fix the test, never to excuse, mark or pin it. A test that pins a defect as correct is itself a defect and gets a bug file.
   Gate: `architecture-tests-never-pin-a-defect.test.ts`.
 - A file named after a layer ("wiring", "logic", "app", "advanced"), a bug, a ticket or a
   behaviour sentence ("tab-scroll", "blur-must-notify").
+
+## Comparing numbers in tests
+
+**Principle: a test asserts the most exact thing that is true.** A check is never looser than the calculation can deliver, so real errors show, and never tighter than it can deliver, so harmless rounding does not fail it. Every allowance wider than exact states its reason on the same line.
+
+| What the test compares | Assertion | Why |
+|---|---|---|
+| A value typed, stored, loaded or shown | Exact | The app keeps and shows exactly what the user or the file states. |
+| The same calculation the app does, by the same code route | Exact, bit for bit, preferably against the engine's own result rather than a written-out literal | The same operations in the same order give the same bits. |
+| The same number reached by a different route (for example a round trip: volume to Qtc and back, frequency to log axis and back) | `expectClose`: within 5 parts in 10^15 of the value | A double holds about 16 significant digits (one unit in the last place is about 2 parts in 10^16); a few different operations differ by a few such units. |
+| The result of an iterative search (box volume for a target Qtc, a -3 dB point) | The search's own stopping tolerance | A search is only as accurate as the rule that stops it. |
+| A difference of two nearly equal numbers (impedance phase near resonance, SPL difference of near-identical curves) | A margin set from the size of the inputs, not of the result | Subtraction cancels the leading digits; the remaining digits carry the inputs' rounding. |
+| Sums over many points (sweeps, group delay from phase steps) | A margin that grows with the number of points | Rounding adds up step by step. |
+
+**Precision depends on the kind of calculation.** A short chain of arithmetic stays within a few units in the 16th digit. Logarithms and powers lose a little more as the exponent grows (a log-frequency round trip at 20 kHz differs by about 2 parts in 10^15). Searches, cancellation and long sums can lose much more, which is why their allowance comes from the calculation itself.
+
+**When an exact check fails after a deliberate change,** the commit that made the change updates the expected value and says why on the line. The check is never loosened to make it pass. Example: a reworked sealed-volume search returned 0.020496855186507887 m³ where the test had 0.02049685518650786 m³ (a difference of 1.3 parts in 10^15, in the 16th digit). The test now compares the wizard's volume with the engine's own result exactly, so it follows the engine and still catches any difference between the two.
 
 ## Naming
 
@@ -160,16 +175,14 @@ tests are named after the module or domain object (`ventGroup.test.ts`, `project
 
 | When       | Runs                                                                                          |
 |------------|-----------------------------------------------------------------------------------------------|
-| Pre-commit | Lint and typecheck on the staged files (fast gates only; docs/DEV_PROCESS.md).                |
-| Pull request | `pr-gate` (via `scripts/ship.sh`): lint on the changed files, typecheck, the task's `done_test`, the full suite. |
-| Merge queue | `pr-gate` again on the merged result: every Vitest test, then every browser spec, once.        |
-| `npm test` | Every Vitest test, then every browser spec (`OPENISD_FULL_GATE=1`; `pr-gate` uses it). |
+| Pull request | Lint, typecheck and unit tests. |
+| Integration | Lint, typecheck, unit tests, shell tests and sharded browser tests. |
+| `npm test` | Every Vitest test, then every browser spec, with `OPENISD_FULL_GATE=1`. |
 
-There is no rerun: a flaky spec is a red. Heavy jobs take the machine's one slot (`scripts/admit.sh`);
-targeted runs (`bash scripts/test.sh <spec>`) never queue.
+Browser tests run once. To run a specific test, pass its path to `npm test --`.
 
-Guards: Playwright workers are memory-capped; `maxFailures` stops a collapsed run early; the
-no-skips reporter turns a skip into a failure; the json reporter records durations on every run.
+Guards: Playwright workers are memory-capped; the no-skips reporter turns a skip into a failure;
+the json reporter records durations on every run.
 
 ## Timeouts and hangs
 

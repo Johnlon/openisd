@@ -194,7 +194,7 @@ function refusedRecordOf(stored: string | null): RefusedRecord | null {
   return {at: parsed.at, reason: parsed.reason, name: parsed.name, text: parsed.text};
 }
 
-export function createStorageBackup(storage: ListableStorage, now: () => number): StorageBackup {
+export function createStorageBackup(storage: ListableStorage, now: () => number, dataStorage: ListableStorage = storage): StorageBackup {
   const snapshots = createStorageSnapshot(storage, now);
   function infoOf(key: string): BackupInfo {
     const text = storage.get(key) ?? '';
@@ -220,9 +220,9 @@ export function createStorageBackup(storage: ListableStorage, now: () => number)
   }
 
   /** Write `text` under `key`, dropping the oldest droppable backups until it reads back. */
-  function place(key: string, text: string): boolean {
+  function place(key: string, text: string, destination: ListableStorage = storage): boolean {
     for (;;) {
-      storage.set(key, text);
+      destination.set(key, text);
       if (storage.get(key) === text) return true;
       const victim = droppable(key);
       if (victim === null) return false;
@@ -233,10 +233,10 @@ export function createStorageBackup(storage: ListableStorage, now: () => number)
   /** `place`, then, for live data only, every remaining backup oldest first: a save of the
    *  user's work outranks a copy of it. False only when the store cannot hold the data at all. */
   function writeData(key: string, text: string): boolean {
-    if (place(key, text)) return true;
+    if (place(key, text, dataStorage)) return true;
     for (const info of list().reverse()) {
       storage.remove(info.key);
-      storage.set(key, text);
+      dataStorage.set(key, text);
       if (storage.get(key) === text) return true;
     }
     return false;

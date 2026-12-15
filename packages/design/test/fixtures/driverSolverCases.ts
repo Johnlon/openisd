@@ -125,7 +125,7 @@ const BLOCKS_ALONE: readonly SolverCase[] = [
   {name: 'block 9 Vd from Sd and Xmax', stated: {Sd_m2: 0.0132, Xmax_m: 0.006}},
   {name: 'block 9b DVol from the four dimensions', stated: {Dd_m: 0.13, Vcd_m: 0.025, Depth_m: 0.06, MagDepth_m: 0.03, Magnet_m: 0.015}},
   {name: 'block 9b Depth from DVol and the others', stated: {Dd_m: 0.13, Vcd_m: 0.025, DVol_m3: 0.0001, MagDepth_m: 0.03, Magnet_m: 0.015}},
-  {name: 'block 9b MagDepth from DVol and the others', stated: {Dd_m: 0.13, Vcd_m: 0.025, DVol_m3: 0.0001, Depth_m: 0.06, Magnet_m: 0.015}},
+  {name: 'block 9b leaves unstated MagDepth unset', stated: {Dd_m: 0.13, Vcd_m: 0.025, DVol_m3: 0.0001, Depth_m: 0.06, Magnet_m: 0.015}},
   {name: 'block 9b Magnet from DVol and the others', stated: {Dd_m: 0.13, Vcd_m: 0.025, DVol_m3: 0.0001, Depth_m: 0.06, MagDepth_m: 0.03}},
   {name: 'block 10 Qes from no, Fs and Vas', stated: {no: 0.004, Fs_hz: 40, Vas_m3: 0.02}},
   {name: 'block 11 SPLref and SPL from no', stated: {no: 0.004}},
@@ -189,7 +189,7 @@ const INCONSISTENT: readonly SolverCase[] = [
   withRecord('Xmax and Sd with a stated Vd', {...CONSISTENT, Vd_m3: 0.0001}),
   withRecord('Qts alone is stated', {Qts: 0.4}),
   withRecord('Qes stated without Qms or Qts', {Qes: 0.5}),
-  withRecord('Re below the physical range', {Re_ohm: 0.01, Fs_hz: 40}),
+  withRecord('Re 0.01 ohm is inside the range', {Re_ohm: 0.01, Fs_hz: 40}),
 ];
 
 /** The same relations under another air. Pressure moves rho and c together; temperature moves c. */

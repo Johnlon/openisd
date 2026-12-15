@@ -1,6 +1,7 @@
 import type {
   Air,
   DriverSolverParams,
+  DriverValues,
   PrSolverParams,
   SealedAlignmentSolverParams,
   SolverField,
@@ -9,6 +10,7 @@ import type {
   VentSolverParams,
 } from '@openisd/design/engine';
 import {createEngine} from '@openisd/design/engine';
+import {BL_FROM_QES_CMS_ROUTE, CMS_FROM_VAS_SD_ROUTE, MMS_FROM_FS_CMS_ROUTE, RMS_FROM_FS_MMS_QMS_ROUTE} from '../../engine/driver/routes/index.js';
 import {REFERENCE_AIR} from '../fixtures/referenceAir.js';
 import {halfUlp} from '../../domain/precision.js';
 
@@ -25,7 +27,7 @@ const engine = createEngine();
 export interface TestSolverQuantities {
   Fs_hz?: number; Re_ohm?: number; Znom_ohm?: number; Le_H?: number; fLe_hz?: number;
   KLe_H_sqrtHz?: number; Qes?: number; Qms?: number; Qts?: number; Vas_m3?: number;
-  Sd_m2?: number; Dd_m?: number; BL_Tm?: number; Mms_kg?: number; Cms_m_per_N?: number;
+  Sd_m2?: number; Dd_m?: number; BL_Tm?: number; Mms_kg?: number; Mmd_kg?: number; Cms_m_per_N?: number;
   Rms_kg_per_s?: number; EBP_hz?: number; Xmax_m?: number; Vd_m3?: number; Hc_m?: number;
   Hg_m?: number; Pe_W?: number; no?: number; SPLref_dB?: number; SPL_dB?: number;
   USPL_dB?: number; SPLmax_dB?: number; SPLmaxLF_dB?: number; Rme_kg_per_s?: number;
@@ -107,12 +109,34 @@ function fakeInput(value: number | undefined): SolverInput<number> {
 /** The plain driver `SimulationEngine.sweep`/`maxCurves` take. A stated BL counts as entered, as
  *  `driverParams`' handles mark every stated value. */
 export function sweepDriver(d: TestSolverQuantities): SweepDriver {
+  return sweepDriverIn(d, REFERENCE_AIR);
+}
+
+/** `sweepDriver` in `air`. The boxes a WinISD-style driver leaves empty (Cms, Mms, Rms, terminal BL) are filled the way the
+ *  domain's solve fills them for such a driver: Cms derived from Vas and Sd, then Mms derived from Fs and that Cms, Rms from Qms, BL from Qes.
+ *  A stated figure is kept in the solver output. */
+export function sweepDriverIn(d: TestSolverQuantities, air: Air): SweepDriver {
+  const stated = sweepValues(d);
+  const ok = (x: number | null | undefined): x is number => typeof x === 'number' && Number.isFinite(x) && x > 0;
+  const {Fs_hz, Vas_m3, Sd_m2, Qes, Qms, Re_terminal_ohm} = stated;
+  const fromVas = ok(Vas_m3) && ok(Sd_m2) ? CMS_FROM_VAS_SD_ROUTE.value({Vas_m3, Sd_m2, c_m_per_s: air.c(), roo_kg_per_m3: air.rho()}) : null;
+  const Cms = stated.Cms_m_per_N ?? fromVas;
+  const Mms = stated.Mms_kg ?? (ok(Fs_hz) && ok(Cms) ? MMS_FROM_FS_CMS_ROUTE.value({Fs_hz, Cms_m_per_N: Cms}) : null);
+  const Rms = stated.Rms_kg_per_s ?? (ok(Fs_hz) && ok(Mms) && ok(Qms) ? RMS_FROM_FS_MMS_QMS_ROUTE.value({Fs_hz, Mms_kg: Mms, Qms}) : null);
+  const BL = stated.BL_terminal_Tm ?? (ok(Re_terminal_ohm) && ok(Fs_hz) && ok(Qes) && ok(Cms)
+    ? BL_FROM_QES_CMS_ROUTE.value({Re_ohm: Re_terminal_ohm, Fs_hz, Qes, Cms_m_per_N: Cms}) : null);
   return {
-    values: {
+    values: {...stated, Cms_m_per_N: Cms, Mms_kg: Mms, Rms_kg_per_s: Rms, BL_terminal_Tm: BL},
+    winisdBL_Tm: d.BL_Tm ?? null,
+  };
+}
+
+function sweepValues(d: TestSolverQuantities): DriverValues {
+  return {
       Fs_hz: d.Fs_hz ?? null, Re_ohm: d.Re_ohm ?? null, Znom_ohm: d.Znom_ohm ?? null, Le_H: d.Le_H ?? null,
       fLe_hz: d.fLe_hz ?? null, KLe_H_sqrtHz: d.KLe_H_sqrtHz ?? null, Qes: d.Qes ?? null,
       Qms: d.Qms ?? null, Qts: d.Qts ?? null, Vas_m3: d.Vas_m3 ?? null, Sd_m2: d.Sd_m2 ?? null,
-      Dd_m: d.Dd_m ?? null, BL_Tm: d.BL_Tm ?? null, Mms_kg: d.Mms_kg ?? null, Cms_m_per_N: d.Cms_m_per_N ?? null,
+      Dd_m: d.Dd_m ?? null, BL_Tm: d.BL_Tm ?? null, Mms_kg: d.Mms_kg ?? null, Mmd_kg: d.Mmd_kg ?? null, Cms_m_per_N: d.Cms_m_per_N ?? null,
       Rms_kg_per_s: d.Rms_kg_per_s ?? null, EBP_hz: d.EBP_hz ?? null, Xmax_m: d.Xmax_m ?? null,
       Vd_m3: d.Vd_m3 ?? null, Hc_m: d.Hc_m ?? null, Hg_m: d.Hg_m ?? null, Pe_W: d.Pe_W ?? null,
       no: d.no ?? null, SPLref_dB: d.SPLref_dB ?? null, SPL_dB: d.SPL_dB ?? null, USPL_dB: d.USPL_dB ?? null,
@@ -123,8 +147,6 @@ export function sweepDriver(d: TestSolverQuantities): SweepDriver {
       DVol_m3: d.DVol_m3 ?? null, c_m_per_s: d.c_m_per_s ?? null, roo_kg_per_m3: d.roo_kg_per_m3 ?? null,
       Re_terminal_ohm: d.Re_terminal_ohm ?? null, BL_terminal_Tm: d.BL_terminal_Tm ?? null,
       numVC: d.numVC ?? null, wiring: d.wiring ?? null,
-    },
-    winisdBL_Tm: d.BL_Tm ?? null,
   };
 }
 
@@ -139,7 +161,7 @@ function driverHandlesFrom(d: TestSolverQuantities): DriverSolverParams {
     fLe_hz: fakeSolverField(d.fLe_hz ?? null), KLe_H_sqrtHz: fakeSolverField(d.KLe_H_sqrtHz ?? null),
     Qes: fakeSolverField(d.Qes ?? null), Qms: fakeSolverField(d.Qms ?? null), Qts: fakeSolverField(d.Qts ?? null),
     Vas_m3: fakeSolverField(d.Vas_m3 ?? null), Sd_m2: fakeSolverField(d.Sd_m2 ?? null), Dd_m: fakeSolverField(d.Dd_m ?? null),
-    BL_Tm: fakeSolverField(d.BL_Tm ?? null), Mms_kg: fakeSolverField(d.Mms_kg ?? null),
+    BL_Tm: fakeSolverField(d.BL_Tm ?? null), Mms_kg: fakeSolverField(d.Mms_kg ?? null), Mmd_kg: fakeSolverField(d.Mmd_kg ?? null),
     Cms_m_per_N: fakeSolverField(d.Cms_m_per_N ?? null), Rms_kg_per_s: fakeSolverField(d.Rms_kg_per_s ?? null),
     EBP_hz: fakeSolverField(d.EBP_hz ?? null), Xmax_m: fakeSolverField(d.Xmax_m ?? null), Vd_m3: fakeSolverField(d.Vd_m3 ?? null),
     Hc_m: fakeSolverField(d.Hc_m ?? null), Hg_m: fakeSolverField(d.Hg_m ?? null), Pe_W: fakeSolverField(d.Pe_W ?? null),
@@ -167,7 +189,7 @@ function bagFromDriverHandles(p: DriverSolverParams): TestSolverQuantities {
     fLe_hz: p.fLe_hz.value ?? undefined, KLe_H_sqrtHz: p.KLe_H_sqrtHz.value ?? undefined,
     Qes: p.Qes.value ?? undefined, Qms: p.Qms.value ?? undefined, Qts: p.Qts.value ?? undefined,
     Vas_m3: p.Vas_m3.value ?? undefined, Sd_m2: p.Sd_m2.value ?? undefined, Dd_m: p.Dd_m.value ?? undefined,
-    BL_Tm: p.BL_Tm.value ?? undefined, Mms_kg: p.Mms_kg.value ?? undefined,
+    BL_Tm: p.BL_Tm.value ?? undefined, Mms_kg: p.Mms_kg.value ?? undefined, Mmd_kg: p.Mmd_kg.value ?? undefined,
     Cms_m_per_N: p.Cms_m_per_N.value ?? undefined, Rms_kg_per_s: p.Rms_kg_per_s.value ?? undefined,
     EBP_hz: p.EBP_hz.value ?? undefined, Xmax_m: p.Xmax_m.value ?? undefined, Vd_m3: p.Vd_m3.value ?? undefined,
     Hc_m: p.Hc_m.value ?? undefined, Hg_m: p.Hg_m.value ?? undefined, Pe_W: p.Pe_W.value ?? undefined,

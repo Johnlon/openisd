@@ -3,6 +3,10 @@
 Status: APPROVED (UI and phase order, 13 Oct 2026). Phase 1 is being built; the tasks
 in section 9 are the work. Mockups: `build/mockups/cloud-sync-{original,mobile}-{1-off,2-synced,3-reconnect,4-dialog}.png`.
 
+Superseded in part: the Drive layout (section 4), the sync algorithm (section 5) and the conflict rules use one
+mutable file per document. They are replaced slice by slice by `PLAN_20261205_CLOUD_SYNC_VERSIONED_RECORDS.md`;
+until a slice lands, they describe the build.
+
 ## 0. Phases
 
 | Phase | Delivers | Needs |

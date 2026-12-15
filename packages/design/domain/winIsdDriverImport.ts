@@ -32,7 +32,7 @@ function wiringOfWdrVCConCode(code: number): VoiceCoilWiring | null {
  * `.wdr` (read by `WinISDDriver.fromWdrIni`) -> an `OpenISDDeviceJson` record.
  * Decision table (ParState mark × value in file):
  *
- *   E + 0        → entered, value 0  (warn on export — may be a failed scrape)
+ *   E + 0        → entered, value 0, except Mcost (unset)
  *   E + nonzero  → entered, value
  *   C + any      → nothing  (derived, never stored; re-derived from entered fields)
  *   N + 0        → nothing
@@ -110,6 +110,7 @@ function readSpecEntryInto(
     warnings: DriverError[],
 ): void {
     const cell = wdr.cell(wdrKey);
+    if (cell.value === '') return;
     const numValue = Number(cell.value);
     if (!Number.isFinite(numValue) && (Number.isNaN(numValue) || !isDriverDimension(schemaKey))) {
         // Text where a number belongs: a .wdr holds only a flag and a number, so
@@ -125,6 +126,8 @@ function readSpecEntryInto(
         || (cell.state === 'not-available' && numValue !== 0)
         || wdrKey === 'VCCon';
     if (!shouldImport) return;
+    // WinISD writes zero for an unset Mcost, even with an entered mark.
+    if (wdrKey === 'Mcost' && numValue === 0) return;
     if (wdrKey === 'VCCon') {
         const entry = wdrVCConEntry(cell, warnings);
         if (entry) entries[schemaKey] = entry;
@@ -138,7 +141,9 @@ function readSpecEntryInto(
 export function winISDDriverToOpenISDDeviceJson(wdr: WinISDDriver):
     { record: OpenISDDeviceJson; warnings: DriverError[] } {
 
-    const warnings: DriverError[] = [];
+    const warnings: DriverError[] = wdr.blankedNumericRows.map(field => ({
+        level: 'warn', field, message: `${field} is not a number: left out`,
+    }));
     const named = (text: string | undefined) => text && text.length > 0 ? text : 'n/a';
     const brand = named(wdr.headerField('brand'));
     const model = named(wdr.headerField('model'));
@@ -225,7 +230,7 @@ export function winISDDriverToOpenISDDeviceJson(wdr: WinISDDriver):
         ...(providedBy ? {provided_by: providedBy} : {}),
         ...(comment ? {comment} : {}),
         ...(added ? {added} : {}),
-        specs: {woofer: specEntries},
+        specs: {woofer: {...specEntries, ...(specEntries.Xmax_m === undefined ? {} : {Xmax_convention: {state: 'L'}})}},
         // Re and BL as the file states them: a current-version record (QO900 R1).
         schemaVersion: CURRENT_SCHEMA_VERSION,
     };

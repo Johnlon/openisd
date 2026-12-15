@@ -21,14 +21,15 @@ import type {
     BoxType, ChartId, DriverError, DriverPrerequisite, MaxCurvesResult, MaxCurvesSolveResult, SweepIssue, SweepResult,
     VentedDesignLimits,
 } from '@openisd/design/engine';
-import {type Engine, type EnvDefaults} from '@openisd/design/engine';
+import {type Engine, type EnvDefaults, type ExcursionDefault} from '@openisd/design/engine';
 import {driverPrerequisiteMessage, sweepIssueMessage} from './sweepIssueMessage.js';
+import {settingsProblems, workingFrequencyRange} from './plotWindow.js';
 import {SweepScheduler} from './sweepScheduler.js';
 import {LatestSweepRunner} from './latestSweepRunner.js';
 import {SweepComputer, type SweepReply} from './sweepRequest.js';
 import {sweepTransport} from './sweepTransport.js';
 import {
-    type AppContext,
+    type AppServices,
     type BoxProjectBuilder,
     type DiscardChallenge,
     type DriverSpecFieldName,
@@ -159,6 +160,8 @@ export interface AppState {
   /** Show or hide every ≠W marker. A UI preference: no project recalls. */
   setDifferenceCuesShown(shown: boolean): void;
   /** The band designed vented boxes are judged against. */
+  defaultExcursionConvention(): ExcursionDefault;
+  setDefaultExcursionConvention(value: ExcursionDefault): void;
   ventedLimits(): VentedDesignLimits;
   /** Change the band, then recall every open project so its marks match the new one. */
   setVentedLimits(limits: VentedDesignLimits): void;
@@ -168,7 +171,7 @@ export interface AppState {
   setEnvDefaults(defaults: EnvDefaults): void;
   readonly engine: Engine;
   /** The domain's ambient facts, with `platformUser` reading the app's Username setting. */
-  readonly appContext: AppContext;
+  readonly appContext: AppServices;
   openProjects(): OpenISDProject[];
   focusedProject(): OpenISDProject | null;
   focusProject(index: number): void;
@@ -181,7 +184,7 @@ export interface AppState {
   replaceOpenProject(open: OpenISDProject, fresh: OpenISDProject): void;
   /** Record that `project` is now the stored project `identity` names (it was saved as a copy). */
   setOpenIdentity(project: OpenISDProject, identity: OpenProjectIdentity): void;
-  restoreProjects(restored: OpenISDProject[], requestedFocus: number, traceHidden: ReadonlySet<OpenISDProject>): void;
+  restoreProjects(restored: OpenISDProject[], requestedFocus: number, traceHidden: ReadonlySet<OpenISDProject>, shared?: ReadonlyMap<OpenISDProject, string>): void;
   /** Report the project state restored by the initial app boot (not cross-tab synchronization). */
   recordStartupRestoredProjects(): void;
   requireFocusedProject(): OpenISDProject;
@@ -189,6 +192,8 @@ export interface AppState {
   readonly driverName: ComputedRef<string>;
   projectDisplayName(p: OpenISDProject): string;
   projectHasUnsavedChanges(p: OpenISDProject): boolean;
+  isSharedProject(p: OpenISDProject): boolean;
+  sharedProjects(): ReadonlyMap<OpenISDProject, string>;
   openDriverPicker(): void;
   readonly syncedP: ComputedRef<PlotParams>;
   readonly curvesData: Ref<SweepResult | null>;
@@ -212,7 +217,7 @@ export interface AppState {
   currentViewSnapshot(): ViewSnapshot;
   applyLoadedProject(project: OpenISDProject): void;
   applyViewSnapshot(v: ViewSnapshot): void;
-  applyState(o: { project: OpenISDProject; view: ViewSnapshot }): void;
+  applyState(o: { project: OpenISDProject; view: ViewSnapshot; shareRevision?: string }): void;
   readonly simVcInductance: WritableComputedRef<boolean>;
   /** Read by computeds that depend on `isTraceVisible`; bumped by every `setTraceVisible`. */
   readonly traceVisibilityRevision: Ref<number>;
@@ -276,6 +281,18 @@ export function createAppState(deps: AppStateDeps): AppState {
   }
 
 
+  function defaultExcursionConvention(): ExcursionDefault {
+    void appSettingsTick.value;
+    return appSettings.defaultExcursionConvention();
+  }
+
+  function setDefaultExcursionConvention(value: ExcursionDefault): void {
+    if (value === appSettings.defaultExcursionConvention()) return;
+    appSettings.setDefaultExcursionConvention(value);
+    appSettingsTick.value++;
+    for (const project of projects.value) project.appSettingsChanged();
+  }
+
   /** The band designed vented boxes are judged against. */
   function ventedLimits(): VentedDesignLimits {
     return appSettings.ventedLimits();
@@ -311,7 +328,7 @@ export function createAppState(deps: AppStateDeps): AppState {
    *  project/driver/PR's `creator`/`providedBy` default comes from. Detached once stamped: this
    *  is read only at construction time, so a later change to the Username setting never rewrites
    *  an already-created record. */
-  const appContext: AppContext = Object.freeze({
+  const appContext: AppServices = Object.freeze({
     ...realAppContext,
     platformUser: (): string | null => presentation.ui.username || null,
   });
@@ -328,6 +345,7 @@ export function createAppState(deps: AppStateDeps): AppState {
   const projects = shallowRef<OpenISDProject[]>([]);
   const focusedIndex = ref(0);
   const openIdentities = new WeakMap<OpenISDProject, OpenProjectIdentity>();
+  const sharedProjects = reactive(new WeakMap<OpenISDProject, string>());
 
   /** Every open project. Empty array if none are open. */
   function openProjects(): OpenISDProject[] { return projects.value; }
@@ -361,9 +379,17 @@ export function createAppState(deps: AppStateDeps): AppState {
     // trigger reactivity — shallowRef only tracks .value replacement, not in-place mutation.
     const next = projects.value.slice();
     next.splice(index, 1);
+    const wasFocused = index === focusedIndex.value;
+    // A project above the focused one went: the focused project moved up one place, and focus follows it.
+    if (index < focusedIndex.value) focusedIndex.value -= 1;
     projects.value = next;
     if (next.length > 0 && focusedIndex.value >= next.length) {
       focusedIndex.value = next.length - 1;
+    }
+    // The focused project itself went: what was open on it (the driver editor, What-if) closes with it.
+    if (wasFocused) {
+      presentation.editDriver = false;
+      presentation.editDriverInfo = false;
     }
   }
 
@@ -428,8 +454,10 @@ export function createAppState(deps: AppStateDeps): AppState {
 
   /** Replace the open-project registry with a refresh-restored session; `traceHidden` are the
    *  restored projects whose trace the session had hidden. */
-  function restoreProjects(restored: OpenISDProject[], requestedFocus: number, traceHidden: ReadonlySet<OpenISDProject>): void {
+  function restoreProjects(restored: OpenISDProject[], requestedFocus: number, traceHidden: ReadonlySet<OpenISDProject>, shared?: ReadonlyMap<OpenISDProject, string>): void {
     for (const p of restored) {
+      const revision = shared?.get(p);
+      if (revision !== undefined) sharedProjects.set(p, revision);
       assignTraceColor(p, restored);
       setTraceVisible(p, !traceHidden.has(p));
     }
@@ -575,14 +603,14 @@ export function createAppState(deps: AppStateDeps): AppState {
    *  which project is focused. */
   const syncedP = computed<PlotParams>(() => {
     const p = live.value;
-    if (!p) return {fmin: presentation.sweepRange.min, fmax: presentation.sweepRange.max};
+    const {min: fmin, max: fmax} = workingFrequencyRange(presentation.sweepRange);
+    if (!p) return {fmin, fmax};
     const box = p.box.boxType.value;
     const prXmax = box === 'box-passive-radiator'
-      ? (p.box.passiveRadiator.radiator.spec.Xmax_m.value ?? undefined)
+      ? (p.passiveRadiatorOneWayXmax_m ?? undefined)
       : undefined;
     return {
-      fmin: presentation.sweepRange.min,
-      fmax: presentation.sweepRange.max,
+      fmin, fmax,
       splXmaxLimited: p.splGraphIsXmaxLimited.value,
       prXmax,
       portVelocityLimit_m_per_s: p.portVelocityLimit_m_per_s.value,
@@ -611,6 +639,15 @@ export function createAppState(deps: AppStateDeps): AppState {
 
   /** The worker's answer for the focused project. A step without max curves keeps the last ones. */
   function showSweep(reply: SweepReply): void {
+    if (reply.failed !== undefined) {
+      // The calculation threw: no curves, and the reason shown. The runner is left alone, so the next edit's
+      // sweep runs.
+      lastMax.value = null;
+      curves.value = null;
+      max.value = null;
+      sweepErrors.value = [{level: 'error', field: '', message: `The charts could not be calculated: ${reply.failed}`}];
+      return;
+    }
     const mx = reply.max ?? lastMax.value;
     lastMax.value = mx;
     curves.value = reply.sweep.values;
@@ -626,8 +663,16 @@ export function createAppState(deps: AppStateDeps): AppState {
     (_project, reply) => showSweep(reply),
   );
 
+  /** The project `lastMax` was worked out for. */
+  let maxOwner: OpenISDProject | null = null;
   const doSweep = (withMax = true) => {
     const p = live.value;
+    // Another project is focused now: the max curves kept for the one just left are not this one's, so a step
+    // that would skip them works them out instead.
+    if (p !== maxOwner) {
+      maxOwner = p;
+      lastMax.value = null;
+    }
     if (!p) {
       showNoCurves([]);
       return;
@@ -672,6 +717,9 @@ export function createAppState(deps: AppStateDeps): AppState {
     SETTLE_MS,
   );
   watch(live, () => sweepScheduler.changed());
+  // The range the charts show is the app's, not the project's: changing it (Options, an X-axis drag or its reset)
+  // edits no project, so it asks for the sweep itself.
+  watch([() => syncedP.value.fmin, () => syncedP.value.fmax], () => sweepScheduler.changed());
 
   const curveIssues = computed<DriverError[]>(() => {
     const sw = curves.value;
@@ -691,7 +739,7 @@ export function createAppState(deps: AppStateDeps): AppState {
   });
 
   const allIssues = computed<DriverError[]>(
-    () => [...sweepErrors.value, ...paramIssues.value, ...curveIssues.value],
+    () => [...sweepErrors.value, ...paramIssues.value, ...curveIssues.value, ...settingsProblems(presentation, appSettings)],
   );
 
   /** True when the focused project has unsaved changes (`OpenISDProject.isModified()`). False
@@ -847,9 +895,8 @@ export function createAppState(deps: AppStateDeps): AppState {
   function applyLoadedProject(project: OpenISDProject): void {
     // A loaded project is a distinct `OpenISDProject` instance, not a patch onto the focused one
     // (`OpenISDProject` exposes no "replace my own record" method — swapping the registry entry is
-    // the whole operation). Lands on WHICHEVER project is currently focused — every load-path
-    // caller (`App.vue`'s hash/local restore, `OriginalShell.vue`'s File → Open, which opens a
-    // fresh tab first) already ensures a project is focused before calling this.
+    // the whole operation). Lands on WHICHEVER project is currently focused. A share link does
+    // not come through here: it opens as a project of its own (`applyState`).
     if (!focusedProject()) {
       addProject(project);
       return;
@@ -859,14 +906,15 @@ export function createAppState(deps: AppStateDeps): AppState {
   }
 
   /** Restore view/UI preferences — panel/unit preferences and layout — from a `ViewSnapshot`
-   *  loaded independently of the project (QO90). Also the view-restoring half of a full-session
-   *  apply (`applyState()` below), for the share-link doors that still carry project and view
-   *  together. Loss-model choice, open charts and the graph cursor
+   *  loaded independently of the project (QO90). Also the view-restoring half of a share link
+   *  (`applyState()` below), which carries project and view together. Loss-model choice, open charts and the graph cursor
    *  moved onto the project itself (QO130/QO168) — restored automatically as part of the project
    *  text, not through this door. */
   function applyViewSnapshot(v: ViewSnapshot): void {
     if (v.ui) {
-      Object.assign(presentation.ui, v.ui);   // the whole view context is carried by a share link (stateToUrl) — nothing in it is stripped
+      Object.assign(presentation.ui, v.ui);   // a share link's view arrives without the sender's own settings (the Username): the repo leaves them out
+      const toneFrequency = v.ui.toneFrequencyHz;
+      if (typeof toneFrequency !== 'number' || !Number.isFinite(toneFrequency)) delete presentation.ui.toneFrequencyHz;
       presentation.ui.unitTokens = {...parseUnitRotation(v.ui.unitTokens)};   // an older save's short-named unit choices move to their field
       const skin = parseSkinChoice(v.ui.skinOverride);   // a skin the app does not offer is dropped: the skin then follows the window (F58)
       if (skin === undefined) delete presentation.ui.skinOverride;
@@ -884,11 +932,21 @@ export function createAppState(deps: AppStateDeps): AppState {
     }
   }
 
-  /** Restore a FULL session — project and view together — for the share-link doors
-   *  (`stateToUrl`/`loadFromHash`), which still carry both. The
-   *  pure-project door (`readProjectText`) calls `applyLoadedProject()` alone. */
-  function applyState(o: { project: OpenISDProject; view: ViewSnapshot }): void {
-    applyLoadedProject(o.project);
+  /** Open a share link (`stateToUrl`/`loadFromHash`): its project as one more open project, focused,
+   *  and its view. The link never takes the place of a project that is open, whose unsaved edits
+   *  would go with it unasked. A link for a project that is already open (the page reloaded with
+   *  the link still in the address bar) focuses that one and adds no copy. */
+  function applyState(o: { project: OpenISDProject; view: ViewSnapshot; shareRevision?: string }): void {
+    const {shareRevision} = o;
+    const sameRevision = shareRevision ? projects.value.findIndex(p => sharedProjects.get(p) === shareRevision) : -1;
+    const open = sameRevision >= 0 ? sameRevision : projects.value.findIndex(p => {
+      const original = sharedProjects.get(p);
+      return p.uuid() === o.project.uuid() && (!original || !shareRevision);
+    });
+    const existing = projects.value[open];
+    sharedProjects.set(existing ?? o.project, shareRevision ?? '');
+    if (existing) focusProject(open);
+    else addProject(o.project);
     applyViewSnapshot(o.view);
     recordOpen('share', o.project);
   }
@@ -915,11 +973,16 @@ export function createAppState(deps: AppStateDeps): AppState {
 
   return {
     reportFault: fault => deps.reportFault?.(fault),
+    defaultExcursionConvention, setDefaultExcursionConvention,
     differenceCuesShown, setDifferenceCuesShown, ventedLimits, setVentedLimits, envDefaults, setEnvDefaults,
     engine, appContext,
     openProjects, focusedProject, focusProject, removeProject, addProject, openProjectByIdentity,
     openProjectOnce, replaceOpenProject, setOpenIdentity, restoreProjects, recordStartupRestoredProjects, requireFocusedProject, duplicateFocusedProject,
-    driverName, projectDisplayName, projectHasUnsavedChanges, openDriverPicker, syncedP,
+    driverName, projectDisplayName, projectHasUnsavedChanges, isSharedProject: p => sharedProjects.has(p), openDriverPicker, syncedP,
+    sharedProjects: () => new Map(openProjects().flatMap(p => {
+      const revision = sharedProjects.get(p);
+      return revision === undefined ? [] : [[p, revision]];
+    })),
     curvesData: curves, maxData: max, paramIssues, allIssues, isModified, markProjectSaved,
     resetProjectToGround, newProject, boxTypeIsSimulatable, IMPLEMENTED_BOX_TYPES,
     newProjectBoxTypeOptions, definePassiveRadiator, createProject, openProjectFromDriver,

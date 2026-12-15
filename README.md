@@ -117,10 +117,9 @@ npm test           # the full test gate
 | [RESEARCH.md](RESEARCH.md)                         | The theory, what WinISD is built on, and WinISD's measured behaviour  |
 | [OPENISD_WINISD_GAPS_AND_BUGS.md](OPENISD_WINISD_GAPS_AND_BUGS.md) | Open differences from WinISD                             |
 | [FEATURES.md](FEATURES.md) · [BACKLOG.md](BACKLOG.md) | Features and planned work                                          |
-| [bugs/](bugs/)                                     | Known open bugs                                                       |
 | [TESTING_STRATEGY.md](TESTING_STRATEGY.md)         | How the app is tested                                                 |
 | [CONTRIBUTING.md](CONTRIBUTING.md)                 | How to contribute                                                     |
-| [RELEASES.md](RELEASES.md) · [RELEASING.md](RELEASING.md) | Every release, and how a release is made                       |
+| [RELEASES.md](RELEASES.md)                                | Every release                                                  |
 | [DOCUMENTATION.md](DOCUMENTATION.md)               | Index of every other document                                         |
 
 ## Get involved

@@ -6,15 +6,19 @@
  */
 import type {Air, AirWorkingName} from '../air.js';
 import {airCompliance} from '../air.js';
+import {excursionLimitWithSettings, type ExcursionLimit} from '../excursionConvention.js';
+import type {AppSettings} from '../appSettings.js';
 import type {ConsistencyCheck, RouteFormulas, RouteGroup, RouteQuantity} from '../driver/routes/index.js';
 import {RADIATOR_ROUTE_FORMULAS} from '../driver/routes/index.js';
 import type {DriverWorkingSet} from '../solvers/driverQuantities.js';
 import type {PrParams} from '../types.js';
 import {combinedOfN} from '../array/driverWiring.js';
 import type {PrSolverParams, SolverField} from '../solverTypes.js';
-import {isPositiveGeometry, missingDependencies, targetUnreachable, tuningGoalIssue} from '../consistency.js';
+import {NumberField} from '../../fields/field.js';
+import {approximateCharts, isPositiveGeometry, missingDependencies, missingInputs, resultRefused, targetUnreachable, tuningGoalIssue} from '../consistency.js';
 import type {CalculationIssue, TargetUnreachableIssue} from '../consistency.js';
 import {nonFiniteResult} from '../../calculatedResult.js';
+import {decimal, plainNames} from '../issueText.js';
 
 export type PrQuantityName = keyof PrSolverParams | AirWorkingName;
 export type PrIssue = CalculationIssue<PrQuantityName> | TargetUnreachableIssue;
@@ -35,13 +39,27 @@ export interface PrSpecValues {
  *  it was typed to; 0 for a figure not stated. */
 export type PrSpecPrecision = Readonly<Record<keyof PrSpecValues, number>>;
 
+export interface PrExcursionCurve {
+  readonly frequency_hz: readonly number[];
+  readonly excursion_mm: readonly number[];
+}
+
+export type PrExcursionAssessment =
+  | {readonly kind: 'within-limit'}
+  | {readonly kind: 'exceeded'; readonly start_hz: number; readonly end_hz: number;
+     readonly peak_hz: number; readonly peak_mm: number; readonly minimumCount: number | null};
+
 /** A stated radiator figure that contradicts the relation tying it to the others. */
 export type PrSpecIssue = CalculationIssue<RouteQuantity>;
 
-/** `air` where taken is the PROJECT's own resolved `{ rho, c }` — see `vent/VentEngine.ts`.
- *  `vas`/`cmsFromVas` take none: no environment reaches their call sites, so ρ/c are the
- *  reference environment's, computed live — never a stored constant. */
+/** `air` where taken is the PROJECT's own resolved `{ rho, c }` — see `vent/VentEngine.ts`. */
 export interface PrEngine {
+  readonly excursionLimit: ExcursionLimit;
+  /** Check per-radiator excursion and test larger counts using their own simulated responses. */
+  assessExcursion(count: number, xmax_m: number, maxCount: number,
+    sweep: (count: number) => PrExcursionCurve | null): PrExcursionAssessment | null;
+  /** Describe the assessment at the stated input power and current filters. */
+  excursionAdvice(assessment: PrExcursionAssessment, power_W: number, count: number): string;
   /** System resonance with `prNum` radiators in parallel: PR compliance `Cap = prCms·prSd²`,
    *  `Cpar = Cab·N·Cap/(Cab+N·Cap)`, `fp = 1/(2π·√((Map/N)·Cpar))` — the Fb WinISD displays.
    *  https://en.wikipedia.org/wiki/Helmholtz_resonance#Resonant_frequency */
@@ -51,16 +69,9 @@ export interface PrEngine {
   massForFp(p: PrParams, fp: number, air: Air): number;
   /** Whether a geometry figure (Vb, Mmd, Sd, Cms) is a number above 0, the only kind the solves can use. */
   readonly isPositiveGeometry: (value: number | null) => value is number;
-  /** Compliance-equivalent volume, cubic metres: `Vas = Cms·Sd²·ρ·c²`. */
-  vas(prCms: number, prSd: number, air: Air): number;
-  /** Compliance from Vas (cubic metres) and Sd — the inverse of `vas`. 0 when Sd ≤ 0. */
-  cmsFromVas(prVas_m3: number, prSd: number, air: Air): number;
   /** Free-air resonance loaded with added cone mass: `1/(2π·√((Mmd+Madd)·Cms))` — the
    *  radiator alone, no box. 0 when the total mass or compliance is non-positive. */
   fsWithMass(prMmd: number, prMadd: number, prCms: number): number;
-  /** Moving mass from free-air Fs and compliance — the inverse of `fsWithMass` with no added
-   *  mass. 0 when Fs or Cms is non-positive. */
-  mmdFromFs(prFsHz: number, prCms: number): number;
   /** Displacement, cubic metres: `Vd = Sd·Xmax`. Null without a positive Sd and Xmax. */
   displacement(prSd_m2: number | null, prXmax_m: number | null): number | null;
   /** The "2×" rule of thumb as a count of this radiator: the smallest whole N with `N·prVd ≥ 2·nDrivers·driverVd`. Null
@@ -76,8 +87,6 @@ export interface PrEngine {
     prCount: number): number | null;
   /** Mechanical Q: `√(Mmd/Cms)/Rms`. 0 when Rms ≤ 0. */
   qms(prMmd: number, prCms: number, prRms: number): number;
-  /** Mechanical resistance from Qms — the inverse of `qms`. 0 when Qms ≤ 0. */
-  rmsFromQms(prQmsValue: number, prMmd: number, prCms: number): number;
   /** The radiator's seven stated figures run through the driver's consistency relations, in
    *  the project's `air`: every figure derivable from the stated ones comes back with them, a
    *  stated one unchanged, an underivable one null. Pass only what was entered. */
@@ -94,7 +103,7 @@ export interface PrEngine {
    *  entered value is never overwritten; an underivable member becomes `not-available`. With `air`
    *  not available, a value that needs it stays `not-available` and its issue names `c_m_per_s`
    *  and `roo_kg_per_m3`. */
-  solve(params: PrSolverParams, air: Air): PrIssue[];
+  solve(params: PrSolverParams & {readonly approximateMechanics?: boolean; readonly tuningField?: NumberField}, air: Air): PrIssue[];
   /** The formulas `solveSpec` works a radiator's figures out by: one per route among its own figures, with its text and
    *  inputs, in the order it tries them. The radiator editor's formula panel shows these (T902). */
   routeFormulas(): RouteFormulas;
@@ -108,6 +117,62 @@ const PLACEHOLDER_RADIATOR_XMAX_MULTIPLE = 2;
 const PR_GEOMETRY: readonly (keyof PrSolverParams)[] = Object.freeze(['Vb_m3', 'prMmd_kg', 'prSd_m2', 'prCms_m_per_N']);
 
 export class PrEngineImpl implements PrEngine {
+  readonly excursionLimit: ExcursionLimit;
+
+  assessExcursion(count: number, xmax_m: number, maxCount: number,
+    sweep: (count: number) => PrExcursionCurve | null): PrExcursionAssessment | null {
+    if (!Number.isInteger(count) || count < 1 || !Number.isFinite(xmax_m) || !(xmax_m > 0)) return null;
+    const check = (n: number): PrExcursionCurve | null => {
+      const curve = sweep(n);
+      if (curve === null || curve.frequency_hz.length === 0 || curve.frequency_hz.length !== curve.excursion_mm.length
+        || curve.frequency_hz.some(f => !Number.isFinite(f) || !(f > 0))
+        || curve.excursion_mm.some(x => !Number.isFinite(x) || x < 0)) return null;
+      return curve;
+    };
+    const current = check(count);
+    if (current === null) return null;
+    const limit_mm = NumberField.XMAX_M.toDisplay(xmax_m, 'mm');
+    let peak = 0;
+    for (let i = 1; i < current.excursion_mm.length; i++) {
+      if (current.excursion_mm[i] > current.excursion_mm[peak]) peak = i;
+    }
+    if (current.excursion_mm[peak] <= limit_mm) return {kind: 'within-limit'};
+    let first = peak, last = peak;
+    while (first > 0 && current.excursion_mm[first - 1] > limit_mm) first--;
+    while (last + 1 < current.excursion_mm.length && current.excursion_mm[last + 1] > limit_mm) last++;
+    let minimumCount: number | null = null;
+    // "At least N" requires every smaller candidate to fail and every larger one to pass.
+    for (let n = count + 1; n <= maxCount; n++) {
+      const candidate = check(n);
+      if (candidate === null || candidate.frequency_hz.length !== current.frequency_hz.length
+        || candidate.frequency_hz.some((f, i) => f !== current.frequency_hz[i])) {
+        minimumCount = null;
+        break;
+      }
+      if (candidate.excursion_mm.every(x => x <= limit_mm)) {
+        if (minimumCount === null) minimumCount = n;
+      } else if (minimumCount !== null) {
+        minimumCount = null;
+        break;
+      }
+    }
+    return {kind: 'exceeded', start_hz: current.frequency_hz[first], end_hz: current.frequency_hz[last],
+      peak_hz: current.frequency_hz[peak], peak_mm: current.excursion_mm[peak], minimumCount};
+  }
+
+  excursionAdvice(assessment: PrExcursionAssessment, power_W: number, count: number): string {
+    const radiator = `${count} ${count === 1 ? 'radiator' : 'radiators'}`;
+    const context = `With your ${decimal(power_W)} W signal and current filters, ${radiator}`;
+    if (assessment.kind === 'within-limit') {
+      return `${context} ${count === 1 ? 'stays' : 'stay'} within Xmax in the 10–20,000 Hz simulation.`;
+    }
+    const band = assessment.start_hz === assessment.end_hz
+      ? `at ${decimal(assessment.peak_hz)} Hz`
+      : `between ${decimal(assessment.start_hz)} and ${decimal(assessment.end_hz)} Hz`;
+    const countAdvice = assessment.minimumCount === null ? '' : `use at least ${assessment.minimumCount} radiators and/or `;
+    return `⚠ ${context} ${count === 1 ? 'exceeds' : 'exceed'} Xmax ${band}. To bring it within Xmax, ${countAdvice}reduce the signal power and/or adjust the filters.`;
+  }
+
   displacement(prSd_m2: number | null, prXmax_m: number | null): number | null {
     if (prSd_m2 === null || prXmax_m === null || !(prSd_m2 > 0) || !(prXmax_m > 0)) return null;
     return prSd_m2 * prXmax_m;
@@ -140,7 +205,10 @@ export class PrEngineImpl implements PrEngine {
   constructor(
     private readonly routes: RouteGroup,
     private readonly consistency: ConsistencyCheck,
-  ) {}
+    settings?: AppSettings,
+  ) {
+    this.excursionLimit = excursionLimitWithSettings(settings);
+  }
 
   tuning(p: PrParams, air: Air): number {
     const Cab  = airCompliance(p.Vb, air.rho(), air.c());
@@ -153,6 +221,8 @@ export class PrEngineImpl implements PrEngine {
   readonly isPositiveGeometry = isPositiveGeometry;
 
   massForFp(p: PrParams, fp: number, air: Air): number {
+    // Preserve the exact mass when inverting the current tuning, including at zero added mass.
+    if (fp === this.tuning(p, air)) return p.prMmd + p.prMadd;
     const Cab  = airCompliance(p.Vb, air.rho(), air.c());
     const Cap  = p.prNum * p.prCms * p.prSd * p.prSd;
     const Cpar = (Cab * Cap) / (Cab + Cap);
@@ -160,30 +230,13 @@ export class PrEngineImpl implements PrEngine {
     return Map * p.prSd * p.prSd;
   }
 
-  vas(prCms: number, prSd: number, air: Air): number {
-    return prCms * prSd * prSd * air.rho() * air.c() * air.c();
-  }
-
-  cmsFromVas(prVas_m3: number, prSd: number, air: Air): number {
-    if (!(prSd > 0)) return 0;
-    return prVas_m3 / (prSd * prSd * air.rho() * air.c() * air.c());
-  }
-
   fsWithMass(prMmd: number, prMadd: number, prCms: number): number {
     const m = prMmd + prMadd;
     return m > 0 && prCms > 0 ? 1 / (2 * Math.PI * Math.sqrt(m * prCms)) : 0;
   }
 
-  mmdFromFs(prFsHz: number, prCms: number): number {
-    return prFsHz > 0 && prCms > 0 ? 1 / ((2 * Math.PI * prFsHz) ** 2 * prCms) : 0;
-  }
-
   qms(prMmd: number, prCms: number, prRms: number): number {
     return prRms > 0 ? Math.sqrt(prMmd / prCms) / prRms : 0;
-  }
-
-  rmsFromQms(prQmsValue: number, prMmd: number, prCms: number): number {
-    return prQmsValue > 0 ? Math.sqrt(prMmd / prCms) / prQmsValue : 0;
   }
 
   solveSpec(stated: PrSpecValues, air: Air): PrSpecValues {
@@ -210,18 +263,32 @@ export class PrEngineImpl implements PrEngine {
    *  lacks. Only the first: a missing Cms is why Mms and Rms are missing too, and one ⚠ naming
    *  the root is what the user can act on. Null when all three are known. */
   private firstMissing(solved: PrSpecValues): PrSpecIssue | null {
-    const lacking = (fields: readonly (keyof PrSpecValues)[]): (keyof PrSpecValues)[] => fields.filter(f => solved[f] === null);
+    // A figure the route needs is either absent (the route still lacks it) or stated at or below
+    // zero (nothing is lacking: that figure is what is wrong, and the note names it and its value).
+    const blocked = (
+      target: RouteQuantity, formula: string, required: readonly RouteQuantity[],
+      stated: readonly (keyof PrSpecValues)[], consequence?: string,
+    ): PrSpecIssue => {
+      const missing = stated.filter(f => solved[f] === null);
+      if (missing.length > 0) return missingDependencies<RouteQuantity>(target, [{formula, required, missing}], consequence);
+      const bad = stated.filter(f => !((solved[f] ?? NaN) > 0));
+      const why = bad.length === 0 ? 'the stated figures give no number'
+        : bad.map(f => `${f} is ${decimal(solved[f] ?? NaN)}`).join(' and ');
+      const fix = bad.length === 0 ? '' : ` Change ${bad.length === 1 ? 'it' : 'them'} to a number above 0.`;
+      return {
+        ...resultRefused<RouteQuantity>(target, plainNames(`${target} cannot be calculated: ${why}.${fix}`)
+          + (consequence === undefined ? '' : ` ${consequence}`)),
+        fields: [target, ...bad],
+      };
+    };
     if (solved.Cms_m_per_N === null) {
-      return missingDependencies<RouteQuantity>('Cms_m_per_N',
-        [{formula: 'Cms = Vas/(ρ·c²·Sd²)', required: ['Vas_m3', 'Sd_m2'], missing: lacking(['Vas_m3', 'Sd_m2'])}]);
+      return blocked('Cms_m_per_N', 'Cms = Vas/(ρ·c²·Sd²)', ['Vas_m3', 'Sd_m2'], ['Vas_m3', 'Sd_m2']);
     }
     if (solved.Mms_kg === null) {
-      return missingDependencies<RouteQuantity>('Mms_kg',
-        [{formula: 'Mms = 1/((2π·Fs)²·Cms)', required: ['Fs_hz', 'Cms_m_per_N'], missing: lacking(['Fs_hz'])}]);
+      return blocked('Mms_kg', 'Mms = 1/((2π·Fs)²·Cms)', ['Fs_hz', 'Cms_m_per_N'], ['Fs_hz']);
     }
     if (solved.Rms_kg_per_s === null) {
-      return missingDependencies<RouteQuantity>('Rms_kg_per_s',
-        [{formula: 'Rms = √(Mms/Cms)/Qms', required: ['Qms', 'Mms_kg', 'Cms_m_per_N'], missing: lacking(['Qms'])}],
+      return blocked('Rms_kg_per_s', 'Rms = √(Mms/Cms)/Qms', ['Qms', 'Mms_kg', 'Cms_m_per_N'], ['Qms'],
         'Until then the charts take the radiator as lossless.');
     }
     return null;
@@ -237,14 +304,17 @@ export class PrEngineImpl implements PrEngine {
     };
   }
 
-  solve(params: PrSolverParams, air: Air): PrIssue[] {
-    const addedMass = params.addedMass_kg.value;
+  solve(params: PrSolverParams & {readonly approximateMechanics?: boolean; readonly tuningField?: NumberField}, air: Air): PrIssue[] {
+    // A stated added mass below 0 is kept as stated; the calculation uses 0 g.
+    const usable = (mass: number | null): number | null => mass !== null && !(mass >= 0) ? 0 : mass;
+    const addedMass = usable(params.addedMass_kg.value);
     const tuning = params.tuning_goal_hz.value;
     const Vb = params.Vb_m3.value;
     const prMmd = params.prMmd_kg.value;
     const prSd = params.prSd_m2.value;
     const prCms = params.prCms_m_per_N.value;
-    const prNum = params.prNum.value || 1;
+    const statedNum = params.prNum.value;
+    const prNum = statedNum !== null && statedNum >= 1 ? statedNum : 1;
 
     const issues: PrIssue[] = [];
     const write = (target: keyof PrSolverParams, label: string, field: SolverField, value: number): void => {
@@ -257,7 +327,7 @@ export class PrEngineImpl implements PrEngine {
       }
     };
 
-    const goalIssue = tuningGoalIssue(tuning);
+    const goalIssue = tuningGoalIssue(tuning, params.tuningField ?? NumberField.PR_FP_HZ);
     if (goalIssue !== null) issues.push(goalIssue);
 
     // The geometry needs Vb, Mmd, Sd and Cms all above 0 (T930): a zero Sd or Cms is not geometry,
@@ -274,7 +344,7 @@ export class PrEngineImpl implements PrEngine {
         // Either the geometry is incomplete, and every way it can be — Vb null/≤0, or prMmd/prSd/
         // prCms null — is also a way PR_GEOMETRY's own >0 filter counts that same field, or the
         // air is not available.
-        issues.push(missingDependencies('tuning_goal_hz',
+        issues.push(missingInputs('tuning_goal_hz',
           [{ formula: 'tuning_goal_hz from addedMass_kg + Vb_m3 + prMmd_kg + prSd_m2 + prCms_m_per_N',
             required: ['addedMass_kg', ...PR_GEOMETRY], missing: missingGeometry }]));
       }
@@ -282,7 +352,11 @@ export class PrEngineImpl implements PrEngine {
       if (geometryComplete && tuning > 0) {
         const totalMass = this.massForFp({ Vb, prMmd, prMadd: 0, prSd, prCms, prNum }, tuning, air);
         const addedMassResult = totalMass - prMmd;
-        if (addedMassResult < 0) {
+        if (addedMassResult < 0 && params.approximateMechanics) {
+          write('addedMass_kg', 'Passive radiator added mass', params.addedMass_kg, 0);
+          issues.push(approximateCharts('addedMass_kg', ['addedMass_kg', 'tuning_goal_hz'],
+            'The stated tuning would require removing mass with these radiator figures. Charts are calculated with 0 g of added mass.'));
+        } else if (addedMassResult < 0) {
           params.addedMass_kg.setNotAvailable();
           const ceiling = this.tuning({ Vb, prMmd, prMadd: 0, prSd, prCms, prNum }, air);
           issues.push(nonFiniteResult('addedMass_kg', 'Passive radiator added mass', ceiling)
@@ -292,13 +366,18 @@ export class PrEngineImpl implements PrEngine {
         }
       } else {
         params.addedMass_kg.setNotAvailable();
-        issues.push(missingDependencies('addedMass_kg',
-          [{ formula: 'addedMass_kg from tuning_goal_hz + Vb_m3 + prMmd_kg + prSd_m2 + prCms_m_per_N',
-            required: ['tuning_goal_hz', ...PR_GEOMETRY], missing: missingGeometry }]));
+        // With the geometry complete the tuning itself is what stops the solve: a goal at or below
+        // zero already has its own note (`goalIssue`), and one that is not a number is named here.
+        const missing: (keyof PrSolverParams)[] = missingGeometry.length > 0 || goalIssue !== null ? missingGeometry : ['tuning_goal_hz'];
+        if (missing.length > 0) {
+          issues.push(missingInputs('addedMass_kg',
+            [{ formula: 'addedMass_kg from tuning_goal_hz + Vb_m3 + prMmd_kg + prSd_m2 + prCms_m_per_N',
+              required: ['tuning_goal_hz', ...PR_GEOMETRY], missing }]));
+        }
       }
     }
 
-    const resolvedMass = params.addedMass_kg.value;
+    const resolvedMass = usable(params.addedMass_kg.value);
     if (resolvedMass != null && isPositiveGeometry(prMmd) && isPositiveGeometry(prCms)) {
       write('resonanceWithAddedMass_hz', 'Passive radiator resonance with added mass',
         params.resonanceWithAddedMass_hz, this.fsWithMass(prMmd, resolvedMass, prCms));

@@ -1,9 +1,10 @@
 import type {Page} from '@playwright/test';
 import {expect, test} from '../fixtures.js';
 import {
-  type BoxReadings, acceptedAfterEntry, backAtStart, differences, enterText, expectedAfterEntry, field, freshProjectReadings, openScreen, openSweepProject, readAllBoxes, sweepValues,
+  backAtStart, differences, enterText, field, freshProjectReadings, openScreen, openSweepProject, readAllBoxes, sweepValues,
   type SweepBoxType, type SweepInput, type SweepScreen, type SweepViewport,
 } from '../fixtures/dependentValues.js';
+import {highOf, projectStep} from '../fixtures/negativeFromFile.js';
 
 /**
  * Dependent-value sweep, slice 2: Signal, Advanced and passive radiator inputs (docs/plans/PLAN_20261117_DEPENDENT_VALUE_SWEEP.md;
@@ -77,9 +78,6 @@ const GROUPS: readonly Group[] = [
   },
 ];
 
-/** Journeys that fail because of an app bug: the bug file, red until fixed (`test.fail`). Key: "<viewport> <group> <input label>". */
-const KNOWN: ReadonlyMap<string, string> = new Map([]);
-
 /** A count list offers only its own options (no absurd entry exists): every other option is picked in turn; a number box gets the six steps. */
 async function stepsFor(input: SweepInput, original: string, page: Page): Promise<ReadonlyArray<readonly [string, string]>> {
   const options = await input.locate(page).evaluate(el => el instanceof HTMLSelectElement ? [...el.options].map(o => o.value) : []);
@@ -101,11 +99,9 @@ for (const viewport of ['desktop', 'phone'] as const satisfies readonly SweepVie
 
     test.describe(`${viewport} ${group.title}: every box follows its inputs`, () => {
       for (const item of inputs) {
-        const name = `${viewport} ${group.title} ${item.label}`;
         const sweepInput: SweepInput = {label: item.label, field: field(item.key), screen: item.screen.name, locate: at(item.key)};
 
         test(`${item.label}: normal, tiny, top, absurdly high, absurdly low, back`, async ({appPage: page, browser}) => {
-          test.fail(KNOWN.has(name), KNOWN.get(name) ?? '');
           await openSweepProject(page, viewport, group.type);
 
           const start = await readAllBoxes(page, viewport, screens);
@@ -114,14 +110,11 @@ for (const viewport of ['desktop', 'phone'] as const satisfies readonly SweepVie
           const startedCalculated = start.some(r => r.key.startsWith(`${item.screen.name}|${item.key}`) && r.value === original && r.calculated);
           const steps = await stepsFor(sweepInput, original, page);
 
-          let accepted: BoxReadings = start;
+          const high = highOf(steps);
           for (const [step, text] of steps) {
             await openScreen(page, viewport, item.screen);
-            await enterText(sweepInput.locate(page), text);
-            const typed = await freshProjectReadings(browser, baseUrl(), viewport, group.type, screens, sweepInput, text);
-            const expected = expectedAfterEntry(typed, accepted);
-            accepted = acceptedAfterEntry(typed, accepted);
-            await expect.poll(async () => differences(expected, await readAllBoxes(page, viewport, screens), 'exact', true),
+            const typed = await projectStep({page, browser, baseURL: baseUrl(), viewport, type: group.type, screens, input: sweepInput, key: item.key, high, enter: enterText}, text);
+            await expect.poll(async () => differences(typed, await readAllBoxes(page, viewport, screens), 'exact', true),
               {message: `${item.label} typed ${step} (${text}): every box must show what a clean project shows`, timeout: 20_000}).toEqual([]);
           }
 

@@ -5,14 +5,14 @@
  * winisdSafeText.ts and winisdBytes.ts are WinISD file-text mapping tables, never shown.
  */
 import {execFileSync} from 'node:child_process';
-import {readFileSync} from 'node:fs';
+import {existsSync, readFileSync} from 'node:fs';
 import * as fontkit from 'fontkit';
 import {describe, expect, it} from 'vitest';
 
 const ROOT = new URL('../../../../', import.meta.url).pathname;
 const ASSETS = `${ROOT}packages/ui/src/assets/fonts/`;
 const SOURCE_FILES = execFileSync('git', ['ls-files', 'packages/ui/src', 'packages/ui/about', 'packages/ui/index.html', 'packages/design'], {cwd: ROOT, encoding: 'utf8'})
-  .split('\n').filter(f => /\.(css|vue|html|ts)$/.test(f) && !f.includes('/test/') && !/winisd(SafeText|Bytes)\.ts$/.test(f));
+  .split('\n').filter(f => /\.(css|vue|html|ts)$/.test(f) && !f.includes('/test/') && !/winisd(SafeText|Bytes)\.ts$/.test(f) && existsSync(ROOT + f));
 /** Characters with no glyph in any bundled face by design: NO-BREAK SPACE is whitespace. */
 const WHITESPACE = new Set([' ']);
 

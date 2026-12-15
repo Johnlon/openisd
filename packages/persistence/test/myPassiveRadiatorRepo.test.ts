@@ -28,7 +28,7 @@ describe('myPassiveRadiatorRepo', () => {
     const storage = memoryStorage();
     const repo = myPassiveRadiatorRepoOn(storage);
 
-    repo.upsert(aRadiator());
+    repo.upsert(aRadiator(), undefined);
 
     const written: unknown = JSON.parse(storage.raw(MY_PASSIVE_RADIATORS_KEY) ?? 'null');
     if (!isRecord(written)) throw new Error('the bucket must hold an object');
@@ -45,7 +45,7 @@ describe('myPassiveRadiatorRepo', () => {
   it('reads back a radiator, not a five-number row', () => {
     const storage = memoryStorage();
     const repo = myPassiveRadiatorRepoOn(storage);
-    repo.upsert(aRadiator());
+    repo.upsert(aRadiator(), undefined);
 
     const back = myPassiveRadiatorRepoOn(storage).list();
     assert.equal(back.length, 1);
@@ -56,12 +56,11 @@ describe('myPassiveRadiatorRepo', () => {
 
   it('a saved radiator keeps its uuid across a read, so a row can be deleted by identity', () => {
     const storage = memoryStorage();
-    const saved = myPassiveRadiatorRepoOn(storage).upsert(aRadiator());
-    assert.ok(saved, 'the fixture storage is writable, so the save must succeed');
+    const saved = myPassiveRadiatorRepoOn(storage).upsert(aRadiator(), undefined);
+    assert.ok(typeof saved !== 'string', 'the fixture storage is writable, so the save must succeed');
 
     const repo = myPassiveRadiatorRepoOn(storage);
     const listed = repo.list();
-    assert.ok(saved);
     assert.equal(listed[0].uuid, saved.uuid, 'the uuid is adopted on read, never re-minted');
 
     repo.remove(saved.uuid);
@@ -74,8 +73,8 @@ describe('myPassiveRadiatorRepo', () => {
       let savedCount = 0;
       const repo = createMyPassiveRadiatorRepo(storage, backupOn(storage), () => { savedCount++; });
 
-      const res = repo.upsert(aRadiator());
-      assert.ok(res !== null);
+      const res = repo.upsert(aRadiator(), undefined);
+      assert.ok(typeof res !== 'string');
       assert.equal(savedCount, 1);
 
       repo.remove(res.uuid);
@@ -92,8 +91,8 @@ describe('myPassiveRadiatorRepo', () => {
         { key: MY_PASSIVE_RADIATORS_KEY, open: r => r, snapshot: v => v },
         backupOn(storage),
       );
-      const res = cloudEntries.upsert({ brand: 'TestPR', model: 'PR1' });
-      assert.ok(res !== null);
+      const res = cloudEntries.upsert({ brand: 'TestPR', model: 'PR1' }, undefined);
+      assert.ok(typeof res !== 'string');
       assert.equal(savedCount, 0);
 
       cloudEntries.removeById(res.uuid);

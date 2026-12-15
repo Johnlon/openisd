@@ -1,11 +1,10 @@
 /**
- * Physical/simulation sanity checks on a driver's own entered SI values (D5). The bands live on
- * the fields themselves — `NumberField.plausible` in `packages/design/fields/field.ts` — so a
- * quantity states once what a real driver's value looks like. They were ported verbatim from
- * the scraper's `SpecField.range_lo`/`range_hi` declarations
- * (`winisd_tools/scrapers/scrapers/lib/record_registries.py`, deleted there once they existed
- * here; every value's source and its own `(field, lo, hi)` triple is listed at
- * `docs/plans/PLAN_RETIRE_CALCS_FROM_SCRAPERS.md` §6).
+ * Usual-range checks on a driver's own entered SI values (D5). The bands live on the fields
+ * themselves — `NumberField.plausible` in `packages/design/fields/field.ts` — so a quantity
+ * states once what a real driver's measured value looks like. They are typical measured ranges
+ * for loudspeaker drivers, ported from the scraper's `SpecField.range_lo`/`range_hi`
+ * declarations (`winisd_tools/scrapers/scrapers/lib/record_registries.py`); they are not
+ * limits of physics, which the fields' own entry limits (`floor`, `limits`) state.
  *
  * A field with nothing narrower known carries its entry band as its plausible band, so there is
  * no "no check at all" case — a value the input would refuse is not plausible either.
@@ -14,6 +13,8 @@
  * dropped.
  */
 import {NumberField} from '../fields/field.js';
+import {numberEntryProblem} from '../fields/entryRefusal.js';
+import {formatSignificant} from '../fields/format.js';
 import type {DriverSolverParams} from './solverTypes.js';
 import {outsideNormalBand, outOfRange} from './consistency.js';
 import type {NormalBandIssue, OutOfRangeIssue} from './consistency.js';
@@ -29,7 +30,7 @@ type RangedDriverField = Exclude<keyof DriverSolverParams, 'wiring' | 'numVC'>;
 
 const RANGED_QUANTITIES = [
   'Fs_hz', 'Re_ohm', 'Znom_ohm', 'Le_H', 'fLe_hz', 'KLe_H_sqrtHz', 'Qes', 'Qms', 'Qts', 'Vas_m3',
-  'Sd_m2', 'Dd_m', 'BL_Tm', 'Mms_kg', 'Cms_m_per_N', 'Rms_kg_per_s', 'EBP_hz', 'Xmax_m', 'Vd_m3',
+  'Sd_m2', 'Dd_m', 'BL_Tm', 'Mms_kg', 'Mmd_kg', 'Cms_m_per_N', 'Rms_kg_per_s', 'EBP_hz', 'Xmax_m', 'Vd_m3',
   'Hc_m', 'Hg_m', 'Pe_W', 'no', 'SPLref_dB', 'SPL_dB', 'USPL_dB', 'SPLmax_dB', 'SPLmaxLF_dB',
   'Rme_kg_per_s', 'Mpow_N_per_sqrtW', 'Mcost_kg_per_s', 'gamma_m_per_s2_A', 'Gloss', 'Vcd_m',
   'Depth_m', 'MagDepth_m', 'Magnet_m', 'DVol_m3', 'c_m_per_s', 'roo_kg_per_m3',
@@ -54,14 +55,52 @@ export function checkRange(params: DriverSolverParams): readonly OutOfRangeIssue
     if (!spec) continue;
     const field = params[name];
     const value = field.value;
-    if (!field.entered || value == null || value === 0) continue;
+    if (!field.entered || value == null || value === 0 || name === 'Mmd_kg') continue;
     if (value < spec.plausible.min) {
-      issues.push(outOfRange(name, value, spec.plausible.min, 'below'));
+      issues.push(outOfRange(name, value, spec.plausible.min, spec.plausible.max, 'below'));
     } else if (value > spec.plausible.max) {
-      issues.push(outOfRange(name, value, spec.plausible.max, 'above'));
+      issues.push(outOfRange(name, value, spec.plausible.min, spec.plausible.max, 'above'));
     }
   }
   return issues;
+}
+
+/** A generous ceiling of 200 kg/m² allows for the coil and former as well as the cone. */
+export function maxMmd(area: number | undefined): number {
+  const absoluteMax = NumberField.MMD_KG.plausible.max;
+  return area !== undefined && area > 0 ? Math.min(absoluteMax, 200 * area) : absoluteMax;
+}
+
+/** A mass too large for the cone area, said in the Mmd box's own unit. A zero or negative Mmd raises nothing here:
+ *  the field's own invalid-value check states it, and a second line would only repeat it. */
+export function checkMmdRange(mass: number | undefined, area: number | undefined): readonly OutOfRangeIssue[] {
+  if (mass === undefined || mass <= 0) return [];
+  const max = maxMmd(area);
+  if (mass <= max) return [];
+  const field = NumberField.MMD_KG;
+  const display = (value: number): string => `${field.toDisplay(value)} ${field.unitLabel()}`.trim();
+  return [{...outOfRange('Mmd_kg', mass, 0, max, 'above'),
+    text: `${field.fullLabel} must be at most ${display(max)}`}];
+}
+
+/** A display-unit figure with its unit: 0.0129 kg of Mms_kg as "12.9 g". */
+function shown(name: string, valueSI: number): string {
+  const spec = NumberField.named(name);
+  if (!spec) return String(valueSI);
+  const unit = spec.unitLabel();
+  return `${formatSignificant(spec.toDisplay(valueSI))}${unit === '' ? '' : ` ${unit}`}`;
+}
+
+/** Mms that is positive but not above the air load on the cone leaves no cone mass, so Mmd cannot be
+ *  worked out; at least one of Mms and Sd is wrong. Marks Mms; the figures themselves are left as stated. */
+export function checkMmsAirLoad(mms: number | undefined, area: number | undefined, density: number | undefined): readonly OutOfRangeIssue[] {
+  if (mms === undefined || area === undefined || density === undefined || !(mms > 0) || !(area > 0) || !(density > 0)) return [];
+  const load = (16 / 3) * density * Math.sqrt(area / Math.PI) ** 3;
+  if (mms > load) return [];
+  return [{
+    kind: 'out-of-range', field: 'Mms_kg', value: mms, lo: load, hi: Number.POSITIVE_INFINITY, side: 'below',
+    text: `Mms is ${shown('Mms_kg', mms)}, not more than the air load on a cone of Sd ${shown('Sd_m2', area)} (${shown('Mms_kg', load)}), so there is no cone mass left: check Mms and Sd.`,
+  }];
 }
 
 /**
@@ -91,14 +130,27 @@ export function isPhysicallyPlausible(field: string, value: number): boolean {
 export function rangeIssue(field: string, value: number): OutOfRangeIssue | undefined {
   const spec = NumberField.named(field);
   if (!spec) return undefined;
-  if (value < spec.plausible.min) return outOfRange(field, value, spec.plausible.min, 'below');
-  if (value > spec.plausible.max) return outOfRange(field, value, spec.plausible.max, 'above');
+  if (value < spec.plausible.min) return outOfRange(field, value, spec.plausible.min, spec.plausible.max, 'below');
+  if (value > spec.plausible.max) return outOfRange(field, value, spec.plausible.min, spec.plausible.max, 'above');
   return undefined;
 }
 
-/** Basket dimensions get a live warning independent of the driver solve. */
+/** A What-if value inside its entry limits can still be outside the normal range. */
+export function whatIfRangeWarning<Q extends string>(issue: OutOfRangeIssue, target: Q): NormalBandIssue<Q> | OutOfRangeIssue {
+  const field = NumberField.named(target);
+  if (field === undefined || numberEntryProblem(field.floor, field.limits, issue.value) !== null) return issue;
+  const {min, max} = field.plausible;
+  const unit = field.unitLabel();
+  const display = (value: number): string => `${field.format(value)}${unit === '' ? '' : ` ${unit}`}`;
+  return outsideNormalBand(target, `${field.label} ${display(issue.value)} is outside the normal range (${display(min)} to ${display(max)}).`);
+}
+
+/** Basket dimensions get a live warning independent of the driver solve. A value outside the
+ *  entry limits gets none: its entry error says what is wrong, as for every other numeric field,
+ *  and a caution on the same box would take that error's place in the problem bar. */
 export function basketRangeWarning(value: number): NormalBandIssue<string> | null {
   const field = NumberField.BASKET_M;
+  if (numberEntryProblem(field.floor, field.limits, value) !== null) return null;
   if (rangeIssue(field.value, value) === undefined) return null;
   const {min, max} = field.plausible;
   const unit = field.unitLabel();

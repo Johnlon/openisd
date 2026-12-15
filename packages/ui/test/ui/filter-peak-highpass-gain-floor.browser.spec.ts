@@ -1,18 +1,10 @@
-/**
- * The Peaking 2nd order highpass Peak mag (Gpk) box stops at 0 dB when typing (QO951.c9: the UI does not
- * allow it and the maths still does what was entered). A user's journey on
- * each shell: add the filter, type -6 dB, read the note saying why. Nothing is stored (ruling "b",
- * bugs/archive/BUG_20261005_no-common-ui-field-component.md): the filter keeps its 6 dB, draws its
- * curve, and Esc puts 6 back in the box. 0 dB is accepted.
- * A file that already holds a -6 dB Gpk still opens, keeps it and shows the engine's message:
- * filter-negative-peak-message.browser.spec.ts (T913).
- */
+/** A negative Peak HP gain is refused, by key and by paste alike, and explained in both skins. */
 import type {Locator, Page} from '@playwright/test';
 import {expect, openAMobileProject, openAProject, test} from '../fixtures.js';
 import {fillAndCommit} from '../fixtures/numField.js';
 import {forceMobileSkin} from '../fixtures/mobileSkin.js';
 
-const NOTE = /^Gpk is below its minimum — enter a value between 0\.00 and 60\.00 dB\. A 2nd-order high-pass cannot peak below its flat level\.$/;
+const NOTE = 'A 2nd-order high-pass cannot peak below its flat level.';
 
 function gpkField(scope: Locator): Locator {
   return scope.locator('.ui-field').filter({has: scope.page().locator('label').filter({hasText: /^Gpk$/})});
@@ -33,23 +25,17 @@ async function expectNotClipped(page: Page, note: Locator): Promise<void> {
   }), 'the note shows whole, not cut off by the list around it').toBe(true);
 }
 
-/** Types -6 (refused, with its note), Esc, then 0; returns the Gpk field for the caller's checks on 0. */
+/** Tries -6, which is refused with its note, and then enters 0; returns the Gpk field for the caller's checks on 0. */
 async function typeMinusSixThenZero(page: Page, scope: Locator): Promise<Locator> {
   const field = gpkField(scope);
   const box = field.locator('input');
-  await fillAndCommit(box, '-6');
-  await expect(box).toHaveValue('-6');
-  await expect(box).toHaveClass(/inp-bad/);
-  const note = field.locator('.ui-field-note');
-  await expect(note).toHaveText(NOTE);
+  const before = await box.inputValue();
+  await box.click();
+  await box.fill('-6');
+  await expect(box).toHaveValue(before);
+  const note = page.getByRole('note').filter({hasText: NOTE});
   await expectNotClipped(page, note);
-  await expect(scope.locator('.filter-issue'), 'nothing negative was stored, so the engine has nothing to say').toHaveCount(0);
-
-  await box.focus();
-  await box.press('Escape');
-  await expect(box).toHaveValue('6.00');
-  await expect(box).not.toHaveClass(/inp-bad/);
-
+  await expect(scope.locator('.filter-issue')).toHaveCount(0);
   await fillAndCommit(box, '0');
   return field;
 }

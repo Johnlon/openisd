@@ -2,6 +2,7 @@ import {
   BodyHash,
   type ChangeCursor,
   type CloudMeta,
+  type CloudFileList,
   type CloudResult,
   type DeviceName,
   type DocId,
@@ -21,11 +22,12 @@ import {
   type SyncRuleAction,
   shouldPurgeTombstone,
 } from '@openisd/design/cloud';
-import type { CloudStore } from './cloudStore.js';
+import type { CloudRun, CloudStore, OpenCloudRun, VersionStore } from './cloudStore.js';
 import type { KeptCopy, LocalDoc, LocalDocs } from './localDocs.js';
-import type { LedgerRow, SyncLedger } from './syncLedger.js';
-import type { RunOutcome, SyncEngine, SyncProgress } from './syncRun.js';
-import type { RoomShortfall, StorageBackup } from '../repos/storageBackup.js';
+import type { LedgerRow, SyncLedger, VersionSyncLedger } from './syncLedger.js';
+import type { RunOutcome, VersionSyncEngine, SyncProgress } from './syncRun.js';
+import { createVersionWriter, ownershipKey, pendingVersions, reconcileVersions, tipsOf } from './versionSync.js';
+import type { Guarded, RoomShortfall, StorageBackup } from '../repos/storageBackup.js';
 
 export interface SyncEngineDeps {
   readonly cloud: CloudStore;
@@ -38,6 +40,15 @@ export interface SyncEngineDeps {
   readonly deviceName: DeviceName;
   /** Told when a run starts and after each push lands. */
   readonly progress: SyncProgress;
+}
+
+export interface VersionSyncEngineDeps extends SyncEngineDeps {
+  readonly ledger: VersionSyncLedger;
+  readonly versionSync: {
+    readonly store: VersionStore;
+    /** The connected account, or null until its identity is known. */
+    readonly account: () => string | null;
+  };
 }
 
 /** New items upload this many at a time; each is one request that names nothing another uses. */
@@ -126,10 +137,24 @@ interface PushedDoc {
 }
 
 type PlannedPush =
-  | PushedDoc & { readonly kind: 'pushCreate' }
+  | PushedDoc & { readonly kind: 'pushCreate'; readonly copySaved?: () => boolean }
   | PushedDoc & { readonly kind: 'pushUpdate' | 'pushTombstone'; readonly fileId: FileId; readonly expectedRevision: RevisionId };
 
-export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
+export function createSyncEngine(deps: SyncEngineDeps | VersionSyncEngineDeps): VersionSyncEngine {
+  const versioned = 'versionSync' in deps ? deps : null;
+  const writer = versioned === null ? null : createVersionWriter(versioned, reconnect);
+
+  function accountIndex() {
+    if (versioned === null) return undefined;
+    const account = versioned.versionSync.account();
+    return versioned.ledger.versionIndexes().find(index => index.account === account);
+  }
+
+  function versionOwnedKeys(): ReadonlySet<string> {
+    return new Set(versioned?.ledger.versionIndexes().flatMap(index => index.documents
+      .filter(doc => doc.owner === 'v2').map(doc => ownershipKey(doc.id))));
+  }
+
   function getBucket(kind: DocKind): LocalDocs | null {
     for (const b of deps.local) {
       if (b.kind === kind) return b;
@@ -139,15 +164,24 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
 
   /** The local docs whose body Drive does not have yet: never synced, or changed since. */
   function notOnDrive(): DocId[] {
-    const ids: DocId[] = [];
+    const ids: DocId[] = [...pendingVersions(deps.local, accountIndex())];
+    const owned = versionOwnedKeys();
     for (const bucket of deps.local) {
       const read = bucket.list();
       if (read.kind === 'unreadable') continue;
       for (const doc of read.docs) {
+        if (owned.has(ownershipKey(doc.id))) continue;
         const row = deps.ledger.row(doc.id);
         const hash = row === null ? null : bodyHashOf(doc.body);
         if (row === null || hash === null || hash.toString() !== row.hash.toString()) ids.push(doc.id);
       }
+    }
+    const known = new Set(ids.map(docIdKey));
+    for (const id of writer?.pendingDocuments() ?? []) {
+      const key = docIdKey(id);
+      if (known.has(key)) continue;
+      ids.push(id);
+      known.add(key);
     }
     return ids;
   }
@@ -160,11 +194,112 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
       for (const doc of read.docs) seenLocalKeys.add(docIdKey(doc.id));
     }
     // Deleted here, not yet on Drive.
-    const deletions = deps.ledger.rows().filter(row => !seenLocalKeys.has(docIdKey(row.id))).length;
+    const owned = versionOwnedKeys();
+    const deletions = deps.ledger.rows().filter(row =>
+      !owned.has(ownershipKey(row.id)) && !seenLocalKeys.has(docIdKey(row.id))).length;
     return notOnDrive().length + deletions;
   }
 
-  async function run(): Promise<RunOutcome> {
+  function reconnect(): Extract<RunOutcome, { kind: 'reconnect' }> {
+    return { kind: 'reconnect', pendingLocal: countPendingLocal() };
+  }
+
+  async function run(open: OpenCloudRun | undefined, account: string | null): Promise<RunOutcome> {
+    deps.progress.started();
+    if (open === undefined) return runWith(null, account);
+    const opened = await open();
+    if (opened.kind !== 'ok') return mapCloudError(opened, 0);
+    return runWith(opened.value, account);
+  }
+
+  async function runWith(binding: CloudRun | null, account: string | null): Promise<RunOutcome> {
+    const cloud = binding?.cloud ?? deps.cloud;
+    const effects: (() => void)[] = [];
+    const pendingRows = new Map<string, LedgerRow | null>();
+    let nextSeq = deps.ledger.nextSeq();
+    let localCommitSkipped = false;
+    let versionIndexRefused = false;
+    // True when a pulled change replaces or removes local data: the staged commit then runs inside one backup.
+    let destructivePlanned = false;
+    // Conflict copies uploaded before the run's commit, each with whether the commit saved it on this device.
+    const uploadedConflictCopies: { readonly fileId: FileId; readonly saved: () => boolean }[] = [];
+
+    function stage(effect: () => void): void {
+      if (binding === null) effect();
+      else effects.push(effect);
+    }
+
+    function finish(complete: () => RunOutcome): RunOutcome | Promise<RunOutcome> {
+      const runEffects = () => {
+        for (const effect of effects) {
+          effect();
+          if (versionIndexRefused) break;
+        }
+      };
+      const commit = () => {
+        if (destructivePlanned) {
+          // One whole-store backup covers every staged write, as it did before runs were bound to a token.
+          const guarded = guard('sync', runEffects);
+          if (guarded.kind === 'refused') backupRefused ??= guarded.shortfall;
+        } else {
+          runEffects();
+        }
+        return versionIndexRefused
+          ? mapCloudError({ kind: 'malformed', reason: 'Unable to persist the version index' }, 0)
+          : complete();
+      };
+      const outcome = binding === null ? commit() : binding.whileCurrent(commit, reconnect);
+      return uploadedConflictCopies.length === 0 ? outcome : Promise.resolve(outcome).then(removeUnsavedConflictCopies);
+    }
+
+    /** A conflict copy this device did not save (its commit was refused or skipped) is taken off Drive again: the
+     *  next run makes the copy afresh, so one left there would be a second copy of the same edit. */
+    async function removeUnsavedConflictCopies(outcome: RunOutcome): Promise<RunOutcome> {
+      for (const copy of uploadedConflictCopies) {
+        if (copy.saved()) continue;
+        const res = await cloud.removeFile(copy.fileId);
+        if (res.kind !== 'ok') return mapCloudError(res, pushedCount);
+      }
+      return outcome;
+    }
+
+    function stop(error: CloudError, pushed: number): RunOutcome | Promise<RunOutcome> {
+      return finish(() => mapCloudError(error, pushed));
+    }
+
+    function observe(seq: number): void {
+      nextSeq = Math.max(nextSeq, seq + 1);
+      stage(() => deps.ledger.observe(seq));
+    }
+
+    function setRow(row: LedgerRow): void {
+      nextSeq = Math.max(nextSeq, row.seq + 1);
+      pendingRows.set(docIdKey(row.id), row);
+      stage(() => deps.ledger.set(row));
+    }
+
+    function dropRow(id: DocId): void {
+      pendingRows.set(docIdKey(id), null);
+      stage(() => deps.ledger.drop(id));
+    }
+
+    function stageLocal(bucket: LocalDocs, id: DocId, expected: string | null, effect: () => void): void {
+      stage(() => {
+        // Preserve a local edit made while the run was waiting for Drive.
+        if (binding !== null) {
+          const current = bucket.list();
+          const actual = current.kind === 'ok'
+            ? current.docs.find(doc => docIdKey(doc.id) === docIdKey(id))?.body ?? null
+            : undefined;
+          if (actual !== expected) {
+            localCommitSkipped = true;
+            return;
+          }
+        }
+        effect();
+      });
+    }
+
     function noteKept(copy: KeptCopy, otherDevice: string): void {
       const id = toConflictCopyId(copy.id);
       if (id === null) return;
@@ -197,7 +332,6 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
       deps.progress.moved(activity);
     }
 
-    deps.progress.started();
     let removedDuplicates = 0;
     let skippedNewer = 0;
 
@@ -214,7 +348,7 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
         if (newest === undefined) continue;
         kept.push(newest);
         for (const copy of older) {
-          const res = await deps.cloud.removeFile(copy.fileId);
+          const res = await cloud.removeFile(copy.fileId);
           if (res.kind !== 'ok') return res;
           removedDuplicates++;
         }
@@ -240,67 +374,118 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
     // True when remoteDocs holds only what changed since the cursor, not every Drive file.
     let changesOnly = false;
 
-    if (cursor === null) {
-      const listRes = await deps.cloud.listAll();
-      if (listRes.kind !== 'ok') {
-        return mapCloudError(listRes, 0);
-      }
-      const kept = await keepNewestCopies(listRes.value.docs);
-      if (kept.kind !== 'ok') {
-        return mapCloudError(kept, 0);
-      }
-      for (const doc of kept.value) {
-        remoteDocs.set(docIdKey(doc.id), doc);
-      }
-      skippedNewer += listRes.value.skipped;
-      if (listRes.value.next !== null) {
-        newCursor = listRes.value.next;
-      } else {
-        const startRes = await deps.cloud.startCursor();
-        if (startRes.kind === 'ok') {
-          newCursor = startRes.value;
+    let inventory: CloudFileList | null = null;
+    if (versioned !== null) {
+      if (!account) return { kind: 'reconnect', pendingLocal: countPendingLocal() };
+      const listed = await cloud.listAll();
+      if (versioned.versionSync.account() !== account) return { kind: 'reconnect', pendingLocal: countPendingLocal() };
+      if (listed.kind !== 'ok') return stop(listed, 0);
+      inventory = listed.value;
+    }
+
+    if (cursor !== null) {
+      const changes = await cloud.changesSince(cursor);
+      if (changes.kind === 'ok') {
+        newCursor = changes.value.kind === 'done' ? changes.value.newStart : changes.value.next;
+        changesOnly = true;
+        skippedNewer += changes.value.skipped;
+        for (const change of changes.value.changed) {
+          if ('id' in change) {
+            remoteDocs.set(docIdKey(change.id), change);
+            continue;
+          }
+          // A file removed after an earlier change in this list (a duplicate or an unsaved conflict copy taken off
+          // Drive) is no longer there to read.
+          for (const [key, doc] of remoteDocs) if (doc.fileId.toString() === change.fileId.toString()) remoteDocs.delete(key);
         }
+      } else if (changes.kind !== 'cursorExpired') {
+        return stop(changes, 0);
+      }
+    }
+    if (!changesOnly && inventory === null) {
+      const listed = await cloud.listAll();
+      if (listed.kind !== 'ok') return stop(listed, 0);
+      inventory = listed.value;
+    }
+
+    let pulledCount = 0;
+    let pushedCount = 0;
+    let heldCount = 0;
+    let backupRan = false;
+    let backupFailure: RoomShortfall | null = null;
+    let backupRefused: RoomShortfall | null = null;
+    function guard<T>(reason: 'sync', action: () => T): Guarded<T> {
+      if (backupRan) return { kind: 'ran', value: action() };
+      if (backupFailure !== null) return { kind: 'refused', shortfall: backupFailure };
+      const guarded = deps.backup.guard(reason, () => {
+        backupRan = true;
+        return action();
+      });
+      if (guarded.kind === 'refused') backupFailure = guarded.shortfall;
+      return guarded;
+    }
+    let excluded: ReadonlySet<string> = new Set();
+    if (versioned !== null && account && inventory !== null) {
+      const versions = await (binding?.versions ?? versioned.versionSync.store).list();
+      if (versioned.versionSync.account() !== account) return { kind: 'reconnect', pendingLocal: countPendingLocal() };
+      if (versions.kind !== 'ok') return stop(versions, 0);
+
+      const indexes = versioned.ledger.versionIndexes();
+      const index = indexes.find(item => item.account === account) ?? { account, documents: [], maxSeq: 0 };
+      const owned = new Set(index.documents.filter(doc => doc.owner === 'v2').map(doc => ownershipKey(doc.id)));
+      const legacyIds = [
+        ...inventory.docs.map(doc => doc.id),
+        ...[...remoteDocs.values()].map(doc => doc.id),
+        ...deps.ledger.rows().map(row => row.id),
+      ];
+      for (const bucket of deps.local) {
+        const read = bucket.list();
+        if (read.kind === 'unreadable') return { kind: 'refused', reason: 'bucketUnreadable', pendingLocal: countPendingLocal() };
+        for (const doc of read.docs) {
+          if (!owned.has(ownershipKey(doc.id))) legacyIds.push(doc.id);
+        }
+      }
+      const pass = reconcileVersions({
+        index, otherAccounts: indexes.filter(item => item.account !== account),
+        histories: versions.value, legacyIds, local: deps.local, layout: deps.layout, now: deps.now, guard,
+        moved: (id, state, name, device) => moved('down', state === 'live' ? 'saved' : 'deleted', id, name, device),
+        writing: writer?.writing() ?? new Set(),
+      });
+      excluded = pass.excluded;
+      stage(() => {
+        const committed = pass.commit();
+        versionIndexRefused = !versioned.ledger.setVersionIndex(committed.index);
+        pulledCount += committed.pulled;
+        heldCount += committed.held;
+        backupRefused ??= committed.shortfall;
+      });
+      if (versionIndexRefused) return finish(() => mapCloudError({ kind: 'malformed', reason: 'Unable to persist the version index' }, 0));
+    }
+    function routedToLegacy(id: DocId): boolean {
+      const key = ownershipKey(id);
+      return !excluded.has(key) && !writer?.isWriting(key);
+    }
+
+    if (!changesOnly && inventory !== null) {
+      const kept = await keepNewestCopies(inventory.docs.filter(doc => routedToLegacy(doc.id)));
+      if (kept.kind !== 'ok') return stop(kept, 0);
+      for (const doc of kept.value) remoteDocs.set(docIdKey(doc.id), doc);
+      skippedNewer += inventory.skipped;
+      if (inventory.next !== null) {
+        newCursor = inventory.next;
+      } else {
+        const start = await cloud.startCursor();
+        if (start.kind === 'ok') newCursor = start.value;
       }
     } else {
-      const changesRes = await deps.cloud.changesSince(cursor);
-      if (changesRes.kind === 'cursorExpired') {
-        const listRes = await deps.cloud.listAll();
-        if (listRes.kind !== 'ok') {
-          return mapCloudError(listRes, 0);
-        }
-        const kept = await keepNewestCopies(listRes.value.docs);
-        if (kept.kind !== 'ok') {
-          return mapCloudError(kept, 0);
-        }
-        for (const doc of kept.value) {
-          remoteDocs.set(docIdKey(doc.id), doc);
-        }
-        skippedNewer += listRes.value.skipped;
-        if (listRes.value.next !== null) {
-          newCursor = listRes.value.next;
-        } else {
-          const startRes = await deps.cloud.startCursor();
-          if (startRes.kind === 'ok') {
-            newCursor = startRes.value;
-          }
-        }
-      } else if (changesRes.kind !== 'ok') {
-        return mapCloudError(changesRes, 0);
-      } else {
-        newCursor = changesRes.value.kind === 'done' ? changesRes.value.newStart : changesRes.value.next;
-        changesOnly = true;
-        skippedNewer += changesRes.value.skipped;
-        for (const ch of changesRes.value.changed) {
-          if ('id' in ch) {
-            remoteDocs.set(docIdKey(ch.id), ch);
-          }
-        }
+      for (const [key, doc] of remoteDocs) {
+        if (!routedToLegacy(doc.id)) remoteDocs.delete(key);
       }
     }
 
     // Lamport observe all seen remote seqs
     for (const meta of remoteDocs.values()) {
-      deps.ledger.observe(meta.seq);
+      observe(meta.seq);
     }
 
     // Index local docs
@@ -309,6 +494,7 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
       const read = bucket.list();
       if (read.kind === 'ok') {
         for (const doc of read.docs) {
+          if (!routedToLegacy(doc.id)) continue;
           localDocs.set(docIdKey(doc.id), doc);
           if (doc.id.kind !== 'projectBin') localNames.set(docIdKey(doc.id), bucket.nameOf(doc));
         }
@@ -318,7 +504,7 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
     // Index ledger rows
     const ledgerRows = new Map<string, LedgerRow>();
     for (const row of deps.ledger.rows()) {
-      ledgerRows.set(docIdKey(row.id), row);
+      if (routedToLegacy(row.id)) ledgerRows.set(docIdKey(row.id), row);
     }
 
     // A changes-only pull omits every Drive file that did not change since the cursor. Such a file
@@ -349,10 +535,6 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
       ...ledgerRows.keys(),
       ...remoteDocs.keys(),
     ]);
-
-    let pulledCount = 0;
-    let pushedCount = 0;
-    let heldCount = 0;
 
     const plannedLocalWrites: PlannedLocalWrite[] = [];
     const plannedLocalRemoves: PlannedLocalRemove[] = [];
@@ -395,9 +577,9 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
           remoteMeta.remoteHash.toString() === localHash.toString());
 
         if (!canSkipRead) {
-          const readRes = await deps.cloud.read(remoteMeta.fileId);
+          const readRes = await cloud.read(remoteMeta.fileId);
           if (readRes.kind !== 'ok') {
-            return mapCloudError(readRes, pushedCount);
+            return stop(readRes, pushedCount);
           }
           let fetchedBody = readRes.value.body;
           if (remoteMeta.layout < deps.layout) {
@@ -452,7 +634,7 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
         case 'adopt': {
           const adoptHash = localHash ?? action.remote.remoteHash ?? remoteHash;
           if (adoptHash !== null) {
-            deps.ledger.set({
+            setRow({
               id,
               fileId: action.remote.fileId,
               revision: action.remote.revision,
@@ -509,7 +691,7 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
           break;
 
         case 'dropLedger':
-          deps.ledger.drop(id);
+          dropRow(id);
           break;
 
         case 'pushCreate':
@@ -556,21 +738,19 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
       plannedLocalRemoves.length > 0 ||
       plannedLocalWrites.some(w => w.replacesExisting) ||
       plannedConflicts.some(c => c.replacesExisting);
+    destructivePlanned = binding !== null && hasDestructive;
 
-    let backupRan = false;
-    let backupRefused: RoomShortfall | null = null;
-
-    if (hasDestructive) {
-      const guardRes = deps.backup.guard('sync', () => {
-        applyLocalWrites();
-      });
-      if (guardRes.kind === 'refused') {
-        backupRefused = guardRes.shortfall;
-      } else {
-        backupRan = true;
-      }
+    // Queue local effects before uploading. Destructive changes still share one backup.
+    if (binding === null && hasDestructive) {
+      const guarded = guard('sync', applyLocalWrites);
+      if (guarded.kind === 'refused') backupRefused = guarded.shortfall;
     } else {
       applyLocalWrites();
+    }
+
+    function backedUp(effect: () => void): void {
+      const guarded = guard('sync', effect);
+      if (guarded.kind === 'refused') backupRefused ??= guarded.shortfall;
     }
 
     function applyLocalWrites(): void {
@@ -578,21 +758,49 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
       for (const w of plannedLocalWrites) {
         if (w.doc.id.kind !== 'projectBin') localNames.set(docIdKey(w.doc.id), w.bucket.nameOf(w.doc));
       }
+      function apply(effect: () => void): void {
+        if (binding !== null && hasDestructive) backedUp(effect);
+        else effect();
+      }
       for (const w of plannedLocalWrites) {
-        w.bucket.put(w.doc, w.from);
-        deps.ledger.set({ ...w.row, hash: storedHashOf(w.bucket, w.doc.id) ?? w.row.hash });
-        pulledCount++;
-        moved('down', 'saved', w.doc.id, nameOf(w.bucket, w.doc), w.from);
+        stageLocal(w.bucket, w.doc.id, localDocs.get(docIdKey(w.doc.id))?.body ?? null, () => apply(() => {
+          if (w.bucket.put(w.doc, w.from) === 'refused') {
+            localCommitSkipped = true;
+            return;
+          }
+          deps.ledger.set({ ...w.row, hash: storedHashOf(w.bucket, w.doc.id) ?? w.row.hash });
+          pulledCount++;
+          moved('down', 'saved', w.doc.id, nameOf(w.bucket, w.doc), w.from);
+        }));
       }
       for (const r of plannedLocalRemoves) {
-        r.bucket.remove(r.id);
-        deps.ledger.drop(r.id);
-        pulledCount++;
-        moved('down', 'deleted', r.id, goneName(r.id), r.from);
+        pendingRows.set(docIdKey(r.id), null);
+        stageLocal(r.bucket, r.id, localDocs.get(docIdKey(r.id))?.body ?? null, () => apply(() => {
+          if (r.bucket.remove(r.id) === 'refused') {
+            localCommitSkipped = true;
+            return;
+          }
+          deps.ledger.drop(r.id);
+          pulledCount++;
+          moved('down', 'deleted', r.id, goneName(r.id), r.from);
+        }));
       }
       for (const c of plannedConflicts) {
-        // Remote wins the original id
-        c.bucket.put(c.remoteDoc, c.remoteMeta.device);
+        const copy = planConflict(c);
+        if (copy !== null) plannedPushes.push(copy);
+      }
+    }
+
+    function planConflict(c: PlannedConflict): Extract<PlannedPush, { kind: 'pushCreate' }> | null {
+      const prepared = c.bucket.prepareConflictCopy(c.localDoc, deps.deviceName, deps.now());
+      if (prepared === null) return null;
+      let saved = false;
+      stageLocal(c.bucket, c.localDoc.id, c.localDoc.body, () => backedUp(() => {
+        saved = prepared.save() === 'done';
+        if (!saved || c.bucket.put(c.remoteDoc, c.remoteMeta.device) === 'refused') {
+          localCommitSkipped = true;
+          return;
+        }
         deps.ledger.set({
           id: c.remoteDoc.id,
           fileId: c.remoteMeta.fileId,
@@ -601,24 +809,27 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
           seq: c.remoteMeta.seq,
         });
         pulledCount++;
+        prepared.kept();
+        noteKept(prepared.copy, c.remoteMeta.device);
+      }));
+      if (binding === null && !saved) return null;
+      const copy = prepared.copy;
+      const body = binding === null ? storedBodyOf(c.bucket, copy.id) ?? copy.body : copy.body;
+      const hash = bodyHashOf(body);
+      return hash === null ? null : {
+        kind: 'pushCreate', docId: copy.id, bucket: c.bucket, body, hash, copySaved: () => saved,
+      };
+    }
 
-        // Local body becomes a conflict copy
-        const copyRes = c.bucket.putConflictCopy(c.localDoc, deps.deviceName, deps.now());
-        if (copyRes !== 'refused') {
-          noteKept(copyRes, c.remoteMeta.device);
-          const copyBody = storedBodyOf(c.bucket, copyRes.id) ?? copyRes.body;
-          const copyHash = bodyHashOf(copyBody);
-          if (copyHash !== null) {
-            plannedPushes.push({
-              kind: 'pushCreate',
-              docId: copyRes.id,
-              bucket: c.bucket,
-              body: copyBody,
-              hash: copyHash,
-            });
-          }
-        }
-      }
+    function uploaded(push: PlannedPush, change: 'saved' | 'deleted'): void {
+      const count = ++pushedCount;
+      const name = change === 'saved'
+        ? nameOf(push.bucket, { id: push.docId, body: push.body, layout: deps.layout })
+        : goneName(push.docId);
+      stage(() => {
+        deps.progress.pushed(count);
+        moved('up', change, push.docId, name, '');
+      });
     }
 
     // 4. Push local changes: new items CREATE_CONCURRENCY at a time, then changes and deletions
@@ -635,31 +846,36 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
         const meta: WriteMeta = {
           parentRevision: null,
           layout: deps.layout,
-          seq: deps.ledger.nextSeq(),
+          seq: nextSeq,
           writer: deps.ledger.deviceId().text,
           device: deps.deviceName.text,
           hash: push.hash,
         };
-        const res = await deps.cloud.create(push.docId, push.body, meta);
+        const res = await cloud.create(push.docId, push.body, meta);
         if (res.kind !== 'ok') {
           createFailure ??= res;
           return;
         }
-        deps.ledger.set({
+        const row: LedgerRow = {
           id: push.docId,
           fileId: res.value.fileId,
           revision: res.value.revision,
           hash: push.hash,
           seq: res.value.seq,
-        });
-        pushedCount++;
-        deps.progress.pushed(pushedCount);
-        moved('up', 'saved', push.docId, nameOf(push.bucket, { id: push.docId, body: push.body, layout: deps.layout }), '');
+        };
+        const copySaved = push.copySaved;
+        if (copySaved === undefined) setRow(row);
+        else {
+          observe(row.seq);
+          uploadedConflictCopies.push({ fileId: row.fileId, saved: copySaved });
+          stage(() => { if (copySaved()) deps.ledger.set(row); });
+        }
+        uploaded(push, 'saved');
       }
     }
     await Promise.all(Array.from({ length: Math.min(CREATE_CONCURRENCY, creates.length) }, createWorker));
     if (createFailure !== null) {
-      return mapCloudError(createFailure, pushedCount);
+      return stop(createFailure, pushedCount);
     }
 
     for (const push of plannedPushes) {
@@ -673,15 +889,15 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
         const meta: WriteMeta = {
           parentRevision: push.expectedRevision,
           layout: deps.layout,
-          seq: deps.ledger.nextSeq(),
+          seq: nextSeq,
           writer: deps.ledger.deviceId().text,
           device: deps.deviceName.text,
           hash: push.hash,
         };
-        const res = await deps.cloud.update(push.fileId, push.expectedRevision, push.body, meta);
+        const res = await cloud.update(push.fileId, push.expectedRevision, push.body, meta);
         if (res.kind === 'moved') {
           // OVERWRITE RACE
-          deps.ledger.observe(res.head.seq);
+          observe(res.head.seq);
           if (res.head.layout > deps.layout) {
             heldCount++;
             heldDocKeys.add(docIdKey(push.docId));
@@ -690,7 +906,7 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
 
           if (res.head.remoteHash !== null && res.head.remoteHash.toString() === push.hash.toString()) {
             // Adopt
-            deps.ledger.set({
+            setRow({
               id: push.docId,
               fileId: res.head.fileId,
               revision: res.head.revision,
@@ -698,9 +914,9 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
               seq: res.head.seq,
             });
           } else {
-            const headRead = await deps.cloud.read(res.head.fileId);
+            const headRead = await cloud.read(res.head.fileId);
             if (headRead.kind !== 'ok') {
-              return mapCloudError(headRead, pushedCount);
+              return stop(headRead, pushedCount);
             }
             const headHash = headRead.value.meta.remoteHash ?? bodyHashOf(headRead.value.body);
 
@@ -708,125 +924,94 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
               // One version wins: higher seq wins
               if (res.head.seq > meta.seq || (res.head.seq === meta.seq && res.head.writer > meta.writer)) {
                 const pulledDoc: LocalDoc = { id: push.docId, body: headRead.value.body, layout: deps.layout };
-                push.bucket.put(pulledDoc, res.head.device);
-                deps.ledger.set({
-                  id: push.docId,
-                  fileId: res.head.fileId,
-                  revision: res.head.revision,
-                  hash: headHash ?? push.hash,
-                  seq: res.head.seq,
+                stageLocal(push.bucket, push.docId, push.body, () => {
+                  if (push.bucket.put(pulledDoc, res.head.device) === 'refused') {
+                    localCommitSkipped = true;
+                    return;
+                  }
+                  deps.ledger.set({
+                    id: push.docId,
+                    fileId: res.head.fileId,
+                    revision: res.head.revision,
+                    hash: headHash ?? push.hash,
+                    seq: res.head.seq,
+                  });
+                  pulledCount++;
+                  moved('down', 'saved', push.docId, nameOf(push.bucket, pulledDoc), res.head.device);
                 });
-                pulledCount++;
-                moved('down', 'saved', push.docId, nameOf(push.bucket, pulledDoc), res.head.device);
               } else {
                 // Retry push with expected revision = head
-                const retryRes = await deps.cloud.update(push.fileId, res.head.revision, push.body, {
+                const retryRes = await cloud.update(push.fileId, res.head.revision, push.body, {
                   ...meta,
                   parentRevision: res.head.revision,
                 });
                 if (retryRes.kind === 'ok') {
-                  deps.ledger.set({
+                  setRow({
                     id: push.docId,
                     fileId: retryRes.value.fileId,
                     revision: retryRes.value.revision,
                     hash: push.hash,
                     seq: retryRes.value.seq,
                   });
-                  pushedCount++;
-                  deps.progress.pushed(pushedCount);
-                  moved('up', 'saved', push.docId, nameOf(push.bucket, { id: push.docId, body: push.body, layout: deps.layout }), '');
+                  uploaded(push, 'saved');
                 }
               }
             } else {
-              // Multi-doc: keep both!
-              const doConflict = () => {
-                push.bucket.put({ id: push.docId, body: headRead.value.body, layout: deps.layout }, res.head.device);
-                deps.ledger.set({
-                  id: push.docId,
-                  fileId: res.head.fileId,
-                  revision: res.head.revision,
-                  hash: headHash ?? push.hash,
-                  seq: res.head.seq,
-                });
-                pulledCount++;
-
-                const copyRes = push.bucket.putConflictCopy(
-                  { id: push.docId, body: push.body, layout: deps.layout },
-                  deps.deviceName,
-                  deps.now()
-                );
-                return copyRes;
-              };
-
-              let copyRes: KeptCopy | 'refused';
-              if (!backupRan) {
-                const g = deps.backup.guard('sync', () => doConflict());
-                if (g.kind === 'ran') {
-                  copyRes = g.value;
-                  backupRan = true;
-                } else {
-                  copyRes = 'refused';
-                }
-              } else {
-                copyRes = doConflict();
-              }
-
-              if (copyRes !== 'refused') {
-                noteKept(copyRes, res.head.device);
-                const copyBody = storedBodyOf(push.bucket, copyRes.id) ?? copyRes.body;
-                const copyMeta: WriteMeta = {
+              // Prepare the copy for Drive now and keep it locally at commit.
+              const copy = planConflict({
+                kind: 'conflict',
+                bucket: push.bucket,
+                localDoc: { id: push.docId, body: push.body, layout: deps.layout },
+                remoteDoc: { id: push.docId, body: headRead.value.body, layout: deps.layout },
+                remoteMeta: res.head,
+                remoteHash: headHash ?? push.hash,
+                replacesExisting: true,
+              });
+              if (copy !== null) {
+                const createRes = await cloud.create(copy.docId, copy.body, {
                   parentRevision: null,
                   layout: deps.layout,
-                  seq: deps.ledger.nextSeq(),
+                  seq: nextSeq,
                   writer: deps.ledger.deviceId().text,
                   device: deps.deviceName.text,
-                  hash: bodyHashOf(copyBody) ?? push.hash,
-                };
-                const createRes = await deps.cloud.create(copyRes.id, copyBody, copyMeta);
-                if (createRes.kind === 'ok') {
-                  pushedCount++;
-                  deps.progress.pushed(pushedCount);
-                  moved('up', 'saved', copyRes.id, copyRes.name, '');
-                }
+                  hash: copy.hash,
+                });
+                if (createRes.kind === 'ok') uploaded(copy, 'saved');
               }
             }
           }
         } else if (res.kind !== 'ok') {
-          return mapCloudError(res, pushedCount);
+          return stop(res, pushedCount);
         } else {
-          deps.ledger.set({
+          setRow({
             id: push.docId,
             fileId: res.value.fileId,
             revision: res.value.revision,
             hash: push.hash,
             seq: res.value.seq,
           });
-          pushedCount++;
-          deps.progress.pushed(pushedCount);
-          moved('up', 'saved', push.docId, nameOf(push.bucket, { id: push.docId, body: push.body, layout: deps.layout }), '');
+          uploaded(push, 'saved');
         }
       } else {
         const meta: WriteMeta = {
           parentRevision: push.expectedRevision,
           layout: deps.layout,
-          seq: deps.ledger.nextSeq(),
+          seq: nextSeq,
           writer: deps.ledger.deviceId().text,
           device: deps.deviceName.text,
           hash: push.hash,
         };
-        const res = await deps.cloud.tombstone(push.fileId, push.expectedRevision, meta);
+        const res = await cloud.tombstone(push.fileId, push.expectedRevision, meta);
         if (res.kind === 'moved') {
-          deps.ledger.observe(res.head.seq);
+          observe(res.head.seq);
           if (res.head.deleted) {
-            deps.ledger.drop(push.docId);
+            dropRow(push.docId);
           }
         } else if (res.kind !== 'ok') {
-          return mapCloudError(res, pushedCount);
+          return stop(res, pushedCount);
         } else {
-          deps.ledger.drop(push.docId);
-          pushedCount++;
-          deps.progress.pushed(pushedCount);
-          moved('up', 'deleted', push.docId, goneName(push.docId), '');
+          dropRow(push.docId);
+          uploaded(push, 'deleted');
         }
       }
     }
@@ -835,45 +1020,50 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
     for (const meta of remoteDocs.values()) {
       if (meta.deleted) {
         const key = docIdKey(meta.id);
-        const hasLocalRef = localDocs.has(key) || deps.ledger.row(meta.id) !== null;
+        const row = pendingRows.get(key);
+        const hasLocalRef = localDocs.has(key) || (row === undefined ? deps.ledger.row(meta.id) : row) !== null;
         if (shouldPurgeTombstone(meta, hasLocalRef, deps.now())) {
-          await deps.cloud.purge(meta.fileId);
+          await cloud.purge(meta.fileId);
         }
       }
     }
 
-    // 6. Remember each doc's name, so a later deletion is named.
-    const named: (readonly [DocId, string])[] = [];
-    for (const id of [...[...localDocs.values()].map(d => d.id), ...plannedLocalWrites.map(w => w.doc.id)]) {
-      const name = localNames.get(docIdKey(id));
-      if (name !== undefined) named.push([id, name]);
-    }
-    deps.ledger.rememberNames(named);
+    return finish(() => {
+      // 6. Remember each doc's name, so a later deletion is named.
+      const named: (readonly [DocId, string])[] = [];
+      for (const id of [...[...localDocs.values()].map(d => d.id), ...plannedLocalWrites.map(w => w.doc.id)]) {
+        const name = localNames.get(docIdKey(id));
+        if (name !== undefined) named.push([id, name]);
+      }
+      deps.ledger.rememberNames(named);
 
-    // 7. Update cursor
-    if (newCursor !== null) {
-      deps.ledger.setCursor(newCursor);
-    }
+      // 7. Update cursor
+      // A held version-only pass leaves even the legacy cursor untouched.
+      if (newCursor !== null && !localCommitSkipped && (binding === null || backupRefused === null) && (versioned === null ||
+          (newCursor.value !== cursor?.value && (heldCount === 0 || remoteDocs.size > 0 || pushedCount > 0)))) {
+        deps.ledger.setCursor(newCursor);
+      }
 
-    if (backupRefused !== null) {
+      if (backupRefused !== null) {
+        return {
+          kind: 'refused',
+          reason: 'noRoom',
+          shortfall: backupRefused,
+          pendingLocal: countPendingLocal(),
+        };
+      }
+
       return {
-        kind: 'refused',
-        reason: 'noRoom',
-        shortfall: backupRefused,
-        pendingLocal: countPendingLocal(),
+        kind: 'synced',
+        pulled: pulledCount,
+        pushed: pushedCount,
+        conflicts: deps.ledger.conflicts(),
+        held: heldCount,
+        left: countPendingLocal(),
+        removedDuplicates,
+        skippedNewer,
       };
-    }
-
-    return {
-      kind: 'synced',
-      pulled: pulledCount,
-      pushed: pushedCount,
-      conflicts: deps.ledger.conflicts(),
-      held: heldCount,
-      left: countPendingLocal(),
-      removedDuplicates,
-      skippedNewer,
-    };
+    });
   }
 
   function mapCloudError(err: CloudError, pushedSoFar: number): RunOutcome {
@@ -896,8 +1086,24 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
   }
 
   return {
-    run,
+    run() {
+      const account = versioned?.versionSync.account() ?? null;
+      const open = deps.cloud.captureRun?.();
+      if (writer === null) return run(open, account);
+      return writer.serialise(() => run(open, account));
+    },
     pendingLocal: countPendingLocal,
     notOnDrive,
+    readTips(id) {
+      const key = ownershipKey(id);
+      const document = accountIndex()?.documents.find(doc => ownershipKey(doc.id) === key);
+      return document === undefined ? [] : tipsOf(document);
+    },
+    captureVersionAction(action) {
+      return writer === null ? async () => ({ kind: 'refused', reason: 'legacyOwned' }) : writer.capture(action);
+    },
+    submitVersionAction(action) {
+      return writer === null ? Promise.resolve({ kind: 'refused', reason: 'legacyOwned' }) : writer.capture(action)();
+    },
   };
 }

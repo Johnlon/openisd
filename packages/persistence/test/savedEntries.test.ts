@@ -29,6 +29,30 @@ function setupPr(initialData: Record<string, string> = {}) {
 }
 
 describe('savedEntries', () => {
+  it.each([
+    { operation: 'add', write: (entries: ReturnType<typeof setupDriver>['entries']) => entries.upsert('new', undefined), failure: 'readFailed' },
+    { operation: 'update', write: (entries: ReturnType<typeof setupDriver>['entries']) => entries.upsert('new', 'old'), failure: 'readFailed' },
+    { operation: 'replace all', write: (entries: ReturnType<typeof setupDriver>['entries']) => entries.replaceAll(['new']), failure: 'readFailed' },
+    { operation: 'remove', write: (entries: ReturnType<typeof setupDriver>['entries']) => entries.remove('old'), failure: 'readFailed' },
+    { operation: 'remove broken', write: (entries: ReturnType<typeof setupDriver>['entries']) => entries.removeBroken(0), failure: 'readFailed' },
+    { operation: 'delete all', write: (entries: ReturnType<typeof setupDriver>['entries']) => entries.deleteAll(), failure: 'readFailed' },
+  ])('refuses to $operation when reading the saved list throws', ({ write, failure }) => {
+    const raw = JSON.stringify({ entries: [{ uuid: 'old', record: 'old' }, 'broken'] });
+    const { storage, entries } = setupDriver({ [OPENISD_MY_DRIVERS_KEY]: raw });
+    const get = storage.get;
+    storage.get = key => {
+      if (key === OPENISD_MY_DRIVERS_KEY) throw new Error('storage read failed');
+      return get(key);
+    };
+
+    expect(entries.read()).toEqual({ kind: 'unavailable' });
+    const result = write(entries);
+    storage.get = get;
+
+    expect.soft(entries.exportRaw()).toBe(raw);
+    expect(result).toBe(failure);
+  });
+
   it('determines kind from storage key', () => {
     const { entries: driverEntries } = setupDriver();
     expect(driverEntries.kind).toBe('driver');
@@ -70,9 +94,8 @@ describe('savedEntries', () => {
 
   it('upsert mints fresh uuid when none provided', () => {
     const { entries } = setupDriver();
-    const res = entries.upsert({ brand: 'Peerless' });
-    expect(res).not.toBeNull();
-    if (res === null) return;
+    const res = entries.upsert({ brand: 'Peerless' }, undefined);
+    if (typeof res === 'string') throw new Error(`Expected a saved entry, got ${res}`);
     expect(res.overwrote).toBe(false);
     expect(res.uuid).toBeDefined();
 
@@ -124,5 +147,41 @@ describe('savedEntries', () => {
     const { entries } = setupDriver();
     expect(entries.removeById('d-missing')).toBe('refused');
     expect(entries.removeById('')).toBe('refused');
+  });
+
+  // A stored element that is not a {uuid, record} slot was listed as broken, with Export offered, and then
+  // deleted by the next save of anything else.
+  it('keeps a malformed stored element through later writes: it is still listed as broken and still in the store', () => {
+    const malformed = { brand: 'Probe', model: 'probe-191919' };
+    const { storage, entries } = setupDriver({
+      [OPENISD_MY_DRIVERS_KEY]: JSON.stringify({ entries: [{ uuid: 'd-1', record: { brand: 'A' } }, malformed, 'probe-202020'] }),
+    });
+    const before = entries.read();
+    if (before.kind !== 'ok') throw new Error('the bucket must read');
+    expect(before.broken.map(b => b.label)).toEqual(['Probe probe-191919', '(unnamed entry)']);
+
+    const added = entries.upsert({ brand: 'B' }, undefined);
+    if (typeof added === 'string') throw new Error(`Expected a saved entry, got ${added}`);
+    expect(typeof added.uuid).toBe('string');
+    expect(entries.remove('d-1')).toBe('done');
+
+    const after = entries.read();
+    if (after.kind !== 'ok') throw new Error('the bucket must read');
+    expect(after.entries.map(e => e.value)).toEqual([{ brand: 'B' }]);
+    expect(after.broken.map(b => b.raw)).toEqual(before.broken.map(b => b.raw));
+    expect(storage.get(OPENISD_MY_DRIVERS_KEY)).toContain('probe-191919');
+    expect(storage.get(OPENISD_MY_DRIVERS_KEY)).toContain('probe-202020');
+  });
+
+  it('removeBroken removes the one malformed element asked for and keeps the other', () => {
+    const { entries } = setupDriver({
+      [OPENISD_MY_DRIVERS_KEY]: JSON.stringify({ entries: [{ brand: 'Probe', model: 'probe-212121' }, 'probe-222222'] }),
+    });
+
+    expect(entries.removeBroken(0)).toBe('done');
+
+    const after = entries.read();
+    if (after.kind !== 'ok') throw new Error('the bucket must read');
+    expect(after.broken.map(b => b.raw)).toEqual(['"probe-222222"']);
   });
 });

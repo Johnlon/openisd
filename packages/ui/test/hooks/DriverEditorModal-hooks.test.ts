@@ -1,10 +1,11 @@
 import {describe, expect, it, vi} from 'vitest';
+import {readFileSync} from 'node:fs';
 import {createRenderer, defineComponent, ref} from 'vue';
 import {NumberField, PhoneHelpSection} from '@openisd/design/fields';
 import {MY_DRIVERS_KEY, createMemoryStorage} from '@openisd/persistence';
 import {OpenISDDriver, OpenISDDriverStandalone} from '@openisd/design';
 import {createEngine} from '@openisd/design/engine';
-import {commitMyDriver, ebpVal, useDriverDimensionLabels, useDriverEditorHelp} from '../../src/hooks/DriverEditorModal-hooks.js';
+import {chartQualityOf, commitMyDriver, ebpVal, useMyDriverSave, useDriverDimensionLabels, useDriverEditorHelp} from '../../src/hooks/DriverEditorModal-hooks.js';
 import {recordingTelemetryUi} from '../fixtures/recordingTelemetryUi.js';
 import {myDriverRepoOn} from '../fixtures/repoOn.js';
 
@@ -21,6 +22,17 @@ function completeDriver(): OpenISDDriverStandalone {
 }
 
 describe('DriverEditorModal-hooks', () => {
+  it('shows the W5-1138SMF chart Qes and Qts from its typed BL and retains the BL warning', () => {
+    const text = readFileSync('packages/ui/public/drivers/tang-band/w5-1138smf.json', 'utf8');
+    const driver = OpenISDDriver.fromOwdrText(text, createEngine());
+    if (Array.isArray(driver)) throw new Error(driver.join(', '));
+
+    expect(chartQualityOf(driver, null)).toEqual({qes: '0.57', qts: '0.4913'});
+    expect(driver.specs.Qes.value).toBe(0.57);
+    expect(driver.specs.Qts.value).toBe(0.49);
+    expect(driver.issues().some(issue => issue.kind === 'inconsistent-inputs' && issue.fields.includes('BL_Tm'))).toBe(true);
+  });
+
   it('pairs every dimension field name with its figure in the selected unit', () => {
     const driver = completeDriver();
     driver.specs.Basket_m.set(0.101);
@@ -53,27 +65,49 @@ describe('DriverEditorModal-hooks', () => {
     });
   });
 
+  describe('Copy to My Drivers', () => {
+    it('names only the copy and leaves the driver being edited as it was', () => {
+      const myDrivers = myDriverRepoOn(createMemoryStorage(), createEngine());
+      const draft = completeDriver();
+      draft.brand.set('Dayton');
+      draft.model.set('W5-1138SMF');
+      const saved = recordingTelemetryUi();
+      const save = useMyDriverSave({
+        myDrivers, featureUse: saved.telemetryUi.featureUse, logging: {flash: () => {}},
+        subject: {kind: 'project'}, driver: () => draft,
+        copyAsNew: driver => driver.copyAsNew(() => 'minted-copy'),
+        draftChanged: () => {}, close: () => {},
+      });
+      save.openSaveMyDialog(true);
+      save.saveMyFields[1].text.value = 'Library-only alias';
+      save.confirmSaveToMyDrivers();
+      expect(myDrivers.list().map(e => e.driver.model.value)).toEqual(['Library-only alias']);
+      expect(draft.model.value).toBe('W5-1138SMF');
+      expect(draft.brand.value).toBe('Dayton');
+    });
+  });
+
   describe('commitMyDriver', () => {
     function savedWith(model: string) {
       const myDrivers = myDriverRepoOn(createMemoryStorage(), createEngine());
       const driver = completeDriver();
       driver.brand.set('Test');
       driver.model.set(model);
-      const saved = myDrivers.upsert(driver);
-      if (saved === null) throw new Error('memory storage refused a save');
+      const saved = myDrivers.upsert(driver, undefined);
+      if (typeof saved === 'string') throw new Error('memory storage refused a save');
       return {myDrivers, driver, uuid: saved.uuid};
     }
 
     it('overwrites the opened row, so an edit never appends a twin', () => {
       const {myDrivers, driver, uuid} = savedWith('Fixture');
       driver.model.set('Fixture Mk2');
-      expect(commitMyDriver(myDrivers, recordingTelemetryUi().telemetryUi.featureUse, driver, uuid)).toBe(true);
+      expect(commitMyDriver(myDrivers, recordingTelemetryUi().telemetryUi.featureUse, driver, uuid)).toBe('done');
       expect(myDrivers.list().map(e => [e.uuid, e.driver.model.value])).toEqual([[uuid, 'Fixture Mk2']]);
     });
 
     it('files a new row when nothing was opened', () => {
       const {myDrivers, driver} = savedWith('Fixture');
-      expect(commitMyDriver(myDrivers, recordingTelemetryUi().telemetryUi.featureUse, driver.copyAsNew(() => 'minted-copy'), '')).toBe(true);
+      expect(commitMyDriver(myDrivers, recordingTelemetryUi().telemetryUi.featureUse, driver.copyAsNew(() => 'minted-copy'), undefined)).toBe('done');
       expect(myDrivers.list()).toHaveLength(2);
     });
 
@@ -86,15 +120,15 @@ describe('DriverEditorModal-hooks', () => {
       const storage = createMemoryStorage();
       storage.set(MY_DRIVERS_KEY, 'not json');
       const refused = recordingTelemetryUi();
-      commitMyDriver(myDriverRepoOn(storage, createEngine()), refused.telemetryUi.featureUse, completeDriver(), '');
+      commitMyDriver(myDriverRepoOn(storage, createEngine()), refused.telemetryUi.featureUse, completeDriver(), undefined);
       expect(refused.events).toEqual([]);
     });
 
-    it('answers false while My Drivers is unreadable (read-only)', () => {
+    it('reports refusal while My Drivers is unreadable (read-only)', () => {
       const storage = createMemoryStorage();
       const myDrivers = myDriverRepoOn(storage, createEngine());
       storage.set(MY_DRIVERS_KEY, 'not json');
-      expect(commitMyDriver(myDrivers, recordingTelemetryUi().telemetryUi.featureUse, completeDriver(), '')).toBe(false);
+      expect(commitMyDriver(myDrivers, recordingTelemetryUi().telemetryUi.featureUse, completeDriver(), undefined)).toBe('refused');
     });
   });
 

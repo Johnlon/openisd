@@ -183,7 +183,7 @@ describe('winisdSafeText', () => {
       const { openisd } = new DriverRecordConverter(engine).driverYmlToOpenisdAndWdr(daytonWithUnsafeText());
       assert.ok(openisd !== null, 'the fixture must still project');
 
-      for (const bad of ['™', '–', '“', '”', '″', '…', ' ']) {
+      for (const bad of ['™', '–', '—', '“', '”', '″', '…', ' ']) {
         assert.ok(!openisd.includes(bad), `openisd.json still carries ${JSON.stringify(bad)}`);
       }
       assert.ok(openisd.includes('Dayton(TM)'), 'TM spelled out');
@@ -209,16 +209,10 @@ describe('winisdSafeText', () => {
       }
     });
 
-    it('reports every rewrite as a warn naming the field and both characters', () => {
+    it('rewrites without a warning: a substitution is not a data fault', () => {
       const { errors } = new DriverRecordConverter(engine).driverYmlToOpenisdAndWdr(daytonWithUnsafeText());
-      const rewrites = errors.filter((e) => e.field.startsWith('winisd-safe-text'));
 
-      assert.ok(rewrites.length > 0, 'a rewrite nobody is told about is a silent edit');
-      assert.ok(rewrites.every((e) => e.level === 'warn'), 'cosmetic, never blocking');
-      assert.ok(
-        rewrites.some((e) => e.field === 'winisd-safe-text:brand.value' && e.message.includes('™') && e.message.includes('(TM)')),
-        `expected a brand rewrite naming both sides, got: ${JSON.stringify(rewrites)}`
-      );
+      assert.deepEqual(errors.filter((e) => e.field.startsWith('winisd-safe-text')), []);
     });
 
     it('says nothing about a record that needed no rewrite', () => {

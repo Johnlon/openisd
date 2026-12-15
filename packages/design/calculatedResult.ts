@@ -10,8 +10,10 @@ export interface NonFiniteResultIssue<Q extends string> {
 export function nonFiniteResult<Q extends string>(target: Q, label: string, value: unknown): NonFiniteResultIssue<Q> | null {
   const cause = nonFiniteCause(value);
   if (cause === null) return null;
-  const reason = cause === 'infinite' ? 'an infinite value' : 'an undefined numerical value (NaN)';
-  return {kind: 'result-refused', target, fields: [target], cause, text: `${label} is unavailable because the calculation produced ${reason}.`};
+  // No user-facing sentence carries "NaN" or "infinite": a number that cannot be named after an input the person can
+  // change is a fault in the app, said as one. `cause` keeps the detail for logs and tests.
+  const text = label === '' ? 'The calculation failed. This is a fault in OpenISD.' : `${label} could not be calculated. This is a fault in OpenISD.`;
+  return {kind: 'result-refused', target, fields: [target], cause, text};
 }
 
 function nonFiniteCause(value: unknown): NonFiniteResultIssue<string>['cause'] | null {

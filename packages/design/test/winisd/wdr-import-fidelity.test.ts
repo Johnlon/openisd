@@ -119,3 +119,10 @@ describe('a .wdr key the file does carry survives import unchanged', () => {
     assert.ok(text.split(/\r?\n/).includes('SPL=90'), 'the export lost the stated SPL');
   });
 });
+
+it('a non-numeric .wdr row loads and saves blank while a numeric row keeps its value', () => {
+  const parsed = WinISDDriver.fromWdrIni('[Driver]\nFs=bananas\nQes=0.40\n');
+  assert.deepEqual(parsed.cell('Fs'), {value: '', state: 'not-available'});
+  assert.equal(parsed.cell('Qes').value, '0.40');
+  assert.match(parsed.toWdrIni(), /^Fs=\r?$/m);
+});

@@ -12,7 +12,9 @@ echo "========================================"
 echo "  Release build — $(date '+%H:%M:%S')"
 echo "========================================"
 
-npm run build
+# Building a selected candidate is a fast packaging step. Lint and other broad checks are
+# available separately and are not prerequisites for local previews or test publishing.
+npm run build:local
 
 echo "========================================"
 echo "  Build complete — $(date '+%H:%M:%S')"

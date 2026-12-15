@@ -44,7 +44,7 @@ describe('OriginalShell-hooks', () => {
     app.provide(APP_LOGIC, logic);
     app.provide(FOCUSED_PROJECT, computed(() => project));
     app.provide(SplashModalKey, {
-      open: computed(() => false), driverCount: ref(null), passiveRadiatorCount: ref(null), versions: ref(null), aboutLabel: computed(() => 'About OpenISD'),
+      open: computed(() => false), driverCount: ref(null), passiveRadiatorCount: ref(null), versions: ref(null), bannerVersion: computed(() => ''), aboutLabel: computed(() => 'About OpenISD'),
       dismiss: () => undefined, show: () => undefined,
     });
     provideCloudSync(app, null, createCloudUiStore(createMemoryStorage()));
@@ -82,13 +82,34 @@ describe('OriginalShell-hooks', () => {
     app.provide(APP_LOGIC, logic);
     app.provide(FOCUSED_PROJECT, computed(() => project));
     app.provide(SplashModalKey, {
-      open: computed(() => false), driverCount: ref(null), passiveRadiatorCount: ref(null), versions: ref(null), aboutLabel: computed(() => 'About OpenISD'),
+      open: computed(() => false), driverCount: ref(null), passiveRadiatorCount: ref(null), versions: ref(null), bannerVersion: computed(() => ''), aboutLabel: computed(() => 'About OpenISD'),
       dismiss: () => undefined, show: () => undefined,
     });
     provideCloudSync(app, null, createCloudUiStore(createMemoryStorage()));
     provideTelemetryUi(app, telemetryUi);
     return {shell: app.runWithContext(() => useOriginalShell()), events};
   }
+
+  it('a cancelled touch drag stops resizing the navigation panel', () => {
+    const {shell} = recordedShell('box');
+    vi.stubGlobal('HTMLElement', class extends EventTarget {});
+    vi.stubGlobal('PointerEvent', class extends Event {});
+    const handle = new HTMLElement();
+    Object.defineProperty(handle, 'setPointerCapture', {value: vi.fn()});
+    shell.mainEl.value = new HTMLElement();
+    Object.defineProperty(shell.mainEl.value, 'getBoundingClientRect', {value: () => ({left: 0})});
+    const down = new PointerEvent('pointerdown');
+    Object.defineProperties(down, {
+      currentTarget: {value: handle}, pointerId: {value: 7}, preventDefault: {value: vi.fn()},
+    });
+    shell.onNavSplitDown(down);
+    handle.dispatchEvent(new Event('pointercancel'));
+    const move = new Event('pointermove');
+    Object.defineProperty(move, 'clientX', {value: 420});
+    handle.dispatchEvent(move);
+    expect(shell.mainStyle.value.gridTemplateColumns).toBe('200px 7px 1fr');
+    vi.unstubAllGlobals();
+  });
 
   // The tab remembered from last time
   // is not a use of the tab: only a tab the user opens counts.
@@ -102,6 +123,35 @@ describe('OriginalShell-hooks', () => {
     shell.activeTab.value = 'filters';
     await nextTick();
     expect(events).toContainEqual({kind: 'feature', name: 'filters'});
+  });
+
+  it('keeps pre-existing edits unsaved when filling blank project metadata', async () => {
+    const logic = testAppLogic();
+    const {project} = createCompleteProject();
+    project.creator.set('');
+    project.created.set('');
+    project.modified.set('');
+    project.save();
+    project.name.set('Unsaved edit');
+    logic.presentation.ui.username = 'Test user';
+    logic.appState.addProject(project);
+    const app = createApp({render: () => null});
+    app.provide(APP_LOGIC, logic);
+    app.provide(FOCUSED_PROJECT, computed(() => project));
+    app.provide(SplashModalKey, {
+      open: computed(() => false), driverCount: ref(null), passiveRadiatorCount: ref(null), versions: ref(null), bannerVersion: computed(() => ''), aboutLabel: computed(() => 'About OpenISD'),
+      dismiss: () => undefined, show: () => undefined,
+    });
+    provideCloudSync(app, null, createCloudUiStore(createMemoryStorage()));
+
+    app.runWithContext(() => useOriginalShell());
+    await nextTick();
+
+    expect(project.creator.value).toBe('Test user');
+    expect(project.created.value).not.toBe('');
+    expect(project.modified.value).not.toBe('');
+    expect(project.name.value).toBe('Unsaved edit');
+    expect(project.isModified()).toBe(true);
   });
 
   it('counts the Driver Editor opened and a skin switch', () => {
@@ -330,20 +380,67 @@ describe('OriginalShell-hooks', () => {
     const noProjectFocused = (): OpenISDProject => { throw new Error('no project is focused'); };
     app.provide(FOCUSED_PROJECT, computed(() => noProjectFocused()));
     app.provide(SplashModalKey, {
-      open: computed(() => false), driverCount: ref(null), passiveRadiatorCount: ref(null), versions: ref(null), aboutLabel: computed(() => 'About OpenISD'),
+      open: computed(() => false), driverCount: ref(null), passiveRadiatorCount: ref(null), versions: ref(null), bannerVersion: computed(() => ''), aboutLabel: computed(() => 'About OpenISD'),
       dismiss: () => undefined, show: () => undefined,
     });
     provideCloudSync(app, null, createCloudUiStore(createMemoryStorage()));
     expect(() => app.runWithContext(() => useOriginalShell())).not.toThrow();
   });
 
+  describe('cursor frequency input', () => {
+    function shellOn(project: OpenISDProject) {
+      const app = createApp({render: () => null});
+      const logic = testAppLogic();
+      logic.appState.addProject(project);
+      app.provide(APP_LOGIC, logic);
+      app.provide(FOCUSED_PROJECT, computed(() => project));
+      app.provide(SplashModalKey, {
+        open: computed(() => false), driverCount: ref(null), passiveRadiatorCount: ref(null), versions: ref(null), bannerVersion: computed(() => ''), aboutLabel: computed(() => 'About OpenISD'),
+        dismiss: () => undefined, show: () => undefined,
+      });
+      provideCloudSync(app, null, createCloudUiStore(createMemoryStorage()));
+      return app.runWithContext(() => useOriginalShell());
+    }
+
+    it('parses decimal comma as a decimal point', () => {
+      const {project} = createCompleteProject();
+      const shell = shellOn(project);
+      shell.onHzInputFocus();
+      shell.onHzInput('50,5');
+      shell.onHzInputBlur();
+      expect(project.pinnedF.value).toBe(50.5);
+    });
+
+    it('removes letters from typed text before committing', () => {
+      const {project} = createCompleteProject();
+      const shell = shellOn(project);
+      shell.onHzInputFocus();
+      shell.onHzInput('50,5x');
+      expect(shell.hzInputText.value).toBe('50,5');
+      shell.onHzInputBlur();
+      expect(project.pinnedF.value).toBe(50.5);
+    });
+
+    it('does not lock the cursor when focus leaves an unchanged value', () => {
+      const {project} = createCompleteProject();
+      project.cursorF.set(50);
+      project.cursorLocked.set(false);
+      const shell = shellOn(project);
+      shell.onHzInputFocus();
+      shell.onHzInputBlur();
+      expect(project.cursorLocked.value).toBe(false);
+    });
+  });
+
   describe('frequency nudge buttons (startNudge)', () => {
     function shellOn(project: OpenISDProject) {
       const app = createApp({render: () => null});
-      app.provide(APP_LOGIC, testAppLogic());
+      const logic = testAppLogic();
+      logic.appState.addProject(project);
+      app.provide(APP_LOGIC, logic);
       app.provide(FOCUSED_PROJECT, computed(() => project));
       app.provide(SplashModalKey, {
-        open: computed(() => false), driverCount: ref(null), passiveRadiatorCount: ref(null), versions: ref(null), aboutLabel: computed(() => 'About OpenISD'),
+        open: computed(() => false), driverCount: ref(null), passiveRadiatorCount: ref(null), versions: ref(null), bannerVersion: computed(() => ''), aboutLabel: computed(() => 'About OpenISD'),
         dismiss: () => undefined, show: () => undefined,
       });
       provideCloudSync(app, null, createCloudUiStore(createMemoryStorage()));

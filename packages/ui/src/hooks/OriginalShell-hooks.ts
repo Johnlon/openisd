@@ -1,3 +1,5 @@
+import {provenanceMap} from '../logic/provenance.js';
+import {driverChartProblems} from '../logic/driverEditorProblems.js';
 /**
  * OriginalShell — the ONE hook behind `OriginalShell.vue` (1-to-1: one component, one hook).
  *
@@ -15,10 +17,15 @@
  * `selectedBox` / `projectChanged`.
  */
 import { useDismissOnOutside } from './dismissOnOutside.js';
+import {RADIATOR_REFUSAL_FIELD, desktopProblemField, radiatorFigureBoxId} from '../logic/problemDestination.js';
+import {useProblemBar} from './problemBar.js';
+import type {ChartRefusal, RefusalPlace, RefusalTarget} from '../logic/problemBar.js';
+import {type ProjectProblemAction, withSettingsProblems} from '../logic/projectProblemSummary.js';
+import {type ProjectProblem, type ProjectProblemDestination, type VentPort} from '@openisd/design';
 import {compatSwitchSetter} from './compatSwitch.js';
 import type {ComputedRef, Ref} from 'vue';
 import {reportDisagreementsSeen} from '../logic/telemetry/valuesProblem.js';
-import {computed, onMounted, onUnmounted, ref, shallowRef, watch} from 'vue';
+import {computed, nextTick, onMounted, onUnmounted, ref, shallowReactive, shallowRef, watch} from 'vue';
 import {openStoredProject as openStoredProjectFromStore} from '../logic/storedProjectOpen.js';
 import {createProjectBinView, type ProjectListRow} from './projectBinView.js';
 import {copyChartDefinition, cycleTraceColor, traceColor} from '../logic/presentationState.js';
@@ -30,7 +37,7 @@ import {buildPlotData, FrequencyAxis, interpolatedY, TAB_META} from '@openisd/de
 import {ChartSelection, type ChartItem} from './chartSelection.js';
 import {chartColumnsFit, CHARTS_HIGH_OPTIONS, ORIGINAL_CHARTS_HIGH} from './chartGrid.js';
 import {offeredChartsHigh, useChartStack} from './chartStack.js';
-import {createToneGenerator, type ToneGenerator} from '../logic/toneGenerator.js';
+import {createToneGenerator, DEFAULT_TONE_FREQUENCY, type ToneGenerator} from '../logic/toneGenerator.js';
 import {useApp} from '../logic/app.js';
 import {appPassiveRadiatorFiles} from './passiveRadiatorEditor.js';
 import {useFeatureUse, useRadiatorPicks, useRecentActions} from './telemetryContext.js';
@@ -43,6 +50,7 @@ import {inputChecked, inputFrom, inputValue, listeningElement, selectedOption, s
 import {SealedAlignmentEditor} from './SealedAlignment-hooks.js';
 import {VentedAlignmentEditor} from './VentedAlignment-hooks.js';
 import {OriginalFilters} from './OriginalFilters-hooks.js';
+import {CompatSwitch} from '@openisd/design';
 import type {Calculated, Clearable, Entered, OpenISDProject, Readable, SimpleField, Writable} from '@openisd/design';
 import {marksOfCell, type FieldMarks} from '../logic/cellDataQuality.js';
 import {isTabId, type TabId} from '../logic/tabId.js';
@@ -164,7 +172,7 @@ export function useOriginalShell(options?: { sealedReadouts?: typeof createSeale
   const { engine, designIO, selection, driverBrowsing, myPassiveRadiators, bundledPassiveRadiators, confirmPort, appUpdate } = useApp();
   const { saveProject, saveProjectRecord, saveAllProjects, saveProjectAs, importFile } = designIO;
   // The Info menu's "About OpenISD" opens the splash — the one place that text lives.
-  const { show: about, aboutLabel } = injectSplashModal();
+  const { show: about, aboutLabel, bannerVersion } = injectSplashModal();
   // The Info menu's manual, persisted skin switch — the auto-by-viewport half lives in
   // `App.vue`'s `activeSkin` (`presentationState.narrowViewport`), which this override beats.
   function switchToMobile(): void { featureUse.feature('skin_switch'); setSkinOverride('mobile'); }
@@ -207,30 +215,14 @@ export function useOriginalShell(options?: { sealedReadouts?: typeof createSeale
   // ---- Live engine-derived readouts (never faked literals) -----------------------
   const {
     rearResonance, rearQtc, boxResonance,
-    prAddedMassDq, prTuningDq, prSystemTuningDq, prResonanceMassDq, prFsMass_hz, prNaturalFh,
+    prAddedMassDq, prTuningDq, prSystemTuningDq, prResonanceMassDq, prCountDq, prFsMass_hz, prNaturalFh,
   } = sealedReadouts({ project, selectedBox, projectChanged });
   const sealedAlignmentEditor = new SealedAlignmentEditor(project, projectChanged, engine.sealed, engine.driver, featureUse);
   const originalFilters = new OriginalFilters(project, projectChanged, engine.filters);
-  const sealedAlignmentOpen = sealedAlignmentEditor.open;
-  const sealedAlignmentDeviationShown = sealedAlignmentEditor.deviationShown;
-  const sealedAlignmentOptions = sealedAlignmentEditor.options;
-  const sealedAlignmentSelected = sealedAlignmentEditor.selectedOption;
-  const sealedAlignmentVolume_m3 = sealedAlignmentEditor.volume_m3;
-  const sealedAlignmentEbp = sealedAlignmentEditor.ebp;
-  const sealedAlignmentSuitability = sealedAlignmentEditor.ebpSuitability;
-  const sealedAlignmentSuitabilityLabel = sealedAlignmentEditor.ebpSuitabilityLabel;
 
   // Same class the mobile skin drives (VentedAlignment-hooks.ts) — one implementation, both
   // shells' pickers.
   const ventedAlignmentEditor = new VentedAlignmentEditor(project, projectChanged, engine.driver, featureUse);
-  const ventedAlignmentOpen = ventedAlignmentEditor.open;
-  const ventedAlignmentOptions = ventedAlignmentEditor.options;
-  const ventedAlignmentSelected = ventedAlignmentEditor.selectedAlignment;
-  const ventedAlignmentVolume_m3 = ventedAlignmentEditor.volume_m3;
-  const ventedAlignmentTuning_hz = ventedAlignmentEditor.tuning_hz;
-  const ventedAlignmentEbp = ventedAlignmentEditor.ebp;
-  const ventedAlignmentSuitability = ventedAlignmentEditor.ebpSuitability;
-  const ventedAlignmentSuitabilityLabel = ventedAlignmentEditor.ebpSuitabilityLabel;
 
   // Box-type-generic rear-chamber volume (WinISD "Vb") — the Box tab's single "Volume" field
   // dispatches through the unit-tested `createBoxVolume` (`boxFields.ts`).
@@ -294,7 +286,8 @@ export function useOriginalShell(options?: { sealedReadouts?: typeof createSeale
   watch(() => focusedProject(), (p) => {
     if (p && !metaFilled) {
       metaFilled = true;
-      if (fillBlankMeta(p, presentationState.ui.username ?? null, dateStamp(new Date()))) {
+      const hadUnsavedEdits = p.isModified();
+      if (fillBlankMeta(p, presentationState.ui.username ?? null, dateStamp(new Date())) && !hadUnsavedEdits) {
         markProjectSaved();
       }
     }
@@ -337,25 +330,26 @@ export function useOriginalShell(options?: { sealedReadouts?: typeof createSeale
     openDialogOpen.value = false;
     void designIO.openFromDisk(() => fileInput.value?.click()).then(() => binView.refresh());
   }
-  function openStoredProject(id: string) {
+  function openStoredProject(id: string): boolean {
     const result = openStoredProjectFromStore(appState, projectRepo, id);
     if (result.kind === 'refused') {
       alert('Could not open the saved project: ' + result.errors.join('; '));
-      return;
+      return false;
     }
     openDialogOpen.value = false;
+    return true;
   }
   /** A saved project opens (or, when open, becomes active); an open one never saved becomes active. */
-  function chooseProject(row: ProjectListRow): void {
+  function chooseProject(row: ProjectListRow): boolean {
     recentActions.record('open-project');
-    openStoredProject(row.handle.id);
+    return openStoredProject(row.handle.id);
   }
   function duplicateProject(row: ProjectListRow): void {
-    chooseProject(row);
+    if (!chooseProject(row)) return;
     copyCurrentProject();
   }
   function exportProject(row: ProjectListRow): void {
-    chooseProject(row);
+    if (!chooseProject(row)) return;
     void saveProjectAs();
   }
   // Chart view changes are not acoustic edits. Persist them into the stored copy without
@@ -367,7 +361,7 @@ export function useOriginalShell(options?: { sealedReadouts?: typeof createSeale
     if (Array.isArray(stored)) {logging.flash('Could not read saved chart settings: ' + stored.join('; ')); return false;}
     copyChartDefinition(project, stored);
     stored.traceColor.set(project.traceColor.value);
-    const result = projectRepo.saveToStorageAs(stored, id);
+    const result = projectRepo.saveChartView(stored, id);
     if (result.kind === 'failed') {logging.flash('Could not save chart settings: ' + result.reason); return false;}
     return true;
   }
@@ -462,6 +456,7 @@ export function useOriginalShell(options?: { sealedReadouts?: typeof createSeale
 
   const isHzInputFocused = ref(false);
   const hzInputText = ref('');
+  let hzInputTextOnFocus = '';
 
   /** The cursor frequency with its unit, in the rotated unit; a dash and the unit when there is none. */
   const cursorHzText = computed(() => {
@@ -479,15 +474,34 @@ export function useOriginalShell(options?: { sealedReadouts?: typeof createSeale
   function onHzInputFocus() {
     isHzInputFocused.value = true;
     hzInputText.value = cursorHz.value != null ? formatFixed(cursorHz.value, 2) : '';
+    hzInputTextOnFocus = hzInputText.value;
+  }
+
+  function onHzInput(event: Event | string) {
+    const input = typeof event === 'string' ? null : inputFrom(event);
+    if (typeof event !== 'string' && input === null) return;
+    const value = typeof event === 'string' ? event : input!.value;
+    // This box accepts decimal digits and one decimal separator only. Keep the comma in the
+    // draft so the user's input remains visible until blur commits it.
+    const allowed = value.replace(/[^0-9.,]/g, '');
+    const separator = allowed.search(/[.,]/);
+    const cleaned = separator < 0
+      ? allowed
+      : allowed.slice(0, separator + 1) + allowed.slice(separator + 1).replace(/[.,]/g, '');
+    hzInputText.value = cleaned;
+    if (input !== null && input.value !== cleaned) input.value = cleaned;
   }
 
   function onHzInputBlur() {
     isHzInputFocused.value = false;
-    commitHzInput();
+    if (hzInputText.value !== hzInputTextOnFocus) commitHzInput();
   }
 
   function commitHzInput() {
-    const f = new FrequencyAxis(fmin.value, fmax.value).clampTyped(parseFloat(hzInputText.value));
+    if (!focusedProject()) return;
+    const text = hzInputText.value.trim().replace(',', '.');
+    const numeric = /^(?:\d+(?:\.\d*)?|\.\d+)$/.test(text) ? Number(text) : Number.NaN;
+    const f = new FrequencyAxis(fmin.value, fmax.value).clampTyped(numeric);
     const p = project.value;
     p.pinnedF.set(f);
     p.cursorF.set(f);
@@ -495,6 +509,7 @@ export function useOriginalShell(options?: { sealedReadouts?: typeof createSeale
   }
 
   function spinHz(dir: number, factor = 1.02) {
+    if (!focusedProject()) return;
     const f = new FrequencyAxis(fmin.value, fmax.value).step({ current: cursorHz.value, dir, factor });
     const p = project.value;
     p.pinnedF.set(f);
@@ -504,7 +519,9 @@ export function useOriginalShell(options?: { sealedReadouts?: typeof createSeale
   }
 
   function onHzKeydown(e: KeyboardEvent) {
-    if (e.key === 'Enter') {
+    if (e.key.length === 1 && !/[0-9.,]/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault();
+    } else if (e.key === 'Enter') {
       inputFrom(e)?.blur();
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
@@ -535,6 +552,7 @@ export function useOriginalShell(options?: { sealedReadouts?: typeof createSeale
   const currentDesign = computed(() => ({
     driver: project.value.driver.specs.sweepDriver(), box: project.value.box.boxType.value, P: syncedP.value,
     curves: curvesData.value, maxCurves: maxData.value ?? undefined, name: projectDisplayName(project.value),
+    standIn: allIssues.value.some(issue => issue.standIn === true),
     color: WINISD_TRACE.value, visible: isTraceVisible(project.value),
     sortIndex: openProjects().indexOf(project.value),
   }));
@@ -564,12 +582,13 @@ export function useOriginalShell(options?: { sealedReadouts?: typeof createSeale
     if (tab === 'enclosure') featureUse.feature('vents');
   });
   watch(showEnclosureTab, (show) => { if (!show && activeTab.value === 'enclosure') activeTab.value = 'box'; });
-  const desktopHelp = createDesktopHelp({ activeTab, selectedBox, driverWiringApplies: computed(() => { void projectChanged.value; return project.value.driverWiringApplies; }), featureUse });
+  const isobarik = computed(() => { void projectChanged.value; return project.value.loading.value === 'isobaric'; });
+  const desktopHelp = createDesktopHelp({ activeTab, selectedBox, isobarik, driverWiringApplies: computed(() => { void projectChanged.value; return project.value.driverWiringApplies; }), featureUse });
 
   // ---- Projects list -------------------------------------------------------------
   const projectList = computed(() => openProjects());
   /** Some open project, focused or not, has unsaved edits — Save all has work to do. */
-  const anyUnsaved = computed(() => projectList.value.some(projectHasUnsavedChanges));
+  const anyUnsaved = designIO.anyProjectNeedsSave;
 
   function selectProject(p: OpenISDProject) {
     const idx = projectList.value.indexOf(p);
@@ -628,9 +647,16 @@ export function useOriginalShell(options?: { sealedReadouts?: typeof createSeale
     const rect = mainEl.value!.getBoundingClientRect();
     el.setPointerCapture(e.pointerId);
     const move = (ev: PointerEvent) => apply(rect, ev);
-    const up = () => { el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); };
+    const up = () => {
+      el.removeEventListener('pointermove', move);
+      el.removeEventListener('pointerup', up);
+      el.removeEventListener('pointercancel', up);
+      el.removeEventListener('lostpointercapture', up);
+    };
     el.addEventListener('pointermove', move);
     el.addEventListener('pointerup', up);
+    el.addEventListener('pointercancel', up);
+    el.addEventListener('lostpointercapture', up);
     e.preventDefault();
   }
   function onNavSplitDown(e: PointerEvent): void {
@@ -676,7 +702,10 @@ export function useOriginalShell(options?: { sealedReadouts?: typeof createSeale
 
   // ---- Signal Generator (real audio-out tone) ------------------------------------
   const genOn = ref(false);
-  const genHz = ref(1000);
+  const genHz = computed({
+    get: () => presentationState.ui.toneFrequencyHz ?? DEFAULT_TONE_FREQUENCY,
+    set: (value: number) => { presentationState.ui.toneFrequencyHz = value; },
+  });
   let tone: ToneGenerator | null = null;
   function toggleGenerate() { tone ??= createToneGenerator(); if (genOn.value) tone.start(genHz.value); else tone.stop(); }
   watch(genHz, v => { if (genOn.value) tone?.setFrequency(v); });
@@ -742,7 +771,7 @@ export function useOriginalShell(options?: { sealedReadouts?: typeof createSeale
   // Delegated to the unit-tested `createPassiveRadiatorActions` above.
   const { prBrowseOpen, loadPREntry, loadBundledPassiveRadiatorEntry, prEditor, startEditPR, defineNewPREntry, prInfoOpen, prInfo, openPRInfo } =
     createPassiveRadiatorActions({ project, myPassiveRadiators, bundledPassiveRadiators, radiatorPicks: useRadiatorPicks(), engine,
-      files: appPassiveRadiatorFiles(useApp()) });
+      defaultExcursionConvention: appState.defaultExcursionConvention, files: appPassiveRadiatorFiles(useApp()) });
   function startEdit() {
     featureUse.feature('driver_editor');
     editProjectDriver();
@@ -768,6 +797,124 @@ export function useOriginalShell(options?: { sealedReadouts?: typeof createSeale
    *  buttons and the placeholders to stand in for the chart, tab pane and project list. */
   const focused = computed(() => focusedProject());
   const projectOpen = computed(() => focusedProject() != null);
+  const problemFilterId = ref<string | null>(null);
+  // Box and Vents edit the same tuning cells. Follow the last edit while the project is open.
+  const tuningEditedOnBox = shallowReactive(new WeakMap<OpenISDProject, ReadonlySet<string>>());
+  function recordTuningEdit(port: VentPort['name'], onBox: boolean): void {
+    const editedOnBox = new Set(tuningEditedOnBox.get(project.value));
+    const field = `${port}.tuning`;
+    if (onBox) editedOnBox.add(field);
+    else editedOnBox.delete(field);
+    tuningEditedOnBox.set(project.value, editedOnBox);
+  }
+  const boxTuningFields = new Map([['Vent.tuning', 'ventTuning'], ['Front.tuning', 'frontTuning'], ['Rear.tuning', 'rearTuning']]);
+  function problemDestination(problem: ProjectProblem): ProjectProblemDestination | undefined {
+    const destination = problem.destinations[0];
+    if (destination?.area !== 'enclosure') return destination;
+    const field = boxTuningFields.get(destination.field);
+    return field && tuningEditedOnBox.get(project.value)?.has(destination.field) ? {area: 'box', field} : destination;
+  }
+  const projectProblems = computed<readonly ProjectProblemAction[]>(() => {
+    void projectChanged.value;
+    const projectEntries = (projectOpen.value ? project.value.problems() : []).map(problem => ({
+      ...problem,
+      area: problemDestination(problem)?.area,
+      boxId: problemBoxId(problem),
+      go: () => goToProjectProblem(problem),
+    }));
+    return withSettingsProblems(projectEntries, presentationState, appState, issue => {
+      if (issue.field === 'tone-generator') document.getElementById('og-tone-frequency')?.focus();
+      else presentationState.optionsOpen = true;
+    });
+  });
+  watch(prEditor.cells, cells => { if (cells === null) presentationState.radiatorProblemField = null; });
+  /** The id of the box on a tab that a problem is about; null when its box is in an editor, or it has none. */
+  function problemBoxId(problem: ProjectProblem): string | null {
+    const destination = problemDestination(problem);
+    if (!destination) return null;
+    if (destination.area === 'driver' && !destination.field.startsWith('project.')) return null;
+    if (destination.area === 'enclosure' && destination.field.startsWith('radiator.')) return null;
+    if (destination.area === 'filters') return null;
+    // A loss figure's box is in the losses dialog, which shows its own mark.
+    if (destination.area === 'box' && destination.field.startsWith('losses.')) return null;
+    let focus = destination;
+    if (destination.area === 'enclosure' && destination.field.endsWith('.area_m2')) {
+      const port = ventPorts.value.find(item => item.name === destination.field.split('.')[0]);
+      if (port) focus = {area: 'enclosure', field: `${port.name}.${port.vent.shape.value === 'slotted' ? 'width_m' : 'diameter_m'}`};
+    }
+    return desktopProblemField(focus, ventPorts.value.length);
+  }
+  function showProblemTab(area: ProjectProblem['destinations'][number]['area']): void {
+    chartMax.value = false;
+    bottomCollapsed.value = false;
+    activeTab.value = area;
+  }
+  function goToProjectProblem(problem: ProjectProblem): void {
+    const destination = problemDestination(problem);
+    if (!destination) return;
+    showProblemTab(destination.area);
+    if (destination.area === 'driver' && !destination.field.startsWith('project.')) {
+      presentationState.driverProblemField = destination.field;
+      startEdit();
+      return;
+    }
+    if (destination.area === 'enclosure' && destination.field.startsWith('radiator.')) {
+      presentationState.radiatorProblemField = destination.field.slice('radiator.'.length);
+      startEditPR();
+      return;
+    }
+    if (destination.area === 'filters' && destination.field !== '') {
+      problemFilterId.value = null;
+      void nextTick(() => { problemFilterId.value = destination.field; });
+      return;
+    }
+    if (destination.area === 'box' && destination.field.startsWith('losses.')) {
+      const chamber = destination.field.split('.')[1];
+      if (chamber === 'whole' || chamber === 'rear' || chamber === 'front') lossesOpen.value = chamber;
+    }
+    const id = problemBoxId(problem) ?? desktopProblemField(destination, ventPorts.value.length);
+    if (id) void nextTick(() => document.getElementById(id)?.focus());
+  }
+  /** Where a chart's refusal is put right when no box states it: the tab its field is on. */
+  function goToRefusalPlace(place: RefusalPlace | null): void {
+    switch (place) {
+      case 'DriverEditor': showProblemTab('driver'); featureUse.feature('driver_editor'); editProjectDriver(false); break;
+      case 'Options': presentationState.optionsOpen = true; break;
+      case 'Box': showProblemTab('box'); break;
+      case 'Driver': showProblemTab('driver'); break;
+      case 'Signal': showProblemTab('signal'); break;
+      case 'Filters': showProblemTab('filters'); break;
+      case null: break;
+    }
+  }
+  /** A radiator whose figures cannot be used: the first refused figure's box on the Passive Radiator tab, or the tab alone. */
+  function refusalTarget(refusal: ChartRefusal): RefusalTarget | null {
+    if (refusal.field === 'prNum') {
+      // The radiator count's box is on the Passive Radiator tab, not the Box tab the refusal's place names.
+      return {boxId: 'og-pr-count', go: () => {
+        showProblemTab('enclosure');
+        void nextTick(() => document.getElementById('og-pr-count')?.focus());
+      }};
+    }
+    if (refusal.field !== RADIATOR_REFUSAL_FIELD) return null;
+    const figure = project.value.box.passiveRadiator.radiator.spec.invalidFigures[0];
+    const boxId = figure === undefined ? null : radiatorFigureBoxId(figure.key, false);
+    return {boxId, go: () => {
+      showProblemTab('enclosure');
+      if (boxId !== null) void nextTick(() => document.getElementById(boxId)?.focus());
+    }};
+  }
+  const driverProvenance = provenanceMap(engine.driver.routeFormulas());
+  const problemBar = useProblemBar({
+    driverChartProblems: () => driverChartProblems(project.value.driver, driverProvenance, field => {
+      presentationState.driverProblemField = field;
+      goToRefusalPlace('DriverEditor');
+    }, presentationState.driverDraftErrors),
+    problems: projectProblems, openCharts, issues: allIssues,
+    hasCurves: computed(() => curvesData.value !== null), hasMaxCurves: computed(() => maxData.value != null),
+    onPhone: false, goToPlace: goToRefusalPlace, refusalTarget, unitTokens,
+  });
+
 
   const errorSwitches = createErrorSwitches({project, projectChanged});
   /** The WinISD deviations whose cue sits by the chart picker: shown on an open chart. */
@@ -777,16 +924,11 @@ export function useOriginalShell(options?: { sealedReadouts?: typeof createSeale
   const prNprDeviationShown = computed(() => projectOpen.value && WinisdDeviation.PR_NPR_RESONANCE.cueShown(errorSwitches.value));
   /** The coil coefficient cue by the project's AlfaVC, where the driver's own AlfaVC changes the sums (QO953.c16). */
   const projectAlfaVCDeviationShown = computed(() => projectOpen.value && WinisdDeviation.PROJECT_ALFAVC.cueShown(errorSwitches.value));
-  /** "Simplified ABC intra-port velocity" acts on the open box. */
-  const abcVelocityApplies = computed(() => {
+  /** Whether an option switch acts on the open box (the ABC velocity one acts on an ABC box only; "Impedance of one driver" with 2 or more drivers). */
+  const optionApplies = (option: CompatSwitch): boolean => {
     void projectChanged.value;
-    return project.value.winisdAbcIntraPortVelocityApplies;
-  });
-  /** "Impedance of one driver" acts with 2 or more drivers. */
-  const oneDriverImpedanceApplies = computed(() => {
-    void projectChanged.value;
-    return project.value.winisdOneDriverImpedanceApplies;
-  });
+    return option.appliesTo(project.value);
+  };
 
   const cloudDialogOpen = ref(false);
   function openCloudDialog(): void { cloudDialogOpen.value = true; }
@@ -796,6 +938,21 @@ export function useOriginalShell(options?: { sealedReadouts?: typeof createSeale
   // The update prompt (a newer build waits and edits are unsaved) takes the cloud strip's place.
   const updateUi = createAppUpdateUi(appUpdate, confirmPort.port);
   const { offered: updateOffered, reload: reloadForUpdate, dismiss: dismissUpdate } = updateUi;
+  const toolbarEl = ref<HTMLElement | null>(null);
+  const updateStripEl = ref<HTMLElement | null>(null);
+  const updateStripBottom = ref(0);
+  watch([toolbarEl, updateStripEl], ([toolbar, strip], _previous, onCleanup) => {
+    if (!toolbar || !strip) {
+      updateStripBottom.value = 0;
+      return;
+    }
+    const measure = () => { updateStripBottom.value = strip.getBoundingClientRect().bottom; };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(toolbar);
+    observer.observe(strip);
+    onCleanup(() => observer.disconnect());
+  }, {flush: 'post'});
   const {
     available: cloudAvailable,
     display: cloudDisplay,
@@ -825,16 +982,16 @@ export function useOriginalShell(options?: { sealedReadouts?: typeof createSeale
   return {
     cloudAvailable, cloudDisplay, cloudDialogOpen, openCloudDialog, closeCloudDialog,
     handleCloudTap, handleCloudConnect, handleCloudSyncNow, handleCloudReconnect, handleCloudDismissReconnect,
-    updateOffered, reloadForUpdate, dismissUpdate,
+    updateOffered, reloadForUpdate, dismissUpdate, toolbarEl, updateStripEl, updateStripBottom,
     handleCloudDisconnect, handleCloudOpenConflict, handleViewConflicts,
     handleHintTurnOn, handleHintDismiss, CLOUD_SYNC_MENU_LABEL,
     toggleDropdown, openDd, infoMenuRoot, chartMenuRoot, openClick, closeDropdown, presentationState, isModified,
     openDialogOpen, projectRows, shownProjects, projectsFooter, searchOffered, projectQuery, projectOrder, projectScope, projectOrders, storeLabel: projectRepo.storeLabel, exportProjectsArchive: () => designIO.exportProjectsArchive(), openFromDisk, chooseProject, switchToMobile, useAutomaticSkin, skinIsAutomatic,
     projectListRef, duplicateProject, exportProject, cycleProjectColor, setProjectColor, copyProjectCharts, saveProjectRow, renameProject,
     binRows, binTotal, binOpen, binLabel, moveToBin: binView.moveToBin, restoreFromBin: binView.restoreFromBin, deleteForever: binView.deleteForever, emptyBin: binView.emptyBin,
-    saveProject: handleSaveProject, saveAllProjects: handleSaveAllProjects, anyUnsaved, resetProjectToGround, confirmDiscard, about, aboutLabel, optionsOpen,
+    saveProject: handleSaveProject, saveAllProjects: handleSaveAllProjects, anyUnsaved, focusedProjectNeedsSave: designIO.focusedProjectNeedsSave, resetProjectToGround, confirmDiscard, about, aboutLabel, bannerVersion, optionsOpen,
     chartLabel, chartItems, selectChart, toggleChart,
-    hzInputText, inputValue, onHzInputFocus, onHzInputBlur, onHzKeydown, onHzWheel,
+    hzInputText, inputValue, onHzInput, onHzInputFocus, onHzInputBlur, onHzKeydown, onHzWheel,
     startNudge, stopNudge, cursorHz, cursorVal, cursorHzText, unitTokens, chartMeta, inputChecked, selectValue, selectedOption,
     WINISD_TRACE, cycleColor, resetChartView, chartMax,
     mainEl, navCollapsed, bottomCollapsed, mainStyle, onNavSplitDown,
@@ -843,21 +1000,17 @@ export function useOriginalShell(options?: { sealedReadouts?: typeof createSeale
     genOn, toggleGenerate, genHz, setCompatSwitch: compatSwitchSetter(featureUse),
     boxLabel, pending, openCharts, chartStackEl, chartStackStyle, chartsHigh, CHARTS_HIGH_OPTIONS, overlays, activeTab,
     showEnclosureTab, enclosureNavLabel, ...desktopHelp,
-    selectedBox, BOX_TYPE_OPTIONS, IMPLEMENTED_BOX_TYPES, abcVelocityApplies, oneDriverImpedanceApplies, errorSwitches, chartDeviations, prNprDeviationShown, projectAlfaVCDeviationShown,
-     boxVolumeCell, sealedFscCell, sealedQtcCell, sealedAlignmentEditor, sealedAlignmentOpen, sealedAlignmentDeviationShown,
-     sealedAlignmentOptions, sealedAlignmentSelected, sealedAlignmentVolume_m3, sealedAlignmentEbp,
-     sealedAlignmentSuitability, sealedAlignmentSuitabilityLabel, originalFilters,
-     ventedAlignmentEditor, ventedAlignmentOpen, ventedAlignmentOptions, ventedAlignmentSelected,
-     ventedAlignmentVolume_m3, ventedAlignmentTuning_hz, ventedAlignmentEbp, ventedAlignmentSuitability,
-     ventedAlignmentSuitabilityLabel,
+    selectedBox, BOX_TYPE_OPTIONS, IMPLEMENTED_BOX_TYPES, compatOptions: CompatSwitch.OPTIONS, optionApplies, errorSwitches, chartDeviations, prNprDeviationShown, projectAlfaVCDeviationShown,
+    boxVolumeCell, sealedFscCell, sealedQtcCell, sealedAlignmentEditor, ventedAlignmentEditor, originalFilters,
     FB_TARGET_TIP, FH_TARGET_TIP, VENT_GEOMETRY_TIP,
     boxResonance, rearQtc, prSystemTuningDq,
     fbUnreachable, fbUnreachableMsg, isDual,
-    frontVolumeCell, rearTuningCell, rearResonance,
+    frontVolumeCell, rearTuningCell, rearResonance, recordTuningEdit,
     model, startEdit, showDriverDisagreements, showDriverInfo: driverBrowsing.showProjectDriverInfo, startWhatIf, driverConsistencyReasons,
     activeVent, activeTuning, ventPorts, END_CORRECTION_OPTIONS, VENT_COUNT_OPTIONS, portPipeResonance_hz,
     prBrowseOpen, loadPREntry, loadBundledPassiveRadiatorEntry, prEditor, startEditPR, defineNewPREntry, prInfoOpen, prInfo, openPRInfo,
-    prAddedMassDq, prTuningDq, prResonanceMassDq, prFsMass_hz, prNaturalFh,
+    prAddedMassDq, prTuningDq, prResonanceMassDq, prFsMass_hz, prNaturalFh, prCountDq,
+    projectProblems, problemFilterId, problemBar,
     fmt,
     advTemp, advHumidity, advPressure, advAir, advSoundVelocity, advAirDensity,
     envTempDq, envHumidityDq, envPressureDq, resetAirToAppDefaults,

@@ -3,7 +3,7 @@
  * OriginalShell.vue so a New Project wizard can reuse the same SVG art without
  * duplicating markup. Vue-mounting isn't available in this workspace (no
  * @vue/test-utils, no jsdom — `packages/ui`'s vitest project runs in `environment:
- * 'node'`, per /home/john/work/winisd/openisd/vitest.config.ts), so this test
+ * 'node'`, per vitest.config.ts), so this test
  * verifies the component the way it can be verified statically: it parses the SFC
  * with the same `@vue/compiler-sfc` Vite itself uses, and asserts each `boxType`
  * branch renders the one distinguishing SVG primitive that makes that box type

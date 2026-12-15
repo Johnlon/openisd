@@ -34,14 +34,14 @@ describe('Engine.issueFormula', () => {
 });
 
 describe('outOfRange', () => {
-  it('names the field, its value, and the limit it fell below', () => {
-    // decimal()'s own rule: below 0.1 in magnitude renders to 2 significant figures.
-    expect(engine.issues.outOfRange('Qts', 0.02, 0.1, 'below').text)
-      .toBe('Qts 0.020 is below the physical limit 0.1.');
+  it('names the field, its value, and the usual range it fell below', () => {
+    expect(engine.issues.outOfRange('Qts', 0.02, 0.1, 5, 'below').text)
+      .toBe('Qts is 0.02, below the usual range for loudspeaker drivers (0.1–5).');
   });
 
-  it('names the field, its value, and the limit it rose above', () => {
-    expect(engine.issues.outOfRange('Qts', 12, 2, 'above').text).toBe('Qts 12 is above the physical limit 2.');
+  it('names the field, its value, and the usual range it rose above', () => {
+    expect(engine.issues.outOfRange('Qts', 12, 0.1, 2, 'above').text)
+      .toBe('Qts is 12, above the usual range for loudspeaker drivers (0.1–2).');
   });
 });
 

@@ -85,8 +85,9 @@ describe('R4, Iso-Barik pair in half the box at the same amplifier voltage', () 
 
   it.each([
     {pairs: 4, oneDriverImpedance: false, impedanceRatio: 0.25},
-    {pairs: 2, oneDriverImpedance: true, impedanceRatio: 1},
-  ])('charts $pairs parallel pairs with "Impedance of one driver" $oneDriverImpedance', ({
+    {pairs: 2, oneDriverImpedance: true, impedanceRatio: 0.5},
+    {pairs: 2, oneDriverImpedance: false, impedanceRatio: 0.5},
+  ])('charts $pairs parallel pairs, Iso-Barik compatibility off (switch disabled), with its stored value $oneDriverImpedance', ({
     pairs, oneDriverImpedance, impedanceRatio,
   }) => {
     const project = atSameVoltage(imported(wpr).project);
@@ -115,18 +116,41 @@ describe('Iso-Barik project setting', () => {
     expect(project.loading.value).toBe('isobaric');
     expect(project.driverWiring.value).toBe('parallel');
     expect(project.winisdIsobarik.value).toBe(false);
-    expect(notes.some(note => note.includes("WinISD's Iso-Barik numbers") && note.includes('6 dB'))).toBe(true);
+    expect(notes.some(note => note.includes("Enable WinISD bugs") && note.includes("Iso-Barik ignores pair wiring") && note.includes('6 dB'))).toBe(true);
   });
 
-  it('opens a pre-flag save ticked with the same SPL, excursion and impedance', () => {
+  it('opens a save without an explicit opt-in using the physical pair model', () => {
     const project = imported(wpr).project;
     project.winisdIsobarik.set(true);
     project.save();
     const legacy = project.toOwprText().replace(/"winisdIsobarik": true,?\n\s*/, '');
     expect(legacy).not.toContain('winisdIsobarik');
     const restored = reopen(legacy);
-    expect(restored.winisdIsobarik.value).toBe(true);
-    expect(sweep(restored)).toEqual(sweep(project));
+    expect(restored.winisdIsobarik.value).toBe(false);
+    expect(reopen(project.toOwprText()).winisdIsobarik.value).toBe(true);
+    const explicitOff = reopen(project.toOwprText().replace('"winisdIsobarik": true', '"winisdIsobarik": false'));
+    const restoredSweep = sweep(atSameVoltage(restored));
+    const explicitOffSweep = sweep(atSameVoltage(explicitOff));
+    expect(restoredSweep.spl).toEqual(explicitOffSweep.spl);
+    expect(restoredSweep.exc).toEqual(explicitOffSweep.exc);
+    expect(restoredSweep.zmag).toEqual(explicitOffSweep.zmag);
+  });
+
+  it.each([
+    {input: 'voltage', entered: 'driveVoltage_V', calculated: 'powerDrive_W', value: 2.83},
+    {input: 'power', entered: 'powerDrive_W', calculated: 'driveVoltage_V', value: 1},
+  ] as const)('agrees with explicit physical wiring when reopening a pre-flag save at fixed $input', ({entered, calculated, value}) => {
+    const project = imported(wpr).project;
+    project.Rs_ohm.set(0);
+    project[entered].set(value);
+    project.save();
+    const explicit = project.toOwprText();
+    expect(explicit).toContain('"winisdIsobarik": false');
+    const legacy = reopen(explicit.replace(/"winisdIsobarik": false,?\n\s*/, ''));
+    const physical = reopen(explicit);
+
+    expect(legacy[calculated].value).toBe(physical[calculated].value);
+    expect(sweep(legacy).spl).toEqual(sweep(physical).spl);
   });
 
   it('reopens an unticked save unticked', () => {

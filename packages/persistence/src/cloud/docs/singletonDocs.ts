@@ -62,6 +62,7 @@ export function createSingletonDocs(deps: SingletonDocsDeps): LocalDocs {
     put,
     remove,
     migrate,
+    prepareConflictCopy: () => null,
     putConflictCopy,
   };
 }

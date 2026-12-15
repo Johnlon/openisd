@@ -8,6 +8,7 @@
 import {describe, it} from 'vitest';
 import assert from 'node:assert/strict';
 import {toSI, unitFor, type UnitGroup} from '../../fields/dimensions.js';
+import {numberEntryProblem} from '../../fields/entryRefusal.js';
 import {NumberField} from '../../fields/field.js';
 const fromDisplay = (val: number, group: UnitGroup, token: string) => toSI(unitFor(group, token), val);
 
@@ -41,6 +42,15 @@ describe('PR entry limits', () => {
     const band = NumberField.PR_QMS.limits;
     assert.equal(band.max, 100, 'Qms ceiling moved off 100');
     assert.ok(band.min >= 0.1, 'Qms floor is below the 0.1 the form enforced — a Q of 0 is unphysical');
+  });
+
+  // The limit is in the stored unit, kg: 5000 g of ballast, not 5000 kg.
+  it('Added mass: 0 to 5000 g', () => {
+    const band = NumberField.PR_MADD_G.limits;
+    assert.equal(band.max, fromDisplay(5000, 'mass', 'g'), 'added-mass ceiling is not 5000 g');
+    assert.equal(band.min, 0, 'a radiator with no ballast is a legal entry');
+    assert.equal(numberEntryProblem(NumberField.PR_MADD_G.floor, band, fromDisplay(4000000, 'mass', 'g')), 'above');
+    assert.equal(numberEntryProblem(NumberField.PR_MADD_G.floor, band, fromDisplay(5000, 'mass', 'g')), null);
   });
 
   // The number of PRs is a drop down, 1 to 4.

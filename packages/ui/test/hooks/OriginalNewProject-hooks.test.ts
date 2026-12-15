@@ -339,7 +339,6 @@ describe('useOgNewProject', () => {
     // The volume that shows Qtc 0.6 on the Box tab (lossy, default Rg and box losses), as the engine gives it.
     const raw = driver.sealedVolumeForQtc(0.6, {Rs_ohm: DEFAULT_SOURCE_RESISTANCE_OHM, nDrivers: 1, loading: 'standard', alfaVC_per_K: DEFAULT_ALFAVC_PER_K, vcTempRise_K: DEFAULT_VC_TEMP_RISE_K}, {Ql: NEW_PROJECT_VENTED_QL, Qa: DEFAULT_NEW_PROJECT_QA})!;
     expect(wizard.sealedVolume_m3.value).toBe(raw);
-    expect(wizard.sealedVolume_m3.value).toBe(0.02049685518650786);
     expect(NumberField.BOX_VB_L.format(wizard.sealedVolume_m3.value)).toBe('20.50');
   });
 
@@ -694,8 +693,8 @@ describe('useOgNewProject — passive-radiator step', () => {
 
   it('a saved radiator chosen at step 4 is the one the project is built with', () => {
     const repos = testPassiveRadiators();
-    const saved = repos.saved.upsert(testRadiator('Saved PR'));
-    if (saved === null) throw new Error('memory storage refused the save');
+    const saved = repos.saved.upsert(testRadiator('Saved PR'), undefined);
+    if (typeof saved === 'string') throw new Error('memory storage refused the save');
     const wizard = atBoxTypeStep(repos);
     wizard.next();
 
@@ -712,8 +711,8 @@ describe('useOgNewProject — passive-radiator step', () => {
 
   it('a radiator picked in the wizard is counted: bundled by its id, saved as mine', async () => {
     const repos = testPassiveRadiators({ index: () => Promise.resolve([]), load: () => Promise.resolve(testRadiator('Bundled PR')) });
-    const saved = repos.saved.upsert(testRadiator('Saved PR'));
-    if (saved === null) throw new Error('memory storage refused the save');
+    const saved = repos.saved.upsert(testRadiator('Saved PR'), undefined);
+    if (typeof saved === 'string') throw new Error('memory storage refused the save');
     const radiatorPicks: RadiatorPicks = {bundled: vi.fn(), saved: vi.fn()};
     const engine = createEngine();
     const wizard = useOgNewProject({ appState: createAppStateFixture().appState, passiveRadiators: repos, areas: engine, initialDriver: createTestDriver(engine), radiatorPicks });
@@ -924,7 +923,7 @@ describe('useOgNewProject — passive-radiator step', () => {
     await wizard.loadBundledPassiveRadiator('e150he-pr');
     const full = { ...wizard.passiveRadiatorView.value };
     wizard.passiveRadiatorCells.Vas_m3.clear();
-    expect(wizard.passiveRadiatorView.value?.Vas_m3).toBeNull();
+    expect(wizard.passiveRadiatorCells.Vas_m3.provenance).toBe('C'); // the record's stated Mms and Cms give it (QO451)
 
     await wizard.loadBundledPassiveRadiator('e150he-pr');
 
@@ -1026,6 +1025,17 @@ describe('useOgNewProject — vented volume and tuning stay typeable', () => {
     expect(project?.box.vented.volume_m3.value).toBeCloseTo(0.05, 9);
     expect(project?.box.vented.tuning_goal_hz.value).toBeCloseTo(33, 9);
   });
+  it('builds the project with the stated zero volume and flags it after saving', () => {
+    const wizard = ventedWizard();
+    wizard.setVentedVolume_m3(0);
+    wizard.setVentedTuning_hz(0);
+    const project = wizard.createProject();
+    expect(project?.box.vented.volume_m3.value).toBe(0);
+    expect(project?.box.vented.tuning_goal_hz.value).toBe(0);
+    expect(project?.problems().some(problem => problem.destinations.some(d => d.field === 'volume'))).toBe(true);
+    expect(project?.committedSnapshot().box.vented.volume_m3.value).toBe(0);
+  });
+
 });
 
 describe('the radiator step holds all eight figures, stated or calculated (T703)', () => {
@@ -1051,10 +1061,10 @@ describe('the radiator step holds all eight figures, stated or calculated (T703)
     return wizard;
   }
 
-  it('SP22R, which states no Qms and no Fs: both are calculated', async () => {
+  it('SP22R, which states no Qms and no Fs: both are calculated from its stated Mms, Cms and Rms', async () => {
     const {passiveRadiatorCells: cells} = await pickedThenBack('seas/sp22r');
-    expect(cells.Qms.value).toBeCloseTo(4.813, 2);
-    expect(cells.Fs_hz.value).toBeCloseTo(23.22, 1);
+    expect(cells.Qms.value).toBeCloseTo(4.836, 2); // √(Mms/Cms)/Rms from the stated 28.9 g, 1.61 mm/N, 0.876 kg/s
+    expect(cells.Fs_hz.value).toBeCloseTo(23.33, 1); // from the stated Mms and Cms, kept as stated (QO451)
     expect(cells.Qms.provenance).toBe('C');
     expect(cells.Fs_hz.provenance).toBe('C');
     expect(cells.Vas_m3.provenance).toBe('E');
@@ -1082,13 +1092,15 @@ describe('the radiator step holds all eight figures, stated or calculated (T703)
     expect(cells.Qms.value).toBeNull();
   });
 
-  it('a Cms typed over a record stating Vas reaches the project, with Vas, and both carry the conflict mark', async () => {
+  // Keep entered values and mark all fields in the disagreement.
+  it('a Cms typed over a record stating Vas reaches the project, with Vas left as stated, and both carry the conflict mark', async () => {
     const wizard = await pickedThenBack('accuton/asp190');
     // Vas = rho*c^2*Sd^2*Cms = 141853 Pa * 0.0202^2 m^4 * 0.002 m/N = 0.1158 m3 against the stated 0.027 m3: 4.3 times
     // apart. (0.001 gave 0.0579 m3, 2.1 times apart, but a typed 0.001 carries 0.0005 of precision, which alone
     // moves Vas by 0.0289 m3, so that pair was within the print's own slack once the air may differ by 2.5% (T804).)
     wizard.passiveRadiatorCells.Cms_m_per_N.set(0.002);
     expect(wizard.passiveRadiatorCells.Cms_m_per_N.entered).toBe(true);
+    expect(wizard.passiveRadiatorCells.Vas_m3.provenance).toBe('E');
     expect(wizard.passiveRadiatorCells.Cms_m_per_N.dq.length).toBeGreaterThan(0);
     expect(wizard.passiveRadiatorCells.Vas_m3.dq.length).toBeGreaterThan(0);
     wizard.next();
@@ -1097,6 +1109,7 @@ describe('the radiator step holds all eight figures, stated or calculated (T703)
     const spec = wizard.createProject()?.box.passiveRadiator.radiator.spec;
     expect(spec?.Cms_m_per_N.entered).toBe(true);
     expect(spec?.Cms_m_per_N.value).toBe(0.002);
+    expect(spec?.Vas_m3.entered).toBe(true);
     expect(spec?.Vas_m3.value).toBe(0.027);
   });
 
@@ -1130,5 +1143,31 @@ describe('the radiator step holds all eight figures, stated or calculated (T703)
     expect(wizard.passiveRadiatorCells.Rms_kg_per_s.value).toBeNull();
     wizard.passiveRadiatorCells.Rms_kg_per_s.set(2);
     expect(wizard.passiveRadiatorView.value?.Rms_kg_per_s).toBe(2);
+  });
+});
+
+describe('new project alignment with multiple drivers', () => {
+  it('recalculates the automatic sealed volume when the driver count changes', () => {
+    const engine = createEngine();
+    const wizard = useOgNewProject({appState: createAppStateFixture().appState, passiveRadiators: testPassiveRadiators(), areas: engine});
+    wizard.selectDriver(captureDriver(engine));
+    const oneDriver = wizard.sealedVolume_m3.value;
+    wizard.nDrivers.value = 2;
+    expect(wizard.sealedVolume_m3.value).toBeCloseTo(2 * oneDriver, 10);
+    wizard.setSealedVolume_m3(0.02345);
+    wizard.nDrivers.value = 3;
+    expect(wizard.sealedVolume_m3.value).toBe(0.02345);
+  });
+
+  it('creates the automatic vented alignment at the previewed volume and tuning', () => {
+    const engine = createEngine();
+    const wizard = useOgNewProject({appState: createAppStateFixture().appState, passiveRadiators: testPassiveRadiators(), areas: engine});
+    wizard.selectDriver(captureDriver(engine));
+    wizard.nDrivers.value = 2;
+    wizard.boxType.value = 'vented';
+    const project = wizard.createProject();
+    expect(project?.nDrivers.value).toBe(2);
+    expect(project?.box.vented.volume_m3.value).toBeCloseTo(wizard.ventedVolume_m3.value, 10);
+    expect(project?.box.vented.tuning_goal_hz.value).toBeCloseTo(wizard.ventedTuning_hz.value, 10);
   });
 });

@@ -12,8 +12,11 @@ import {createToneGenerator} from '../../src/logic/toneGenerator.js';
 
 // Minimal fakes capturing what the controller does to the graph.
 class FakeParam { value = 0; setValueAtTime(v: number) { this.value = v; } linearRampToValueAtTime(v: number) { this.value = v; } cancelScheduledValues() {} }
-class FakeOsc { type = ''; frequency = new FakeParam(); started = false; stopped = false; connect() {} start() { this.started = true; } stop() { this.stopped = true; } disconnect() {} }
-class FakeGain { gain = new FakeParam(); connect() {} disconnect() {} }
+class FakeOsc {
+  type = ''; frequency = new FakeParam(); started = false; stopped = false; stopAt = -1; disconnected = false; onended: ((ev: Event) => void) | null = null;
+  connect() {} start() { this.started = true; } stop(when: number) { this.stopped = true; this.stopAt = when; } disconnect() { this.disconnected = true; }
+}
+class FakeGain { gain = new FakeParam(); disconnected = false; connect() {} disconnect() { this.disconnected = true; } }
 class FakeCtx {
   currentTime = 0; state = 'running'; destination = {};
   oscs: FakeOsc[] = []; gains: FakeGain[] = [];
@@ -93,6 +96,35 @@ describe('tone generator', () => {
 
     assert.equal(ctx.oscs.length, 0, 'the unchecked signal must not start when the context finishes resuming');
     assert.equal(t.playing(), false);
+  });
+
+  it('keeps a frequency change made while the context is still resuming', async () => {
+    let finishResume!: () => void;
+    ctx.state = 'suspended';
+    ctx.resume = () => new Promise<void>(resolve => { finishResume = () => { ctx.state = 'running'; resolve(); }; });
+    const t = make();
+
+    t.start(440);
+    t.setFrequency(880);
+    finishResume();
+    await Promise.resolve();
+
+    assert.equal(ctx.oscs[0]?.frequency.value, 880, 'the oscillator must start at the latest frequency, not the first');
+  });
+
+  it('keeps the oscillator connected until the release fade has finished', () => {
+    const t = make();
+    t.start(440);
+    ctx.currentTime = 1;
+    t.stop();
+    const o = ctx.oscs[0]!;
+    assert.ok(o.stopAt >= 1.015, 'oscillator stop is scheduled after the 15 ms fade, got ' + o.stopAt);
+    assert.equal(o.disconnected, false, 'not disconnected at stop time, before the fade ends');
+    assert.equal(ctx.gains[0]!.disconnected, false);
+    assert.ok(o.onended, 'disconnect is deferred to the oscillator ended event');
+    o.onended(new Event('ended'));
+    assert.equal(o.disconnected, true);
+    assert.equal(ctx.gains[0]!.disconnected, true);
   });
 
   it('uses the browser AudioContext when no factory is supplied', () => {

@@ -123,6 +123,14 @@ export const SCREENS = [
       }
       await page.waitForTimeout(2500);
     } },
+  // The box volume is left blank, so the charts cannot be drawn and the bottom bar says why; `reset` types it back.
+  { key: 'problem-bar', label: 'Bottom bar with an error', vp: BOTH, covers: ['ProblemBar'], act: async (page) => {
+    const volume = page.locator('#og-box-volume, #mob-box-volume').locator('visible=true').first();
+    blankedVolume = await volume.inputValue();
+    await volume.fill('', T);
+    await volume.press('Tab');
+    await page.locator('.problem-bar').locator('visible=true').first().waitFor(T);
+  } },
   // desktop
   { key: 'tab-driver', label: 'Driver tab', vp: [DESKTOP], covers: ['OriginalShell'], act: (p) => clickText(p, 'Driver') },
   { key: 'tab-filters', label: 'Filters tab', vp: [DESKTOP], covers: ['OriginalFilters'], act: (p) => clickText(p, 'Filters') },
@@ -173,6 +181,10 @@ export const SCREENS = [
     } },
   // phone
   { key: 'menu', label: 'Menu open', vp: [PHONE], covers: ['MobileShell'], act: openPhoneMenu },
+  { key: 'rename-project', label: 'Rename project', vp: [PHONE], covers: ['ProjectNameDialog'], act: async (p) => {
+    await p.locator('.mob-project-title').click(T);
+    await p.getByRole('dialog', { name: 'Rename project' }).waitFor(T);
+  } },
   { key: 'tab-driver', label: 'Driver tab', vp: [PHONE], covers: ['MobileDriverTab', 'MobileKeyStrip', 'PhoneBand', 'PhoneClassicPage'], act: (p) => clickBtn(p, 'Driver') },
   { key: 'tab-signal', label: 'Signal tab', vp: [PHONE], covers: ['MobileSignalTab'], act: (p) => clickBtn(p, 'Signal') },
   { key: 'tab-filters', label: 'Filters tab', vp: [PHONE], covers: ['MobileFiltersTab', 'OriginalFilters', 'PhoneButton'], act: (p) => clickBtn(p, 'Filters') },
@@ -253,8 +265,17 @@ export const EXCLUDED = {
   StoreGate: 'Shown only when the browser store cannot be read at start, which a user cannot cause on purpose.',
 };
 
+// The box volume the 'problem-bar' screen blanked; null when none is waiting to be typed back.
+let blankedVolume = null;
+
 // Returns the app to its base screen between screens.
 export async function reset(page) {
+  if (blankedVolume !== null) {
+    const volume = page.locator('#og-box-volume, #mob-box-volume').locator('visible=true').first();
+    await volume.fill(blankedVolume, T);
+    await volume.press('Tab');
+    blankedVolume = null;
+  }
   for (let i = 0; i < 2; i++) { await page.keyboard.press('Escape'); await page.waitForTimeout(200); }
   // Menus close only on an outside click, as a user does it.
   if (page.viewportSize().width > 800 && await page.getByText('About OpenISD', { exact: true }).first().isVisible().catch(() => false)) { await page.mouse.click(870, 19); await page.waitForTimeout(200); }

@@ -22,18 +22,18 @@ const {
   envSoundVelocityStored, envAirDensityStored, envSoundVelocityDq, envAirDensityDq,
   advTemp, advHumidity, advPressure, advSoundVelocity, advAirDensity,
   resetAirToAppDefaults,
-  abcVelocityApplies, oneDriverImpedanceApplies, errorSwitches, setCompatSwitch,
+  compatOptions, optionApplies, errorSwitches, setCompatSwitch,
 } = useMobileAdvancedTab();
 </script>
 
 <template>
   <PhoneClassicPage>
     <PhoneBand :section="PhoneHelp.ADVANCED_ENVIRONMENT" />
-    <UISettlingField class="mob-ui-field" :field="NumberField.ADV_TEMP_K" :value="advTemp" @update:value="v => advTemp = v" @clear="advTemp = null" :defaulted="!envTempStored" :dq="envTempDq.dq" :dq-warnings="envTempDq.warnings" :dq-state="envTempDq.dqState" stepper allow-out-of-range />
-    <UISettlingField class="mob-ui-field" :field="NumberField.ADV_HUMIDITY_PCT" :value="advHumidity" @update:value="v => advHumidity = v" @clear="advHumidity = null" :defaulted="!envHumidityStored" :dq="envHumidityDq.dq" :dq-warnings="envHumidityDq.warnings" :dq-state="envHumidityDq.dqState" stepper />
-    <UISettlingField class="mob-ui-field" :field="NumberField.ADV_PRESSURE_KPA" :value="advPressure" @update:value="v => advPressure = v" @clear="advPressure = null" :defaulted="!envPressureStored" :dq="envPressureDq.dq" :dq-warnings="envPressureDq.warnings" :dq-state="envPressureDq.dqState" stepper allow-out-of-range />
-    <UISettlingField class="mob-ui-field" :field="NumberField.ADV_SOUNDVELOCITY_M_PER_S" :value="advSoundVelocity" @update:value="v => advSoundVelocity = v" @clear="advSoundVelocity = null" :defaulted="!envSoundVelocityStored" :dq="envSoundVelocityDq.dq" :dq-warnings="envSoundVelocityDq.warnings" :dq-state="envSoundVelocityDq.dqState" allow-out-of-range />
-    <UISettlingField class="mob-ui-field" :field="NumberField.ADV_AIRDENSITY_KG_PER_M3" :value="advAirDensity" @update:value="v => advAirDensity = v" @clear="advAirDensity = null" :defaulted="!envAirDensityStored" :dq="envAirDensityDq.dq" :dq-warnings="envAirDensityDq.warnings" :dq-state="envAirDensityDq.dqState" allow-out-of-range />
+    <UISettlingField class="mob-ui-field" input-id="mob-air-temperature" :field="NumberField.ADV_TEMP_K" :value="advTemp" @update:value="v => advTemp = v" @clear="advTemp = null" :defaulted="!envTempStored" :dq="envTempDq.dq" :dq-warnings="envTempDq.warnings" :dq-severity="envTempDq.severity" :dq-state="envTempDq.dqState" stepper allow-out-of-range />
+    <UISettlingField class="mob-ui-field" input-id="mob-air-humidity" :field="NumberField.ADV_HUMIDITY_PCT" :value="advHumidity" @update:value="v => advHumidity = v" @clear="advHumidity = null" :defaulted="!envHumidityStored" :dq="envHumidityDq.dq" :dq-warnings="envHumidityDq.warnings" :dq-severity="envHumidityDq.severity" :dq-state="envHumidityDq.dqState" stepper />
+    <UISettlingField class="mob-ui-field" input-id="mob-air-pressure" :field="NumberField.ADV_PRESSURE_KPA" :value="advPressure" @update:value="v => advPressure = v" @clear="advPressure = null" :defaulted="!envPressureStored" :dq="envPressureDq.dq" :dq-warnings="envPressureDq.warnings" :dq-severity="envPressureDq.severity" :dq-state="envPressureDq.dqState" stepper allow-out-of-range />
+    <UISettlingField class="mob-ui-field" input-id="mob-air-sound-speed" :field="NumberField.ADV_SOUNDVELOCITY_M_PER_S" :value="advSoundVelocity" @update:value="v => advSoundVelocity = v" @clear="advSoundVelocity = null" :defaulted="!envSoundVelocityStored" :dq="envSoundVelocityDq.dq" :dq-warnings="envSoundVelocityDq.warnings" :dq-severity="envSoundVelocityDq.severity" :dq-state="envSoundVelocityDq.dqState" allow-out-of-range />
+    <UISettlingField class="mob-ui-field" input-id="mob-air-air-density" :field="NumberField.ADV_AIRDENSITY_KG_PER_M3" :value="advAirDensity" @update:value="v => advAirDensity = v" @clear="advAirDensity = null" :defaulted="!envAirDensityStored" :dq="envAirDensityDq.dq" :dq-warnings="envAirDensityDq.warnings" :dq-severity="envAirDensityDq.severity" :dq-state="envAirDensityDq.dqState" allow-out-of-range />
     <div class="mob-adv-btns">
       <PhoneButton @click="resetAirToAppDefaults">Reset to app levels</PhoneButton>
     </div>
@@ -44,28 +44,16 @@ const {
     </div>
 
     <PhoneBand :section="PhoneHelp.ADVANCED_WINISD_STYLE" />
-    <div class="mob-switch-row">
-      <label data-field-key="winisdWrapPhase" :title="ToggleField.ADV_WINISDWRAPPHASE.description">
-        <input type="checkbox" :checked="project.winisdWrapPhase.value" @change="e => setCompatSwitch(project.winisdWrapPhase, inputChecked(e))"> {{ ToggleField.ADV_WINISDWRAPPHASE.label }}
-      </label>
-    </div>
-    <div class="mob-switch-row">
-      <label data-field-key="winisdFlatModel" :title="ToggleField.ADV_WINISDFLATMODEL.description">
-        <input type="checkbox" :checked="project.winisdFlatModel.value" @change="e => setCompatSwitch(project.winisdFlatModel, inputChecked(e))"> {{ ToggleField.ADV_WINISDFLATMODEL.label }}
-      </label>
-    </div>
-    <div class="mob-switch-row" :class="{ 'mob-row-na': !abcVelocityApplies }">
-      <label data-field-key="winisdAbcIntraPortVelocity" :title="ToggleField.ADV_WINISDABCINTRAPORTVELOCITY.description">
-        <input type="checkbox" :checked="project.winisdAbcIntraPortVelocity.value" :disabled="!abcVelocityApplies" @change="e => setCompatSwitch(project.winisdAbcIntraPortVelocity, inputChecked(e))"> <ToggleLabel :field="ToggleField.ADV_WINISDABCINTRAPORTVELOCITY" />
-      </label>
-    </div>
-    <div class="mob-switch-row" :class="{ 'mob-row-na': !oneDriverImpedanceApplies }">
-      <label data-field-key="winisdOneDriverImpedance" :title="ToggleField.ADV_WINISDONEDRIVERIMPEDANCE.description">
-        <input type="checkbox" :checked="project.winisdOneDriverImpedance.value" :disabled="!oneDriverImpedanceApplies" @change="e => setCompatSwitch(project.winisdOneDriverImpedance, inputChecked(e))"> <ToggleLabel :field="ToggleField.ADV_WINISDONEDRIVERIMPEDANCE" />
+    <div v-for="option in compatOptions" :key="option.fieldKey" class="mob-switch-row" :class="{ 'mob-row-na': !optionApplies(option) }">
+      <label :data-field-key="option.fieldKey" :title="option.field.description">
+        <input type="checkbox" :checked="option.of(project).value" :disabled="!optionApplies(option)" @change="e => setCompatSwitch(option.of(project), inputChecked(e))"> <ToggleLabel :field="option.field" />
       </label>
     </div>
     <ErrorSwitchGroup>
       <template #head><PhoneBand :section="PhoneHelp.ADVANCED_WINISD_BUGS" /></template>
+      <ErrorSwitch as="label" class="mob-switch-row" field-key="winisdIsobarik" :marked="errorSwitches.isobarik.marked" :applicable="errorSwitches.isobarik.applicable" :reproduces-error="errorSwitches.isobarik.reproducesError" :title="ToggleField.ADV_WINISDISOBARIK.description">
+        <input type="checkbox" :checked="project.winisdIsobarik.value" :disabled="!errorSwitches.isobarik.applicable" @change="e => setCompatSwitch(project.winisdIsobarik, inputChecked(e))"> {{ ToggleField.ADV_WINISDISOBARIK.label }}
+      </ErrorSwitch>
       <ErrorSwitch as="label" class="mob-switch-row" field-key="winisdDriverModel" :marked="errorSwitches.driverModel.marked" :applicable="errorSwitches.driverModel.applicable" :reproduces-error="errorSwitches.driverModel.reproducesError" :title="ToggleField.ADV_WINISDDRIVERMODEL.description">
         <input type="checkbox" :checked="project.winisdDriverModel.value" @change="e => setCompatSwitch(project.winisdDriverModel, inputChecked(e))"> {{ ToggleField.ADV_WINISDDRIVERMODEL.label }}
       </ErrorSwitch>

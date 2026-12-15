@@ -1,3 +1,4 @@
+import {workingVentCount} from './isPortCount.js';
 import type { Air, VentEngine } from '../../engine/index.js';
 import { defaultingEntryField, entryField, focus, pairedField, settlingNullableField } from '../cell.js';
 import type { Calculatable, Calculated, Clearable, Entered, Precise, Readable, SimpleField, Unsolvable, Writable } from '../cell.js';
@@ -87,11 +88,9 @@ export class VentWindow implements Vent {
         this.count = defaultingEntryField(focus(lens, 'count'), 'count', calcVentCount);
     }
 
-    /** The port count as a plain number. A record the resolve has not reached, or one stating a
-     *  count that is not a whole number of at least one, reads as the default — REPAIRED rather
-     *  than refused. */
+    /** The count used for acoustic calculations. The stated count stays in the record. */
     #ports(): number {
-        return this.count.value;
+        return workingVentCount(this.count.value);
     }
 
     /** `count` × one port's area — plain arithmetic on geometry the domain already owns. */

@@ -9,9 +9,16 @@
  * every build (Vite reads packages/ui/.env), and never comes from a CI-only variable.
  * Bug: bugs/archive/BUG_20261029_preview-builds-hide-cloud-sync.md.
  */
-import { readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, inject, it, vi } from 'vitest';
+import { loadEnv } from 'vite';
+
+declare module 'vitest' {
+  export interface ProvidedContext {
+    googleClientIdFromShell: string | null;
+  }
+}
 
 const REPO = join(__dirname, '..', '..', '..', '..');
 
@@ -28,10 +35,24 @@ describe('every build has cloud sync', () => {
     expect(config).toMatch(/BUILD_TEST_APP = `[^`]*vite build --mode test /);
   });
 
-  it('no workflow sets the client id, so CI builds the same app as a local build', () => {
-    for (const wf of ['build.yml', 'suite.yml', 'deploy.yml', 'release.yml']) {
-      const text = readFileSync(join(REPO, '.github', 'workflows', wf), 'utf8');
-      expect(text, wf).not.toMatch(/VITE_GOOGLE_CLIENT_ID/);
+  it('the normal production build loads the committed Google client id', () => {
+    const envDir = join(REPO, 'packages', 'ui');
+    const committed = /^VITE_GOOGLE_CLIENT_ID=(.+)$/m.exec(readFileSync(join(envDir, '.env'), 'utf8'))?.[1];
+    expect(committed).toMatch(/^\d+-[a-z0-9]+\.apps\.googleusercontent\.com$/);
+    vi.stubEnv('VITE_GOOGLE_CLIENT_ID', inject('googleClientIdFromShell') ?? undefined);
+    try {
+      expect(loadEnv('production', envDir).VITE_GOOGLE_CLIENT_ID).toBe(committed);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('no file under .github sets the client id', () => {
+    const dir = join(REPO, '.github');
+    const files = existsSync(dir) ? readdirSync(dir, { recursive: true, withFileTypes: true }) : [];
+    for (const f of files.filter((e) => e.isFile())) {
+      const path = join(f.parentPath, f.name);
+      expect(readFileSync(path, 'utf8'), path).not.toMatch(/VITE_GOOGLE_CLIENT_ID/);
     }
   });
 });

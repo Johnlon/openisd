@@ -68,6 +68,19 @@
   },
   "quality": {},
   "scraper_meta": {
+    "built_from": {
+      "definition": "the dated source copies, as <source>/<file> under routes/, this record was built from",
+      "value": [
+        "manual/20261205T183216Z-002.json",
+        "manufacturer_datasheet.bliesma/20261205T183216Z-002.json",
+        "manufacturer_listing_page.bliesma/20261205T183216Z-001.json",
+        "openisd.openisd/20261205T183216Z-001.json"
+      ]
+    },
+    "emitted_at": {
+      "definition": "when this record was written",
+      "value": "2026-12-05T18:32:16Z"
+    },
     "scraper": {
       "definition": "the vendor scraper/extraction method that produced this record",
       "value": "bliesma_pdf_extractor"
@@ -267,22 +280,26 @@
         }
       },
       "Xlim_m": {
-        "definition": "one-way mechanical excursion limit before damage — stored in m, not mm; distinct from Xmax, the linear limit",
+        "definition": "mechanical excursion limit before damage, as printed — stored in m, not mm; distinct from Xmax, the linear limit; each reading states whether its source printed it one-way, peak-to-peak or without saying",
         "readings": {
           "manufacturer_datasheet": {
             "actual_reading": "24 mm",
-            "read_precision": 0.00025,
-            "read_value": 0.012
+            "convention": "peak-to-peak",
+            "convention_wording": "Max. mech. Excursion (p-p)",
+            "read_precision": 0.0005,
+            "read_value": 0.024
           }
         }
       },
       "Xmax_m": {
-        "definition": "one-way linear excursion limit — stored in m, not mm",
+        "definition": "linear excursion limit as printed — stored in m, not mm; each reading states whether its source printed it one-way, peak-to-peak or without saying",
         "readings": {
           "manufacturer_datasheet": {
             "actual_reading": "15 mm",
-            "read_precision": 0.00025,
-            "read_value": 0.0075
+            "convention": "peak-to-peak",
+            "convention_wording": "Linear excursion (p-p)",
+            "read_precision": 0.0005,
+            "read_value": 0.015
           }
         }
       },

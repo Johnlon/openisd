@@ -1,4 +1,4 @@
-import type {Clearable, Entered, Precise, ProvenanceLetter, Readable, SimpleField, Writable} from '@openisd/design';
+import type {Clearable, Entered, Precise, ProblemSeverity, ProvenanceLetter, Readable, SimpleField, Writable} from '@openisd/design';
 import type {FieldSpin, NumberField, ReadoutFormat, WinisdDeviation} from '@openisd/design/fields';
 
 /** A number a person can enter, clear and state the precision of: an emptied box clears it. */
@@ -22,6 +22,8 @@ export interface UIFieldCommon {
   field: NumberField;
   /** Replaces the registry label where a screen names the field differently. */
   label?: string;
+  /** Adds a unit to each count option, including its plural form. */
+  countUnit?: string;
   /** Always drawn as mandatory. Otherwise mandatory only while the cell is needed and empty. */
   required?: boolean;
   /** The input's id, for a view or test that addresses the box directly. */
@@ -44,6 +46,8 @@ export interface UIFieldCommon {
   deviation?: WinisdDeviation;
   /** Custom DQ flags to display for fixed fields or readouts. */
   dq?: readonly string[];
+  /** Severity of diagnostics supplied by the caller for a fixed or settling field. */
+  dqSeverity?: ProblemSeverity;
   /** Applies an amber information style to the expanded DQ note. */
   noteTone?: 'warning';
   /** Warnings to display for fixed fields: odd values that are kept, drawn amber, never as a conflict. */
@@ -54,4 +58,6 @@ export interface UIFieldCommon {
   allowOutOfRange?: boolean;
   /** A value that is a default, not entered (true: blue); false: entered (green). Unset: no provenance. */
   defaulted?: boolean;
+  /** The boxes the charts read on this screen (`ChartInputs.DRIVER` or `.RADIATOR`): a field in it is accented (QO532). */
+  chartInputs?: readonly NumberField[];
 }

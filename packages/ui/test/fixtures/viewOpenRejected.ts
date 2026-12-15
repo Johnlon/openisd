@@ -130,14 +130,14 @@ const tuningUnreachable = (skin: WalkSkin): OpenStep => ({root: skin === P ? '.m
   }
 }});
 
-/** A saved driver with its brand emptied: pressing OK says Brand and Model are required. */
-const driverIdentity = (skin: WalkSkin): OpenStep => ({root: '.de-id-panel', open: async page => {
+/** A saved driver with its brand emptied: pressing OK puts "Brand and Model are both required" in the dialog's red bar. */
+const driverIdentity = (skin: WalkSkin): OpenStep => ({root: '.de-modal .problem-bar', open: async page => {
   if (skin === P) { await phoneTab(page, 'Driver'); await page.getByRole('button', {name: 'Edit', exact: true}).click(); }
   else { await page.locator('.project-nav li').filter({hasText: /^Driver$/}).click(); await page.locator('.driver-id-row').getByRole('button', {name: /^(✎ )?Edit$/}).click(); }
   await page.getByRole('button', {name: 'General', exact: true}).click();
   await fillAndBlur(page.locator('.de-fld', {has: page.locator('label', {hasText: 'Brand'})}).locator('input'), '');
   await page.locator('.de-modal button, .mob-dlg button', {hasText: /^OK$/}).first().click();
-  await page.locator('.de-id-panel').waitFor({state: 'visible'});
+  await page.locator('.de-modal .problem-bar', {hasText: 'Brand and Model are both required'}).waitFor({state: 'visible'});
 }});
 
 /** The saved driver text is damaged: Manage Drivers says it cannot be read, and Delete is pressed once without exporting. */
@@ -156,10 +156,16 @@ const driverDeleteChallenge = (skin: WalkSkin): OpenStep => ({root: '.my-storage
 /** A refused value typed into a vented tuning box: tapping its warning mark opens the explanation. */
 const fieldWarning: OpenStep = {root: '.mob-content', open: async page => {
   await setFocusedBoxType(page, 'vented');
-  const field = page.locator('.mob-content .ui-field', {hasText: /Fb/}).first();
-  await fillAndBlur(field.locator('input').first(), '2000');
+  const tuning = page.getByRole('textbox', {name: 'Fb', exact: true});
+  const field = page.locator('.mob-content .ui-field', {has: tuning});
+  // An unreachable frequency is accepted and reported below the vents. A lone decimal point is refused by the field.
+  await tuning.fill('.');
   const note = field.locator('.ui-field-note');
-  if (!await note.isVisible()) await field.locator('.ui-field-dq-btn').click();
+  const warning = field.getByRole('button', {name: 'Why this value is flagged'});
+  await note.waitFor({state: 'visible'});
+  await warning.click();
+  await note.waitFor({state: 'hidden'});
+  await warning.click();
   await note.waitFor({state: 'visible'});
 }};
 

@@ -1,17 +1,17 @@
+import {ventedLimitsProblem} from '../fields/numericSettings.js';
 import type {VentedDesignLimits} from './plausibility.js';
 import {DEFAULT_T_REF_K, DEFAULT_RH_REF_PCT, DEFAULT_P_REF_PA} from './air.js';
 
-/** The application's environment defaults — Options → Environment, or the reference
- *  constants when nothing has been configured. */
-export interface EnvDefaults {
-  readonly tempK: number;
-  readonly humidityPct: number;
-  readonly pressurePa: number;
-}
+import type {EnvDefaults} from '../fields/numericSettings.js';
+import type {ExcursionConvention} from '../domain/openisdSchema.js';
+export type {EnvDefaults} from '../fields/numericSettings.js';
+
+export type ExcursionDefault = 'not-stated' | ExcursionConvention;
 
 export interface AppSettings {
   ventedLimits(): VentedDesignLimits;
   envDefaults(): EnvDefaults;
+  defaultExcursionConvention?(): ExcursionDefault;
 }
 
 /** The factory plausibility band's top volume: 100 L. It is the band's own value, not the Vb box's
@@ -31,3 +31,7 @@ export const defaultAppSettings: AppSettings = Object.freeze({
   ventedLimits: (): VentedDesignLimits => DEFAULT_VENTED_DESIGN_LIMITS,
   envDefaults: (): EnvDefaults => DEFAULT_ENV_DEFAULTS,
 });
+
+export function workingVentedLimits(limits: VentedDesignLimits): VentedDesignLimits {
+  return ventedLimitsProblem(limits) === null ? limits : DEFAULT_VENTED_DESIGN_LIMITS;
+}

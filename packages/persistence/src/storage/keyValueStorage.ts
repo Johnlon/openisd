@@ -10,9 +10,15 @@
 
 import type {StoragePrefix} from './storagePrefix.js';
 
+interface StorageSetFailure {
+  readonly error: unknown;
+}
+
 export interface KeyValueStorage {
-  get(key: string): string | null;
-  set(key: string, value: string): void;
+  /** Use throwOnError when an inaccessible key must be distinguished from an absent key. */
+  get(key: string, onError?: 'throwOnError'): string | null;
+  /** Return the storage error if the value could not be written. */
+  set(key: string, value: string): StorageSetFailure | void;
   remove(key: string): void;
   /** Call `onChange` whenever ANOTHER tab changes `key` — never for this tab's own writes, and
    *  never for a write that leaves the value as it was. Returns the call that stops it. */
@@ -47,8 +53,18 @@ function createWebStorage(area: () => Storage, prefix: StoragePrefix): ListableS
     keys() {
       try { return Object.keys(area()).flatMap(stored => prefix.own(stored) ?? []); } catch { return []; }
     },
-    get(key) { try { return area().getItem(prefix.stored(key)); } catch { return null; } },
-    set(key, value) { try { area().setItem(prefix.stored(key), value); } catch { /* disabled or full */ } },
+    get(key, onError) {
+      try { return area().getItem(prefix.stored(key)); }
+      catch (error) {
+        if (onError === 'throwOnError') throw error;
+        return null;
+      }
+    },
+    set(key, value) {
+      try { area().setItem(prefix.stored(key), value); }
+      catch (error) { return {error}; }
+      return undefined;
+    },
     remove(key) { try { area().removeItem(prefix.stored(key)); } catch { /* disabled */ } },
     watch(key, onChange) {
       // The browser raises `storage` in every OTHER tab of the origin, and only when the value

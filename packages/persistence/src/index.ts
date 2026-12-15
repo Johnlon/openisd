@@ -10,7 +10,7 @@ export {
 
 // The envelope both saved libraries share. A consumer names `BrokenEntry` (the unreadable-entry
 // surface); the envelope itself is storage's own business and is not exported.
-export type { BrokenEntry, SavedWrite } from './repos/savedEntries.js';
+export type { BrokenEntry, SavedWrite, SavedWriteFailure } from './repos/savedEntries.js';
 
 export {
   MY_DRIVERS_KEY, type MyDriversRead,
@@ -74,7 +74,7 @@ export {
 
 export {
   type ViewSnapshot,
-  type ProjectRepo, type LayerWrite, type StoredProjectListing, type OpenProjectSession, type RefusedEntry, type FileNaming, type ProjectRepairReport, type LoadRepairReport,
+  type ProjectRepo, type LayerWrite, type StoredProjectListing, type OpenProjectSession, type RefusedEntry, type FileNaming, type ProjectRepairReport,
   createProjectRepo,
 
   PROJECT_EXT, projectNameFromFilename, projectFilename, copyOfName, uniqueName,
@@ -137,6 +137,7 @@ export {
 export {
   type CloudSession,
   type CloudStore,
+  type VersionStore,
 } from './cloud/cloudStore.js';
 
 export {
@@ -145,8 +146,10 @@ export {
 } from './cloud/drive/driveStore.js';
 
 export {
+  type IndexedVersion,
   type LedgerRow,
   type SyncLedger,
+  type VersionSyncLedger,
   createSyncLedger,
   relistOnce,
 } from './cloud/syncLedger.js';
@@ -185,12 +188,17 @@ export {
 } from './repos/appSettingsRepo.js';
 
 export {
+  createVersionActionId,
   type RunOutcome,
   type SyncEngine,
+  type VersionAction,
+  type VersionActionOutcome,
+  type VersionSyncEngine,
 } from './cloud/syncRun.js';
 
 export {
   type SyncEngineDeps,
+  type VersionSyncEngineDeps,
   createSyncEngine,
 } from './cloud/syncEngine.js';
 

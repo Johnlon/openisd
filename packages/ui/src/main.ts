@@ -3,6 +3,7 @@ import {reloadLosses, type ReloadFacts} from './logic/reloadLosses.js';
 import {ScriptedUpdateHost} from './logic/scriptedUpdateHost.js';
 import {createLoadingOverlay, type LoadingOverlay} from './logic/loadingOverlay.js';
 import {createStoreGateSession} from './logic/storeGate.js';
+import {handleStaleStoreWrite} from './logic/staleStoreWrite.js';
 import StoreGate from './ui/components/StoreGate.vue';
 import {createApp} from 'vue';
 import App from './ui/App.vue';
@@ -70,7 +71,6 @@ import {DesignFiles} from './logic/fileImportExport.js';
 import {DriverDrafts} from './logic/driverDraft.js';
 import {createConfirmPort} from './logic/confirmPort.js';
 import {createExportNotice} from './logic/exportNotice.js';
-import {createLoadRepairNotice} from './logic/loadRepairNotice.js';
 import {provideApp} from './logic/app.js';
 import {createAppState, NoFocusedProjectError} from './logic/appState.js';
 import {createPresentationState} from './logic/presentationState.js';
@@ -99,7 +99,7 @@ import {provideFeedbackServices} from './hooks/FeedbackDialog-hooks.js';
 import {provideAnnouncementCenter} from './hooks/Announcements-hooks.js';
 import {announcementEndpointsForHostname, createAnnouncementCenter} from './logic/announcementCenter.js';
 import {newUuid} from '@openisd/design';
-import {DesktopSizes, PhoneRowSizes, SkinFonts, trailOfLocation} from '@openisd/design/fields';
+import {ChartInputs, DesktopSizes, PhoneRowSizes, SkinFonts, trailOfLocation} from '@openisd/design/fields';
 import {createEngine} from '@openisd/design/engine';
 import {basicUtc, browserNameOf, formatDateTime, persistenceLine} from '@openisd/design/fields';
 import {announceLostKeys} from './logic/lostKeyNotice.js';
@@ -232,6 +232,7 @@ function startApp(store: OpenStore, overlay: LoadingOverlay | null, recordedProj
   const appSettingsRepo = createAppSettingsRepo(storage, storageBackup, fault => console.error(fault), forgetCloudSyncRecord, saves.notify);
   const engine = createEngine({
     ventedLimits: () => appSettingsRepo.ventedLimits(),
+    defaultExcursionConvention: () => appSettingsRepo.defaultExcursionConvention(),
     envDefaults: () => appSettingsRepo.envDefaults(),
   });
   // The two live state objects, built once here and handed to everything that needs them.
@@ -276,8 +277,7 @@ function startApp(store: OpenStore, overlay: LoadingOverlay | null, recordedProj
   const upgrade = store.readOnly ? {kind: 'nothingToDo' as const} : createStoredTextCompaction(storage, storageBackup, createLedgerFollowsRewrite(storage, randomBytes)).run();
   // Refused copies replace the old quarantine copy of the session: it is removed once, behind the backup.
   if (!store.readOnly) createQuarantineRetirement(storage, storageBackup).run();
-  const projectRepo = createProjectRepo(engine, fileStorage, storage, new URL('./', window.location.href).href, storageBackup, exportedFiles, report => faultLog.recordRepair(report), saves.notify,
-    createLoadRepairNotice(message => logging.flash(message), show => queueMicrotask(show)));
+  const projectRepo = createProjectRepo(engine, fileStorage, storage, new URL('./', window.location.href).href, storageBackup, exportedFiles, report => faultLog.recordRepair(report), saves.notify);
   const deviceName = DeviceName.ofBrowser(navigator.userAgent, navigator.maxTouchPoints);
   const binMarks = createProjectBinMarks(storage, storageBackup);
   const projectBin = createProjectBin({
@@ -295,7 +295,8 @@ function startApp(store: OpenStore, overlay: LoadingOverlay | null, recordedProj
   const backup = createBackupRepo(storage, storageBackup, Date.now, layoutRules, forgetCloudSyncRecord);
   const storageHistory = createStorageHistory(storageBackup, backup, layoutRules, projectRepo);
   const storageUsage = createStorageUsage(storage, projectBin);
-  const designIO = createApplicationIO({ engine, logging, fileStorage, fileOpen: createFileOpen(), projectRepo, files: designFiles, backup, storageUsage, confirmPort: confirmPort.port, appState, presentation, telemetry, featureUse, actions: recentActions });
+  const handleStaleWrite = handleStaleStoreWrite({ask: confirmPort.port.ask, reload: () => window.location.reload()});
+  const designIO = createApplicationIO({ engine, logging, fileStorage, fileOpen: createFileOpen(), projectRepo, files: designFiles, backup, storageUsage, confirmPort: confirmPort.port, onStaleStoreWrite: handleStaleWrite, appState, presentation, telemetry, featureUse, actions: recentActions });
 
   // The running build's version is baked in at build time; a dev server has none, which turns the
   // check off. Narrowed, not cast: the env value is untyped.
@@ -316,6 +317,7 @@ function startApp(store: OpenStore, overlay: LoadingOverlay | null, recordedProj
       readOnlyStore: store.readOnly,
       editorDraftChanged: driverDrafts.hasUnappliedChanges(),
       whatIfChanged: open.some(p => p.hasWhatIfChanges()),
+      wizardOpen: presentation.newProjectOpen,
     };
   };
   const appUpdate = new AppUpdate({
@@ -323,7 +325,7 @@ function startApp(store: OpenStore, overlay: LoadingOverlay | null, recordedProj
     container: testBuild ? updateHost : navigator.serviceWorker,
     visibility: {onVisible: listener => document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') listener(); })},
     timer: {every: (ms, listener) => { setInterval(listener, ms); }},
-    anyUnsaved: () => { const facts = reloadFacts(); return facts.anyUnsaved || facts.editorDraftChanged || facts.whatIfChanged; },
+    anyUnsaved: () => { const facts = reloadFacts(); return facts.anyUnsaved || facts.editorDraftChanged || facts.whatIfChanged || facts.wizardOpen; },
     losses: () => reloadLosses(reloadFacts()),
     reload: () => location.reload(),
     caches: {keys: () => globalThis.caches.keys(), delete: name => globalThis.caches.delete(name)},
@@ -349,7 +351,7 @@ function startApp(store: OpenStore, overlay: LoadingOverlay | null, recordedProj
   // App version port: in dev mode fetch from /dev-version.json, in production use baked version.
   const devPort = isDev ? createDevVersionPort(import.meta.env.BASE_URL, fetch) : null;
   // The hosted builds, read once now (nothing is stored): they name the running release's number.
-  const versionIndex = startVersionIndex(appVersionText, fetch);
+  const versionIndex = startVersionIndex(appVersionText, fetch, import.meta.env.VITE_DEMO_VERSION || '');
   const appVersion = createAppVersionPort(
     isDev, typeof bakedVersion === 'string' ? bakedVersion : '', devPort, trailOfLocation(location), hotUpdateSource,
     versionIndex.view().then(view => view.running?.version ?? ''),
@@ -469,7 +471,11 @@ function startApp(store: OpenStore, overlay: LoadingOverlay | null, recordedProj
     liveSync = startLiveProjectSync({
       appState,
       projectRepo,
-      active: () => wiring.session.grant().kind !== 'none',
+      active: () => {
+        const grant = wiring.session.grant();
+        const account = wiring.ledger.account();
+        return grant.kind !== 'none' && (account === null || account === grant.account);
+      },
       timer: createBrowserTimer(),
       push: () => void wiring.scheduler.syncNow(),
       keepBoth: project => void keepAsConflictCopy(followDeps(), project, ''),
@@ -524,6 +530,7 @@ function startApp(store: OpenStore, overlay: LoadingOverlay | null, recordedProj
   // shell already shows "No project open". Anything else gets the flash and the crash screen.
   app.config.errorHandler = (err, instance, info) => {
     console.error('[app] uncaught error', err, info, instance);
+    if (handleStaleWrite(err)) return;
     // No project open is a state the shell shows, never a crash: the reader that
     // asked is logged above, and the no-project screen stays.
     if (err instanceof NoFocusedProjectError) {
@@ -535,6 +542,7 @@ function startApp(store: OpenStore, overlay: LoadingOverlay | null, recordedProj
   };
 
   applySkinFonts();
+  document.documentElement.style.setProperty('--engine-dot-colour', ChartInputs.DOT_COLOUR_RGB);
   for (const [name, value] of DesktopSizes.cssVars()) document.documentElement.style.setProperty(name, value);
   for (const [name, value] of PhoneRowSizes.TAB.cssVars()) document.documentElement.style.setProperty(name, value);
   app.mount('#app');

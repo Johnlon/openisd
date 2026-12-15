@@ -8,6 +8,7 @@ import { storedUseOf } from './storedUse.js';
 import {
   type DesignFiles,
   driverToWdrBytes,
+  driverImportNote,
 } from './fileImportExport.js';
 import type {ConfirmPort} from './confirmPort.js';
 /**
@@ -33,7 +34,7 @@ import type {ConfirmPort} from './confirmPort.js';
  * renames the project to match, and opening a file names the project after the file it came
  * from — the name stored inside the file never contradicts the name on disk.
  */
-import {watch} from 'vue';
+import {computed, ref, watch, type ComputedRef} from 'vue';
 import type {AppState} from './appState.js';
 import type {PresentationState} from './presentationState.js';
 import {
@@ -71,8 +72,9 @@ export interface DesignIO {
   reportStorageFull(): Promise<void>;
   saveProject(): Promise<boolean>;
   saveProjectRecord(project: OpenISDProject): Promise<boolean>;
-  /** Save every open project that has unsaved edits to browser storage, the unfocused ones
-   *  too. Resolves with how many were saved. */
+  readonly focusedProjectNeedsSave: ComputedRef<boolean>;
+  readonly anyProjectNeedsSave: ComputedRef<boolean>;
+  /** Save every changed project and any shared project still outside the collection. */
   saveAllProjects(): Promise<number>;
   saveProjectAs(): Promise<void>;
   shareLink(): Promise<void>;
@@ -123,6 +125,8 @@ export function createApplicationIO(deps: {
   backup: BackupRepo;
   storageUsage: StorageUsage;
   confirmPort: ConfirmPort;
+  /** A stale browser-store refusal is handled by the composition root's one-time reload prompt. */
+  onStaleStoreWrite?: (error: unknown) => boolean;
   appState: AppState;
   presentation: PresentationState;
   telemetry?: Telemetry;
@@ -133,7 +137,7 @@ export function createApplicationIO(deps: {
   const featureUse = deps.featureUse ?? new FeatureUse(telemetry, deps.actions);
   const recordSave = (format: SaveFormat, project: OpenISDProject | null): void =>
     telemetry.record({kind: 'project_save', format, box: project?.box.boxType.value ?? '', ...(project ? projectDriverTelemetry(project.driver) : {})});
-  const { currentViewSnapshot, driverName, focusedProject, isModified, markProjectSaved, openProjectOnce, openProjects, newProjectDriver, requireFocusedProject } = deps.appState;
+  const { currentViewSnapshot, driverName, focusedProject, markProjectSaved, openProjectOnce, openProjects, newProjectDriver, requireFocusedProject } = deps.appState;
   const presentationState = deps.presentation;
   // Save/export/share operate on committed project state. An open What-if? is transient, so
   // these boundaries cancel it before reading or promoting anything.
@@ -160,11 +164,6 @@ export function createApplicationIO(deps: {
     return { suggestedName, mime: ProjectFileFormat.Owpr.mime, label: ProjectFileFormat.Owpr.label, ext: '.' + ProjectFileFormat.Owpr.value };
   }
 
-  /** Adopt the picked file's name as the project name — the file names the project. */
-  function adoptFileName(fileName: string | null, fallbackFilename: string): void {
-    requireFocusedProject().name.set(projectNameFromFilename(fileName || fallbackFilename));
-  }
-
   function exportProjectsArchive(): void {
     featureUse.feature('export');
     const fileName = `openisd-projects-${new Date().toISOString().slice(0, 10)}.json`;
@@ -172,10 +171,12 @@ export function createApplicationIO(deps: {
     // changes too), never both.
     const open = openProjects();
     const all: OpenISDProject[] = [];
+    let unreadable = 0;
     for (const stored of deps.projectRepo.listStoredProjects()) {
       const holder = open.find(p => deps.projectRepo.storedIdOf(p) === stored.id);
       const project = holder ?? deps.projectRepo.loadStoredProject(stored.id);
-      if (!Array.isArray(project)) all.push(project);
+      if (Array.isArray(project)) unreadable++;
+      else all.push(project);
     }
     for (const p of open) {
       if (deps.projectRepo.storedIdOf(p) === null && !all.includes(p)) all.push(p);
@@ -184,11 +185,16 @@ export function createApplicationIO(deps: {
     download(fileName, buildProjectsArchive(all), 'application/json');
     recordSave('archive', null);
     exportNotice.exported({kind: 'projects', count: all.length}, fileName);
+    // A saved project that will not read is not in the file: the count alone would hide that.
+    if (unreadable > 0) {
+      flash(`${unreadable} saved ${unreadable === 1 ? 'project' : 'projects'} could not be read and ${unreadable === 1 ? 'is' : 'are'} not in the exported file`);
+    }
   }
 
   /** A save the store refused: the project keeps its stored version and its unsaved changes,
    *  and the user is told, with an offer to export every project. */
-  async function handleSaveFailure(): Promise<void> {
+  async function handleSaveFailure(reason: string): Promise<void> {
+    if (deps.onStaleStoreWrite?.(new Error(reason))) return;
     const confirmed = await deps.confirmPort.ask({
       title: 'Could not save',
       message: 'Browser storage is full. Export all projects to a file?',
@@ -218,6 +224,18 @@ export function createApplicationIO(deps: {
     return saveProjectRecord(requireFocusedProject());
   }
 
+  const collectionSaveRevision = ref(0);
+  function projectNeedsSave(project: OpenISDProject): boolean {
+    void collectionSaveRevision.value;
+    return deps.appState.projectHasUnsavedChanges(project)
+      || (deps.appState.isSharedProject(project) && deps.projectRepo.storedIdOf(project) === null);
+  }
+  const focusedProjectNeedsSave = computed(() => {
+    const project = focusedProject();
+    return project !== null && projectNeedsSave(project);
+  });
+  const anyProjectNeedsSave = computed(() => openProjects().some(projectNeedsSave));
+
   /** Save one named open project without changing which project is focused. */
   async function saveProjectRecord(project: OpenISDProject): Promise<boolean> {
     deps.actions?.record('save-project');
@@ -227,29 +245,31 @@ export function createApplicationIO(deps: {
     // project as saved (no unsaved layer): Cloud sync sends that checkpoint, and Revert returns to it (QO946.c248).
     const result = deps.projectRepo.saveToStorage(project.committedSnapshot());
     if (result.kind === 'failed') {
-      await handleSaveFailure();
+      await handleSaveFailure(result.reason);
       return false;
     }
     project.save();
+    collectionSaveRevision.value++;
     if (project === focusedProject()) markProjectSaved();
     recordSave('stored', project);
     return true;
   }
 
-  /** Save all — Save for every open project with unsaved edits, not only the focused one. */
+  /** Save all — commit each edited project or new share to the collection. */
   async function saveAllProjects(): Promise<number> {
     deps.actions?.record('save-all-projects');
     endWhatIfBeforeIO();
-    const dirty = openProjects().filter(p => p.isModified());
+    const dirty = openProjects().filter(projectNeedsSave);
     let savedCount = 0;
     for (const project of dirty) {
       project.cancelWhatIf();
       const result = deps.projectRepo.saveToStorage(project.committedSnapshot());
       if (result.kind === 'failed') {
-        await handleSaveFailure();
+        await handleSaveFailure(result.reason);
         return savedCount; // stop saving on failure; this project still shows its unsaved changes
       }
       project.save();
+      collectionSaveRevision.value++;
       savedCount++;
       recordSave('stored', project);
     }
@@ -266,20 +286,24 @@ export function createApplicationIO(deps: {
     featureUse.feature('save_file');
     endWhatIfBeforeIO();
     const hadOpenFile = deps.fileStorage.openFileName() != null;
-    const currentName = requireFocusedProject().name.value;
+    const project = requireFocusedProject();
+    const currentName = project.name.value;
     const suggested = projectFilename(hadOpenFile ? copyOfName(currentName) : currentName);
-    const result = await deps.projectRepo.saveToNewFile(requireFocusedProject(), owprNaming(suggested));
+    const textWritten = project.toOwprText();
+    const result = await deps.projectRepo.saveToNewFile(project, owprNaming(suggested));
     if (result.cancelled) return;
-    adoptFileName(result.name, suggested);
+    const editedDuringWrite = project.toOwprText() !== textWritten;
     const fileName = result.name ?? suggested;
+    project.name.set(projectNameFromFilename(fileName));
     if (!result.written) {
-      recordSave('owpr', requireFocusedProject());
-      flash(isModified.value ? `Project downloaded as ${fileName}. It stays marked unsaved.` : `Project downloaded as ${fileName}`);
+      recordSave('owpr', project);
+      flash(project.isModified() ? `Project downloaded as ${fileName}. It stays marked unsaved.` : `Project downloaded as ${fileName}`);
       return;
     }
-    markProjectSaved();
-    recordSave('owpr', requireFocusedProject());
-    flash(`Project saved as ${fileName}`);
+    if (!editedDuringWrite) project.save();
+    if (project !== focusedProject()) deps.fileStorage.forget();
+    recordSave('owpr', project);
+    flash(editedDuringWrite ? `Project saved as ${fileName}. Later changes stay marked unsaved.` : `Project saved as ${fileName}`);
   }
 
   // shareLink() carries the WHOLE app state (see persist.ts's
@@ -324,9 +348,9 @@ export function createApplicationIO(deps: {
     if (!bytes) { flash(`Could not export ${fileName}: ${errors[0]?.message ?? 'the project is incomplete'}`); return; }
     download(fileName, bytes, ProjectFileFormat.Wpr.mime);
     recordSave('wpr', requireFocusedProject());
-    // What the export changed to keep WinISD working (e.g. a filter order clamped to 10).
-    const filterWarnings = errors.filter(e => e.field === 'Filters');
-    flash(`Project exported as ${fileName}` + (filterWarnings.length ? `: ${filterWarnings.map(e => e.message).join('; ')}` : ''));
+    // Report existing filter adjustments and series wiring, which WinISD cannot represent.
+    const exportWarnings = errors.filter(e => e.field === 'Filters' || e.field === 'Box driver wiring');
+    flash(`Project exported as ${fileName}` + (exportWarnings.length ? `: ${exportWarnings.map(e => e.message).join('; ')}` : ''));
   }
 
   /** Load a driver/design from a picked File. */
@@ -336,8 +360,6 @@ export function createApplicationIO(deps: {
     return readDriverFileText(f).then(({ text }) => {
       try {
         const format = formatOf(f.name) ?? sniff(new TextEncoder().encode(text));
-        /** What the load repaired in the opened project, one line each under the opening message (QO953.c31). */
-        let repairs: readonly string[] = [];
 
         if (format === DriverFileFormat.Wdr || format === DriverFileFormat.Owdr) {
           const { value: driver, errors } = deps.files.driverFromText(text, format);
@@ -355,10 +377,10 @@ export function createApplicationIO(deps: {
             presentationState.newProjectOpen = true;
           }
           deps.fileStorage.forget();
-          flash(`Driver imported from ${f.name}: ${displayNameOf(driver)}`);
+          flash(`Driver imported from ${f.name}: ${displayNameOf(driver)}${driverImportNote(errors)}`);
           return;
         } else if (format === ProjectFileFormat.Wpr) {
-          const { value: project, errors, loadRepairs, notes } = deps.files.projectFromText(text, ProjectFileFormat.Wpr);
+          const { value: project, errors } = deps.files.projectFromText(text, ProjectFileFormat.Wpr);
           if (!project) throw new Error(errors[0]?.message ?? 'could not read .wpr');
           project.name.set(projectNameFromFilename(f.name));
           // Naming it after the file it came from is part of LOADING it, not a user edit: the
@@ -370,7 +392,6 @@ export function createApplicationIO(deps: {
           // the SAME file again switches to the tab already holding it instead of adding a second
           // (BUG_20261009_same-project-opens-many-times).
           openProjectOnce(project, {kind: 'file', name: f.name, content: text});
-          repairs = [...(notes ?? []), ...loadRepairs.map(repair => repair.text)];
         } else if (format === ProjectFileFormat.Owpr || /^\s*\{/.test(text)) {
           
           let isArchive = false;
@@ -390,7 +411,7 @@ export function createApplicationIO(deps: {
             return;
           }
 
-          const { value: project, errors, loadRepairs } = deps.files.projectFromText(text, ProjectFileFormat.Owpr);
+          const { value: project, errors } = deps.files.projectFromText(text, ProjectFileFormat.Owpr);
           if (!project) {
             // `errors[0]` alone is what the message shows — one line is all a toast has room for —
             // but a schema mismatch commonly raises several field-level issues at once (QO152),
@@ -403,12 +424,11 @@ export function createApplicationIO(deps: {
           project.name.set(projectNameFromFilename(f.name));
           project.save();   // the loaded design is the ground state — see the .wpr branch above
           openProjectOnce(project, {kind: 'file', name: f.name, content: text});
-          repairs = loadRepairs.map(repair => repair.text);
         } else {
           throw new Error('it is not an OpenISD or WinISD file');
         }
         deps.fileStorage.forget();
-        flash([`Project imported from ${f.name}`, ...repairs].join('\n'));
+        flash(`Project imported from ${f.name}`);
       } catch (err) { failed(err instanceof Error ? err.message : String(err)); }
     }, (err: Error) => { failed(err.message); });
   }
@@ -478,6 +498,7 @@ export function createApplicationIO(deps: {
   }
 
   return {
+    focusedProjectNeedsSave, anyProjectNeedsSave,
     reportStorageFull, saveProject, saveProjectRecord, saveAllProjects, saveProjectAs, shareLink, exportWdr, exportWpr, exportOwdr, importFile, openFromDisk, exportProjectsArchive,
     exportBackup, downloadChartData, downloadAllChartData, copyChartData, saveStoredBackup, importBackup,
   };

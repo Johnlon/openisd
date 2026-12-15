@@ -1,5 +1,6 @@
 /**
- * The full gate. `scripts/test.sh` with no arguments runs the unit suite, then the browser suite;
+ * The full gate. `scripts/test.sh` with no arguments runs the unit suite, the worker's node:test files, every
+ * scripts/ *.test.sh, then the browser suite;
  * `scripts/test-browser.sh` runs the browser suite once with no retry of its own (a flaky spec is
  * a red). Both run here from a temp copy beside fake collaborators, so no browser starts.
  */
@@ -28,19 +29,30 @@ function lines(file: string): string[] {
 }
 
 describe('scripts/test.sh full gate', () => {
-  it('runs the unit suite, then the browser suite, and is red when either is red', () => {
+  it('runs the unit suite, the worker and shell tests, then the browser suite, and is red when any is red', () => {
     const dir = tempDir();
     const events = join(dir, 'events');
     mkdirSync(join(dir, 'scripts'), {recursive: true});
     copyFileSync(join(ROOT, 'scripts', 'test.sh'), join(dir, 'scripts', 'test.sh'));
-    copyFileSync(join(ROOT, 'scripts', 'paths.sh'), join(dir, 'scripts', 'paths.sh'));
     writeFileSync(join(dir, 'scripts', 'quiet-test.sh'), `#!/usr/bin/env bash\necho "quiet $*" >> '${events}'\n`);
     writeFileSync(join(dir, 'scripts', 'test-browser.sh'), `#!/usr/bin/env bash\necho "browser" >> '${events}'\nexit 3\n`);
+    // No test file is left to run by hand: the worker's node:test files and every scripts/ *.test.sh run too.
+    mkdirSync(join(dir, 'cloudflare', 'announcements', 'test'), {recursive: true});
+    writeFileSync(join(dir, 'cloudflare', 'announcements', 'test', 'worker.test.mjs'), '');
+    mkdirSync(join(dir, 'scripts', 'test'), {recursive: true});
+    writeFileSync(join(dir, 'scripts', 'test', 'a.test.sh'), '');
     const done = spawnSync('bash', [join(dir, 'scripts', 'test.sh')], {
       cwd: dir, env: {...process.env, OPENISD_FULL_GATE: '1', OPENISD_RUNTIME_DIR: join(dir, 'runtime')}, encoding: 'utf8',
     });
     assert.equal(done.status, 1, done.stderr);
-    assert.deepEqual(lines(events), ['quiet npx vitest run', 'browser']);
+    assert.deepEqual(lines(events), [
+      'quiet npx vitest run',
+      'quiet node --test cloudflare/announcements/test/worker.test.mjs',
+      'quiet bash scripts/test/a.test.sh',
+      'browser',
+    ]);
+    assert.match(done.stdout, /SPEC END cloudflare\/announcements\/test\/worker\.test\.mjs status=passed/);
+    assert.match(done.stdout, /SPEC END scripts\/test\/a\.test\.sh status=passed/);
   });
 });
 
@@ -49,14 +61,10 @@ describe('scripts/test-browser.sh', () => {
     const dir = tempDir();
     const events = join(dir, 'events');
     const bin = join(dir, 'bin');
-    mkdirSync(join(dir, 'scripts', 'admit'), {recursive: true});
     mkdirSync(join(dir, 'scripts', 'lib'), {recursive: true});
     mkdirSync(bin);
-    copyFileSync(join(ROOT, 'scripts', 'admit', 'record.sh'), join(dir, 'scripts', 'admit', 'record.sh'));
     copyFileSync(join(ROOT, 'scripts', 'lib', 'ts-log.sh'), join(dir, 'scripts', 'lib', 'ts-log.sh'));
-    // admit/record.sh sources lib/main-checkout.sh since the submodule-layout fix (16 Nov 2026).
-    copyFileSync(join(ROOT, 'scripts', 'lib', 'main-checkout.sh'), join(dir, 'scripts', 'lib', 'main-checkout.sh'));
-    for (const name of ['test-browser.sh', 'test-concurrency.sh', 'browser-runs.sh', 'paths.sh']) {
+    for (const name of ['test-browser.sh', 'test-concurrency.sh']) {
       copyFileSync(join(ROOT, 'scripts', name), join(dir, 'scripts', name));
     }
     // Never the real kill-http.sh: this copy's port reservation is a scratch one, so the port it is given

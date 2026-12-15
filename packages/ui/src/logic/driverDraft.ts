@@ -7,9 +7,9 @@
  * through the handle, and asks to commit; it never names `OpenISDDriver` or the domain's
  * wiring enum.
  */
-import {OpenISDDriver, OpenISDDriverStandalone, type VoiceCoilWiring} from '@openisd/design';
+import {OpenISDDriver, OpenISDDriverStandalone, type ExcursionConvention, type ExcursionFigure, type VoiceCoilWiring} from '@openisd/design';
 import {type SelectorOption, MEASURED_WIRING_NOT_STATED_LABEL, VC_CONNECTION_OPTIONS} from '@openisd/design/fields';
-import type {AppContext} from '@openisd/design';
+import type {AppServices, OpenISDProject} from '@openisd/design';
 import type {Engine} from '@openisd/design/engine';
 import {stringifyWithOverflow} from '@openisd/design/json';
 import type {EditorDraftSeed} from './driverSelection.js';
@@ -31,9 +31,12 @@ export interface DriverDraft {
   release(): void;
   /** Adopt a driver read from a file as the new draft, replacing what was there. */
   replace(driver: OpenISDDriverStandalone): void;
+  /** Apply the draft to the project. An imported draft installs a replacement driver. */
+  commitToProject(project: OpenISDProject): void;
   /** Set the coil wiring. The select's option list (`VC_CONNECTION_OPTIONS`) carries the domain's
    *  own wiring values, so the chosen option is written as-is — nothing to map. */
   setWiring(choice: VoiceCoilWiring): void;
+  setExcursionConvention(figure: ExcursionFigure, choice: ExcursionConvention | null): void;
   /** Say the maker did not state the measured wiring. */
   clearWiring(): void;
   /** Whether the draft currently derives unknowns. Every seed this session ever holds is a
@@ -51,7 +54,7 @@ export class DriverDrafts {
   /** The editing sessions that are open, each with a way to say whether it holds values not yet applied. */
   private readonly openDrafts = new Set<{changed(): boolean}>();
 
-  constructor(private readonly engine: Engine, private readonly appContext: AppContext) {}
+  constructor(private readonly engine: Engine, private readonly appContext: AppServices) {}
 
   /** Whether an open editor holds values that were typed but not applied (OK) or saved. A reload
    *  throws these away: they live only in the open dialog, never in the stored session. */
@@ -85,18 +88,33 @@ export class DriverDrafts {
 
     const textOf = (driver: OpenISDDriverStandalone): string => stringifyWithOverflow(driver.cloneDriver(), {});
     let current = seedDraft();
+    let imported = false;
     let openedOn = textOf(current);
     const session = { changed: () => textOf(current) !== openedOn };
     this.openDrafts.add(session);
 
     return {
       get driver() { return current; },
-      reset() { current = seedDraft(); openedOn = textOf(current); },
+      reset() {
+        current = seedDraft();
+        openedOn = textOf(current);
+        imported = false;
+      },
       release: () => { this.openDrafts.delete(session); },
-      replace(driver: OpenISDDriverStandalone) { current = driver; },
+      replace(driver: OpenISDDriverStandalone) {
+        current = driver;
+        imported = true;
+      },
+      commitToProject(project: OpenISDProject) {
+        if (imported) project.loadDriver(current);
+        else project.applyDriverEdit(current);
+      },
       setWiring(choice: VoiceCoilWiring) {
         const d = current;
         d.specs.VCCon.set(choice);
+      },
+      setExcursionConvention(figure, choice) {
+        current.specs.setExcursionConvention(figure, choice);
       },
       clearWiring() {
         current.specs.VCCon.clear();

@@ -1,6 +1,7 @@
 import type {Page} from '@playwright/test';
 import {expect, openAProject, test} from '../fixtures.js';
 import {forceMobileSkin} from '../fixtures/mobileSkin.js';
+import {clearWithKeyboard} from '../fixtures/numField.js';
 
 // The stated range filter (QO416): From and To boxes beside Fs. A driver matches when the range
 // its maker states covers what is typed. A checkbox says whether drivers that state no range stay in the list.
@@ -85,3 +86,35 @@ test('phone: the boxes and the checkbox fold under Filters and stay inside the s
   const overflow = await body.evaluate(el => el.scrollWidth - el.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
 });
+
+/** How each skin reaches the Driver Library filters. */
+const OPEN_LIBRARY: Readonly<Record<'desktop' | 'phone', (page: Page) => Promise<void>>> = {
+  desktop: openLibrary,
+  phone: async page => {
+    await page.setViewportSize({width: 374, height: 705});
+    await forceMobileSkin(page);
+    await page.goto('/');
+    await page.getByText('New project').click();
+    await page.locator('.dl-filters-toggle').click();
+  },
+};
+
+for (const skin of ['desktop', 'phone'] as const) {
+  test(`${skin}: all six library number filters refuse text and accept decimals`, async ({page}) => {
+    await OPEN_LIBRARY[skin](page);
+
+    const fields = ['Minimum Fs', 'Maximum Fs', 'reach down', 'reach up', 'Minimum Sd', 'Maximum Sd'];
+    for (const label of fields) {
+      const input = page.locator(`input.pnum[title*="${label}"]`);
+      await input.focus();
+      await input.pressSequentially('bananas');
+      await expect.soft(input, label).toHaveValue('');
+      await clearWithKeyboard(input);
+      await input.pressSequentially('12x,5');
+      await expect.soft(input, label).toHaveValue(/^(12[.,]5)$/);
+      await input.press('Tab');
+      await expect.soft(input, label).toHaveValue(/^(12[.,]50*)$/);
+      await clearWithKeyboard(input);
+    }
+  });
+}

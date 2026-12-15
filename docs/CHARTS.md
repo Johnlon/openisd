@@ -6,7 +6,7 @@ differently from the textbook, and the evidence that OpenISD matches WinISD.
 Evidence: [CHART_REVIEW_WINISD_VS_OPENISD.md](research/CHART_REVIEW_WINISD_VS_OPENISD.md) (W5-1138SMF,
 4.48 L sealed, 2086 points 1 Hz–20 kHz, WinISD values logged by debugger from the unmodified exe).
 The closed-form check is
-[`winisd_research/toys/w5_fresh_model_check.py`](http://localhost:8000/winisd/winisd_research/toys/w5_fresh_model_check.py).
+`winisd_research/toys/w5_fresh_model_check.py`.
 
 Scope of the evidence: **sealed and vented**. Bandpass and passive-radiator charts share the same
 driver side but their box side has not been checked against WinISD.
@@ -247,7 +247,7 @@ not implemented in OpenISD.
   (WinISD help, "Filter/equalizer behavioral simulator").
 - WinISD (`f_46bd30` kinds 17/18/19): product of each enabled filter's response; group delay is
   the sum of each filter's own 1e-10 Hz central difference. Formulas per type: winisd_research
-  winisd_research/archive/GHIDRA_FINDINGS.md "EQ/Filter chain".
+  winisd_research/archive/TECH_FINDINGS.md "EQ/Filter chain".
 - Evidence: `filters-winisd.test.ts` (33 single-filter captures, ≤ 1e-12); capture
   `filt-chain-sealed-1`: magnitude 2.8e-14, phase 8e-13, group delay 0.00066 ms.
 - The filter chain multiplies every chart except Maximum SPL and Maximum power, which WinISD

@@ -10,6 +10,7 @@ import {describe, expect, it, vi} from 'vitest';
 import assert from 'node:assert/strict';
 import {createProjectRepo, type ProjectRepairReport, storedProjectsPayload} from '../src/repos/projectRepo.js';
 import {isStoredDataFault} from '../src/repos/storedDataFault.js';
+import {STORAGE_LAYOUT} from '../src/storageLayout.js';
 import type {FileStorage} from '../src/storage/fileStorage.js';
 import {createMemoryStorage, createSharedMemoryStorage, type ListableStorage} from '../src/storage/keyValueStorage.js';
 import {
@@ -146,6 +147,19 @@ describe('projectRepo', () => {
 
       expect(onRepaired).not.toHaveBeenCalled();
       expect(backupOn(storage).readPreRepairCopy('state')).toBeNull();
+    });
+
+    it('reports a repair when opening a project file without a stored source', () => {
+      const onRepaired = vi.fn<(report: ProjectRepairReport) => void>();
+      const text = exportedFilesOn().stamp(projectWithABadField('from file'));
+      const opened = projectRepoOn(engine, noFiles, createMemoryStorage(), 'http://localhost', onRepaired).readProjectText(text);
+
+      expect(Array.isArray(opened)).toBe(false);
+      expect(onRepaired).toHaveBeenCalledWith({
+        projectName: 'from file',
+        repaired: [['saved', 'box', 'portVelocityLimit_m_per_s']],
+        backupKey: null,
+      });
     });
   });
 
@@ -553,7 +567,7 @@ describe('projectRepo', () => {
       assert.ok(isRecord(parsed));
       const {id: _lost, ...withoutId} = parsed;
       const text = JSON.stringify(withoutId);
-      expect(text).toContain('"layout":6');
+      expect(text).toContain(`"layout":${STORAGE_LAYOUT}`);
       const opened = repo.readProjectText(text);
       assert.ok(!Array.isArray(opened), Array.isArray(opened) ? opened.join('; ') : '');
       expect(opened.uuid()).not.toBe('');
@@ -745,6 +759,18 @@ describe('projectRepo', () => {
         expect(result.reason).toContain('Quota full');
       }
     });
+
+    it('reports a saved project when the autosave copy cannot be written', () => {
+      const memory = createMemoryStorage();
+      const storage: ListableStorage = {
+        ...memory,
+        set(key, value) { if (key === OPENISD_STATE_KEY) return; memory.set(key, value); },
+      };
+      const repo = projectRepoOn(engine, noFiles, storage, 'http://localhost');
+      const result = repo.saveToStorage(project('saved list only'));
+      expect(result).toEqual({kind: 'saved'});
+      expect(repo.listStoredProjects().map(entry => entry.name)).toContain('saved list only');
+    });
   });
 
   describe('stored docs (cloud sync support)', () => {
@@ -864,7 +890,7 @@ describe('projectRepo', () => {
         [OPENISD_QUARANTINE_SESSION_KEY]: sessionOf('p-1', 'p-3'),
       });
       let saves = 0;
-      const r = createProjectRepo(engine, noFiles, storage, 'http://localhost', backupOn(storage), exportedFilesOn(), () => undefined, () => { saves++; }, () => undefined);
+      const r = createProjectRepo(engine, noFiles, storage, 'http://localhost', backupOn(storage), exportedFilesOn(), () => undefined, () => { saves++; });
       expect(r.deleteStoredProject('p-1')).toBe('done');
       expect(r.listStoredProjects().map(p => p.id)).toEqual(['p-2']);
       const ids = (key: string): unknown => {
@@ -919,7 +945,6 @@ describe('projectRepo', () => {
         engine, noFiles, storage, 'http://localhost', backupOn(storage), exportedFilesOn(),
         () => undefined,
         () => { savedCount++; },
-        () => undefined,
       );
       repo.saveToStorage(project('My Saved Project'));
       assert.equal(savedCount, 1);
@@ -932,7 +957,6 @@ describe('projectRepo', () => {
         engine, noFiles, storage, 'http://localhost', backupOn(storage), exportedFilesOn(),
         () => undefined,
         () => { savedCount++; },
-        () => undefined,
       );
       const docBody = project('Synced Project').toOwprText();
       repo.putStoredDoc('proj-1', docBody);
@@ -949,7 +973,6 @@ describe('projectRepo', () => {
         engine, noFiles, storage, 'http://localhost', backupOn(storage), exportedFilesOn(),
         () => undefined,
         () => { savedCount++; },
-        () => undefined,
       );
       const p = project('Session Project');
       repo.saveOpenProjects([p], p, new Set());

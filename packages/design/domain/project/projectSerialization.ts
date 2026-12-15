@@ -3,7 +3,7 @@ import { withSlimModel } from '../slimModel.js';
 import { withMovedChamberQicl } from './movedChamberQicl.js';
 import { CURRENT_SCHEMA_VERSION, upgradeToCurrent } from '../schemaVersion.js';
 import type { OpenISDProjectJson, OpenISDProjectSessionJson } from '../openisdSchema.js';
-import { parseRepairing, type Repaired } from '../schemaRepair.js';
+import { blankInvalidNumbers, parseRepairing, type FieldPath, type Repaired } from '../schemaRepair.js';
 import { withoutDerivedMarks } from '../derivedMarks.js';
 import { retireLossMode } from './retiredLossMode.js';
 import { singleEnteredVentPairs } from './singleEnteredVentPairs.js';
@@ -72,6 +72,18 @@ function withEditedLayer(parsed: unknown): unknown {
     return isRecord(parsed) && isRecord(parsed.saved) && !('edited' in parsed) ? {...parsed, edited: null} : parsed;
 }
 
+/** Cursor text was briefly written by an unreleased build. Cursor position is transient, so
+ * discard that legacy draft on load; it is never a project field and is never written back. */
+function withoutLegacyCursorDraft(parsed: unknown): unknown {
+    if (!isRecord(parsed)) return parsed;
+    const strip = (state: unknown): unknown => {
+        if (!isRecord(state) || !('cursorDraft' in state)) return state;
+        const {cursorDraft: _discarded, ...project} = state;
+        return project;
+    };
+    return {...parsed, saved: strip(parsed.saved), edited: strip(parsed.edited)};
+}
+
 /** A stored or `.owpr` project text as `storedTextOf` writes it; null when the text is not a
  *  project session, which the repo that owns it reports and this leaves untouched. */
 export function compactedStoredText(text: string): string | null {
@@ -82,9 +94,13 @@ export function compactedStoredText(text: string): string | null {
         return null;
     }
     if (!isRecord(parsed) || !isRecord(parsed.saved)) return null;
-    const upgraded = upgradeToCurrent(parsed);
+    const upgraded = upgradeToCurrent(withoutLegacyCursorDraft(parsed));
     if ('refusal' in upgraded) return null;
-    const canonical = canonicalOrNull(upgraded.value) ?? withSlimModel(parsed);
+    const canonical = canonicalOrNull(upgraded.value) ?? withSlimModel(
+        typeof parsed.id === 'string' && typeof parsed.label === 'string' && 'edited' in parsed
+            ? upgraded.value
+            : parsed,
+    );
     return stringifyWithOverflow(canonical, {replacer: withoutDerivedMarks});
 }
 
@@ -98,7 +114,7 @@ export function parseOwprSession(text: string, newId: () => string): { session: 
     } catch {
         return {errors: ['not valid JSON']};
     }
-    const upgraded = upgradeToCurrent(withEditedLayer(withProjectId(parsed, newId)));
+    const upgraded = upgradeToCurrent(withoutLegacyCursorDraft(withEditedLayer(withProjectId(parsed, newId))));
     if ('refusal' in upgraded) return {errors: [upgraded.refusal]};
     const result = openISDProjectSessionJsonSchema.safeParse(withMovedChamberQicl(upgraded.value));
     if (!result.success) {
@@ -110,22 +126,30 @@ export function parseOwprSession(text: string, newId: () => string): { session: 
 }
 
 import {withoutImportSku} from './withoutImportSku.js';
+import {sessionFieldDefault} from './sessionFieldDefaults.js';
 
-/** `.owpr` text parsed with every failing field removed so its default applies, and which ones
- *  were; refused only when the text is not JSON or not a project session at all. */
-export function parseOwprSessionRepairing(text: string, newId: () => string): Repaired<OpenISDProjectSessionJson> | string[] {
+/** `.owpr` text parsed with every failing field given its default (`sessionFieldDefault`), or removed so the
+ *  schema's own applies, and which ones were; an unsaved layer that cannot be repaired is dropped, so the saved
+ *  design still opens. Refused only when the text is not JSON or its saved design cannot be read at all. */
+export function parseOwprSessionRepairing(text: string, newId: () => string): (Repaired<OpenISDProjectSessionJson> & {blanked: readonly FieldPath[]}) | string[] {
     let parsed: unknown;
     try {
         parsed = JSON.parse(text);
     } catch {
         return ['not valid JSON'];
     }
-    const upgraded = upgradeToCurrent(withEditedLayer(withProjectId(parsed, newId)));
+    const upgraded = upgradeToCurrent(withoutLegacyCursorDraft(withEditedLayer(withProjectId(parsed, newId))));
     if ('refusal' in upgraded) return [upgraded.refusal];
-    const repaired = parseRepairing(openISDProjectSessionJsonSchema, withMovedChamberQicl(upgraded.value));
+    const {value, blanked} = blankInvalidNumbers(
+        openISDProjectSessionJsonSchema, withMovedChamberQicl(upgraded.value), path => {
+            const fallback = sessionFieldDefault(path);
+            return fallback !== null && fallback !== 'refuse' && fallback.value === null;
+        },
+    );
+    const repaired = parseRepairing(openISDProjectSessionJsonSchema, value, sessionFieldDefault);
     if (Array.isArray(repaired)) return repaired;
     const retired = retireLossMode(repaired.value);
     const paired = singleEnteredVentPairs(retired.session);
     const unstated = withoutImportSku(paired.session);
-    return {value: unstated.session, repaired: [...repaired.repaired, ...retired.repaired, ...paired.repaired, ...unstated.repaired]};
+    return {value: unstated.session, blanked, repaired: [...blanked, ...repaired.repaired, ...retired.repaired, ...paired.repaired, ...unstated.repaired]};
 }

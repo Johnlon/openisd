@@ -10,6 +10,22 @@ async function waitForLabelsWhereExpected(screenName: string, labels: Locator): 
   await expect.poll(() => labels.evaluateAll(els => els.filter(el => el.checkVisibility()).length)).toBeGreaterThan(0);
 }
 
+type UnitReference = Awaited<ReturnType<typeof referenceUnitPaint>>['units'][number];
+
+function unitsInDisplayOrder(units: readonly UnitReference[], skin: string): readonly UnitReference[] {
+  if (skin !== 'mobile') return units;
+  // The phone Box tab deliberately moved Cross area above Vent length.
+  const ventLength = units.findIndex(unit => unit.field === NumberField.VENT_L_CM.value);
+  const crossArea = units.findIndex(unit => unit.field === NumberField.VENT_CROSSAREA_M2.value);
+  if (ventLength < 0 || crossArea <= ventLength) return units;
+  return [
+    ...units.slice(0, ventLength),
+    ...units.slice(crossArea, crossArea + 1),
+    ...units.slice(ventLength, crossArea),
+    ...units.slice(crossArea + 1),
+  ];
+}
+
 // Render the complete app surface: project tabs, all six box types, and every new-project step.
 // This catches fields that never acquire the shared component, even when their visible label or
 // toggle metadata is missing.
@@ -46,17 +62,18 @@ for (const screen of project_screens) {
     const labels = page.locator('[role="button"][title^="Click to change units"]');
     await waitForLabelsWhereExpected(screen.name, labels);
     const reference = await referenceUnitPaint(page,screen.skin.name,screen.name);
-    await expect(page.locator('.unit-label:visible')).toHaveCount(reference.units.length);
+    const referenceUnits = unitsInDisplayOrder(reference.units, screen.skin.name);
+    await expect(page.locator('.unit-label:visible')).toHaveCount(referenceUnits.length);
     const visibleUnits=await page.locator('.unit-label:visible').all();
     for (const [index,unit] of visibleUnits.entries()) {
       const id = await unit.evaluate(element => element.closest('.ui-field')?.getAttribute('data-field') ?? '');
       expect(expected[id], 'unit must belong to a registered numeric field').toBeDefined();
       const spec = requireUnitOwner(expected[id]);
-      expect(reference.units[index]?.field).toBe(id);
-      expect(reference.units[index]?.symbol).toBe(spec.text);
-      expect(reference.units[index]?.toggle).toBe(spec.toggle);
+      expect(referenceUnits[index]?.field).toBe(id);
+      expect(referenceUnits[index]?.symbol).toBe(spec.text);
+      expect(referenceUnits[index]?.toggle).toBe(spec.toggle);
       const inWideChipGroup = await unit.evaluate(element => element.closest('.driver-advanced-fields, .adv-air-fields') !== null);
-      const expectedPaint = approvedUnitPaint(reference.units[index]?.paint, id, screen.skin.name, inWideChipGroup);
+      const expectedPaint = approvedUnitPaint(referenceUnits[index]?.paint, id, screen.skin.name, inWideChipGroup);
       expect(await unit.evaluate(measureUnitPaint)).toEqual(expectedPaint);
     }
 

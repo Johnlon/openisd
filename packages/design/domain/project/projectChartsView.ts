@@ -84,12 +84,4 @@ export class ProjectChartsView {
             set: (v) => charts.set({...charts.value, traceColor: v ?? undefined}),
         };
     }
-
-    get sweepN(): SimpleField<number | null> {
-        const charts = this.#lens;
-        return {
-            get value() { return charts.value.N ?? null; },
-            set: (v) => charts.set({...charts.value, N: v ?? undefined}),
-        };
-    }
 }

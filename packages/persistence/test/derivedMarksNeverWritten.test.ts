@@ -1,8 +1,6 @@
 /**
- * QO414: "dont write DQ stuff anywhere - its all meant to be dynamic"; "if there
- * are any warnings in my driver then they should be silently dropped". Data-quality marks
- * (`dq_calculated`, `dq_scraper`) are worked out live and shown on screen only: My Drivers and
- * exported driver files never hold them, and a saved record that carries them still loads.
+ * The app derives data-quality marks on load. Older driver files that contain dq_calculated or dq_scraper still load.
+ * My Drivers and exported driver records store the source data and values needed to recompute those marks.
  */
 import {readFileSync} from 'node:fs';
 import {describe, it} from 'vitest';
@@ -33,7 +31,7 @@ describe('data-quality marks are never written', () => {
 
   it('a driver with a known disagreement saved to My Drivers is stored without marks, and still shows its warning after load', () => {
     const storage = createMemoryStorage();
-    myDriverRepoOn(storage, engine).upsert(bcDriver());
+    myDriverRepoOn(storage, engine).upsert(bcDriver(), undefined);
     noMarks(storage.get(MY_DRIVERS_KEY) ?? '');
 
     const back = myDriverRepoOn(storage, engine).list();

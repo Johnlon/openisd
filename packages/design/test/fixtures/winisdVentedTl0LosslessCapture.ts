@@ -7,7 +7,7 @@
  * `../winisd/fixtures/vented-w5-tl0-ql1e6-qp{15,100}.wpr`, copies of each run's w5.wpr.
  * Points: the grid points nearest 1, 10, 20, 28.2, 28.3, 30.9, 31.6, 38, 50, 100, 1000 and 10000 Hz (28.2 Hz and 30.9 Hz
  * are where OpenISD's old lossless branch missed WinISD most at Qp 15, 28.3 Hz and 31.6 Hz at Qp 100; 1 Hz is the worst SPL).
- * `i` is the WinISD grid index (the plotted values `v * scale` from each run's gdb.log WPL lines, spl and impedance charts).
+ * `i` is the WinISD grid index (the plotted values `v * scale` from each run's capture log WPL lines, spl and impedance charts).
  */
 export interface VentedCapturePoint { readonly i: number; readonly f: number; readonly spl_dB: number; readonly impedance_ohm: number }
 

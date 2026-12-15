@@ -88,7 +88,7 @@ describe('withSlimModel', () => {
         });
     });
 
-    it('texts are their value alone; quality, grounds, authoritative, categories, nominal size and any source that is not a link go', () => {
+    it('texts are their value alone; quality, grounds, authoritative, categories and any source that is not a link go; the nominal size is kept', () => {
         const slim = recordOf(withSlimModel(oldRecord()));
         assert.deepEqual(slim.manufacturer, {value: 'Acme'});
         assert.deepEqual(slim.series, {value: 'S'});
@@ -101,7 +101,8 @@ describe('withSlimModel', () => {
             manufacturer_listing_page: 'https://x.example/l',
             distributor_datasheet: 'https://y.example/d.pdf',
         }});
-        for (const gone of ['quality', 'authoritative', 'categories', 'nominal_size_cm']) assert.equal(gone in slim, false, gone);
+        for (const gone of ['quality', 'authoritative', 'categories']) assert.equal(gone in slim, false, gone);
+        assert.deepEqual(slim.nominal_size_cm, {value: 20});
     });
 
     it('curves are kept as they are', () => {
@@ -142,11 +143,11 @@ describe('withSlimModel', () => {
 });
 
 describe('the 2 to 3 upgrade', () => {
-    it('upgrades an unversioned record to the slim model, stamped with the current version 6', () => {
+    it('upgrades an unversioned record to the slim model, stamped with the current version 7', () => {
         const result = upgradeToCurrent(oldRecord());
         assert.ok('value' in result);
         const upgraded = recordOf(result.value);
-        assert.equal(upgraded.schemaVersion, 6);
+        assert.equal(upgraded.schemaVersion, 7);
         assert.deepEqual(woofer(upgraded).Fs_hz, {state: 'E', value: 30, precision: 0.5});
         assert.equal('quality' in upgraded, false);
     });

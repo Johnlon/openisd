@@ -7,9 +7,6 @@
  */
 import {measureFieldContent} from '../fixtures/fieldVisualContract.js';
 import {setFocusedBoxType} from '../fixtures.js';
-import {readFileSync} from 'node:fs';
-import {dirname, join} from 'node:path';
-import {fileURLToPath} from 'node:url';
 import type {Locator, Page} from '@playwright/test';
 import {expect, openAMobileProject, test} from '../fixtures.js';
 import {forceMobileSkin, tapMobileMenuItem} from '../fixtures/mobileSkin.js';
@@ -22,10 +19,11 @@ const HEADER_PX = 48;
 const TAB_PX = 40;
 const FOOTER_BUTTON_PX = 44;
 const TOL = 0.5;
-const BUILD_INFO = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'public', 'build-info.json');
 
-function runningStamp(): string {
-  const parsed: unknown = JSON.parse(readFileSync(BUILD_INFO, 'utf8'));
+async function runningStamp(page: Page): Promise<string> {
+  const response = await page.request.get('/build-info.json');
+  expect(response.ok(), 'the app serves its build information').toBe(true);
+  const parsed: unknown = await response.json();
   if (typeof parsed !== 'object' || parsed === null || !('version' in parsed) || typeof parsed.version !== 'string') {
     throw new Error(`build-info.json has no string "version": ${JSON.stringify(parsed)}`);
   }
@@ -255,7 +253,7 @@ test('Options: the colours, the username and the import choice are kept by OK an
   await expect(dialog.locator('#opt-phone-color-airSpeedLimit')).toHaveValue('#112233');
 });
 
-test('Options: a bad frequency range shows its reason under the tabs and holds OK back', async ({page}) => {
+test('Options: a bad frequency range shows its reason under the tabs, and OK saves it as typed', async ({page}) => {
   await startOnPhone(page, PIXEL_9);
   await tapMobileMenuItem(page, 'Options');
   const dialog = page.locator('.mob-dlg[aria-label="Options"]');
@@ -263,13 +261,19 @@ test('Options: a bad frequency range shows its reason under the tabs and holds O
   await dialog.locator('#opt-phone-lim-fmin').fill('20000');
   await dialog.locator('#opt-phone-lim-fmin').blur();
   await expect(dialog.getByTestId('settings-error')).toBeVisible();
-  await expect(dialog.getByRole('button', {name: 'OK'})).toBeDisabled();
+  await expect(dialog.getByRole('button', {name: 'OK'})).toBeEnabled();
+  await dialog.getByRole('button', {name: 'OK'}).click();
+  await expect(dialog).toHaveCount(0);
+  await tapMobileMenuItem(page, 'Options');
+  await dialog.locator('.opt-phone-tabs button', {hasText: 'Plot Window'}).click();
+  expect(Number(await dialog.locator('#opt-phone-lim-fmin').inputValue())).toBe(20000);
+  await expect(dialog.getByTestId('settings-error')).toBeVisible();
 });
 
 for (const size of PHONE_SIZES) {
   test.describe(`B11 About at ${size.width}×${size.height}`, () => {
     test('the version, its day and the change log lead the page, ahead of the first heading', async ({page}) => {
-      const stamp = runningStamp();
+      const stamp = await runningStamp(page);
       await page.route('**/v/index.json', route => route.fulfill({json: [
         {stamp, kind: 'release', tag: `v${stamp}`, version: '7.0.952', url: 'https://example.test/r', published: stamp, subject: 'x', latest: true},
       ]}));

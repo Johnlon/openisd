@@ -1,11 +1,12 @@
-import {clearWithKeyboard} from '../fixtures/numField.js';
+import {clearWithKeyboard, fillAndBlur} from '../fixtures/numField.js';
 import {editorTab, expect, openAProject, test} from '../fixtures.js';
 
 // These editor-semantics tests run on the clean synthetic driver, not the scraped W5 sample:
 // W5's scraped T/S is internally inconsistent (manufacturer-ballpark values), so its editor
-// always carries a "those values disagree because … imply …" strip. That noise is exactly what
+// always carries a "some values disagree … imply …" strip. That noise is exactly what
 // these assertions must not depend on — a test that wants the W5 sample opens it itself.
 import {COMPLETE_DRIVER_PROJECT_OWPR, SAMPLE_PROJECT_OWPR, ensureSampleProject} from '../fixtures/sampleProject.js';
+import {listItemText} from '../fixtures/problemListText.js';
 
 ensureSampleProject();
 const COMPLETE = COMPLETE_DRIVER_PROJECT_OWPR;
@@ -67,28 +68,32 @@ test('brand and model fields are mandatory, have bold borders, and turn red when
   await fsInput.focus();
   await expect(fsInput).toBeFocused();
   await clearWithKeyboard(fsInput);
-  await expect(fsInput).toHaveClass(/de-input-empty/);
+  await expect(fsInput).toHaveValue('');
+  await expect(fsInput).not.toHaveClass(/de-input-empty/);
   await expect(fsInput).toBeFocused();
 
   // Vas empty check without losing focus
   await vasInput.focus();
   await expect(vasInput).toBeFocused();
   await clearWithKeyboard(vasInput);
-  await expect(vasInput).toHaveClass(/de-input-empty/);
+  await expect(vasInput).toHaveValue('');
+  await expect(vasInput).not.toHaveClass(/de-input-empty/);
   await expect(vasInput).toBeFocused();
 
   // Re empty check without losing focus
   await reInput.focus();
   await expect(reInput).toBeFocused();
   await clearWithKeyboard(reInput);
-  await expect(reInput).toHaveClass(/de-input-empty/);
+  await expect(reInput).toHaveValue('');
+  await expect(reInput).not.toHaveClass(/de-input-empty/);
   await expect(reInput).toBeFocused();
 
   // Sd empty check without losing focus
   await sdInput.focus();
   await expect(sdInput).toBeFocused();
   await clearWithKeyboard(sdInput);
-  await expect(sdInput).toHaveClass(/de-input-empty/);
+  await expect(sdInput).toHaveValue('');
+  await expect(sdInput).not.toHaveClass(/de-input-empty/);
   await expect(sdInput).toBeFocused();
 });
 
@@ -120,7 +125,7 @@ test('a sku-bearing driver: clearing Model empties it and sku is untouched', asy
 // ── Incomplete drivers are SAVEABLE; only Brand+Model gate ────────────────────────────
 // Every button on the driver editor works regardless of the driver. Only brand and model are
 // required, as they are the index key: the save, copy to my drivers and OK buttons are gated on
-// those two fields, and a click shows a popup saying Brand and Model are both required.
+// those two fields, and a click puts the sentence "Brand and Model are both required" in the dialog's red bar.
 //
 // So: nothing is ever DISABLED. OK/Save/Copy answer the click — either they act, or they
 // say why not. Missing T/S is a data-quality state that only stops the CHARTS.
@@ -155,18 +160,20 @@ test('OK, Export and Copy stay live on an incomplete driver, and it commits', as
 // Brand + Model is the index key — the pair My Drivers, the project and the saved filename
 // all look the driver up by — so it is the ONE thing the filing actions insist on.
 const brandInputOf = (page: import('@playwright/test').Page) => page.locator('.de-modal .de-brand');
+/** The dialog's own red bar, which carries the sentence for each error. */
+const dialogBar = (page: import('@playwright/test').Page) => page.locator('.de-modal .problem-bar');
 
-test('a missing Brand pops a message instead of a dead button, and lands the caret on it', async ({ page }) => {
+test('a missing Brand says so in the dialog bar instead of a dead button, and its list entry lands the caret on the box', async ({ page }) => {
   await openParameters(page);
   await editorTab(page, 'General');          // Brand only exists on this pane
   await clearWithKeyboard(brandInputOf(page));
 
   await expect(okBtn(page)).toBeEnabled();          // never disabled — it answers the click
   await okBtn(page).click();
-  await expect(page.getByText('Brand and Model are both required')).toBeVisible();
+  await expect(dialogBar(page)).toContainText('Brand and Model are both required');
   await expect(page.locator('.de-modal')).toBeVisible();   // nothing was committed
 
-  await page.getByRole('button', { name: 'Fill them in' }).click();
+  await dialogBar(page).getByRole('button', {name: /Brand and Model are both required/}).click();
   await expect(brandInputOf(page)).toBeFocused();
 
   await brandInputOf(page).fill('Acme');
@@ -180,22 +187,24 @@ test('Copy to My Drivers and Export are gated the same way', async ({ page }) =>
   await clearWithKeyboard(brandInputOf(page));
 
   await copyBtn(page).click();
-  await expect(page.getByText('Brand and Model are both required')).toBeVisible();
-  await page.getByRole('button', { name: 'Fill them in' }).click();
+  await expect(dialogBar(page)).toContainText('Brand and Model are both required');
+  await dialogBar(page).getByRole('button', {name: /Brand and Model are both required/}).click();
+  await expect(brandInputOf(page)).toBeFocused();
 
   await exportBtn(page).click();
-  await expect(page.getByText('Brand and Model are both required')).toBeVisible();
+  await expect(dialogBar(page)).toContainText('Brand and Model are both required');
 });
 
 /**
- * The incompleteness panel is THREE strips, and the separation is the point: a missing Brand
- * stops the driver being FILED under a name and changes no curve; a missing Fs blanks every
- * chart and has nothing to do with filing; stated values that disagree with each other do
- * neither, because all of them are present and every chart plots from them as stated.
- * Collapsing them into one list would tell the user their charts are blank because they have
- * not typed a brand name, or because two stated numbers disagree.
+ * The incompleteness panel keeps the separation: a missing Brand stops the driver being FILED
+ * under a name and changes no curve (an amber strip); a missing Fs blanks every chart and has
+ * nothing to do with filing (one line in the pink list and no red box);
+ * stated values that disagree with each other do neither, because all of them are present and
+ * every chart plots from them as stated (an amber strip).
+ * Collapsing them would tell the user their charts are blank because they have not typed a
+ * brand name, or because two stated numbers disagree.
  *
- * No strip blocks anything — the driver still saves, which is what "Saves fine…" promises.
+ * Nothing blocks anything — the driver still saves.
  */
 test('a missing Brand raises the IDENTITY strip only, and blanks no chart', async ({ page }) => {
   await openParameters(page);
@@ -206,6 +215,8 @@ test('a missing Brand raises the IDENTITY strip only, and blanks no chart', asyn
   const identity = page.locator('.de-incomplete', { hasText: 'filed under a name' });
   await expect(identity).toBeVisible();
   await expect(identity).toContainText('Brand is not set');
+  await expect(identity).not.toContainText('Saves fine');
+  await expect(identity).toContainText('Cannot be filed under a name');
 
   // The clean fixture driver has its T/S values, so nothing blanks a chart. If this strip
   // appears here, the two lists have been merged and a naming problem is being reported as a
@@ -216,14 +227,14 @@ test('a missing Brand raises the IDENTITY strip only, and blanks no chart', asyn
   await expect(exportBtn(page)).toBeEnabled();
 });
 
-test('a missing Fs raises the CHART strip only, and the driver can still be filed', async ({ page }) => {
+test('a missing Fs appears in the pink list, and the driver can still be filed', async ({ page }) => {
   await openParameters(page);
   await clearWithKeyboard(field(page, 'Fs'));
   await field(page, 'Fs').blur();
 
-  const charts = page.locator('.de-incomplete', { hasText: 'charts stay blank' });
-  await expect(charts).toBeVisible();
-  await expect(charts).toContainText('Fs');
+  await expect(dialogBar(page)).toBeVisible();
+  await expect(dialogBar(page)).toContainText(listItemText(page, 'resonance (Fs) is not set. Enter one of:\nFs\nMms and Cms\nEBP and Qes\nη0, Qes and Vas\nRme, Qes and Mms\nQes, BL, Mms and Re'), {useInnerText: true});
+  await expect(page.locator('.de-incomplete', { hasText: 'charts stay blank' })).toHaveCount(0);
 
   // Brand and Model are untouched, so the driver still has a name to be filed under.
   await expect(page.locator('.de-incomplete', { hasText: 'filed under a name' })).toHaveCount(0);
@@ -239,7 +250,7 @@ test('stated values that disagree raise the CONSISTENCY strip, and no chart stri
   await openAProject(page, SAMPLE_PROJECT_OWPR);
   await openParameters(page);
 
-  const disagree = page.locator('.de-incomplete', { hasText: 'those values disagree' });
+  const disagree = page.locator('.de-incomplete', { hasText: 'some values disagree' });
   await expect(disagree).toBeVisible();
   await expect(disagree).toContainText('the others imply');
 
@@ -269,7 +280,7 @@ test('each strip says BECAUSE, matching the present-tense facts it lists', async
 
 test('an incomplete driver is flagged in the editor, naming what is missing', async ({ page }) => {
   await openParameters(page);
-  const warn = page.locator('.de-incomplete');
+  const warn = dialogBar(page);
   await expect(warn).toHaveCount(0);                        // the clean fixture driver is complete
 
   await clearWithKeyboard(field(page, 'Fs'));
@@ -278,25 +289,22 @@ test('an incomplete driver is flagged in the editor, naming what is missing', as
   await expect(warn).toContainText('Fs');
 });
 
-test('two of Qts/Qes/Qms are needed to simulate — the trio is flagged as a GROUP', async ({ page }) => {
+test('two of Qts/Qes/Qms are needed to simulate — the bar asks for the one the circuit needs', async ({ page }) => {
   await openParameters(page);
   await clearWithKeyboard(field(page, 'Qts'));
   await clearWithKeyboard(field(page, 'Qes'));
   await field(page, 'Qms').blur();
-  // No single Q is mandatory, so the warning names the trio, not one field.
-  await expect(page.locator('.de-incomplete')).toContainText('Qts');
+  // No single Q is mandatory: the bar asks for the one the circuit needs (Qes), with Qts listed as one way to calculate Qes.
+  await expect(dialogBar(page)).toContainText(listItemText(page, 'Qes is not set. Enter one of:\nQes\nQts and Qms\nη0, Fs and Vas\nFs, Mms, Re and BL'), {useInnerText: true});
+  await expect(dialogBar(page).locator('.driver-problem-list li')).not.toHaveText(/^Qts is not set/);
   await expect(okBtn(page)).toBeEnabled();
 });
 
-test('an entered zero for Fs is out of range — red on the field, kept until Esc (QO11.5)', async ({ page }) => {
+test('an entered zero for Fs stays in the draft and is flagged', async ({ page }) => {
   await openParameters(page);
   const fs = field(page, 'Fs');
   const good = await fs.inputValue();
 
-  // Fs has a min of 1. Type the zero with keystrokes so the caret-safe raw-echo path runs
-  // (the path fill() never exercises): the field says OUT OF RANGE while the model keeps the
-  // last good value, and blur re-commits that value. Zero is thereby neither blanked nor
-  // accepted — it is rejected in the open, which is what red-while-typing means.
   await fs.click();
   await fs.press('Control+a');
   await fs.pressSequentially('0');
@@ -304,13 +312,82 @@ test('an entered zero for Fs is out of range — red on the field, kept until Es
   await expect(fs).toHaveClass(/inp-bad/);
   await expect(fs).toBeFocused();
 
-  // Ruling "b": leaving keeps the refused entry; Esc restores the stored one.
   await fs.blur();
   await expect(fs).toHaveValue('0');
   await expect(fs).toHaveClass(/inp-bad/);
-  await fs.focus();
-  await fs.press('Escape');
+  await expect(okBtn(page)).toBeEnabled();
+  await fillAndBlur(fs, good);
   await expect(fs).toHaveValue(good);
   await expect(fs).not.toHaveClass(/inp-bad/);
   await expect(okBtn(page)).toBeEnabled();               // still saveable
+});
+
+async function openDriverWithCalculableFs(page: import('@playwright/test').Page): Promise<void> {
+  await openAProject(page, SAMPLE_PROJECT_OWPR);
+  await openParameters(page);
+  // Mms and Cms are independently entered. They can still calculate Fs after the entered Fs is cleared.
+  for (const source of ['Mms', 'Cms']) {
+    await expect(field(page, source)).toHaveClass(/value-e/);
+    await expect(field(page, source)).toHaveValue(/^\d+(?:\.\d+)?$/);
+  }
+}
+
+test('a project driver keeps Fs blank after OK and project Save when automatic calculation is off', async ({page}) => {
+  await openDriverWithCalculableFs(page);
+  const editor = page.locator('.de-modal');
+  const fs = field(page, 'Fs');
+  await editor.getByRole('checkbox', {name: 'Auto calculate unknowns'}).uncheck();
+  await expect(fs).not.toHaveValue('');
+  await clearWithKeyboard(fs);
+  await fs.blur();
+  await expect(fs).toHaveValue('');
+  await okBtn(page).click();
+  await expect(editor).toBeHidden();
+
+  await openParameters(page);
+  await expect.soft(fs, 'Fs after OK and reopening the editor').toHaveValue('');
+  await editor.getByRole('button', {name: 'Cancel', exact: true}).click();
+  await page.locator('.tb-btn[title^="Save - "]').click();
+  await page.reload();
+  await openParameters(page);
+  await expect(fs, 'Fs in the saved project after reload').toHaveValue('');
+  const autoCalculate = editor.getByRole('checkbox', {name: 'Auto calculate unknowns'});
+  await expect(autoCalculate).not.toBeChecked();
+  await autoCalculate.check();
+  await expect(fs).toHaveValue(/^\d+(?:\.\d+)?$/);
+  await expect(fs).toHaveClass(/value-c/);
+});
+
+test('a driver copied to My Drivers keeps Fs blank with automatic calculation off', async ({page}) => {
+  await openDriverWithCalculableFs(page);
+  const editor = page.locator('.de-modal');
+  const fs = field(page, 'Fs');
+  await editor.getByRole('checkbox', {name: 'Auto calculate unknowns'}).uncheck();
+  await expect(fs).not.toHaveValue('');
+  await clearWithKeyboard(fs);
+  await fs.blur();
+  await expect(fs).toHaveValue('');
+  await copyBtn(page).click();
+  const save = page.getByRole('dialog', {name: 'Save to My Drivers'});
+  await expect(save).toBeVisible();
+  await save.locator('.save-model-input').fill('Saved without Fs');
+  await save.getByRole('button', {name: 'Save to My Drivers', exact: true}).click();
+  await expect(save).toBeHidden();
+  await editor.getByRole('button', {name: 'Cancel', exact: true}).click();
+  await page.getByRole('button', {name: 'Manage Drivers', exact: true}).click();
+  const saved = page.locator('.my-ditem').filter({hasText: 'Saved without Fs'});
+  await saved.getByTitle('Edit this saved driver — changes the My Drivers entry, not the project').click();
+  await editorTab(page, 'Parameters');
+  await expect(fs, 'Fs in the saved library driver').toHaveValue('');
+  await expect(editor.getByRole('checkbox', {name: 'Auto calculate unknowns'})).not.toBeChecked();
+});
+
+test('clearing Fs calculates it when automatic calculation is enabled', async ({page}) => {
+  await openDriverWithCalculableFs(page);
+  const fs = field(page, 'Fs');
+  await page.locator('.de-modal').getByRole('checkbox', {name: 'Auto calculate unknowns'}).check();
+  await clearWithKeyboard(fs);
+  await fs.blur();
+  await expect(fs).toHaveValue(/^\d+(?:\.\d+)?$/);
+  await expect(fs).toHaveClass(/value-c/);
 });

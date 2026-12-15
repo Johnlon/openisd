@@ -105,9 +105,9 @@ export class WinisdDeviation {
 
   static readonly DRIVER_MODEL = new WinisdDeviation({
     title: 'WinISD mixes two BL values',
-    winisd: 'WinISD uses two different BL values. It drives the cone with the BL you entered, but works out the damping from the BL implied by Fs, Qes and Vas.',
-    openisd: 'OpenISD uses one BL everywhere: the one from the datasheet values you entered.',
-    size: 'W5-1138SMF (entered BL 7.17, implied BL 7.384): the passband SPL differs by 0.26 dB and the impedance peak by about 8 %.',
+    winisd: 'WinISD drives the cone with the typed BL but works out the damping from the BL implied by Re, Fs, Qes and Vas.',
+    openisd: 'OpenISD uses the BL implied by Re, Fs, Qes and Vas for both the cone force and the damping.',
+    size: 'For the Tang Band W5-1138SMF, the typed BL is 7.17 Tm and the implied BL is 7.384 Tm.',
     fix: {kind: 'errorSwitch', switchField: ToggleField.ADV_WINISDDRIVERMODEL, switchOf: s => s.driverModel},
     charts: [],
   });
@@ -196,9 +196,18 @@ export class WinisdDeviation {
   static readonly PR_MMS_CMS_TYPING = new WinisdDeviation({
     title: 'WinISD has no Mms or Cms on the Passive Radiator tab',
     winisd: 'WinISD takes the passive radiator as Vas, Fs, Qms, Sd and Xmax. It works Mms and Cms out from them and shows neither.',
-    openisd: 'OpenISD shows Mms and Cms, and lets you type them, as a datasheet gives them. Vas and Fs are then worked out from them.',
-    size: 'No chart differs: the same radiator gives the same curves. Only what you can type differs.',
+    openisd: 'OpenISD shows Mms and Cms, and lets you type them, as a datasheet gives them. A value you type is never overwritten; the charts derive Mms and Cms from Fs, Vas and Sd when those figures are available. When the boxes disagree, every box in the disagreeing set carries a warning that says what the maths gives.',
+    size: 'Both apps use the same starting figures for the charts. An entered Mms or Cms can fill in a missing figure.',
     fix: {kind: 'ignoredInput', seenIn: 'the Mms and Cms fields on the Passive Radiator tab.', remedy: 'WinISD has no way to type these, so OpenISD has no switch to copy it. Type Vas and Fs to work the way WinISD does.'},
+    charts: [],
+  });
+
+  static readonly ISOBARIK_WIRING = new WinisdDeviation({
+    title: 'WinISD ignores the wiring within an Iso-Barik pair',
+    winisd: 'WinISD shows one driver’s impedance regardless of the wiring within the pair, and models the pair as 6 dB quieter than one driver at the same amplifier voltage.',
+    openisd: 'Unticked, OpenISD uses the series or parallel wiring selected on the Driver tab.',
+    size: 'A W5-1138SMF pair in parallel shows about 1.7 Ω instead of 3.4 Ω at 2 kHz and is about 6 dB louder than WinISD predicts at the same voltage.',
+    fix: {kind: 'errorSwitch', switchField: ToggleField.ADV_WINISDISOBARIK, switchOf: s => s.isobarik},
     charts: [],
   });
 

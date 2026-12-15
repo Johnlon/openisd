@@ -3,6 +3,7 @@
  * plausibility judgement on what they design — WinISD does not clamp, so nothing here changes a designed value; the judgement only says which
  * of them fall outside the band the user owns in Settings, read at call time so a Settings edit lands without a rebuild.
  */
+import {workingVentedLimits} from '../appSettings.js';
 import type {AppSettings} from '../appSettings.js';
 import type {VentedAlignment, VentedDesign} from '../types.js';
 import type {VentedDesignQuantity, VentedPlausibilityIssue} from '../plausibility.js';
@@ -103,7 +104,7 @@ function polynomialAlignment(poly: VentedPolynomials, Qts: number): AlignmentRat
  *   QB3, C4/SC4, EBS3/6:   alpha = exp(P_alpha(ln Qts')), h = exp(P_h(ln Qts'))
  *   Vb = Vas / alpha,  Fb = h · Fs
  *
- * Decompile and validation: `winisd_research/archive/GHIDRA_FINDINGS.md`, "VENTED ALIGNMENT MECHANISM
+ * Study and validation: `winisd_research/archive/TECH_FINDINGS.md`, "VENTED ALIGNMENT MECHANISM
  * FOUND — `0x46afd0`"; OpenISD summary `docs/research/VENTED_ALIGNMENT_FORMULAS.md`.
  */
 function ventedAlphaAndH(alignment: VentedAlignment, Qts: number, Ql: number): AlignmentRatios {
@@ -153,12 +154,12 @@ export class VentedEngineImpl implements VentedEngine {
   }
 
   volumeIssue(Vb_m3: number): VentedPlausibilityIssue | null {
-    const limits = this.#settings.ventedLimits();
+    const limits = workingVentedLimits(this.#settings.ventedLimits());
     return judge({ quantity: 'Vb', value: Vb_m3, min: limits.minVb_m3, max: limits.maxVb_m3 });
   }
 
   tuningIssue(Fb_hz: number): VentedPlausibilityIssue | null {
-    const limits = this.#settings.ventedLimits();
+    const limits = workingVentedLimits(this.#settings.ventedLimits());
     return judge({ quantity: 'Fb', value: Fb_hz, min: limits.minFb_hz, max: limits.maxFb_hz });
   }
 }
