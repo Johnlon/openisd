@@ -269,11 +269,12 @@ describe('DriverRecordConverter — what a .wdr says about readings no value cam
     expect(wdr).toContain('Qts: manual - no-numeric-value');
   });
 
-  it('is the whole comment when the driver has no comment and no source to name', () => {
+  it('precedes the catalogue credit when the driver has no comment or source', () => {
     const rec = withWoofer({Fs_hz: entry(30), Qts: {readings: {manual: {actual_reading: 'N/A', rejected: 'no-numeric-value'}}}});
     rec.data_sources = {value: {}};
     const {wdr} = convert(rec);
-    expect(WinISDDriver.fromWdrIni(wdr ?? '').headerField('comment')).toBe('Qts: manual N/A - no-numeric-value');
+    expect(WinISDDriver.fromWdrIni(wdr ?? '').headerField('comment')).toBe(
+      'Qts: manual N/A - no-numeric-value\n\nCompiled from manufacturer specifications by OpenISD. If you share this record, please credit OpenISD: https://openisd.app/');
   });
 
   it('appends the lines to a comment the driver already has', () => {

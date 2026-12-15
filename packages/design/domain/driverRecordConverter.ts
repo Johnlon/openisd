@@ -35,6 +35,7 @@ import {winisdSafeText} from "../winisd/winisdSafeText.js";
 import type {CellState} from "../winisd/cellState.js";
 import {
   type DriverSpec,
+  type OpenISDDeviceJson,
   type ExcursionConventionEntryJson,
   excursionConventionValueSchema,
   readingJsonSchema,
@@ -560,17 +561,31 @@ function wdrCommentOf(driver: OpenISDDriver): string {
   return winisdSafeText(`${baseComment}\n${missingLines.join("\n")}`).text;
 }
 
+// Credit the compilation of catalogue records, leaving user-authored exports alone.
+const catalogueCredit = "Compiled from manufacturer specifications by OpenISD. If you share this record, please credit OpenISD: https://openisd.app/";
+
+function creditedComment(notes: string): string {
+  if (notes.includes(catalogueCredit)) return notes;
+  return notes ? notes + "\n\n" + catalogueCredit : catalogueCredit;
+}
+
+function catalogueJson(record: OpenISDDeviceJson): string {
+  const comment = {...record.comment, value: creditedComment(record.comment?.value ?? "")};
+  return JSON.stringify(sortKeysDeep({...record, comment}), null, 2);
+}
+
 export function openIsdDriverToWinIsdDriver(
   driver: OpenISDDriver,
   errors: DriverError[],
-  dqLines: readonly string[] = []
+  dqLines: readonly string[] = [],
+  comment = wdrCommentOf(driver)
 ): WinISDDriver {
   const header: WdrHeader = {
     brand: driver.brand.value,
     model: driver.model.value,
     manufacturer: driver.manufacturer.value,
     providedBy: driver.providedBy.value ?? "",
-    comment: wdrCommentOf(driver),
+    comment,
     dateAdded: driver.added.value ?? "",
   };
 
@@ -730,7 +745,7 @@ export class DriverRecordConverter {
       if (!Array.isArray(radiatorOrErrors)) {
         // not an array so its the PR
         return {
-          openisd: JSON.stringify(sortKeysDeep(radiatorOrErrors.toOpenIsdDeviceJson()), null, 2),
+          openisd: catalogueJson(radiatorOrErrors.toOpenIsdDeviceJson()),
           wdr: null,
           errors: parsed.warnings,
         };
@@ -747,10 +762,13 @@ export class DriverRecordConverter {
     // QO414: the record carries no data-quality marks; they are worked out
     // live. A driver.json may carry `dq_scraper`; it is read and not carried across.
     const exported = driverOrErrors.toOpenIsdDeviceJson();
-    const openisd = JSON.stringify(sortKeysDeep(exported), null, 2);
+    const openisd = catalogueJson(exported);
 
     const errors: DriverError[] = [...parsed.warnings, ...driverOrErrors.dataQualityWarnings()];
-    const wdrDriver = openIsdDriverToWinIsdDriver(driverOrErrors, errors);
+    // Resolve the source URL and rejected readings before appending the credit.
+    const wdrDriver = openIsdDriverToWinIsdDriver(
+      driverOrErrors, errors, [], creditedComment(wdrCommentOf(driverOrErrors))
+    );
 
     const wdr = wdrDriver.toWdrIni();
     errors.push(...this.#roundTrip.roundTripProblems(driverOrErrors, openisd, wdr));
