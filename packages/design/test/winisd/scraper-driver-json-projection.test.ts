@@ -51,6 +51,23 @@ describe('driver.json the scraper writes today', () => {
     assert.ok(result.openisd !== null && result.wdr !== null);
   });
 
+  it('keeps the catalogue credit with exported driver JSON without replacing its notes or source links', () => {
+    const input: unknown = JSON.parse(NEW_RECORD);
+    assert.ok(isRecord(input));
+    input.comment = {value: 'Existing driver notes'};
+    const result = project(JSON.stringify(input));
+    assert.deepEqual(result.errors.filter(error => error.level === 'error'), []);
+    const record = openISDDeviceJsonSchema.parse(JSON.parse(result.openisd ?? 'null'));
+    const credit = 'Compiled from manufacturer specifications by OpenISD. If you share this record, please credit OpenISD: https://openisd.app/';
+    assert.equal(record.comment?.value, 'Existing driver notes\n\n' + credit);
+    assert.deepEqual(record.data_sources.value, at(input.data_sources, 'value'));
+    assert.equal(result.wdr?.split(credit).length, 2);
+    const again = project(JSON.stringify({...input, comment: record.comment}));
+    const repeat = openISDDeviceJsonSchema.parse(JSON.parse(again.openisd ?? 'null'));
+    assert.equal(repeat.comment?.value, record.comment?.value);
+    assert.equal(again.wdr?.split(credit).length, 2);
+  });
+
   it('openisd.json carries no printed key', () => {
     assert.ok(NEW_RECORD.includes('"printed"'), 'the fixture must carry printed, or this proves nothing');
     assert.ok(!keysOf(project(NEW_RECORD).openisd).includes('printed'));

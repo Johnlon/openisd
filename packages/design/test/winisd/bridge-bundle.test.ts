@@ -334,6 +334,10 @@ describe('openisd-bridge.js — behavioural (node:vm, mini-racer-shaped sandbox)
     if (typeof parsed.wdr !== 'string') throw new Error('expected a wdr string');
 
     const bytes = Buffer.from(parsed.wdr, 'base64');
+    const credit = 'Compiled from manufacturer specifications by OpenISD. If you share this record, please credit OpenISD: https://openisd.app/';
+    assert.ok(bytes.includes(Buffer.from('Comment=first line\xa4second line\xa4\xa4' + credit, 'latin1')));
+    assert.ok(parsed.openisd);
+    assert.ok(Buffer.from(parsed.openisd, 'base64').toString('utf8').includes(JSON.stringify('first line\nsecond line\n\n' + credit)));
     assert.equal(bytes.includes(0xa4), true, 'no 0xA4 marker byte in the written .wdr');
     assert.equal(bytes.includes(Buffer.from([0xef, 0xa2, 0xa4])), false,
       'the in-memory sentinel U+F8A4 reached the caller instead of the single 0xA4 byte');

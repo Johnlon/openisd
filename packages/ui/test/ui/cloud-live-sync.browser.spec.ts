@@ -3,9 +3,8 @@
  * storage, answered by one emulated Drive. Real sync and Drive client.
  */
 import type {Browser, Page} from '@playwright/test';
-import {dirtyFocusedDesign, expect, focusedIsModified, openAProject, setFocusedBoxVolume, shownBoxVolume, test} from '../fixtures.js';
+import {dirtyFocusedDesign, expect, focusedIsModified, openAProject, setFocusedBoxVolume, shownBoxVolume, test, prepareTestContext} from '../fixtures.js';
 import type {DriveEmulator} from '../fixtures/driveEmulator.js';
-import {standInForSnapshotsSite} from '../fixtures/snapshotsSite.js';
 import {connectedTo, connectedToDrive} from './fixtures/driveConnected.js';
 
 /** The Box volume `dirtyFocusedDesign` enters, in litres. */
@@ -21,14 +20,8 @@ function unsavedOnDrive(drive: DriveEmulator): boolean {
 /** Another device signed in to the same account: its own browser storage, answered by the same Drive. */
 async function otherDevice(browser: Browser, baseURL: string, drive: DriveEmulator): Promise<{page: Page; close: () => Promise<void>}> {
   const context = await browser.newContext({baseURL, viewport: {width: 1280, height: 720}});
-  await standInForSnapshotsSite(context);
+  await prepareTestContext(context);
   const page = await context.newPage();
-  await page.addInitScript(() => {
-    localStorage.setItem('openisd_view', JSON.stringify({ui: {splashSeen: true}}));
-    localStorage.setItem('openisd_persist_warning_dismissed', '1');
-    localStorage.setItem('openisd_feedback_ask_v1', JSON.stringify({shownAtMs: null, quietUntilMs: 4102444800000, launches: 0}));
-    sessionStorage.setItem('openisd_usage_notice_shown', '1');
-  });
   await connectedTo(page, drive);
   await page.goto('/');
   return {page, close: () => context.close()};

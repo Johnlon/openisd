@@ -493,6 +493,8 @@ describe('driverYmlToOpenisdAndWdr', () => {
         'a radiator having no .wdr is the CONTRACT, not a failure');
       assert.ok(openisd !== null, 'the radiator still gets its openisd.yml');
       assert.equal(wdr, null, 'WinISD has no passive-radiator format');
+      assert.equal(at(JSON.parse(openisd), 'comment', 'value'),
+        'Compiled from manufacturer specifications by OpenISD. If you share this record, please credit OpenISD: https://openisd.app/');
     });
 
     it('a PASSIVE RADIATOR is written as the app\'s own export of it — the same seam a driver goes through', () => {
@@ -605,7 +607,7 @@ describe('driverYmlToOpenisdAndWdr', () => {
       assert.equal(openisd, openisd, 'self equality is trivial');
     });
 
-    it('the emitted openisd.yml differs from driver.yml ONLY by the keys we drop', () => {
+    it('the projection adds catalogue credit and preserves the remaining driver structure', () => {
       // The most basic check there is: openisd.yml IS driver.yml minus `scraper_meta`, minus every
       // `definition`, minus `origin` on a top-level metadata field, plus what the app's own export
       // adds: `dq_calculated`,
@@ -638,6 +640,10 @@ describe('driverYmlToOpenisdAndWdr', () => {
       // "81 dB @ 2.83V/1m", so its SPL_dB entry arrives as USPL_dB, and the SPL the engine works out is a C entry.
       const parsedOpenisd: unknown = parse(openisd);
       const parsedSource: unknown = parse(source);
+      assert.ok(isRecord(parsedSource));
+      assert.equal(parsedSource.comment, undefined);
+      parsedSource.comment = {value: 'Compiled from manufacturer specifications by OpenISD. If you share this record, please credit OpenISD: https://openisd.app/'};
+      assert.deepEqual(at(parsedOpenisd, 'comment'), parsedSource.comment);
       const sourceWoofer = at(parsedSource, 'specs', 'woofer');
       assert.ok(isRecord(sourceWoofer) && at(sourceWoofer, 'SPL_dB', 'readings', 'manufacturer_datasheet', 'note') === '2.83V/1m');
       sourceWoofer.USPL_dB = sourceWoofer.SPL_dB;

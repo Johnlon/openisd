@@ -53,6 +53,7 @@ import {
 } from './bundleStamp.mjs';
 import {bundledDriverIndexRowOf, bundledPassiveRadiatorIndexRowOf} from '../packages/ui/src/logic/bundledIndexRows.ts';
 import {OpenISDPassiveRadiatorStandalone} from '@openisd/design';
+import {creditedComment} from '../packages/design/domain/catalogueCredit.ts';
 import {upgradeToCurrent} from '../packages/design/domain/schemaVersion.ts';
 
 const RECORD_FILE = 'openisd.json';
@@ -120,6 +121,8 @@ function main() {
     const record = JSON.parse(readFileSync(file, 'utf8'));
     if (record == null) throw new Error(`${path}: empty or unparseable record`);
 
+    // Older pinned projections predate the bridge credit. Keep the existing note and metadata.
+    record.comment = {...record.comment, value: creditedComment(record.comment?.value ?? '')};
     const projected = project(record);
 
     if (!isBundlable(projected)) {

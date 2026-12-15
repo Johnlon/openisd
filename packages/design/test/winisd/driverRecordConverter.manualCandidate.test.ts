@@ -45,6 +45,8 @@ function convert(rec: Json) {
 const field = at;
 const header = (wdr: string, key: 'model' | 'comment') => WinISDDriver.fromWdrIni(wdr).headerField(key);
 
+const credit = 'Compiled from manufacturer specifications by OpenISD. If you share this record, please credit OpenISD: https://openisd.app/';
+
 describe('the bridge chooses the manual candidate for every field of driver.json', () => {
   it('a spec field: the manual reading wins (unchanged)', () => {
     const rec = record();
@@ -82,7 +84,7 @@ describe('the bridge chooses the manual candidate for every field of driver.json
     delete rec.comment;
     rec.comment = {value: 'one chosen wiring', origin: 'manual'};
     const {openisd, wdr} = convert(rec);
-    expect(field(openisd, 'comment')).toEqual({value: 'one chosen wiring'});
+    expect(field(openisd, 'comment')).toEqual({value: 'one chosen wiring\n\n' + credit});
     expect(header(wdr, 'comment')).toContain('one chosen wiring');
   });
 
@@ -90,7 +92,7 @@ describe('the bridge chooses the manual candidate for every field of driver.json
     const rec = record();
     rec.comment = {value: 'scraped', origin: 'manufacturer_product_page', readings: {manual: 'by hand'}};
     const {openisd, wdr} = convert(rec);
-    expect(field(openisd, 'comment')).toEqual({value: 'by hand'});
+    expect(field(openisd, 'comment')).toEqual({value: 'by hand\n\n' + credit});
     expect(header(wdr, 'comment')).toContain('by hand');
     expect(header(wdr, 'comment')).not.toContain('scraped');
   });

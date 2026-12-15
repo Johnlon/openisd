@@ -11,8 +11,10 @@ export {COMPLETE_DRIVER_PROJECT_OWPR, SAMPLE_PROJECT_OWPR};
 const TELEMETRY_COLLECTOR_ORIGIN = 'https://openisd-stats.john-lonergan-0e9.workers.dev';
 const ANNOUNCEMENTS_URL = 'https://openisd-announcements-test.john-lonergan-0e9.workers.dev/announcements';
 
-async function stubAnnouncements(page: Page): Promise<void> {
-  await page.route(ANNOUNCEMENTS_URL, route => route.fulfill({
+/** Every test window starts with an empty feed. Announcement tests supply their own page routes. */
+async function stubTestServices(context: BrowserContext): Promise<void> {
+  await standInForSnapshotsSite(context);
+  await context.route(ANNOUNCEMENTS_URL, route => route.fulfill({
     status: 200,
     contentType: 'application/json',
     headers: {'Cache-Control': 'no-store'},
@@ -112,7 +114,7 @@ export async function resetApp(page: Page, additions: TestAdditions): Promise<vo
   await page.context().unrouteAll({ behavior: 'ignoreErrors' });
   await page.unrouteAll({ behavior: 'ignoreErrors' });
   // The stand-in is the app's, not the test's: a reload after this reset still reads it.
-  await standInForSnapshotsSite(page.context());
+  await stubTestServices(page.context());
   await page.setViewportSize({ width: 1280, height: 720 });
 
   await dismissOverlays(page);
@@ -370,43 +372,52 @@ async function clearHash(page: Page): Promise<void> {
  *  spec about the question and starts with a fresh browser (`feedbackQuestionQuiet: false`). */
 const FEEDBACK_ASK_ANSWERED_ALREADY = JSON.stringify({shownAtMs: null, quietUntilMs: 4102444800000, launches: 0});
 
-/** Give a page created outside the shared fixtures the same quiet, new-visitor feedback state. */
-export async function seedNewVisitorFeedback(page: Page): Promise<void> {
-  await page.addInitScript(answered => {
+interface StartupOptions {
+  feedbackQuestionQuiet: boolean;
+  feedbackQuestionExistingUser: boolean;
+  showStartupUsage: boolean;
+}
+
+/** Seed every tab before boot, including tabs and reference windows created outside the page fixture. */
+export async function prepareTestContext(context: BrowserContext, options: Partial<StartupOptions> = {}): Promise<void> {
+  await stubTestServices(context);
+  await context.addInitScript(({answered, quiet, existingUser, showUsage}) => {
+    if (globalThis.top !== globalThis.window) return;
     try {
-      if (localStorage.getItem('openisd_feedback_ask_v1') === null) localStorage.setItem('openisd_feedback_ask_v1', answered);
-      if (localStorage.getItem('openisd_feedback_existing_user_v1') === null) localStorage.setItem('openisd_feedback_existing_user_v1', '0');
-    } catch { /* storage disabled */ }
-  }, FEEDBACK_ASK_ANSWERED_ALREADY);
+      if (localStorage.getItem('openisd_view') === null) {
+        localStorage.setItem('openisd_view', JSON.stringify({ui: {splashSeen: true}}));
+      }
+      if (localStorage.getItem('openisd_persist_warning_dismissed') === null) {
+        localStorage.setItem('openisd_persist_warning_dismissed', '1');
+      }
+      const feedback = localStorage.getItem('openisd_feedback_ask_v1');
+      if (quiet && feedback === null) localStorage.setItem('openisd_feedback_ask_v1', answered);
+      if (!quiet && feedback === answered) localStorage.removeItem('openisd_feedback_ask_v1');
+      if (!existingUser && localStorage.getItem('openisd_feedback_existing_user_v1') === null) {
+        localStorage.setItem('openisd_feedback_existing_user_v1', '0');
+      }
+    } catch { /* Tests can deliberately disable local storage. */ }
+    try {
+      if (!showUsage) sessionStorage.setItem('openisd_usage_notice_shown', '1');
+    } catch { /* Session storage can also be disabled. */ }
+  }, {
+    answered: FEEDBACK_ASK_ANSWERED_ALREADY,
+    quiet: options.feedbackQuestionQuiet ?? true,
+    existingUser: options.feedbackQuestionExistingUser ?? false,
+    showUsage: options.showStartupUsage ?? false,
+  });
 }
 
 export const test = base.extend<
-  { browserLog: BrowserLog; context: BrowserContext; page: Page; appPage: Page; feedbackQuestionQuiet: boolean; feedbackQuestionExistingUser: boolean },
+  { browserLog: BrowserLog; context: BrowserContext; page: Page; appPage: Page } & StartupOptions,
   { workerAppPage: Page; testAdditions: TestAdditions }
 >({
   workerAppPage: [async ({ browser }, use) => {
     const port = process.env.OPENISD_TEST_PORT;
     const baseURL = port ? `http://localhost:${port}` : 'http://localhost:4100';
     const context = await browser.newContext({ baseURL, viewport: { width: 1280, height: 720 } });
-    await standInForSnapshotsSite(context);
+    await prepareTestContext(context);
     const page = await context.newPage();
-    // The app fetches its public announcements feed on startup. Browser tests run from localhost,
-    // which the test Worker intentionally does not allow as a CORS origin, so give the app a
-    // deterministic empty feed instead of letting an unrelated cross-origin request pollute every
-    // test's browser diagnostics. Feature tests install their own feed when needed.
-    await stubAnnouncements(page);
-    await page.addInitScript(ANSWERED => {
-      try { if (!localStorage.getItem('openisd_view')) localStorage.setItem('openisd_view', JSON.stringify({ ui: { splashSeen: true } })); }
-      catch { /* storage disabled */ }
-      try { if (localStorage.getItem('openisd_persist_warning_dismissed') === null) localStorage.setItem('openisd_persist_warning_dismissed', '1'); }
-      catch { /* storage disabled */ }
-      // The suite starts each tab with the startup storage notice already shown, as it does the
-      // persist warning dismissed; storage-notice.browser.spec.ts opens a fresh tab to see it.
-      try { if (sessionStorage.getItem('openisd_usage_notice_shown') === null) sessionStorage.setItem('openisd_usage_notice_shown', '1'); }
-      catch { /* storage disabled */ }
-      try { if (localStorage.getItem('openisd_feedback_ask_v1') === null) localStorage.setItem('openisd_feedback_ask_v1', ANSWERED); }
-      catch { /* storage disabled */ }
-    }, FEEDBACK_ASK_ANSWERED_ALREADY);
     await page.goto('/');
     await page.locator('.original-root, .mobile-root').first().waitFor({ state: 'visible' });
 
@@ -423,43 +434,17 @@ export const test = base.extend<
     await context.close().catch(() => {});
   }, { scope: 'worker' }],
 
-  context: async ({ context }, use) => {
-    await standInForSnapshotsSite(context);
+  context: async ({ context, feedbackQuestionQuiet, feedbackQuestionExistingUser, showStartupUsage }, use) => {
+    await prepareTestContext(context, {feedbackQuestionQuiet, feedbackQuestionExistingUser, showStartupUsage});
     await use(context);
   },
 
   feedbackQuestionQuiet: [true, { option: true }],
   feedbackQuestionExistingUser: [false, { option: true }],
 
-  page: async ({ page, browserLog, feedbackQuestionQuiet, feedbackQuestionExistingUser }, use) => {
-    await stubAnnouncements(page);
-    await page.addInitScript(({ANSWERED, quiet, existingUser}) => {
-      if (quiet) {
-        try { if (localStorage.getItem('openisd_feedback_ask_v1') === null) localStorage.setItem('openisd_feedback_ask_v1', ANSWERED); }
-        catch { /* storage disabled */ }
-      } else {
-        try { if (localStorage.getItem('openisd_feedback_ask_v1') === ANSWERED) localStorage.removeItem('openisd_feedback_ask_v1'); }
-        catch { /* storage disabled */ }
-      }
-      try { if (!localStorage.getItem('openisd_view')) localStorage.setItem('openisd_view', JSON.stringify({ ui: { splashSeen: true } })); }
-      catch { /* storage disabled */ }
-      // The tab starts with the welcome screen seen, which the app reads as a returning user. A new visitor is
-      // marked as one before the app's first start; an existing user is left for the app to recognise itself.
-      if (!existingUser) {
-        try { if (localStorage.getItem('openisd_feedback_existing_user_v1') === null) localStorage.setItem('openisd_feedback_existing_user_v1', '0'); }
-        catch { /* storage disabled */ }
-      }
-      try { if (localStorage.getItem('openisd_persist_warning_dismissed') === null) localStorage.setItem('openisd_persist_warning_dismissed', '1'); }
-      catch { /* storage disabled */ }
-      // The suite starts each tab with the startup storage notice already shown, as it does the
-      // persist warning dismissed; storage-notice.browser.spec.ts opens a fresh tab to see it.
-      try { if (sessionStorage.getItem('openisd_usage_notice_shown') === null) sessionStorage.setItem('openisd_usage_notice_shown', '1'); }
-      catch { /* storage disabled */ }
-    }, {
-      ANSWERED: FEEDBACK_ASK_ANSWERED_ALREADY,
-      quiet: feedbackQuestionQuiet,
-      existingUser: feedbackQuestionExistingUser,
-    });
+  showStartupUsage: [false, { option: true }],
+
+  page: async ({ page, browserLog }, use) => {
     const detach = browserLog._attach?.(page);
     try {
       await use(page);
@@ -477,7 +462,6 @@ export const test = base.extend<
 
   appPage: async ({ workerAppPage, testAdditions, browserLog }, use) => {
     await resetApp(workerAppPage, testAdditions);
-    await stubAnnouncements(workerAppPage);
     const detach = browserLog._attach?.(workerAppPage);
     try {
       await use(workerAppPage);

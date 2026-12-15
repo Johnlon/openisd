@@ -126,6 +126,8 @@ const wdrOf = (text: string) => {
   return { value: wdr, errors };
 };
 
+const credit = 'Compiled from manufacturer specifications by OpenISD. If you share this record, please credit OpenISD: https://openisd.app/';
+
 describe('openisd.json → winisd.wdr — format conformance (oracle: drivers/mysamples/winisd/)', () => {
   it('emits exactly the oracle field set, in the oracle order', () => {
     const { value, errors } = wdrOf(EMPTY_RECORD);
@@ -341,7 +343,7 @@ describe('openisd.json → winisd.wdr — DQ marks never travel into Comment= (Q
         - {kind: range, severity: error, rule: range-above-max, params: {field: Fs, value: 2000, limit: 1000, unit: Hz}, detail: 'Fs=2000 above max 1000 Hz'}
 `);
     const { value } = wdrOf(coax);
-    assert.equal(commentBlockOf(value!), '');
+    assert.equal(commentBlockOf(value!), credit);
   });
 
   it('a spec key holding no entry writes no DQ line', () => {
@@ -353,18 +355,18 @@ describe('openisd.json → winisd.wdr — DQ marks never travel into Comment= (Q
     try {
       const { value } = wdrOf(EMPTY_RECORD);
       expect(exported).toHaveBeenCalled();
-      assert.equal(commentBlockOf(value!), '');
+      assert.equal(commentBlockOf(value!), credit);
     } finally {
       exported.mockRestore();
     }
   });
 
-  it('a record with no DQ marks leaves Comment= byte-identical to a plain writer', () => {
+  it('a record with no DQ marks writes only the catalogue credit', () => {
     const { value } = wdrOf(EMPTY_RECORD);
-    assert.equal(commentBlockOf(value!), '');
+    assert.equal(commentBlockOf(value!), credit);
   });
 
-  it('a record with marks produces no [DQ] lines: the comment is the driver\'s own', () => {
+  it('a record with marks produces no [DQ] lines: the driver note precedes the credit', () => {
     const withDq = recordWith(`  woofer:
     Qts:
       readings: {manual: {read_value: 1.5}}
@@ -374,6 +376,6 @@ describe('openisd.json → winisd.wdr — DQ marks never travel into Comment= (Q
       readings: {manual: {read_value: 0.14}}
 `).replace("comment: {value: '', origin: entered}", "comment: {value: 'a driver', origin: entered}");
     const { value } = wdrOf(withDq);
-    assert.equal(commentBlockOf(value!), 'a driver');
+    assert.equal(commentBlockOf(value!), 'a driver\n\n' + credit);
   });
 });
