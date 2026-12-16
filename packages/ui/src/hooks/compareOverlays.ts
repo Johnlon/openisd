@@ -31,7 +31,10 @@ export function useCompareOverlays(
     void projectChanged.value;
     void traceVisibilityRevision.value;
     const focused = focusedProject.value;
-    const projects = openProjects();
+    // Baselines share the same sweep, limits and plot settings as any other comparison.
+    // They stay outside the project registry and saved library.
+    const baseline = appState.pinnedBaseline.value;
+    const projects = baseline ? [...openProjects(), baseline] : openProjects();
     const out: Design[] = [];
     for (const p of projects) {
       if (p === focused) continue;
@@ -57,9 +60,9 @@ export function useCompareOverlays(
         curves: sw.values,
         maxCurves: mx?.values ?? undefined,
         standIn: sw.issues.some(isStandInIssue),
-        name: projectDisplayName(p),
-        color: traceColor(p),
-        visible: isTraceVisible(p),
+        name: p === baseline ? 'Before changes' : projectDisplayName(p),
+        color: p === baseline ? '#bd5927' : traceColor(p),
+        visible: p === baseline || isTraceVisible(p),
         // Legend/draw order follows the sidebar's project list order, not "current first"
         sortIndex: projects.indexOf(p),
       });

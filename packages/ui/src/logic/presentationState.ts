@@ -16,6 +16,7 @@
  * components through `useApp().presentation`.
  */
 import {reactive} from 'vue';
+import type {Measurement} from './measurementCurve.js';
 import type {YRange} from '../types.js';
 import type {DriverFigureProblem} from './driverEditorProblems.js';
 import type {ChartId} from '@openisd/design/engine';
@@ -71,6 +72,8 @@ export function parseSkinChoice(value: unknown): SkinChoice | undefined {
 }
 
 export interface PresentationState {
+  /** In-memory chart overlays. Keep them while changing interfaces, never in project files. */
+  measurementCurves: Measurement[];
   /** The New Project wizard is open. Lives here, not on a shell, because the empty-state
    *  screen (no project open) also needs to open it and the shell is inside the null gate. */
   newProjectOpen: boolean;
@@ -141,6 +144,7 @@ export function createPresentationState(): PresentationState {
     openDialogOpen: false,
     projectsRequests: 0,
     projectsPaneOpen: false,
+    measurementCurves: [],
     mobilePane: null,
     mobileDestination: 'box',
     yRanges: {},

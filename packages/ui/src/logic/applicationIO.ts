@@ -1,3 +1,4 @@
+import {acousticCurveText} from '@openisd/design/chart';
 
 import type { Engine } from '@openisd/design/engine';
 import { AllChartData, DPAL, referenceLineColors, type ChartData, type Design } from '@openisd/design/chart';
@@ -95,6 +96,8 @@ export interface DesignIO {
   exportBackup(): void;
   /** A chart's data table as a CSV file named after the focused project and the chart; a popup says what was saved. */
   downloadChartData(data: ChartData): void;
+  /** Download current acoustic response or impedance in a measurement file. */
+  exportAcousticCurve(kind: 'frd' | 'zma'): void;
   /** Every chart the focused project can draw, as CSV files plus the project file, in one ZIP named after the project; a popup says what was saved. */
   downloadAllChartData(): void;
   /** A chart's data table onto the clipboard, tab separated; a message says it was copied or why not. */
@@ -449,6 +452,16 @@ export function createApplicationIO(deps: {
     flash(`Backup downloaded as ${fileName}`);
   }
 
+  function exportAcousticCurve(kind: 'frd' | 'zma'): void {
+    const sweep = deps.appState.curvesData.value;
+    if (!sweep) return;
+    const text = acousticCurveText(sweep, kind);
+    if (!text) return;
+    const fileName = `${sanitizeFilename(focusedProject()?.title())}.${kind}`;
+    download(fileName, text, 'text/plain');
+    flash(`Curve exported as ${fileName}`);
+  }
+
   function downloadChartData(data: ChartData): void {
     featureUse.feature('chart_data');
     const fileName = data.fileName(requireFocusedProject().name.value);
@@ -500,6 +513,6 @@ export function createApplicationIO(deps: {
   return {
     focusedProjectNeedsSave, anyProjectNeedsSave,
     reportStorageFull, saveProject, saveProjectRecord, saveAllProjects, saveProjectAs, shareLink, exportWdr, exportWpr, exportOwdr, importFile, openFromDisk, exportProjectsArchive,
-    exportBackup, downloadChartData, downloadAllChartData, copyChartData, saveStoredBackup, importBackup,
+    exportBackup, downloadChartData, exportAcousticCurve, downloadAllChartData, copyChartData, saveStoredBackup, importBackup,
   };
 }

@@ -256,6 +256,16 @@ export const SCREENS = [
       }
       await page.waitForTimeout(500);
     } },
+  { key: 'modern-preview', label: 'Modern workspace and response', vp: BOTH, covers: ['ModernShell', 'ModernCharts', 'ModernResponseChart', 'ModernFilters'], act: async page => {
+      const url = new URL(page.url());
+      url.searchParams.set('ui', 'modern');
+      await page.goto(url.href);
+      await page.locator('.modern-root').waitFor(T);
+      const close = page.locator('dialog[open]').getByRole('button', {name: 'Close'});
+      if (await close.isVisible()) await close.click(T);
+      if (await page.locator('.empty').isVisible()) await clickBtn(page, 'Try an example');
+      await page.locator('.results-card').waitFor(T);
+    } },
 ];
 
 // Components that look like a dialog, tab or sheet and are deliberately not in the gallery. Each has the

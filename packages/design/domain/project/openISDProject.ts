@@ -740,6 +740,42 @@ export class OpenISDProject {
         return OpenISDProject.wrapWithIdentity(structuredClone(this.#committed()), this.#uuid, this.#engine, this.#appContext);
     }
 
+    /** A detached comparison of the active design, including a live What-if if present. */
+    comparisonSnapshot(): OpenISDProject {
+        return OpenISDProject.wrapWithIdentity(structuredClone(this.#current()), this.#uuid, this.#engine, this.#appContext);
+    }
+
+    /** Opaque in-memory history. A saved checkpoint or closed What-if invalidates its edits. */
+    captureEdit() {
+        const record = this.#current();
+        const saved = this.#saved;
+        const whatIf = this.#whatif;
+        const scope: object = whatIf ?? saved;
+        const active = () => this.#saved === saved && this.#whatif === whatIf;
+        const designText = (value: OpenISDProjectJson): string => {
+            const {charts: _charts, meta: {modified: _modified, ...meta}, ...design} = value;
+            return stringifyWithOverflow({...design, meta}, {});
+        };
+        return {
+            scope,
+            active,
+            changed: () => {
+                const current = this.#current();
+                return current !== record && designText(current) !== designText(record);
+            },
+            restore: () => {
+                if (!active()) return;
+                const current = this.#current();
+                const restored = {...record, charts: current.charts};
+                if (whatIf) whatIf.record = restored;
+                else this.#edited = restored;
+                this.#resolve();
+                if (!whatIf && record === saved && current.charts === saved.charts) this.#edited = null;
+                this.#notify();
+            },
+        };
+    }
+
     /** This project as `.owpr` text — openisd project JSON, the form
      *  `OpenISDProject.fromOwprText` reads back. Carries the saved state, the edited state and
      *  the name, so reopening the file restores unsaved edits exactly as they were.

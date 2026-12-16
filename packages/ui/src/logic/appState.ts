@@ -49,6 +49,7 @@ import {
 } from '@openisd/persistence';
 import {assignTraceColor, parseSkinChoice, type PresentationState} from './presentationState.js';
 import {BOX_TYPE_OPTIONS, DEFAULT_SEALED_VOLUME_L, NumberField, parseUnitRotation, type SelectorOption} from '@openisd/design/fields';
+import {createProjectEditHistory} from './projectEditHistory.js';
 import {ventSolveSuspended} from './ventGroup.js';
 import {projectDriverTelemetry} from './telemetry/projectDriver.js';
 
@@ -189,6 +190,14 @@ export interface AppState {
   recordStartupRestoredProjects(): void;
   requireFocusedProject(): OpenISDProject;
   duplicateFocusedProject(newName: string): void;
+  editProject(change: (project: OpenISDProject) => void): void;
+  undoEdit(): void;
+  redoEdit(): void;
+  readonly canUndoEdit: ComputedRef<boolean>;
+  readonly canRedoEdit: ComputedRef<boolean>;
+  pinBaseline(): void;
+  clearBaseline(): void;
+  readonly pinnedBaseline: ComputedRef<OpenISDProject | null>;
   readonly driverName: ComputedRef<string>;
   projectDisplayName(p: OpenISDProject): string;
   projectHasUnsavedChanges(p: OpenISDProject): boolean;
@@ -511,6 +520,23 @@ export function createAppState(deps: AppStateDeps): AppState {
   // derivation equal — which for a change signal is always.
   const changeTicks: Ref<number> = ref(0);
 
+  const editHistory = createProjectEditHistory();
+  function historyAvailable(direction: 'undo' | 'redo'): boolean {
+    void changeTicks.value;
+    const project = focusedProject();
+    return project !== null && editHistory.historyOf(project)[direction].length > 0;
+  }
+  function restoreEdit(direction: 'undo' | 'redo'): void {
+    const project = focusedProject();
+    if (project) editHistory.restore(project, direction);
+  }
+  const baselineRevision = ref(0);
+  const pinnedBaseline = computed(() => {
+    void baselineRevision.value;
+    const project = focusedProject();
+    return project ? editHistory.baselines.get(project) ?? null : null;
+  });
+
   const live: ShallowRef<OpenISDProject | null> = (() => {
     const liveRef = shallowRef<OpenISDProject | null>(null);
     let disposeProjects: (() => void)[] = [];
@@ -519,12 +545,15 @@ export function createAppState(deps: AppStateDeps): AppState {
       const focused = projects.value[focusedIndex.value] ?? null;
       liveRef.value = focused;
       changeTicks.value++;
-      disposeProjects = projects.value.map(project => project.subscribe(() => {
-        // Editing another row's colour/charts must repaint and persist the session,
-        // while only the focused design needs its calculation-facing live ref fired.
-        if (project === focused) { deps.perf.edited(); triggerRef(liveRef); }
-        changeTicks.value++;
-      }));
+      disposeProjects = projects.value.map(project => {
+        editHistory.observe(project);
+        return project.subscribe(() => {
+          editHistory.observe(project);
+          // Any open project's edits can change its trace or stored session.
+          if (project === focused) { deps.perf.edited(); triggerRef(liveRef); }
+          changeTicks.value++;
+        });
+      });
     }
     watch([projects, focusedIndex], resubscribe, { flush: 'sync' });
     resubscribe();
@@ -989,6 +1018,25 @@ export function createAppState(deps: AppStateDeps): AppState {
     newProjectDriver, copyProjectName, projectChanged, currentViewSnapshot, applyLoadedProject,
     applyViewSnapshot, applyState, simVcInductance,
     traceVisibilityRevision, isTraceVisible, setTraceVisible, hiddenTraces,
+    editProject: change => {
+      const project = focusedProject();
+      if (project) project.batch(() => change(project));
+    },
+    undoEdit: () => restoreEdit('undo'),
+    redoEdit: () => restoreEdit('redo'),
+    canUndoEdit: computed(() => historyAvailable('undo')),
+    canRedoEdit: computed(() => historyAvailable('redo')),
+    pinBaseline: () => {
+      const project = focusedProject();
+      if (!project) return;
+      editHistory.baselines.set(project, project.comparisonSnapshot());
+      baselineRevision.value++;
+    },
+    clearBaseline: () => {
+      const project = focusedProject();
+      if (project && editHistory.baselines.delete(project)) baselineRevision.value++;
+    },
+    pinnedBaseline,
   };
 
 }

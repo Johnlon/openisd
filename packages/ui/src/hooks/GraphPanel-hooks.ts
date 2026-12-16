@@ -1,3 +1,4 @@
+import {measurementSeries} from '../logic/measurementCurve.js';
 import {usableLevelRange} from '../logic/plotWindow.js';
 import type {InjectionKey, Ref} from 'vue';
 import {useApp} from '../logic/app.js';
@@ -110,7 +111,12 @@ export function useGraphPanel(props: GraphPanelProps, chartEngine: ChartEngineAr
     )
   );
 
-  const plotData = computed(() => plot.value.value);
+  const plotData = computed(() => {
+    const data = plot.value.value;
+    if (!data) return null;
+    const measured = measurementSeries(presentationState.measurementCurves, props.chartId);
+    return measured.length ? {...data, series: [...data.series, ...measured]} : data;
+  });
   const chartData = computed(() => plotData.value ? ChartData.of(meta.value.name, plotData.value) : null);
   const blockErrors = computed(() => plot.value.errors.filter(e => e.level === 'error'));
   const blocked = computed(() => blockErrors.value.length > 0);

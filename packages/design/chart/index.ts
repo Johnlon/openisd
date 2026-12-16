@@ -1,5 +1,5 @@
 export type {ChartEngineAreas, RangeStats} from './series.js';
-export {ChartData} from './chartData.js';
+export {ChartData, acousticCurveText} from './chartData.js';
 export {disambiguateNames} from './disambiguateNames.js';
 export {AllChartData} from './allChartData.js';
 export {ZipArchive, type ZipEntry} from './zipArchive.js';

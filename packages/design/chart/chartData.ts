@@ -1,3 +1,4 @@
+import type {SweepResult} from '../engine/index.js';
 import {formatFixed, ReadoutFormat} from '../fields/index.js';
 import type {PlotData} from './types.js';
 import {disambiguateNames} from './disambiguateNames.js';
@@ -76,4 +77,17 @@ export class ChartData {
   static safeFileName(name: string): string {
     return name.replace(NOT_IN_FILE_NAME, '_');
   }
+}
+
+/** A simulated response in the frequency, magnitude and phase format used by FRD and ZMA files. */
+export function acousticCurveText(sweep: Pick<SweepResult, 'fs' | 'spl' | 'zmag' | 'phase' | 'zph'>, kind: 'frd' | 'zma'): string {
+  const level = kind === 'frd' ? sweep.spl : sweep.zmag;
+  const phase = kind === 'frd' ? sweep.phase : sweep.zph;
+  const rows = sweep.fs.flatMap((frequency, index) => {
+    const magnitude = level[index];
+    const angle = phase[index];
+    if (![frequency, magnitude, angle].every(Number.isFinite)) return [];
+    return [[frequency.toPrecision(8), magnitude.toFixed(5), (angle * 180 / Math.PI).toFixed(5)].join(' ')];
+  });
+  return rows.length ? rows.join('\n') + '\n' : '';
 }

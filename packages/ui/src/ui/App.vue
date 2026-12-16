@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import {computed, onMounted, onUnmounted, ref, watch} from 'vue';
+import {defineAsyncComponent, computed, onMounted, onUnmounted, ref, watch} from 'vue';
 import OriginalShell from './shells/original/OriginalShell.vue';
 import './joined-fields.css';
 import FieldCatalogue from './components/FieldCatalogue.vue';
@@ -61,6 +61,9 @@ presentationState.narrowViewport = viewportWatch.narrow.value;
 watch(viewportWatch.narrow, v => { presentationState.narrowViewport = v; });
 
 /** Which shell to render: the manual override wins when set; otherwise follow the viewport. */
+const preview = !fieldCatalogue && new URLSearchParams(window.location.search).get('ui') === 'modern';
+const modern = ref(preview);
+const ModernShell = defineAsyncComponent(() => import('./shells/modern/ModernShell.vue'));
 const activeSkin = computed(() => presentationState.shownSkin());
 
 // On the desktop skin every field group's label column is as wide as its longest label (QO466.c12).
@@ -146,6 +149,7 @@ onMounted(async () => {
     presentation: presentationState,
     recordedProjectId,
   }));
+  if (modern.value) splash.dismiss();
   void announcements.load();
   viewStateRepo.save(currentViewSnapshot());
   projectRepo.saveOpenProjects(openProjects(), focusedProject(), hiddenTraces(openProjects()), appState.sharedProjects());
@@ -185,11 +189,13 @@ onUnmounted(() => {
        desktop mode this element is unconstrained (full width), so the same rule is a no-op —
        `position: fixed` against a full-viewport containing block behaves identically to `fixed`
        against the real viewport. -->
-  <div ref="appRoot" class="app-root joined-fields" :class="{ 'app-root-mobile': activeSkin === 'mobile' || fieldCatalogue }">
+  <ModernShell v-if="modern" @classic="modern = false" />
+  <div v-else ref="appRoot" class="app-root joined-fields" :class="{ 'app-root-mobile': activeSkin === 'mobile' || fieldCatalogue }">
     <!-- The shell renders WITH or WITHOUT a project — with none it shows the toolbar plus the
          empty placeholders, and the toolbar's global actions stay reachable. All overlays
          self-gate on their own presentationState booleans. Which shell mounts is `activeSkin`:
          the manual override when set, else the live viewport. -->
+    <button v-if="preview" class="return-modern" @click="modern = true">Modern preview</button>
     <FieldCatalogue v-if="fieldCatalogue" />
     <MobileShell v-else-if="activeSkin === 'mobile'" />
     <OriginalShell v-else ref="originalShell" />
@@ -305,4 +311,5 @@ onUnmounted(() => {
 .app-root-mobile :deep(.wb-modal h2) { height: 48px; box-sizing: border-box; padding: 0 8px 0 16px !important; font-size: 16px !important; }
 .app-root-mobile :deep(.wb-modal h2 .x) { min-width: 44px; min-height: 44px; display: inline-flex !important; align-items: center; justify-content: center; }
 .app-root-mobile :deep(.wb-modal .body) { padding: 0 !important; gap: 0 !important; }
+.return-modern { position: fixed; z-index: 30; bottom: 55px; right: 8px; border: 1px solid white; border-radius: 16px; padding: 6px 10px; background: #0d7668; color: white; }
 </style>
