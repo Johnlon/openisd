@@ -1,6 +1,7 @@
 /// <reference types="vite/client" />
 
 interface ImportMetaEnv {
+  readonly VITE_ON_DEMAND: boolean;
   readonly VITE_GOOGLE_CLIENT_ID?: string;
   readonly VITE_BUILD_VERSION?: string;
   /** Optional local/demo label shown in About and the top banner. */

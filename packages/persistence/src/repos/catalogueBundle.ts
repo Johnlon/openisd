@@ -24,6 +24,8 @@ export class CatalogueBuildMismatch extends Error {
 
 /** The parsed catalogue file. Rows and records are unparsed until a repo's reader/seam opens them. */
 export interface CatalogueBundle {
+  /** Online preview only. The offline bundle carries every record directly. */
+  readonly loadPart?: (uuid: string) => Promise<CatalogueBundle>;
   readonly url: string;
   readonly build: string;
   readonly driverRows: unknown;
@@ -50,6 +52,8 @@ export function parseCatalogueBundle(json: unknown, url: string, appBuild: strin
 }
 
 export interface CatalogueSourceDeps {
+  readonly split?: boolean;
+  readonly timeoutMs?: number;
   readonly fetch: typeof fetch;
   /** `${import.meta.env.BASE_URL}catalogue.json`. */
   readonly url: string;
@@ -68,13 +72,34 @@ export function createCatalogueSource(deps: CatalogueSourceDeps): () => Promise<
   let held: { readonly bundle: CatalogueBundle; readonly at: number } | null = null;
   let inFlight: Promise<CatalogueBundle> | null = null;
 
+  async function read(url: string, compressed = false): Promise<CatalogueBundle> {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), deps.timeoutMs ?? (deps.split ? 12000 : 90000));
+    try {
+      const response = await fetchFile(url, {signal: controller.signal});
+      if (!response.ok) throw new Error('bundled catalogue: ' + url + ' was not served (HTTP ' + response.status + ')');
+      const content = compressed && response.body
+        ? new Response(response.body.pipeThrough(new DecompressionStream('gzip'))) : response;
+      return parseCatalogueBundle(await content.json(), url, deps.build);
+    } catch (error) {
+      if (controller.signal.aborted) throw new Error('Driver catalogue download timed out. Please try again.');
+      throw error;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  function loadPart(uuid: string) {
+    const prefix = uuid.slice(0, 2);
+    if (!/^[a-f0-9]{2}$/.test(prefix)) throw new Error('Invalid catalogue key');
+    return read(deps.url.replace(/catalogue[.]json$/, 'catalogue-' + prefix + '.json'));
+  }
+
   async function fetchBundle(): Promise<CatalogueBundle> {
     const at = deps.now();
-    const response = await fetchFile(deps.url);
-    if (!response.ok) {
-      throw new Error(`bundled catalogue: ${deps.url} was not served (HTTP ${response.status}) — rebuild the app`);
-    }
-    const bundle = parseCatalogueBundle(await response.json(), deps.url, deps.build);
+    const bundle = deps.split
+      ? {...await read(deps.url.replace(/catalogue[.]json$/, 'catalogue-index.bin'), true), loadPart}
+      : await read(deps.url);
     held = { bundle, at };
     return bundle;
   }

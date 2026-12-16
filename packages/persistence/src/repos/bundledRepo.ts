@@ -150,7 +150,10 @@ export function createBundledRepo<Row extends BundledIndexRow, Device>(deps: Bun
     const row = rows.find(r => r.uuid === uuid);
     const bundle = await deps.bundle();
     if (row === undefined) throw new Error(`bundled catalogue: ${uuid} is not in the index of ${bundle.url}`);
-    const records = deps.recordsOf(bundle);
+    let records = deps.recordsOf(bundle);
+    if (!Object.hasOwn(records, uuid) && bundle.loadPart) {
+      records = deps.recordsOf(await bundle.loadPart(uuid));
+    }
     if (!Object.hasOwn(records, uuid)) {
       throw new Error(`bundled catalogue: ${bundle.url} lists ${row.path} (${uuid}) but holds no record for it — rebuild the app`);
     }

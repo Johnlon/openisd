@@ -22,6 +22,7 @@ const ELECTRON = !!process.env.ELECTRON;
 // bytes in each, so a published build uses the relative base './' (OPENISD_RELATIVE_BASE=1,
 // set by scripts/snap.sh). Local dev and the browser suite keep '/'. Electron addresses its
 // assets relative to the app:// document `electron/main.cjs` serves, which './' also gives it.
+const ON_DEMAND = process.env.OPENISD_ON_DEMAND === '1';
 const RELATIVE_BASE = process.env.OPENISD_RELATIVE_BASE === '1';
 function resolveBase() {
   return ELECTRON || RELATIVE_BASE ? './' : '/';
@@ -88,7 +89,7 @@ function bundleCatalogueInBuild(command) {
     name: 'bundle-catalogue',
     apply: 'build',
     configResolved(config) { outDir = resolve(config.root, config.build.outDir); },
-    closeBundle: { order: 'pre', handler() { writeBuiltCatalogue(outDir, catalogueBuild(command)); } },
+    closeBundle: { order: 'pre', handler() { writeBuiltCatalogue(outDir, catalogueBuild(command), ON_DEMAND); } },
   };
 }
 
@@ -195,6 +196,7 @@ export default defineConfig(({ command, mode }) => ({
   base,
   define: {
     'import.meta.env.VITE_BUILD_VERSION': JSON.stringify(buildVersion(command)),
+    'import.meta.env.VITE_ON_DEMAND': JSON.stringify(ON_DEMAND && command === 'build'),
     'import.meta.env.VITE_CATALOGUE_BUILD': JSON.stringify(catalogueBuild(command)),
     // The app registers its own service worker (so a refusal is caught), in builds that ship one.
     'import.meta.env.VITE_SERVICE_WORKER': JSON.stringify(ELECTRON || command === 'serve' || mode === 'test' ? 'off' : 'on'),

@@ -16,8 +16,8 @@ import './modern.css';
 
 defineEmits<{classic: []}>();
 const {state, presentation, io, revision, projects, project, edit, boxNames, screen, panel, modal, prompt, request, inputFile, busy, error,
-    search, matches, saved, page, openPanel, choose, demo, duplicate, openSaved, readProject, editingName, titleInput, titleDraft,
-    type, currentBox, driver, driverLabel, ports, selectedRadiator, volumes, projectInfo, val, applyPreset, rename, commitTitle, driverMode, enterDriver, closeProject, save, status, answer} = useModernShell();
+    search, matches, catalogueLoaded, saved, page, openPanel, choose, demo, duplicate, openSaved, readProject, editingName, titleInput, titleDraft,
+    type, currentBox, driver, driverLabel, ports, selectedRadiator, volumes, projectInfo, val, applyPreset, rename, commitTitle, panelClosed, driverMode, enterDriver, closeProject, save, status, answer} = useModernShell();
 provideCellScope({revision, written() {}});
 const closePanel = useModalClose(() => !request.value && !!modal.value?.open, () => modal.value?.close());
 function tune() {document.querySelector('.modern-root .enclosure-card')?.scrollIntoView();}
@@ -31,7 +31,7 @@ function tune() {document.querySelector('.modern-root .enclosure-card')?.scrollI
         <button :aria-current="screen === 'workspace' ? 'page' : undefined" @click="page('workspace')">Workspace</button>
         <button :aria-current="screen === 'faq' ? 'page' : undefined" @click="page('faq')">FAQ</button>
         <button :aria-current="screen === 'winisd' ? 'page' : undefined" @click="page('winisd')">vs WinISD</button>
-        <button :disabled="busy" @click="$emit('classic')">Classic</button>
+        <button @click="$emit('classic')">Classic</button>
       </nav>
       <button class="button quiet projects-button" @click="openPanel('projects')">Projects <span v-if="projects.length" class="project-count">{{ projects.length }}</span></button>
     </div>
@@ -233,7 +233,7 @@ function tune() {document.querySelector('.modern-root .enclosure-card')?.scrollI
       <h2>Moving a design between apps</h2><p>Save an OpenISD project to keep the full design. Use WinISD export from Projects when you need a <code>.wpr</code> file. OpenISD reports settings that WinISD’s file cannot represent.</p>
     </template>
   </main>
-  <dialog ref="modal" @close="panel = 'projects'" class="dialog" @pointerdown="closePanel.onPointerDown" @pointerup="closePanel.onPointerUp">
+  <dialog ref="modal" @close="panelClosed" class="dialog" @pointerdown="closePanel.onPointerDown" @pointerup="closePanel.onPointerUp">
     <div class="dialog-body">
       <div class="dialog-heading">
         <h2>{{ {projects:'Projects', new:'Start a design', driver:'Choose a driver', radiator:'Choose a passive radiator', parameters:'Driver parameters'}[panel] }}</h2>
@@ -244,7 +244,7 @@ function tune() {document.querySelector('.modern-root .enclosure-card')?.scrollI
         <div class="action-row">
           <button class="button primary" @click="openPanel('new')">New project</button>
           <button class="button" @click="inputFile?.click()">Open file</button>
-          <button class="button" @click="demo" :disabled="busy">Try an example</button>
+          <button class="button" @click="demo" :disabled="busy">{{ busy ? 'Loading…' : 'Try an example' }}</button>
           <template v-if="project">
             <button class="button" @click="duplicate">Duplicate design</button>
             <button class="button" @click="modal?.close(); io.saveProjectAs()">Save as</button>
@@ -267,7 +267,9 @@ function tune() {document.querySelector('.modern-root .enclosure-card')?.scrollI
       <template v-else>
         <button class="button" v-if="panel !== 'radiator'" @click="enterDriver">Enter my driver</button>
         <label class="search-label">Search catalogue<input v-model="search" type="search" placeholder="Search brand or model"></label>
-        <p>{{ busy ? 'Loading…' : matches.length + ' matches' }}</p>
+        <p v-if="busy" role="status">{{ catalogueLoaded ? 'Opening selection…' : 'Loading catalogue…' }}</p>
+        <div v-else-if="error && !catalogueLoaded" class="action-row dialog-actions"><button class="button" @click="openPanel(panel)">Retry catalogue</button></div>
+        <p v-else>{{ matches.length }} matches</p>
         <button class="library-row" v-for="row in matches.slice(0,150)" :key="row.uuid" :disabled="busy" @click="choose(row)">{{ row.name }}</button>
         <p v-if="matches.length > 150">Showing the first 150 matches. Refine your search to see more.</p>
       </template>

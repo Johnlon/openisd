@@ -1,3 +1,4 @@
+import {gzipSync} from 'node:zlib';
 /**
  * catalogueBundle.mjs — the build's one catalogue file, `catalogue.json`.
  *
@@ -53,11 +54,34 @@ export function buildCatalogueBundle(dir, build) {
 }
 
 /** Writes `<root>/catalogue.json` into a built site and removes the per-record files and indexes it replaces. */
-export function writeBuiltCatalogue(root, build) {
+export function writeBuiltCatalogue(root, build, split = false) {
   const {bundle, counts} = buildCatalogueBundle(root, build);
   writeFileSync(join(root, 'catalogue.json'), JSON.stringify(bundle));
+  if (split) writeCatalogueParts(root, bundle);
   for (const f of ['drivers-index.json', 'passive-radiators-index.json']) rmSync(join(root, f), {force: true});
   if (existsSync(join(root, 'drivers'))) rmSync(join(root, 'drivers'), {recursive: true});
   console.log(`catalogue.json: ${counts.drivers} drivers, ${counts.passiveRadiators} passive radiators written, ${counts.dropped} dropped (no woofer or passive-radiator section)`);
   return counts;
+}
+
+// Small transfers for online previews on hosts without HTTP compression.
+// The offline package and all record identities still come from the same bundle.
+function writeCatalogueParts(root, bundle) {
+  const {build, driverRows, passiveRadiatorRows, passiveRadiators} = bundle;
+  const index = {build, driverRows, passiveRadiatorRows, passiveRadiators, drivers: {}};
+  const groups = new Map();
+  for (const {uuid, path} of driverRows) {
+    const prefix = uuid.slice(0, 2);
+    if (!/^[a-f0-9]{2}$/.test(prefix)) throw new Error('Invalid catalogue key ' + uuid);
+    const driver = bundle.drivers[uuid];
+    if (path === 'tang-band/w5-1138smf') index.drivers[uuid] = driver;
+    else {
+      if (!groups.has(prefix)) groups.set(prefix, {});
+      groups.get(prefix)[uuid] = driver;
+    }
+  }
+  writeFileSync(join(root, 'catalogue-index.bin'), gzipSync(JSON.stringify(index)));
+  for (const [prefix, drivers] of groups) {
+    writeFileSync(join(root, 'catalogue-' + prefix + '.json'), JSON.stringify({build, drivers, passiveRadiators: {}}));
+  }
 }

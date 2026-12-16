@@ -1,5 +1,5 @@
 import type {NumberField} from '@openisd/design/fields';
-import {computed, nextTick, ref, shallowRef, watch} from 'vue';
+import {computed, nextTick, onUnmounted, ref, shallowRef, watch} from 'vue';
 import type {BoxType, VentedAlignment} from '@openisd/design/engine';
 import {useApp} from '../logic/app.js';
 import {currentMode} from '../logic/compatibilityModes.js';
@@ -22,6 +22,7 @@ export function useModernShell() {
   const panel = ref<Panel>('projects');
   const driverMode = ref<'edit' | 'new' | 'replace'>('edit');
   function enterDriver() {
+    cancelPending();
     driverMode.value = panel.value === 'new' ? 'new' : 'replace';
     panel.value = 'parameters';
   }
@@ -53,19 +54,36 @@ export function useModernShell() {
     search.value.toLowerCase().split(/\s+/).every(word => row.name.toLowerCase().includes(word))));
   const saved = shallowRef<ReturnType<typeof projectRepo.listStoredProjects>>([]);
   function page(next: Screen) {
+    cancelPending();
     screen.value = next;
     modal.value?.close();
     window.scrollTo(0,0);
   }
-  async function run(action: () => Promise<void>) {
-    if (busy.value) return;
+  // An index fetch may serve several callers. Only the latest choice may update
+  // this view or create a project after the shared download completes.
+  let generation = 0;
+  function cancelPending() {
+    generation++;
+    busy.value = false;
+  }
+  onUnmounted(cancelPending);
+  function panelClosed() {
+    if (modal.value?.open) return;
+    cancelPending();
+    panel.value = 'projects';
+  }
+  async function run(action: (current: () => boolean) => Promise<void>) {
+    const own = ++generation;
+    const current = () => own === generation;
     error.value = '';
     busy.value = true;
-    try { await action(); }
-    catch (e) { error.value = e instanceof Error ? e.message : String(e); }
-    finally { busy.value = false; }
+    try { await action(current); }
+    catch (e) { if (current()) error.value = e instanceof Error ? e.message : String(e); }
+    finally { if (current()) busy.value = false; }
   }
   function openPanel(next: Panel) {
+    cancelPending();
+    error.value = '';
     search.value = '';
     driverMode.value = 'edit';
     panel.value = next;
@@ -73,20 +91,23 @@ export function useModernShell() {
     if (next === 'projects') saved.value = projectRepo.listStoredProjects();
     else if (next !== 'parameters') {
       catalogue.value = [];
-      void run(async () => {
-        catalogue.value = await (next === 'radiator' ? bundledPassiveRadiators : bundledDrivers).index();
+      void run(async current => {
+        const rows = await (next === 'radiator' ? bundledPassiveRadiators : bundledDrivers).index();
+        if (current()) catalogue.value = rows;
       });
     }
   }
   function choose(row: Row) {
     const kind = panel.value;
     const target = project.value;
-    void run(async () => {
+    void run(async current => {
       if (kind === 'radiator') {
         const radiator = await bundledPassiveRadiators.load(row.uuid);
+        if (!current()) return;
         if (target === project.value) edit(p => p.box.passiveRadiator.configurePR(radiator));
       } else {
         const d = await bundledDrivers.load(row.uuid);
+        if (!current()) return;
         if (kind === 'new') state.openProjectFromDriver(d, row.name);
         else if (target === project.value) await selection.selectDriver(d);
       }
@@ -94,10 +115,13 @@ export function useModernShell() {
     });
   }
   function demo() {
-    void run(async () => {
+    void run(async current => {
       const row = (await bundledDrivers.index()).find(r => r.path === 'tang-band/w5-1138smf');
       if (!row) throw new Error('W5-1138SMF is unavailable in this catalogue.');
-      state.createProject(await bundledDrivers.load(row.uuid), b => b.vented().volume_m3(.011), p => {
+      if (!current()) return;
+      const sample = await bundledDrivers.load(row.uuid);
+      if (!current()) return;
+      state.createProject(sample, b => b.vented().volume_m3(.011), p => {
         p.name.set('Compact vented speaker');
         p.Rs_ohm.set(0);
         p.driveVoltage_V.set(2.83);
@@ -125,8 +149,9 @@ export function useModernShell() {
     if (!file || !input) return;
     input.value = '';
     page('workspace');
-    void run(async () => {
+    void run(async current => {
       await io.importFile(file);
+      if (!current()) return;
       const imported = state.newProjectDriver.value;
       if (!project.value && presentation.newProjectOpen && imported) {
         state.openProjectFromDriver(imported, imported.model.value || file.name);
@@ -182,7 +207,7 @@ export function useModernShell() {
     if (titleDraft.value.trim()) edit(p => p.name.set(titleDraft.value.trim()));
   }
   return {state, presentation, io, revision, projects, project, edit, boxNames, screen, panel, modal, prompt, request, inputFile, busy, error,
-    search, matches, saved, page, openPanel, choose, demo, duplicate, openSaved, readProject, editingName, titleInput, titleDraft,
+    search, matches, catalogueLoaded: computed(() => catalogue.value.length > 0), saved, page, openPanel, choose, demo, duplicate, openSaved, readProject, editingName, titleInput, titleDraft,
     type, currentBox, driver, driverLabel, ports, selectedRadiator, volumes, projectInfo, val, applyPreset, rename, commitTitle,
-    driverMode, enterDriver, closeProject, save, status: logging.message, answer: confirmPort.state.answer};
+    panelClosed, driverMode, enterDriver, closeProject, save, status: logging.message, answer: confirmPort.state.answer};
 }

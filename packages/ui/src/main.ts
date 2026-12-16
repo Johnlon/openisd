@@ -254,7 +254,9 @@ function startApp(store: OpenStore, overlay: LoadingOverlay | null, recordedProj
   // both held for CATALOGUE_MAX_AGE_MS and then fetched again, so a long-lived tab picks up a
   // republished catalogue without a reload. Nothing is awaited here — the app mounts first.
   const CATALOGUE_MAX_AGE_MS = 60 * 60 * 1000;
-  const catalogue = perf.timedCatalogue(createCatalogueSource({ fetch, url: `${import.meta.env.BASE_URL}catalogue.json`, build: import.meta.env.VITE_CATALOGUE_BUILD, maxAge_ms: CATALOGUE_MAX_AGE_MS, now: Date.now }));
+  const catalogue = perf.timedCatalogue(createCatalogueSource({
+    split: import.meta.env.VITE_ON_DEMAND && !window.isSecureContext && typeof DecompressionStream !== 'undefined',
+    fetch, url: `${import.meta.env.BASE_URL}catalogue.json`, build: import.meta.env.VITE_CATALOGUE_BUILD, maxAge_ms: CATALOGUE_MAX_AGE_MS, now: Date.now }));
   const driverRepo = createBundledDriverRepo({ bundle: catalogue, engine, maxAge_ms: CATALOGUE_MAX_AGE_MS, now: Date.now });
   const myDriverRepo = createMyDriverRepo(storage, engine, storageBackup, saves.notify);
   const prefs = createPrefsRepo(storage, saves.notify);

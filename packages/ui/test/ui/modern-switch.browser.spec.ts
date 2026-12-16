@@ -65,3 +65,27 @@ test('driver changes remain a draft until applied and can be undone', async ({pa
   await expect(name).toContainText('W5-1138SMF');
   await page.goto('/');
 });
+
+test('opening the picker while the sample is loading honours the later selection', async ({page}) => {
+  let release = () => {};
+  const waiting = new Promise<void>(resolve => { release = resolve; });
+  const pattern = '**/catalogue.json';
+  await page.route(pattern, async route => {
+    await waiting;
+    await route.continue();
+  });
+  try {
+    await page.goto('/?ui=modern', {waitUntil: 'domcontentloaded'});
+    await page.getByRole('button', {name: 'Try an example'}).click();
+    await page.getByRole('button', {name: 'Start a design'}).click();
+    await page.getByRole('searchbox').fill('E150HE-44');
+    release();
+    await page.locator('dialog[open] .library-row').first().click();
+    await expect(page.locator('.project-driver')).toContainText('E150HE-44');
+    await expect(page.locator('.project-count')).toHaveText('1');
+  } finally {
+    release();
+    await page.unroute(pattern);
+    await page.goto('/');
+  }
+});

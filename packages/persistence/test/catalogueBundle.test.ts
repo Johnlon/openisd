@@ -72,3 +72,40 @@ describe('createCatalogueSource', () => {
     assert.equal((await get()).build, 'b1');
   });
 });
+
+describe('on-demand catalogue transport', () => {
+  it('opens the compressed index before requesting a selected group and rejects stale groups', async () => {
+    const hits: string[] = [];
+    const get = createCatalogueSource({
+      url: URL, build: 'b1', maxAge_ms: 1000, now: () => 0, split: true,
+      fetch: async input => {
+        hits.push(String(input));
+        const record = file(hits.length === 2 ? 'old' : 'b1');
+        const response = new Response(JSON.stringify(record));
+        return hits.length === 1 ? new Response(response.body!.pipeThrough(new CompressionStream('gzip'))) : response;
+      },
+    });
+    const index = await get();
+    assert.deepEqual(hits, ['/catalogue-index.bin']);
+    assert.ok(index.loadPart);
+    await assert.rejects(index.loadPart('fe12'), CatalogueBuildMismatch);
+    const group = await index.loadPart('fe12');
+    assert.deepEqual(group.drivers, {a: {x: 1}});
+    assert.deepEqual(hits, ['/catalogue-index.bin', '/catalogue-fe.json', '/catalogue-fe.json']);
+  });
+
+  it('cancels a stalled download and allows the next request to succeed', async () => {
+    let tries = 0;
+    const get = createCatalogueSource({
+      url: URL, build: 'b1', maxAge_ms: 1000, now: () => 0, timeoutMs: 20,
+      fetch: async (_, init) => {
+        if (++tries > 1) return new Response(JSON.stringify(file('b1')));
+        const signal = init?.signal;
+        if (!signal) throw new Error('request has no deadline');
+        return new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason)));
+      },
+    });
+    await assert.rejects(get(), /timed out/);
+    assert.equal((await get()).build, 'b1');
+  });
+});
