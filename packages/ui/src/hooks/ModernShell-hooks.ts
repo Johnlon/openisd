@@ -1,4 +1,5 @@
-import type {NumberField} from '@openisd/design/fields';
+import {upperBandEdge} from '@openisd/design/chart';
+import {formatFixed, NumberField} from '@openisd/design/fields';
 import {computed, nextTick, onUnmounted, ref, shallowRef, watch} from 'vue';
 import type {BoxType, VentedAlignment} from '@openisd/design/engine';
 import {useApp} from '../logic/app.js';
@@ -177,6 +178,16 @@ export function useModernShell() {
     return front ? [{label:'Rear volume', field:main, front:false}, {label:'Front volume', field:front, front:true}]
       : [{label:'Net volume', field:main, front:false}];
   });
+  const cutoff = computed(() => {
+    void revision.value;
+    const sweep = state.curvesData.value;
+    const p = project.value;
+    if (!p || !sweep) return '—';
+    const show = (n: number | null) => n == null ? '—' : formatFixed(n, 1);
+    const lower = show(p.rolloffFreq(sweep, 3));
+    if (volumes.value.length === 1) return lower;
+    return lower + ' – ' + show(upperBandEdge(sweep, p.passbandRef(sweep.spl)));
+  });
   const projectInfo = computed(() => {void revision.value; return project.value ? {
     mode: currentMode(project.value), count: project.value.nDrivers.value, iso: project.value.loading.value === 'isobaric',
     title: project.value.title(), volts: project.value.driveVoltage_V.value,
@@ -208,6 +219,6 @@ export function useModernShell() {
   }
   return {state, presentation, io, revision, projects, project, edit, boxNames, screen, panel, modal, prompt, request, inputFile, busy, error,
     search, matches, catalogueLoaded: computed(() => catalogue.value.length > 0), saved, page, openPanel, choose, demo, duplicate, openSaved, readProject, editingName, titleInput, titleDraft,
-    type, currentBox, driver, driverLabel, ports, selectedRadiator, volumes, projectInfo, val, applyPreset, rename, commitTitle,
+    type, currentBox, driver, driverLabel, ports, selectedRadiator, volumes, cutoff, projectInfo, val, applyPreset, rename, commitTitle,
     panelClosed, driverMode, enterDriver, closeProject, save, status: logging.message, answer: confirmPort.state.answer};
 }

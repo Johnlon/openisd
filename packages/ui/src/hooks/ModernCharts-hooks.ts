@@ -1,7 +1,7 @@
 import {computed, reactive, ref} from 'vue';
-import {rangeStatsOf, TAB_META} from '@openisd/design/chart';
-import type {ChartId, SweepResult} from '@openisd/design/engine';
-import {NumberField} from '@openisd/design/fields';
+import {designSummary, TAB_META} from '@openisd/design/chart';
+import type {ChartId} from '@openisd/design/engine';
+import {NumberField, toDisplay, unitFor} from '@openisd/design/fields';
 import {readMeasurement} from '../logic/measurementCurve.js';
 import {useApp} from '../logic/app.js';
 import {useFocusedProject} from '../logic/focusedProjectContext.js';
@@ -16,10 +16,6 @@ export interface ModernSeries {
   values: readonly number[];
   color: string;
   dashed?: boolean;
-}
-
-function peak(values: number[], sweep: SweepResult, range: ModernRange): number | null {
-  return rangeStatsOf({xs: sweep.fs, ys: values, name: '', color: ''}, range.min, range.max)?.peak ?? null;
 }
 
 export function useModernCharts() {
@@ -40,10 +36,23 @@ export function useModernCharts() {
   function shortName(id: ChartId) {
     return id === 'RearPort' && type.value === 'vented' ? 'Port speed' : shortNames[id] ?? TAB_META[id].name;
   }
+  const priorities = {
+    balanced: 'Balanced', bass: 'Deep bass', output: 'Maximum output',
+    compact: 'Compact box', shape: 'Response shape', amp: 'Amplifier load',
+  };
+  const priority = ref<keyof typeof priorities>('balanced');
   const shortcuts = computed(() => {
-    const ids: ChartId[] = ['SPL', 'TFMag', 'Excursion', 'Zmag'];
-    if (type.value === 'sealed') ids.push('MaxSPL');
-    else ids.push('FrontPort', 'RearPort', 'IntraPort', 'PRExcursion');
+    const ports: ChartId[] = ['FrontPort', 'RearPort', 'IntraPort', 'PRExcursion'];
+    const choices: Record<keyof typeof priorities, ChartId[]> = {
+      balanced: ['SPL', 'TFMag', 'Excursion', 'Zmag', ...ports],
+      bass: ['TFMag', 'SPL', 'Excursion', 'GD'],
+      output: ['MaxSPL', 'MaxPwr', 'SPL', 'Excursion', ...ports],
+      compact: ['TFMag', ...ports, 'Excursion', 'SPL'],
+      shape: ['TFMag', 'GD', 'Phase', 'SPL'],
+      amp: ['Zmag', 'Zph', 'VA', 'MaxPwr'],
+    };
+    const ids = choices[priority.value];
+    if (type.value === 'sealed' && priority.value === 'balanced') ids.push('MaxSPL');
     return ids.filter(id => chartItems.value.some(item => item.tab === id));
   });
   const overlays = useCompareOverlays(engine.simulation, project, appState, presentation);
@@ -75,14 +84,42 @@ export function useModernCharts() {
   const metrics = computed(() => {
     void appState.projectChanged.value;
     const sweep = appState.curvesData.value;
-    const f3 = sweep ? project.value.rolloffFreq(sweep, 3) : null;
-    const cone = sweep ? peak(sweep.exc, sweep, range.value) : null;
-    const common = [{label: 'Low-end reach · F3', value: f3, unit: NumberField.PLOT_FMAX_HZ.unitLabel(), decimals: 1},
-      {label: 'Peak cone travel', value: cone, unit: TAB_META.Excursion.unit, decimals: 2}];
-    if (type.value === 'sealed') return [...common, {label: 'System Qtc', value: project.value.box.sealed.q_tc.value, unit: '', decimals: 3}];
-    if (type.value === 'box-passive-radiator') return [...common,
-      {label: 'Peak radiator travel', value: sweep ? peak(sweep.excPR, sweep, range.value) : null, unit: TAB_META.PRExcursion.unit, decimals: 2}];
-    return [...common, {label: 'Peak port speed', value: sweep ? peak(sweep.pv, sweep, range.value) : null, unit: TAB_META.RearPort.unit, decimals: 1}];
+    const p = project.value;
+    const values = sweep && designSummary(sweep, appState.maxData.value, p.splGraphIsXmaxLimited.value);
+    const hz = NumberField.PLOT_FMAX_HZ.unitLabel();
+    const level = TAB_META.SPL.unit;
+    function metric(label: string, v: number | null | undefined, unit: string, decimals = 1) {
+      return {label, value: v ?? null, unit, decimals};
+    }
+    const f10 = metric('F10', sweep && p.rolloffFreq(sweep, 10), hz);
+    const spl30 = metric('SPL at 30 ' + hz, values?.spl30, level);
+    const spl50 = metric('SPL at 50 ' + hz, values?.spl50, level);
+    const cone = metric('Peak travel', values?.cone, TAB_META.Excursion.unit, 2);
+    const z = metric('Min impedance', values?.minimumZ, TAB_META.Zmag.unit, 2);
+    const delay = metric('Delay at 50 ' + hz, values?.delay, TAB_META.GD.unit);
+    const limit = type.value === 'sealed' ? z : type.value === 'box-passive-radiator'
+      ? metric('Peak PR travel', values?.radiator, TAB_META.PRExcursion.unit, 2)
+      : metric('Peak port speed', values?.speed, TAB_META.RearPort.unit);
+    switch (priority.value) {
+      case 'bass': {
+        const xmax = p.driver.specs.Xmax_m.value;
+        const percent = unitFor('percent', 'pct');
+        const used = values?.cone != null && xmax != null && xmax > 0
+          ? toDisplay(percent, values.cone / NumberField.XMAX_M.toDisplay(xmax, TAB_META.Excursion.unit)) : null;
+        return [f10, spl30, used == null ? cone : metric('Xmax used', used, percent.label, 0)];
+      }
+      case 'output': return [metric('Max at 50 ' + hz, values?.max50, level), spl50, cone];
+      case 'amp': return [z, metric('Peak load', values?.peakVA, TAB_META.VA.unit), spl50];
+      case 'shape': return [metric('40–100 ' + hz + ' span', values?.ripple, level), delay, f10];
+      case 'compact': {
+        const lengths = p.box.ventPortsOf(type.value).flatMap(port => port.vent.length_m.value ?? []);
+        const field = NumberField.VENT_L_CM;
+        const token = field.unitTokenFor(presentation.ui.unitTokens ?? {});
+        const size = lengths.length ? metric('Longest port', field.toDisplay(Math.max(...lengths), token), field.unitLabel(token)) : cone;
+        return [size, spl30, limit];
+      }
+      case 'balanced': return [metric('Peak SPL', values?.peakSpl, level), cone, limit];
+    }
   });
   function chooseGraph(event: Event) {
     if (!(event.target instanceof HTMLSelectElement)) return;
@@ -118,7 +155,11 @@ export function useModernCharts() {
     return project.value.driveVoltage_V;
   });
 
-  return {drive, voltageField: NumberField.SIGNAL_DRIVEV_V, pinnedBaseline: appState.pinnedBaseline, toggleBaseline, graph, chartId, chartItems, shortcuts, shortName, range, series, reference, levelAxis, data, metrics, measurements,
+  const power = computed(() => {
+    void appState.projectChanged.value;
+    return project.value.powerDrive_W;
+  });
+  return {priority, priorities, power, drive, voltageField: NumberField.SIGNAL_DRIVEV_V, pinnedBaseline: appState.pinnedBaseline, toggleBaseline, graph, chartId, chartItems, shortcuts, shortName, range, series, reference, levelAxis, data, metrics, measurements,
     measurementError, comparisons, showOnly: (id: ChartId) => selection.showOnly(id), chooseGraph, chooseRange,
     chooseComparison, addMeasurement, exportCsv, exportAcousticCurve: designIO.exportAcousticCurve};
 }

@@ -17,7 +17,7 @@ import './modern.css';
 defineEmits<{classic: []}>();
 const {state, presentation, io, revision, projects, project, edit, boxNames, screen, panel, modal, prompt, request, inputFile, busy, error,
     search, matches, catalogueLoaded, saved, page, openPanel, choose, demo, duplicate, openSaved, readProject, editingName, titleInput, titleDraft,
-    type, currentBox, driver, driverLabel, ports, selectedRadiator, volumes, projectInfo, val, applyPreset, rename, commitTitle, panelClosed, driverMode, enterDriver, closeProject, save, status, answer} = useModernShell();
+    type, currentBox, driver, driverLabel, ports, selectedRadiator, volumes, cutoff, projectInfo, val, applyPreset, rename, commitTitle, panelClosed, driverMode, enterDriver, closeProject, save, status, answer} = useModernShell();
 provideCellScope({revision, written() {}});
 const closePanel = useModalClose(() => !request.value && !!modal.value?.open, () => modal.value?.close());
 function tune() {document.querySelector('.modern-root .enclosure-card')?.scrollIntoView();}
@@ -53,10 +53,18 @@ function tune() {document.querySelector('.modern-root .enclosure-card')?.scrollI
             <button v-if="!editingName" class="button quiet rename-button" aria-label="Rename project" title="Rename project" @click="rename">✎</button>
           </div>
           <p class="project-driver">{{ driverLabel || 'No driver selected' }}</p>
-          <div class="project-description">
+          <div class="project-description" :class="{chambers: volumes.length > 1}">
             <UIField v-for="volume in volumes" :key="volume.label" class="modern-field volume-field"
               :label="volume.label" :stepper="false" :field="volume.front ? N.BOX_VF_L : N.BOX_VB_L" :cell="volume.field" />
-            <UIField class="modern-field header-drive" label="Drive voltage" :stepper="false" :field="N.SIGNAL_DRIVEV_V" :cell="project.driveVoltage_V" />
+            <UIField v-if="type === 'sealed'" class="modern-field" label="System Qtc" :field="N.BOX_QTC_VALUE" :cell="currentBox.sealed.q_tc" :stepper="false" />
+            <UIField v-if="type === 'box-passive-radiator'" class="modern-field" label="Target tuning" :field="N.PR_FP_HZ" :cell="currentBox.passiveRadiator.tuning_goal_hz" :stepper="false" />
+            <template v-for="port in ports" :key="port.name">
+              <UIField v-if="port.tuning_goal_hz" class="modern-field" :label="type === 'vented' ? 'Tuning' : port.name + ' tuning'" :field="N.BOX_FB_HZ" :cell="port.tuning_goal_hz" :stepper="false" />
+            </template>
+            <div class="cutoff" title="Measured 3 dB below the peak of the simulated response">
+              <small>{{ volumes.length > 1 ? 'Passband (−3 dB)' : 'Bass limit · F3' }}</small>
+              <strong>{{ cutoff }} <span>{{ N.PLOT_FMAX_HZ.unitLabel() }}</span></strong>
+            </div>
           </div>
         </div>
         <div class="project-actions">

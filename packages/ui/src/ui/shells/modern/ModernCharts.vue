@@ -8,7 +8,7 @@ import ModernResponseChart from './ModernResponseChart.vue';
 defineEmits<{tune: []; duplicate: []}>();
 
 const {
-  drive, voltageField, pinnedBaseline, toggleBaseline, graph, chartId, chartItems, shortcuts, shortName, range, series, reference, levelAxis, data, metrics, measurements,
+  priorities, priority, power, drive, voltageField, pinnedBaseline, toggleBaseline, graph, chartId, chartItems, shortcuts, shortName, range, series, reference, levelAxis, data, metrics, measurements,
   measurementError, comparisons, showOnly, chooseGraph, chooseRange, chooseComparison, addMeasurement, exportCsv, exportAcousticCurve,
 } = useModernCharts();
 const {meta, emptyReason, blocked, blockSentences, limitNotice} = graph;
@@ -33,13 +33,22 @@ function format(value: number | null, decimals: number) {
   <section class="results-column" aria-label="Simulation results">
     <div ref="card" class="card results-card">
       <div class="card-heading results-heading">
-        <div><p class="eyebrow">Live simulation</p><h2>Acoustic response</h2></div>
+        <label class="priority-control">
+          <span class="eyebrow">Design priority</span>
+          <select class="priority-select" v-model="priority">
+            <option v-for="(label,key) in priorities" :key="key" :value="key">{{ label }}</option>
+          </select>
+        </label>
         <button class="button baseline-control" :class="{'is-pinned': pinnedBaseline}" @click="toggleBaseline">{{ pinnedBaseline ? 'Clear baseline' : 'Pin baseline' }}</button>
       </div>
-      <div class="metrics">
+      <div class="metrics" aria-live="polite">
         <div v-for="metric in metrics" :key="metric.label">
           <small>{{ metric.label }}</small><strong>{{ format(metric.value, metric.decimals) }} <span>{{ metric.unit }}</span></strong>
         </div>
+      </div>
+      <div class="drive-controls">
+        <UIField class="modern-field" :field="NumberField.SIGNAL_PIN_W" :cell="power" label="Power" :stepper="false" />
+        <UIField class="modern-field" :field="voltageField" :cell="drive" label="Voltage" :stepper="false" />
       </div>
       <div class="plot-toolbar">
         <div class="segmented chart-buttons" role="group" aria-label="Common graphs">
@@ -86,8 +95,8 @@ function format(value: number | null, decimals: number) {
       </dialog>
     </div>
     <div class="phone-result-strip">
-      <span><strong>F3</strong> {{ format(metrics[0]?.value ?? null, 1) }} {{ metrics[0]?.unit }}</span>
-      <UIField class="modern-field quick-drive" :field="voltageField" :cell="drive" label="Drive voltage" :stepper="false" />
+      <span><strong>{{ metrics[0]?.label }}</strong> {{ format(metrics[0]?.value ?? null, metrics[0]?.decimals ?? 1) }} {{ metrics[0]?.unit }}</span>
+      <UIField class="modern-field quick-drive" :field="NumberField.SIGNAL_PIN_W" :cell="power" label="Power" :stepper="false" />
       <button class="button" @click="card?.scrollIntoView({block: 'start'})">Graph ↑</button>
     </div>
     <div class="card compare-card">

@@ -254,3 +254,28 @@
   .modern-root .projects-button { margin-left:auto; }
   .modern-root .phone-result-strip { top:78px; }
 }
+
+.modern-root .cutoff { display:grid; gap:4px; align-content:end; }
+.modern-root .cutoff small { color:var(--muted); font-size:.79rem; font-weight:550; }
+.modern-root .cutoff strong { display:flex; align-items:center; gap:5px; min-height:39px; padding:5px 12px; border-radius:8px; background:#d9efe6; color:#07584f; font-size:1.1rem; font-variant-numeric:tabular-nums; }
+.modern-root .cutoff strong span { font-size:.8rem; font-weight:500; }
+.modern-root .project-description { flex-wrap:wrap; align-items:end; }
+.modern-root .priority-control { display:grid; gap:3px; min-width:0; }
+.modern-root .priority-select { font-size:1.13rem; font-weight:700; color:#07584f; background:#fff; padding:6px 9px; border:1px solid #a6cabc; border-radius:8px; }
+.modern-root .drive-controls { display:flex; gap:14px; margin:0 0 12px; }
+.modern-root .drive-controls .modern-field { display:flex; flex:1; gap:8px; }
+.modern-root .drive-controls .ui-field-value { max-width:128px; }
+.modern-root .drive-controls .ui-field-dq:empty { display:none; }
+.modern-root .drive-controls .modern-field .ui-field-label { flex:none; }
+@media(max-width:789px) {
+  .modern-root .project-description { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .modern-root .project-description.chambers { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .modern-root .project-description.chambers .modern-field { max-width:none; }
+  .modern-root .project-description.chambers .cutoff:last-child:nth-child(5) { grid-column:1/-1; display:flex; align-items:center; justify-content:space-between; }
+  .modern-root .cutoff small { font-size:.73rem; }
+  .modern-root .priority-select { font-size:1rem; }
+  .modern-root .drive-controls { gap:9px; }
+  .modern-root .drive-controls .modern-field { gap:4px; }
+  .modern-root .phone-result-strip > span { white-space:normal; }
+  .modern-root .phone-result-strip .quick-drive { flex:0 0 90px; }
+}
