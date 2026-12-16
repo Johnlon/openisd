@@ -1,19 +1,22 @@
 <script setup lang="ts">
 import {NumberField, formatFixed} from '@openisd/design/fields';
-import {ref} from 'vue';
+import {onUnmounted, ref} from 'vue';
 import {useModernCharts} from '../../../hooks/ModernCharts-hooks.js';
-import UIField from '../../components/UIField.vue';
+import {createViewportWatch} from '../../../logic/viewport.js';
+import ModernDriveControls from './ModernDriveControls.vue';
 import ModernResponseChart from './ModernResponseChart.vue';
 
 defineEmits<{tune: []; duplicate: []}>();
 
 const {
-  priorities, priority, power, drive, voltageField, pinnedBaseline, toggleBaseline, graph, chartId, chartItems, shortcuts, shortName, range, series, reference, levelAxis, data, metrics, measurements,
+  priorities, priority, driveLevel, pinnedBaseline, toggleBaseline, graph, chartId, chartItems, shortcuts, shortName, range, series, reference, levelAxis, data, metrics, measurements,
   measurementError, comparisons, showOnly, chooseGraph, chooseRange, chooseComparison, addMeasurement, exportCsv, exportAcousticCurve,
 } = useModernCharts();
 const {meta, emptyReason, blocked, blockSentences, limitNotice} = graph;
 const measurementInput = ref<HTMLInputElement>();
 const dataDialog = ref<HTMLDialogElement>();
+const {narrow, stop} = createViewportWatch('(max-width:789px)');
+onUnmounted(stop);
 const card = ref<HTMLElement>();
 const visibleRows = ref(90);
 
@@ -46,10 +49,7 @@ function format(value: number | null, decimals: number) {
           <small>{{ metric.label }}</small><strong>{{ format(metric.value, metric.decimals) }} <span>{{ metric.unit }}</span></strong>
         </div>
       </div>
-      <div class="drive-controls">
-        <UIField class="modern-field" :field="NumberField.SIGNAL_PIN_W" :cell="power" label="Power" :stepper="false" />
-        <UIField class="modern-field" :field="voltageField" :cell="drive" label="Voltage" :stepper="false" />
-      </div>
+      <ModernDriveControls v-if="!narrow" />
       <div class="plot-toolbar">
         <div class="segmented chart-buttons" role="group" aria-label="Common graphs">
           <button v-for="id in shortcuts" :key="id" :aria-pressed="chartId === id" @click="showOnly(id)">{{ shortName(id) }}</button>
@@ -68,6 +68,13 @@ function format(value: number | null, decimals: number) {
       <p v-else-if="emptyReason" role="status">{{ emptyReason }}</p>
       <ModernResponseChart v-else :name="meta.name" :unit="meta.unit" :range="range" :series="series" :reference="reference" :level-axis="levelAxis" />
       <p v-if="limitNotice" role="status">{{ limitNotice }}</p>
+      <details v-if="narrow" class="drive-level">
+        <summary>
+          <strong>Drive level</strong>
+          <span>{{ format(driveLevel.watts, 2) }} {{ NumberField.SIGNAL_PIN_W.unitLabel() }} / {{ format(driveLevel.volts, 2) }} {{ NumberField.SIGNAL_DRIVEV_V.unitLabel() }}</span>
+        </summary>
+        <ModernDriveControls />
+      </details>
       <div class="chart-actions">
         <button class="button quiet" :disabled="!data?.rows.length" @click="visibleRows = 90; dataDialog?.showModal()">View data</button>
         <button class="button quiet" :disabled="!data?.rows.length" @click="exportCsv">Export CSV</button>
@@ -96,7 +103,6 @@ function format(value: number | null, decimals: number) {
     </div>
     <div class="phone-result-strip">
       <span><strong>{{ metrics[0]?.label }}</strong> {{ format(metrics[0]?.value ?? null, metrics[0]?.decimals ?? 1) }} {{ metrics[0]?.unit }}</span>
-      <UIField class="modern-field quick-drive" :field="NumberField.SIGNAL_PIN_W" :cell="power" label="Power" :stepper="false" />
       <button class="button" @click="card?.scrollIntoView({block: 'start'})">Graph ↑</button>
     </div>
     <div class="card compare-card">

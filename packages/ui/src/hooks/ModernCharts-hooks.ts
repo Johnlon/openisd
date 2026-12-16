@@ -150,6 +150,18 @@ export function useModernCharts() {
     if (appState.pinnedBaseline.value) appState.clearBaseline();
     else appState.pinBaseline();
   }
+  const driveLevel = computed(() => {
+    void appState.projectChanged.value;
+    return {watts: project.value.powerDrive_W.value, volts: project.value.driveVoltage_V.value};
+  });
+  return {priority, priorities, driveLevel, pinnedBaseline: appState.pinnedBaseline, toggleBaseline, graph, chartId, chartItems, shortcuts, shortName, range, series, reference, levelAxis, data, metrics, measurements,
+    measurementError, comparisons, showOnly: (id: ChartId) => selection.showOnly(id), chooseGraph, chooseRange,
+    chooseComparison, addMeasurement, exportCsv, exportAcousticCurve: designIO.exportAcousticCurve};
+}
+
+export function useModernDriveControls() {
+  const {appState} = useApp();
+  const project = useFocusedProject();
   const drive = computed(() => {
     void appState.projectChanged.value;
     return project.value.driveVoltage_V;
@@ -159,7 +171,5 @@ export function useModernCharts() {
     void appState.projectChanged.value;
     return project.value.powerDrive_W;
   });
-  return {priority, priorities, power, drive, voltageField: NumberField.SIGNAL_DRIVEV_V, pinnedBaseline: appState.pinnedBaseline, toggleBaseline, graph, chartId, chartItems, shortcuts, shortName, range, series, reference, levelAxis, data, metrics, measurements,
-    measurementError, comparisons, showOnly: (id: ChartId) => selection.showOnly(id), chooseGraph, chooseRange,
-    chooseComparison, addMeasurement, exportCsv, exportAcousticCurve: designIO.exportAcousticCurve};
+  return {power, drive};
 }

@@ -42,3 +42,25 @@ for (const width of [390, 1440]) {
     await page.goto('/');
   });
 }
+
+test('phone drive settings expand below the graph and stay linked on resize', async ({page}) => {
+  await page.setViewportSize({width:390, height:900});
+  await page.goto('/?ui=modern');
+  await page.getByRole('button', {name:'Try an example'}).click();
+  const summary = page.locator('.drive-level summary');
+  const inputs = page.locator('.drive-controls input');
+  await expect(summary).toContainText('2.36 W / 2.83 V');
+  await expect(inputs.first()).toBeHidden();
+  expect((await summary.boundingBox())!.y).toBeGreaterThan((await page.locator('.plot').boundingBox())!.y);
+  await summary.click();
+  await inputs.last().fill('5');
+  await inputs.last().press('Tab');
+  await expect(summary).toContainText('7.35 W / 5 V');
+  await summary.click();
+  await expect(inputs.last()).toBeHidden();
+  await page.setViewportSize({width:1440, height:900});
+  await expect(summary).toHaveCount(0);
+  await expect(inputs.last()).toBeVisible();
+  await expect(inputs.last()).toHaveValue(/^5(\.0+)?$/);
+  await page.goto('/');
+});

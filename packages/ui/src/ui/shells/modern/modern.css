@@ -81,11 +81,6 @@
 .modern-root .segmented.box-types button { border-color:var(--hairline); padding:5px 2px; min-height:45px; text-wrap:balance; }
 .modern-root .segmented.box-types button:hover { background:var(--tint); }
 .modern-root .segmented.box-types button[aria-pressed="true"] { background:var(--accent); color:white; border-color:var(--accent); }
-.modern-root .number-field.quick-drive { display:inline-flex; vertical-align:middle; color:var(--accent); }
-.modern-root .quick-drive .field-label { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
-.modern-root .quick-drive .number-box input { width:7ch; padding:4px 0 4px 4px; min-height:32px; text-align:center; appearance:textfield; font-size:16px; }
-.modern-root .quick-drive input::-webkit-inner-spin-button,.modern-root .quick-drive input::-webkit-outer-spin-button { appearance:none; }
-.modern-root .quick-drive .number-box { background:var(--tint); border-color:#b6d9ce; }
 .modern-root .box-types button { white-space:normal; }
 .modern-root .field-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
 .modern-root .number-field,.modern-root .select-field { min-width:0; display:grid; gap:4px; align-content:start; font-size:.8rem; font-weight:630; }
@@ -237,10 +232,6 @@
 .modern-root .modern-field .num-input-wrap input { flex:1; min-width:0; width:100%; padding:4px; background:transparent; border:none; font:600 16px system-ui; box-shadow:none; }
 .modern-root .modern-field .ui-field-unit { font-size:.8rem; color:var(--muted); }
 .modern-root .project-description .modern-field { flex:0 1 145px; width:145px; min-width:0; }
-.modern-root .modern-field.quick-drive { display:inline-flex; width:95px; vertical-align:middle; }
-.modern-root .quick-drive .ui-field-label { position:absolute; clip-path:inset(50%); }
-.modern-root .quick-drive .ui-field-dq:empty { display:none; }
-.modern-root .quick-drive .num-input-wrap { background:var(--tint); min-height:32px; }
 @media(max-width:789px) {
   .modern-root .project-description .modern-field { flex:1 1 0; max-width:150px; width:auto; }
   .modern-root .site-header nav { overflow-x:auto; }
@@ -274,8 +265,16 @@
   .modern-root .project-description.chambers .cutoff:last-child:nth-child(5) { grid-column:1/-1; display:flex; align-items:center; justify-content:space-between; }
   .modern-root .cutoff small { font-size:.73rem; }
   .modern-root .priority-select { font-size:1rem; }
+  .modern-root .project-description .ui-field-unit.unit-toggle {
+    background:transparent; border:0; box-shadow:none; color:var(--accent); padding:4px; min-width:24px;
+  }
+  .modern-root .drive-level { margin-top:10px; border-block:1px solid var(--hairline); }
+  .modern-root .drive-level summary { display:flex; align-items:center; gap:8px; min-height:44px; cursor:pointer; color:var(--accent); font-size:.88rem; }
+  .modern-root .drive-level summary::-webkit-details-marker { display:none; }
+  .modern-root .drive-level summary span { margin-left:auto; color:var(--ink); font-variant-numeric:tabular-nums; }
+  .modern-root .drive-level summary::after { content:""; width:7px; height:7px; margin:0 6px; border:solid currentColor; border-width:0 2px 2px 0; transform:rotate(45deg); }
+  .modern-root .drive-level[open] summary::after { transform:rotate(225deg); }
   .modern-root .drive-controls { gap:9px; }
   .modern-root .drive-controls .modern-field { gap:4px; }
   .modern-root .phone-result-strip > span { white-space:normal; }
-  .modern-root .phone-result-strip .quick-drive { flex:0 0 90px; }
 }
