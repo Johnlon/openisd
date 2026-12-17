@@ -291,7 +291,8 @@ function tune() {document.querySelector('.modern-root .enclosure-card')?.scrollI
     </template>
     <template v-else>
       <h1>OpenISD vs WinISD</h1>
-      <p>Both apps use established loudspeaker equations to predict how a driver will perform in a box. <strong>OpenISD corrects several WinISD calculation errors by default.</strong> If you want to match an older design, WinISD compatibility lets you reproduce specific errors and modelling choices.</p>
+      <p>Both apps use established loudspeaker equations to predict how a driver will perform in a box. <strong>OpenISD corrects several WinISD calculation errors by default.</strong></p>
+      <p>OpenISD has a <strong>WinISD compatibility mode</strong>. Turn it on to reproduce known WinISD calculation bugs and modelling choices when comparing results with an older design.</p>
       <p>Modern and Classic share one OpenISD engine. Automated tests check its calculations against the underlying equations and compare results with graphs captured from WinISD.</p>
       <div class="action-row"><button class="button primary" @click="inputFile?.click();page('workspace')">Open a WinISD project</button><button class="button" @click="page('workspace')">Go to workspace</button></div>
 
