@@ -104,3 +104,15 @@ it('filters by the catalogue size class, including rounded and estimated diamete
   expect(names(20.32,25.4)).toEqual(['larger']);
   expect(names(0,0)).toHaveLength(5);
 });
+
+it('matches the finer guide sizes on both sides of eight inches',()=>{
+  const sizes=[4.5,5.5,6,7,7.5,8,9,10,11,13,21];
+  const index=sizes.map(size=>({
+    dq:false,discontinued:false,Fs_hz:40,Sd_m2:.02,Xmax_m:.005,Znom_ohm:8,
+    sizeFromSd_in:null,name:String(size),nominalSize_cm:Math.round(size*25.4)/10,
+  }));
+  for(const size of sizes){
+    const cm=size*2.54;
+    expect(shortlist(index,defaultBrief(),'',cm,cm).map(row=>row.name)).toEqual([String(size)]);
+  }
+});

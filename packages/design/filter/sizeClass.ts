@@ -70,10 +70,19 @@ export class SizeClass {
   static readonly In18  = new SizeClass(18);
   static readonly In21  = new SizeClass(21);
 
-  /** Every class, smallest first, found by reflection. LAST static in the class body — static fields
+  /** Catalogue classes, smallest first, found by reflection. Declare singleton members above this line — static fields
    *  initialise in source order, so a member declared below this line would be missed. */
   static readonly ALL: readonly SizeClass[] =
     Object.values(SizeClass).filter((v): v is SizeClass => v instanceof SizeClass).sort((a, b) => a.inches - b.inches);
+
+  /** Guided search offers finer limits without changing the catalogue chips or stored keys. */
+  static readonly GUIDE_SIZES: readonly SizeClass[] = (() => {
+    const sizes: SizeClass[] = [];
+    for (let inches = 1; inches <= 21; inches += inches < 8 ? 0.5 : 1) {
+      sizes.push(SizeClass.ALL.find(c => c.inches === inches) ?? new SizeClass(inches));
+    }
+    return sizes;
+  })();
 
   /** The serialised form, "6.5" or "8". */
   get value(): string { return String(this.inches); }
@@ -95,15 +104,15 @@ export class SizeClass {
   }
 
   /** The class nearest a printed nominal size (cm), or null when it is not a usable size. */
-  static ofNominal(size_cm: number | null): SizeClass | null {
+  static ofNominal(size_cm: number | null, choices = SizeClass.ALL): SizeClass | null {
     if (size_cm === null || !(size_cm > 0) || !Number.isFinite(size_cm)) return null;
-    return SizeClass.nearest(size_cm / CM_PER_INCH);
+    return SizeClass.nearest(size_cm / CM_PER_INCH, choices);
   }
 
   /** The class nearest `nominalIn` inches by ratio. */
-  private static nearest(nominalIn: number): SizeClass {
-    let best = SizeClass.ALL[0];
-    for (const c of SizeClass.ALL) {
+  private static nearest(nominalIn: number, choices = SizeClass.ALL): SizeClass {
+    let best = choices[0];
+    for (const c of choices) {
       if (Math.abs(Math.log(c.inches / nominalIn)) < Math.abs(Math.log(best.inches / nominalIn))) best = c;
     }
     return best;

@@ -28,7 +28,7 @@ export function useModernGuide() {
   const phase = ref<'app'|'space'|'limits'|'search'|'results'>('app');
   const choosingCount=ref(false);
   const sizeInCentimetres=ref(false);
-  const sizes=computed(()=>SizeClass.ALL.map(size=>({
+  const sizes=computed(()=>SizeClass.GUIDE_SIZES.map(size=>({
     cm:size.centimetres,
     label:sizeInCentimetres.value ? size.centimetreLabel : size.label,
   })));

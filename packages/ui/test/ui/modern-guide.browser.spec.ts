@@ -176,6 +176,8 @@ test('driver size defaults to inches and changing units preserves both bounds',a
   await page.locator('.driver-preferences summary').click();
   const min=page.getByLabel('Minimum size'),max=page.getByLabel('Maximum size');
   await expect(button('Inches')).toHaveAttribute('aria-pressed','true');
+  const sizes=[1,1.5,2,2.5,3,3.5,4,4.5,5,5.5,6,6.5,7,7.5,8,9,10,11,12,13,14,15,16,17,18,19,20,21];
+  for(const select of [min,max])await expect(select.locator('option')).toHaveText(['Any',...sizes.map(n=>n+' in')]);
   await min.selectOption({label:'6.5 in'});
   await max.selectOption({label:'10 in'});
   await button('Centimetres').click();

@@ -1,4 +1,4 @@
-import {DriverSize} from '../filter/sizeClass.js';
+import {SizeClass} from '../filter/sizeClass.js';
 import type {SweepJob} from './project/projectSweep.js';
 import type {BoxType, Engine, SweepSolveResult} from '../engine/index.js';
 import {OpenISDProject} from './project/openISDProject.js';
@@ -226,10 +226,10 @@ interface SearchEntry {
 export function shortlist<T extends SearchEntry>(index:readonly T[],b:DesignBrief,brand:string,minSize:number,maxSize:number) {
   const sizeOf=(r:T)=>r.nominalSize_cm ?? (r.sizeFromSd_in ?? 0)*2.54;
   const matching=index.filter(r=>{
-    // Compare the same nominal classes as the driver catalogue. Manufacturers
+    // Match the guide steps, retaining catalogue estimates for unmarked drivers. Manufacturers
     // often round their metric size, for example 16.5 cm for a 6.5 inch frame.
     const size = minSize || maxSize
-      ? DriverSize.of(r.nominalSize_cm ?? null,r.sizeFromSd_in)?.sizeClass.centimetres ?? 0
+      ? SizeClass.ofNominal(r.nominalSize_cm ?? null,SizeClass.GUIDE_SIZES)?.centimetres ?? sizeOf(r)
       : 0;
     return !r.discontinued && r.name.toLowerCase().includes(brand.trim().toLowerCase())
       && (!minSize || size>=minSize) && (!maxSize || (size>0 && size<=maxSize))
