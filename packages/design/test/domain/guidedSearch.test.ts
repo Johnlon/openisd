@@ -1,7 +1,7 @@
 import {expect, it} from 'vitest';
 import {createEngine} from '@openisd/design/engine';
 import {runSweepJob, OpenISDPassiveRadiatorStandalone, OpenISDProject, ProjectBuilder} from '@openisd/design';
-import {DesignSearch, defaultBrief, rankDesigns} from '../../domain/guidedSearch.js';
+import {DesignSearch, defaultBrief, rankDesigns, shortlist} from '../../domain/guidedSearch.js';
 import {whatIfSpec, prSpecSection, driverFrom, driverJson} from '../fixtures/domainBuilders.js';
 
 const engine = createEngine();
@@ -88,4 +88,19 @@ it('uses spare air-speed margin to shorten long round ports and checks the resiz
     if(Array.isArray(saved))throw Error(saved.join());
     expect(Math.max(...saved.sweep(b.grid).values!.pv)).toBeCloseTo(row.speed,5);
   }
+});
+
+it('filters by the catalogue size class, including rounded and estimated diameters',()=>{
+  const base={dq:false,discontinued:false,Fs_hz:40,Sd_m2:.02,Xmax_m:.005,Znom_ohm:8,sizeFromSd_in:null};
+  const index=[
+    {...base,name:'rounded',nominalSize_cm:16.5},
+    {...base,name:'exact',nominalSize_cm:16.51},
+    {...base,name:'estimated',sizeFromSd_in:6.5},
+    {...base,name:'larger',nominalSize_cm:20,sizeFromSd_in:6.5},
+    {...base,name:'unknown'},
+  ];
+  const names=(min:number,max:number)=>shortlist(index,defaultBrief(),'',min,max).map(r=>r.name).sort();
+  expect(names(16.51,16.51)).toEqual(['estimated','exact','rounded']);
+  expect(names(20.32,25.4)).toEqual(['larger']);
+  expect(names(0,0)).toHaveLength(5);
 });

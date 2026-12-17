@@ -1,3 +1,4 @@
+import {SizeClass} from '@openisd/design/filter';
 import {computed, onUnmounted, ref, shallowRef} from 'vue';
 import {defaultBrief, DesignSearch, shortlist, rankDesigns, type DesignCandidate, type OpenISDPassiveRadiatorStandalone, type SearchSource} from '@openisd/design';
 import {NumberField as N, formatFixed} from '@openisd/design/fields';
@@ -26,6 +27,11 @@ export function useModernGuide() {
   const selected = ref('Other / custom');
   const phase = ref<'app'|'space'|'limits'|'search'|'results'>('app');
   const choosingCount=ref(false);
+  const sizeInCentimetres=ref(false);
+  const sizes=computed(()=>SizeClass.ALL.map(size=>({
+    cm:size.centimetres,
+    label:sizeInCentimetres.value ? size.centimetreLabel : size.label,
+  })));
   const fixed = ref(''), brand = ref(''), minSize = ref(0), maxSize = ref(0);
   const original=shallowRef<ModernSeries|null>(null);
   const family=ref<DesignCandidate['type']|''>('');
@@ -239,7 +245,7 @@ export function useModernGuide() {
   const number=(v:number)=>String(Number(formatFixed(v,1)));
   const litres=(v:number)=>number(N.BOX_VB_L.toDisplay(v))+' '+N.BOX_VB_L.unitLabel();
   const volumeText=(v:number)=>formatFixed(N.BOX_VB_L.toDisplay(Math.abs(v)),2)+' '+N.BOX_VB_L.unitLabel();
-  return {choosingCount,space,inside,checking,usingSpace,capacity,available,margin,volumeText,startSpace,editSpace,useSpace,removeSpace,
+  return {sizeInCentimetres,sizes,choosingCount,space,inside,checking,usingSpace,capacity,available,margin,volumeText,startSpace,editSpace,useSpace,removeSpace,
     family,original,finish,modal,applications,objectives,labels,brief,selected,phase,fixed,brand,minSize,maxSize,rows,picks,total,done,eligible,failures,show,
     error,status,target,reason,stop,go,begin,explore,application,resetComparison,toggle,series,ordered,candidates,search,open,number,litres,f3Text:(v:number)=>formatFixed(v,1),
     hz:N.PLOT_FMAX_HZ.unitLabel(),level:TAB_META.SPL.unit,mm:TAB_META.Excursion.unit,speed:TAB_META.FrontPort.unit,

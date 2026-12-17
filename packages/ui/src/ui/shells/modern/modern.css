@@ -323,6 +323,8 @@
   .modern-root .example-help li { margin-bottom:6px; }
   .modern-root .guide-footer button,.modern-root .design-guide progress { width:100%; min-height:44px; }
   .modern-root .candidate { padding:14px; border:1px solid var(--hairline); border-radius:14px; margin:12px 0; }
+  .modern-root .size-units { display:flex; margin-top:12px; }
+  .modern-root .size-units button { flex:1; min-height:40px; font-size:.88rem; }
   .modern-root .driver-preferences { margin:14px 0; }
   .modern-root .driver-preferences summary { padding:10px 0; font-weight:650; color:var(--accent); cursor:pointer; }
   .modern-root .candidate .driver-name { display:block; font-weight:700; color:var(--accent); font-size:1.1rem; }

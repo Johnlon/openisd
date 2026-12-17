@@ -6,7 +6,7 @@ import UIFixedField from '../../components/UIFixedField.vue';
 import ModernResponseChart from './ModernResponseChart.vue';
 
 const emit = defineEmits<{opened:[objective:ModernPriority]}>();
-const {choosingCount,space,inside,checking,usingSpace,capacity,available,margin,volumeText,startSpace,editSpace,useSpace,removeSpace,
+const {sizeInCentimetres,sizes,choosingCount,space,inside,checking,usingSpace,capacity,available,margin,volumeText,startSpace,editSpace,useSpace,removeSpace,
   rows,family,original,finish,modal,applications,objectives,labels,brief,selected,phase,fixed,brand,minSize,maxSize,picks,total,done,eligible,failures,show,
   error,status,target,reason,stop,go,begin,explore,application,resetComparison,toggle,series,ordered,candidates,search,open,number,litres,f3Text,
   hz,level,mm,speed,ohm,watts,length,mass} = useModernGuide();
@@ -96,12 +96,26 @@ defineExpose({begin,explore,startSpace});
         <details v-if="!fixed" class="driver-preferences">
           <summary>Driver preferences (optional)</summary>
           <label class="search-label">Brand or model<input v-model="brand" type="search" placeholder="Any brand"></label>
+          <div class="segmented size-units" role="group" aria-label="Driver size units">
+            <button type="button" :aria-pressed="!sizeInCentimetres" @click="sizeInCentimetres=false">Inches</button>
+            <button type="button" :aria-pressed="sizeInCentimetres" @click="sizeInCentimetres=true">Centimetres</button>
+          </div>
           <div class="field-grid">
-            <label class="select-field">Minimum size<select v-model="minSize"><option :value="0">Any</option><option v-for="v in [8,10,13,16,20,25,30,38,46]" :key="v" :value="v">{{ v }} {{ length.unitLabel() }}</option></select></label>
-            <label class="select-field">Maximum size<select v-model="maxSize"><option :value="0">Any</option><option v-for="v in [10,13,16,20,25,30,38,46,55]" :key="v" :value="v">{{ v }} {{ length.unitLabel() }}</option></select></label>
+            <label class="select-field">Minimum size
+              <select v-model="minSize">
+                <option :value="0">Any</option>
+                <option v-for="size in sizes" :key="size.cm" :value="size.cm">{{ size.label }}</option>
+              </select>
+            </label>
+            <label class="select-field">Maximum size
+              <select v-model="maxSize">
+                <option :value="0">Any</option>
+                <option v-for="size in sizes" :key="size.cm" :value="size.cm">{{ size.label }}</option>
+              </select>
+            </label>
           </div>
           <label class="select-field">Drivers<select v-model="brief.count"><option v-for="v in [1,2,3,4]" :key="v" :value="v">{{ v }}</option></select></label>
-          <p>Size uses nominal diameter or a cone area estimate. Multiple drivers use the project’s default wiring.</p>
+          <p>Sizes are nominal groups. If the maker gives no size, we estimate it from cone area. Multiple drivers use the project’s default wiring.</p>
         </details>
         <h3>Enclosures to compare</h3>
         <label v-for="(name,key) in labels" :key="key" class="check"><input v-model="brief.types" type="checkbox" :value="key">{{ name }}</label>

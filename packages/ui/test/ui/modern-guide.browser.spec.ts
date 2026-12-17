@@ -166,3 +166,24 @@ test('phone New project starts independently and keeps the open design',async({p
   await expect(volume).toHaveValue(/^13(\.0+)?$/);
   await page.goto('/');
 });
+
+test('driver size defaults to inches and changing units preserves both bounds',async({page})=>{
+  await page.setViewportSize({width:320,height:900});
+  await page.goto('/?ui=modern');
+  const button=(name:string)=>page.getByRole('button',{name});
+  await button('Help me choose a driver').click();
+  await button('Music subwoofer').click();
+  await page.locator('.driver-preferences summary').click();
+  const min=page.getByLabel('Minimum size'),max=page.getByLabel('Maximum size');
+  await expect(button('Inches')).toHaveAttribute('aria-pressed','true');
+  await min.selectOption({label:'6.5 in'});
+  await max.selectOption({label:'10 in'});
+  await button('Centimetres').click();
+  await expect(min.locator('option:checked')).toHaveText('16.51 cm');
+  await expect(max.locator('option:checked')).toHaveText('25.4 cm');
+  await max.selectOption({label:'20.32 cm'});
+  await button('Inches').click();
+  await expect(min.locator('option:checked')).toHaveText('6.5 in');
+  await expect(max.locator('option:checked')).toHaveText('8 in');
+  await page.goto('/');
+});

@@ -77,8 +77,10 @@ export class SizeClass {
 
   /** The serialised form, "6.5" or "8". */
   get value(): string { return String(this.inches); }
+  get centimetres(): number { return this.inches * CM_PER_INCH; }
   /** The chip text, "6.5 in". */
   get label(): string { return `${this.value} in`; }
+  get centimetreLabel(): string { return `${Number(formatFixed(this.centimetres, 2))} cm`; }
 
   /** The only string to member boundary; null for a value no class has. */
   static parse(raw: string): SizeClass | null {
