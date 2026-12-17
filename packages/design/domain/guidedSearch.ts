@@ -176,8 +176,40 @@ export class DesignSearch {
         }
         const plan=p.sweepPlan(b.grid);
         if (plan.kind==='blocked') continue;
-        const row=evaluate(p,b,suspect,await this.sweep(plan.job));
-        if (row) trials.push(row);
+        const response=await this.sweep(plan.job);
+        const row=evaluate(p,b,suspect,response);
+        if (!row || !response.values) continue;
+        // Area scales approximately with flow at fixed speed. Use this only to propose
+        // a diameter, then recompute the acoustics, including coupled chambers.
+        const sw=response.values;
+        const limit=p.portVelocityLimit_m_per_s.value;
+        let resized=false;
+        for (const {name,vent,tuning_goal_hz} of ports) {
+          const diameter=vent.diameter_m.value, length=vent.length_m.value;
+          if (!diameter || !length || !tuning_goal_hz?.value || !(limit>0)) continue;
+          const peak=Math.max(...(name==='Rear'?sw.pvRear ?? []:sw.pv));
+          if (!(peak>0)) continue;
+          const long=length>Math.cbrt(volume);
+          if (peak<=limit && (!long || peak>=limit*.85)) continue;
+          const proposedDiameter=Math.max(.015,diameter*Math.sqrt(peak/(limit*.9)));
+          if (proposedDiameter>Math.sqrt(sd*4/Math.PI) || (long && proposedDiameter>=diameter)) continue;
+          const tuning=tuning_goal_hz.value;
+          vent.diameter_m.set(proposedDiameter);
+          tuning_goal_hz.set(tuning);
+          resized=true;
+        }
+        if (resized) {
+          const next=p.sweepPlan(b.grid);
+          if (next.kind==='ready') {
+            const revised=evaluate(p,b,suspect,await this.sweep(next.job));
+            if (revised && revised.speed<=limit && revised.assessment.unknown.length<=row.assessment.unknown.length
+              && revised.assessment.warnings.length<=row.assessment.warnings.length) {
+              trials.push(revised);
+              continue;
+            }
+          }
+        }
+        trials.push(row);
       }
     }
     return trials;

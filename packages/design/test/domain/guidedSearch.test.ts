@@ -73,3 +73,19 @@ it('ranks a compact option and respects an enclosure restriction',async()=>{
   expect(rankDesigns(comparable,'bass')[0].f3).toBe(Math.min(...rows.map(r=>r.f3)));
   expect(rankDesigns(comparable,'output')[0].usable).toBe(Math.max(...rows.map(r=>r.usable)));
 });
+
+it('uses spare air-speed margin to shorten long round ports and checks the resized curve',async()=>{
+  const p=source();
+  const b=defaultBrief();
+  b.types=['vented'];
+  b.maxVolume=.009;
+  const rows=await searcher.search(b,{project:p.toOwprText()},[]);
+  expect(rows.length).toBeGreaterThan(0);
+  const smallestSeed=Math.sqrt(.0133*.12*4/Math.PI);
+  expect(rows.some(row=>row.ports[0].diameter<smallestSeed && row.speed<=p.portVelocityLimit_m_per_s.value)).toBe(true);
+  for (const row of rows) {
+    const saved=OpenISDProject.fromOwprText(row.project,engine);
+    if(Array.isArray(saved))throw Error(saved.join());
+    expect(Math.max(...saved.sweep(b.grid).values!.pv)).toBeCloseTo(row.speed,5);
+  }
+});
