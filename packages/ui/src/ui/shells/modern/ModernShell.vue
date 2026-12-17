@@ -291,18 +291,27 @@ function tune() {document.querySelector('.modern-root .enclosure-card')?.scrollI
     </template>
     <template v-else>
       <h1>OpenISD vs WinISD</h1>
-      <p>OpenISD Modern and classic OpenISD share one calculation engine. When comparing either with WinISD, first check whether you are comparing two suggested boxes or the response of the same box.</p>
+      <p>Both apps use established loudspeaker equations to predict how a driver will perform in a box. <strong>OpenISD corrects several WinISD calculation errors by default.</strong> If you want to match an older design, WinISD compatibility lets you reproduce specific errors and modelling choices.</p>
+      <p>Modern and Classic share one OpenISD engine. Automated tests check its calculations against the underlying equations and compare results with graphs captured from WinISD.</p>
       <div class="action-row"><button class="button primary" @click="inputFile?.click();page('workspace')">Open a WinISD project</button><button class="button" @click="page('workspace')">Go to workspace</button></div>
-      <p v-if="narrow">Explore alternatives uses OpenISD to simulate several designs. A WinISD preset gives one starting alignment. To compare them, match the actual box, power, wiring and loss settings.</p>
-      <h2>How does a preset choose a box?</h2>
-      <p>A vented alignment is a starting design. It suggests a net box volume and a tuning frequency for your driver. OpenISD uses WinISD’s fitted formulas for QB3, C4, EBS3 and EBS6. BB4 uses a direct formula that includes box leakage.</p>
-      <h2>What happens when I change the volume?</h2>
-      <p>The graph is calculated from the design you have on screen. For example, change the volume while keeping tuning fixed and the engine recalculates the response at each frequency. The preset’s fitted formulas don’t draw the graph.</p>
-      <p>For a fair comparison, match the driver parameters, wiring, net volume, tuning, box losses, series resistance and drive level in both apps.</p>
-      <h2>See the amplifier load</h2><p>The default Iso-Barik model follows your pair wiring when it calculates impedance and response. Under Signal and filters, open Calculation mode and choose WinISD compatibility to reproduce WinISD’s Iso-Barik wiring error and other known differences.</p>
-      <h2>What changes when I switch modes?</h2><p>OpenISD restores the standard settings for a new project. WinISD compatibility enables all available compatibility settings, including known errors. Both modes use the same vented presets. Switching modes does not apply a new preset.</p>
-      <p>Open Individual settings to change just one option. A mix of settings appears as Custom. Saving an OpenISD project keeps the individual choices.</p>
-      <h2>Moving a design between apps</h2><p>Save an OpenISD project to keep the full design. Use WinISD export from Projects when you need a <code>.wpr</code> file. OpenISD reports settings that WinISD’s file cannot represent.</p>
+
+      <h2>What difference does a correction make?</h2>
+      <p><strong>Amplifier load.</strong> Wire two identical drivers in parallel as an isobaric pair and the amplifier sees half the impedance of one driver. WinISD treats a single pair as one driver regardless of wiring. OpenISD uses the wiring you choose, so the impedance graph shows the load your amplifier needs to handle.</p>
+      <p><strong>Dual voice coils.</strong> Switch from series to parallel and WinISD changes resistance and motor strength but leaves inductance and nominal impedance unchanged. OpenISD updates all four values.</p>
+      <p><strong>Passive radiators.</strong> In WinISD, typing a new effective cone area (Sd) can leave the graph unchanged. OpenISD uses the new area when it recalculates how far the radiator moves.</p>
+
+      <h2>When should I use WinISD compatibility?</h2>
+      <p>Keep <strong>OpenISD</strong> for a new design. To check an old project in Modern, open <strong>Signal and filters → Calculation mode</strong> and choose <strong>WinISD compatibility</strong>. This turns on every available WinISD option, including known calculation errors. It won’t reproduce ignored edits or crashes.</p>
+      <p>To isolate one difference, open <strong>Individual settings</strong> and change just that option. A mixed selection appears as <strong>Custom</strong>. Saving an OpenISD project keeps your choices. Select <strong>OpenISD</strong> to restore the defaults.</p>
+
+      <h2>Do the graphs need fitted curves?</h2>
+      <p>No. Once you set the box volume and tuning, OpenISD calculates the response at each frequency. Change the volume and you can see the new response immediately.</p>
+      <p>Fitted curves serve a different purpose. WinISD uses formulas called polynomials to suggest a starting volume and tuning for the QB3, C4, EBS3 and EBS6 vented presets. OpenISD uses the same fits in both modes so you can start with the same box. BB4 uses a direct formula that includes leakage.</p>
+      <p v-if="narrow">If you have a particular goal, <strong>Explore alternatives</strong> simulates several designs against your limits instead of starting from one preset.</p>
+
+      <h2>How do I compare the same design?</h2>
+      <p>Open your WinISD project or match the driver data, wiring, net box volume, tuning, box losses, series resistance and drive level. Then compare the graphs. Switching calculation mode leaves your chosen volume and tuning in place.</p>
+      <p>Save an OpenISD project to keep the full design. To take it back to WinISD, use WinISD export in <strong>Projects</strong>. OpenISD tells you which settings the <code>.wpr</code> file can’t store.</p>
     </template>
   </main>
   <dialog ref="modal" aria-labelledby="modern-panel-title" :class="{'app-menu':panel==='menu'}" @close="closeStartPanel" class="dialog" @pointerdown="closePanel.onPointerDown" @pointerup="closePanel.onPointerUp">
