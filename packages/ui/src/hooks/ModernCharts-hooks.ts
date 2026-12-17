@@ -18,7 +18,13 @@ export interface ModernSeries {
   dashed?: boolean;
 }
 
-export function useModernCharts() {
+export const priorities = {
+  balanced: 'Balanced', bass: 'Deep bass', output: 'Maximum output',
+  compact: 'Compact box', shape: 'Response shape', amp: 'Amplifier load',
+};
+export type ModernPriority = keyof typeof priorities;
+
+export function useModernCharts(initialPriority: ModernPriority = 'balanced') {
   const {appState, presentation, engine, designIO} = useApp();
   const project = useFocusedProject();
   const selection = new ChartSelection(appState.focusedProject, appState.projectChanged, engine.box);
@@ -36,11 +42,7 @@ export function useModernCharts() {
   function shortName(id: ChartId) {
     return id === 'RearPort' && type.value === 'vented' ? 'Port speed' : shortNames[id] ?? TAB_META[id].name;
   }
-  const priorities = {
-    balanced: 'Balanced', bass: 'Deep bass', output: 'Maximum output',
-    compact: 'Compact box', shape: 'Response shape', amp: 'Amplifier load',
-  };
-  const priority = ref<keyof typeof priorities>('balanced');
+  const priority = ref<ModernPriority>(initialPriority);
   const shortcuts = computed(() => {
     const ports: ChartId[] = ['FrontPort', 'RearPort', 'IntraPort', 'PRExcursion'];
     const choices: Record<keyof typeof priorities, ChartId[]> = {

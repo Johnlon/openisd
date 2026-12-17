@@ -1,17 +1,18 @@
 <script setup lang="ts">
 import {NumberField, formatFixed} from '@openisd/design/fields';
 import {onUnmounted, ref} from 'vue';
-import {useModernCharts} from '../../../hooks/ModernCharts-hooks.js';
+import {useModernCharts, type ModernPriority} from '../../../hooks/ModernCharts-hooks.js';
 import {createViewportWatch} from '../../../logic/viewport.js';
 import ModernDriveControls from './ModernDriveControls.vue';
 import ModernResponseChart from './ModernResponseChart.vue';
 
+const props = defineProps<{initialPriority: ModernPriority}>();
 defineEmits<{tune: []; duplicate: []}>();
 
 const {
   priorities, priority, driveLevel, pinnedBaseline, toggleBaseline, graph, chartId, chartItems, shortcuts, shortName, range, series, reference, levelAxis, data, metrics, measurements,
   measurementError, comparisons, showOnly, chooseGraph, chooseRange, chooseComparison, addMeasurement, exportCsv, exportAcousticCurve,
-} = useModernCharts();
+} = useModernCharts(props.initialPriority);
 const {meta, emptyReason, blocked, blockSentences, limitNotice} = graph;
 const measurementInput = ref<HTMLInputElement>();
 const dataDialog = ref<HTMLDialogElement>();

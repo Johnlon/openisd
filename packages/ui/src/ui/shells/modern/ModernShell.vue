@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import {onUnmounted, ref, watch} from 'vue';
+import {createViewportWatch} from '../../../logic/viewport.js';
+import {priorities, type ModernPriority} from '../../../hooks/ModernCharts-hooks.js';
 import {NumberField as N, END_CORRECTION_OPTIONS} from '@openisd/design/fields';
 import {applyMode, groups, presets} from '../../../logic/compatibilityModes.js';
 import {selectedOption, selectValue, inputChecked} from '../../../logic/domEvents.js';
@@ -20,6 +23,20 @@ const {state, presentation, io, revision, projects, project, edit, boxNames, scr
     type, currentBox, driver, driverLabel, ports, selectedRadiator, volumes, cutoff, projectInfo, val, applyPreset, rename, commitTitle, panelClosed, driverMode, enterDriver, closeProject, save, status, answer} = useModernShell();
 provideCellScope({revision, written() {}});
 const closePanel = useModalClose(() => !request.value && !!modal.value?.open, () => modal.value?.close());
+const {narrow, stop} = createViewportWatch('(max-width:789px)');
+onUnmounted(stop);
+const startingGoal = ref<ModernPriority>();
+function startWithGoal(goal: ModernPriority) {
+  startingGoal.value = goal;
+  openPanel('new');
+}
+watch(project, current => {
+  if (!current) startingGoal.value = undefined;
+});
+function closeStartPanel() {
+  panelClosed();
+  if (!modal.value?.open && !project.value) startingGoal.value = undefined;
+}
 function tune() {document.querySelector('.modern-root .enclosure-card')?.scrollIntoView();}
 </script>
 <template>
@@ -201,9 +218,31 @@ function tune() {document.querySelector('.modern-root .enclosure-card')?.scrollI
             </details>
           </section>
         </aside>
-        <ModernCharts @tune="tune" @duplicate="duplicate" />
+        <ModernCharts :initial-priority="startingGoal ?? 'balanced'" @tune="tune" @duplicate="duplicate" />
       </div>
     </template>
+    <section v-else-if="narrow" class="empty mobile-start" aria-label="Start designing">
+      <p class="eyebrow">Speaker design</p>
+      <h1>Where would you like to start?</h1>
+      <button class="start-choice" @click="openPanel('new')">
+        <strong>I have a driver</strong>
+        <span>Find it in the catalogue or enter its details.</span>
+      </button>
+      <details class="goal-start">
+        <summary class="start-choice">
+          <strong>I have a goal</strong>
+          <span>Choose what matters most, then pick a driver.</span>
+        </summary>
+        <div class="start-goals">
+          <button v-for="(label, key) in priorities" :key="key" class="button" @click="startWithGoal(key)">{{ label }}</button>
+        </div>
+      </details>
+      <button class="start-choice" @click="openPanel('projects')">
+        <strong>I have a project</strong>
+        <span>Open a saved design or an OpenISD or WinISD file.</span>
+      </button>
+      <button class="text-button start-example" @click="demo()" :disabled="busy">{{ busy ? 'Loading…' : 'Try an example' }}</button>
+    </section>
     <section class="card empty" v-else aria-label="Start designing"><h1>Design a speaker enclosure</h1><p>Choose a driver and tune the box with live response charts.</p><div class="action-row"><button class="button primary" @click="openPanel('new')">Start a design</button><button class="button" @click="inputFile?.click()">Open project</button><button class="button" @click="demo()" :disabled="busy">{{ busy ? 'Loading…' : 'Try an example' }}</button></div></section>
   </main>
 
@@ -241,7 +280,7 @@ function tune() {document.querySelector('.modern-root .enclosure-card')?.scrollI
       <h2>Moving a design between apps</h2><p>Save an OpenISD project to keep the full design. Use WinISD export from Projects when you need a <code>.wpr</code> file. OpenISD reports settings that WinISD’s file cannot represent.</p>
     </template>
   </main>
-  <dialog ref="modal" @close="panelClosed" class="dialog" @pointerdown="closePanel.onPointerDown" @pointerup="closePanel.onPointerUp">
+  <dialog ref="modal" @close="closeStartPanel" class="dialog" @pointerdown="closePanel.onPointerDown" @pointerup="closePanel.onPointerUp">
     <div class="dialog-body">
       <div class="dialog-heading">
         <h2>{{ {projects:'Projects', new:'Start a design', driver:'Choose a driver', radiator:'Choose a passive radiator', parameters:'Driver parameters'}[panel] }}</h2>
@@ -273,6 +312,7 @@ function tune() {document.querySelector('.modern-root .enclosure-card')?.scrollI
         <ModernDriverFields :mode="driverMode" @done="page('workspace')" />
       </template>
       <template v-else>
+        <p v-if="panel === 'new' && startingGoal" class="notice">{{ priorities[startingGoal] }} · Choose a driver to see the results for this goal.</p>
         <button class="button" v-if="panel !== 'radiator'" @click="enterDriver">Enter my driver</button>
         <label class="search-label">Search catalogue<input v-model="search" type="search" placeholder="Search brand or model"></label>
         <p v-if="busy" role="status">{{ catalogueLoaded ? 'Opening selection…' : 'Loading catalogue…' }}</p>

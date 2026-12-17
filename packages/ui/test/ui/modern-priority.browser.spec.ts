@@ -64,3 +64,26 @@ test('phone drive settings expand below the graph and stay linked on resize', as
   await expect(inputs.last()).toHaveValue(/^5(\.0+)?$/);
   await page.goto('/');
 });
+
+test('phone starts with a driver, a goal or a saved project', async ({page}) => {
+  await page.setViewportSize({width:390, height:900});
+  await page.goto('/?ui=modern');
+  const button = (name: string) => page.getByRole('button', {name});
+  await button('I have a project').click();
+  await expect(button('Open file')).toBeVisible();
+  await expect(page.getByText('Saved on this device')).toBeVisible();
+  await button('Close dialog').click();
+  await button('I have a driver').click();
+  await expect(button('Enter my driver')).toBeVisible();
+  await button('Close dialog').click();
+  await page.locator('.goal-start summary').click();
+  await button('Deep bass').click();
+  await page.getByRole('searchbox').fill('W5-1138SMF');
+  await page.locator('dialog[open] .library-row').first().click();
+  await expect(page.locator('.priority-select')).toHaveValue('bass');
+  await expect(page.locator('.metrics')).toContainText('F10');
+  await page.locator('.priority-select').selectOption('output');
+  await expect(page.locator('.metrics')).toContainText('Max at 50');
+  await expect(page.locator('.project-count')).toHaveText('1');
+  await page.goto('/');
+});

@@ -278,3 +278,20 @@
   .modern-root .drive-controls .modern-field { gap:4px; }
   .modern-root .phone-result-strip > span { white-space:normal; }
 }
+
+@media(max-width:789px) {
+  .modern-root .mobile-start { display:grid; gap:12px; margin:0 auto; padding:18px 4px; max-width:520px; }
+  .modern-root .mobile-start h1 { margin:-6px 0 8px; line-height:1.12; text-wrap:balance; }
+  .modern-root .mobile-start .eyebrow { color:var(--accent); }
+  .modern-root .start-choice { display:grid; grid-template-columns:1fr auto; align-items:center; gap:4px 12px; width:100%; padding:16px; text-align:left; cursor:pointer; border:1px solid #cfded6; border-radius:14px; background:white; box-shadow:var(--shadow); }
+  .modern-root .start-choice::-webkit-details-marker { display:none; }
+  .modern-root .start-choice strong { font-size:1.13rem; color:var(--accent); }
+  .modern-root .start-choice span { grid-column:1; font-size:.9rem; color:var(--muted); }
+  .modern-root .start-choice::after { content:""; grid-area:1/2/3/3; width:8px; height:8px; border:solid var(--accent); border-width:2px 2px 0 0; transform:rotate(45deg); }
+  .modern-root .goal-start summary::after { transform:rotate(135deg); }
+  .modern-root .goal-start[open] summary::after { transform:rotate(-45deg); }
+  .modern-root .goal-start[open] summary { background:var(--tint); border-radius:14px 14px 0 0; }
+  .modern-root .start-goals { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; padding:10px; background:white; border:1px solid #cfded6; border-top:none; border-radius:0 0 14px 14px; }
+  .modern-root .start-goals button { min-height:44px; white-space:normal; padding:5px; }
+  .modern-root .start-example { justify-self:center; min-height:44px; }
+}
