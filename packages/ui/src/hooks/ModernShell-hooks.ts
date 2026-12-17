@@ -1,3 +1,4 @@
+import {closeWithDecision} from '../logic/projectClose.js';
 import {upperBandEdge} from '@openisd/design/chart';
 import {formatFixed, NumberField} from '@openisd/design/fields';
 import {computed, nextTick, onUnmounted, ref, shallowRef, watch} from 'vue';
@@ -30,14 +31,8 @@ export function useModernShell() {
   async function closeProject(index: number) {
     const item = projects.value[index];
     if (!item) return;
-    if (state.projectHasUnsavedChanges(item) || item.isWhatIfActive()) {
-      const discard = await confirmPort.port.ask({
-        title: 'Close ' + item.title() + '?', message: 'Unsaved edits and temporary changes will be discarded. Cancel to keep editing.',
-        confirmLabel: 'Close without saving', cancelLabel: 'Cancel',
-      });
-      if (!discard) return;
-    }
-    state.removeProject(projects.value.indexOf(item));
+    await closeWithDecision(item,state,projectRepo,io,confirmPort.port);
+    saved.value=projectRepo.listStoredProjects();
   }
   const modal = ref<HTMLDialogElement>();
   const prompt = ref<HTMLDialogElement>();

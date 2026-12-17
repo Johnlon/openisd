@@ -1,3 +1,4 @@
+import {closeWithDecision} from '../logic/projectClose.js';
 import {provenanceMap} from '../logic/provenance.js';
 import {driverChartProblems} from '../logic/driverEditorProblems.js';
 /**
@@ -211,7 +212,7 @@ export interface MobileShellApi {
 export function useMobileShell(): MobileShellApi {
   const recentActions = useRecentActions();
   const { appState, presentation: presentationState, selection } = useApp();
-  const { setTraceVisible, allIssues, curvesData, maxData, focusedProject, focusProject, isModified, openProjects, projectChanged, projectDisplayName, projectHasUnsavedChanges, removeProject, resetProjectToGround } = appState;
+  const { setTraceVisible, allIssues, curvesData, maxData, focusedProject, focusProject, isModified, openProjects, projectChanged, projectDisplayName, resetProjectToGround } = appState;
   const { setSkinOverride } = presentationState;
   const { designIO, projectRepo, projectBin, appUpdate, appVersion, confirmPort, logging, engine } = useApp();
   const { saveProject, saveAllProjects } = designIO;
@@ -482,18 +483,8 @@ export function useMobileShell(): MobileShellApi {
   async function closeProjectRow(row: ProjectListRow): Promise<void> {
     const project = projectOfRow(row);
     if (project === null) return;
-    if (projectHasUnsavedChanges(project)) {
-      const name = projectDisplayName(project);
-      const confirmed = await confirmPort.port.ask({
-        title: 'Close project?',
-        message: `"${name}" has unsaved changes. Close it without saving?`,
-        confirmLabel: 'Close',
-        cancelLabel: 'Cancel',
-      });
-      if (!confirmed) return;
-    }
-    const index = openProjects().indexOf(project);
-    if (index >= 0) removeProject(index);
+    await closeWithDecision(project,appState,projectRepo,designIO,confirmPort.port);
+    binView.refresh();
   }
 
   /** Makes the row's project the focused one, opening it first if it is only saved. False when it

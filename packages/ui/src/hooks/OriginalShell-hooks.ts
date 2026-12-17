@@ -1,3 +1,4 @@
+import {needsCloseDecision, closeMessage} from '../logic/projectClose.js';
 import {provenanceMap} from '../logic/provenance.js';
 import {driverChartProblems} from '../logic/driverEditorProblems.js';
 /**
@@ -609,14 +610,14 @@ export function useOriginalShell(options?: { sealedReadouts?: typeof createSeale
 
   function requestCloseProject(p: OpenISDProject | null) {
     if (!p) return;
-    if (projectHasUnsavedChanges(p)) { selectProject(p); closeChallenge.value = p; return; }
+    if (needsCloseDecision(p,projectRepo)) { closeChallenge.value = p; return; }
     closeProject(p);
   }
 
   async function saveThenClose(p: OpenISDProject) {
     closeChallenge.value = null;
-    const saved = await handleSaveProject();
-    if (saved === false) return;    // the user backed out of the file dialog — keep the project
+    if (!projectList.value.includes(p) || !await saveProjectRecord(p)) return;
+    binView.refresh();
     closeProject(p);
   }
 
@@ -997,6 +998,7 @@ export function useOriginalShell(options?: { sealedReadouts?: typeof createSeale
     mainEl, navCollapsed, bottomCollapsed, mainStyle, onNavSplitDown,
     projectList, isTraceVisible, setTraceVisible, projectDisplayName, projectHasUnsavedChanges, selectProject, project, focused, projectOpen,
     copyCurrentProject, requestCloseProject, closeChallenge, saveThenClose, closeProject,
+    closeWarning:computed(()=>closeChallenge.value ? closeMessage(closeChallenge.value,projectRepo.isStored(closeChallenge.value)) : ''),
     genOn, toggleGenerate, genHz, setCompatSwitch: compatSwitchSetter(featureUse),
     boxLabel, pending, openCharts, chartStackEl, chartStackStyle, chartsHigh, CHARTS_HIGH_OPTIONS, overlays, activeTab,
     showEnclosureTab, enclosureNavLabel, ...desktopHelp,

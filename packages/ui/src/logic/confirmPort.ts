@@ -6,6 +6,8 @@ export interface ConfirmRequest {
   confirmLabel: string;
   /** Omitted: the dialog is a notice with only the confirm button (OK). */
   cancelLabel?: string;
+  /** Only an explicit click on the third button can select this outcome. */
+  abandon?: {label:string; select:()=>void};
   /** `buttonsOnly`: Esc and a click outside the dialog do nothing; only a button answers. Default `any`. */
   dismissal?: 'any' | 'buttonsOnly';
 }
@@ -21,7 +23,7 @@ export interface PendingRequest {
 
 export interface ConfirmDialogState {
   current: Ref<PendingRequest | null>;
-  answer: (result: boolean) => void;
+  answer: (result: boolean | 'abandon') => void;
 }
 
 export function createConfirmPort(): { port: ConfirmPort; state: ConfirmDialogState } {
@@ -37,11 +39,12 @@ export function createConfirmPort(): { port: ConfirmPort; state: ConfirmDialogSt
     current.value = next;
   }
 
-  function answer(result: boolean): void {
+  function answer(result: boolean | 'abandon'): void {
     const pending = current.value;
     if (!pending) return;
     current.value = null;
-    pending.resolve(result);
+    if (result === 'abandon') pending.request.abandon?.select();
+    pending.resolve(result === true);
     processing = false;
     processQueue();
   }

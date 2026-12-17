@@ -65,7 +65,7 @@ const {
   WINISD_TRACE, cycleColor, resetChartView, chartMax,
   mainEl, navCollapsed, bottomCollapsed, mainStyle, onNavSplitDown,
   setTraceVisible, projectDisplayName, project, projectOpen,
-  requestCloseProject, closeChallenge, saveThenClose, closeProject,
+  requestCloseProject, closeChallenge, closeWarning, saveThenClose, closeProject,
   genOn, toggleGenerate, genHz, setCompatSwitch,
   pending, openCharts, chartStackEl, chartStackStyle, chartsHigh, CHARTS_HIGH_OPTIONS, overlays, activeTab,
   showEnclosureTab, enclosureNavLabel,
@@ -771,9 +771,10 @@ const radiatorChartInputs = ChartInputs.RADIATOR;
           <div class="win-controls"><span class="close-btn" @click="closeChallenge = null">&#10005;</span></div>
         </div>
         <div class="modal-body">
-          <p><b>{{ (closeChallenge && projectDisplayName(closeChallenge)) || 'This project' }}</b> has unsaved changes.</p>
+          <p><b>{{ projectDisplayName(closeChallenge) || 'This project' }}</b></p>
+          <p>{{ closeWarning }}</p>
           <div class="close-actions">
-            <button class="btn" title="Save the project to its file, then close it" @click="saveThenClose(closeChallenge)">Save and close</button>
+            <button class="btn" title="Save the project on this device, then close it" @click="saveThenClose(closeChallenge)">Save and close</button>
             <button class="btn" title="Close the project and lose the changes made since it was last saved" @click="closeProject(closeChallenge)">Close without saving</button>
             <button class="btn" title="Leave the project open exactly as it is" @click="closeChallenge = null">Keep it open</button>
           </div>

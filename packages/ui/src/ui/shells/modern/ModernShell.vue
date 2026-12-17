@@ -365,9 +365,10 @@ function tune() {document.querySelector('.modern-root .enclosure-card')?.scrollI
   </dialog>
   <dialog ref="prompt" class="dialog" @cancel.prevent="request?.dismissal !== 'buttonsOnly' && answer(false)">
     <div v-if="request" class="dialog-body">
-      <h2>{{ request.title }}</h2><p style="white-space: pre-wrap">{{ request.message }}</p>
-      <div class="action-row">
+      <h2 style="overflow-wrap:anywhere">{{ request.title }}</h2><p style="white-space: pre-wrap">{{ request.message }}</p>
+      <div class="action-row" :class="{'close-choices':request.abandon}">
         <button v-if="request.cancelLabel" class="button" @click="answer(false)">{{ request.cancelLabel }}</button>
+        <button v-if="request.abandon" class="button" @click="answer('abandon')">{{ request.abandon.label }}</button>
         <button class="button primary" @click="answer(true)">{{ request.confirmLabel }}</button>
       </div>
     </div>

@@ -34,13 +34,16 @@ watch(() => props.state.current.value, (current) => {
     <div class="confirm-modal" role="alertdialog" aria-labelledby="confirm-title" aria-modal="true">
       <h2 id="confirm-title">{{ currentRequest.title }}</h2>
       <p>{{ currentRequest.message }}</p>
-      <div class="confirm-footer">
+      <div class="confirm-footer" :class="{'close-choices':currentRequest.abandon}">
         <button
           v-if="currentRequest.cancelLabel !== undefined"
           class="confirm-dialog-cancel"
           @click="props.state.answer(false)"
         >
           {{ currentRequest.cancelLabel }}
+        </button>
+        <button v-if="currentRequest.abandon" @click="props.state.answer('abandon')">
+          {{ currentRequest.abandon.label }}
         </button>
         <button
           class="confirm-dialog-confirm pri"
@@ -95,4 +98,7 @@ watch(() => props.state.current.value, (current) => {
 .confirm-footer button {
   min-width: 80px;
 }
+.confirm-footer.close-choices { flex-direction:column-reverse; }
+.confirm-footer.close-choices button { min-height:44px; }
+.confirm-modal:has(.close-choices) { overflow-wrap:anywhere; overflow-y:auto; max-height:90dvh; }
 </style>

@@ -334,3 +334,6 @@
   .modern-root .guide-stats strong { display:block; font-size:1rem; }
   .modern-root .candidate .caution,.modern-root .design-guide [role=alert] { background:#fff2d8; color:#71430a; border-radius:6px; padding:7px; }
 }
+
+.modern-root .action-row.close-choices { flex-direction:column-reverse; align-items:stretch; margin-top:14px; }
+.modern-root .close-choices button { min-height:44px; }
