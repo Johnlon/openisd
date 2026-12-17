@@ -81,7 +81,21 @@ export function useModernGuide() {
   function rank() {
     const sorted=rankDesigns(rows.value,brief.value.objective);
     const unique=sorted.filter((row,i)=>sorted.findIndex(r=>r.type===row.type && r.driver===row.driver && r.volume===row.volume && r.f3===row.f3 && r.output===row.output)===i);
-    if (family.value) return unique.filter(row=>row.type===family.value);
+    const filtered=family.value ? unique.filter(row=>row.type===family.value) : unique;
+    if (!fixed.value) {
+      // Show the best enclosure for each driver before repeating that model.
+      // Keep warnings and incomplete records behind better-qualified matches.
+      const seen=new Set<string>();
+      const first=new Set(filtered.filter(row=>{
+        if (seen.has(row.driver)) return false;
+        seen.add(row.driver);
+        return true;
+      }));
+      return filtered.sort((a,b)=>Number(!!a.assessment.unknown.length)-Number(!!b.assessment.unknown.length)
+        || Number(!!a.assessment.warnings.length)-Number(!!b.assessment.warnings.length)
+        || Number(first.has(b))-Number(first.has(a)));
+    }
+    if (family.value) return filtered;
     // Offer different constructions without elevating flagged rows above clean options.
     const featured:DesignCandidate[]=[];
     for(const row of unique) {

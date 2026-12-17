@@ -288,11 +288,6 @@
   .modern-root .start-choice strong { font-size:1.13rem; color:var(--accent); }
   .modern-root .start-choice span { grid-column:1; font-size:.9rem; color:var(--muted); }
   .modern-root .start-choice::after { content:""; grid-area:1/2/3/3; width:8px; height:8px; border:solid var(--accent); border-width:2px 2px 0 0; transform:rotate(45deg); }
-  .modern-root .goal-start summary::after { transform:rotate(135deg); }
-  .modern-root .goal-start[open] summary::after { transform:rotate(-45deg); }
-  .modern-root .goal-start[open] summary { background:var(--tint); border-radius:14px 14px 0 0; }
-  .modern-root .start-goals { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; padding:10px; background:white; border:1px solid #cfded6; border-top:none; border-radius:0 0 14px 14px; }
-  .modern-root .start-goals button { min-height:44px; white-space:normal; padding:5px; }
   .modern-root .start-example { justify-self:center; min-height:44px; }
 }
 @media(max-width:789px) {
@@ -300,8 +295,6 @@
   .modern-root .mobile-objective label { flex:1 1 140px; }
   .modern-root .mobile-objective select { min-width:0; width:100%; min-height:40px; font-size:.92rem; }
   .modern-root .mobile-objective .button { flex:auto; padding:6px; min-height:40px; }
-  .modern-root .start-goals :is(.search-start,small) { grid-column:1/-1; }
-  .modern-root .start-goals small { color:var(--muted); margin:4px; }
   .modern-root .design-guide { max-height:92dvh; overscroll-behavior:contain; }
   .modern-root .design-guide .dialog-body { padding:16px; overflow-wrap:anywhere; }
   .modern-root .design-guide .dialog-heading { margin-bottom:8px; }
@@ -317,6 +310,10 @@
   .modern-root .example-help li { margin-bottom:6px; }
   .modern-root .guide-footer button,.modern-root .design-guide progress { width:100%; min-height:44px; }
   .modern-root .candidate { padding:14px; border:1px solid var(--hairline); border-radius:14px; margin:12px 0; }
+  .modern-root .driver-preferences { margin:14px 0; }
+  .modern-root .driver-preferences summary { padding:10px 0; font-weight:650; color:var(--accent); cursor:pointer; }
+  .modern-root .candidate .driver-name { display:block; font-weight:700; color:var(--accent); font-size:1.1rem; }
+  .modern-root .candidate .driver-name + h3 { font-size:.94rem; color:var(--ink); }
   .modern-root .candidate h3 { margin:4px 0; font-size:1.1rem; color:var(--accent); }
   .modern-root .candidate p { margin:6px 0; color:var(--muted); font-size:.84rem; }
   .modern-root .candidate .action-row { justify-content:space-between; margin:10px 0 0; }

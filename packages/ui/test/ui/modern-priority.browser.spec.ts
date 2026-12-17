@@ -75,11 +75,12 @@ test('phone starts with a driver, a goal or a saved project', async ({page}) => 
   await button('Close dialog').click();
   await button('I have a driver').click();
   await expect(button('Enter my driver')).toBeVisible();
-  await button('Close dialog').click();
-  await page.locator('.goal-start summary').click();
-  await button('Deep bass').click();
+  await expect(page.getByLabel('Compare boxes before opening')).toBeChecked();
   await page.getByRole('searchbox').fill('W5-1138SMF');
   await page.locator('dialog[open] .library-row').first().click();
+  await page.getByLabel('Rank designs by').selectOption('bass');
+  await button('Compare designs').click();
+  await page.locator('.candidate button').first().click({timeout:30000});
   await expect(page.locator('.priority-select')).toHaveValue('bass');
   await expect(page.locator('.metrics')).toContainText('F10');
   await page.locator('.priority-select').selectOption('output');

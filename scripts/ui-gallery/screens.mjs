@@ -263,8 +263,7 @@ export const SCREENS = [
       await page.locator('.modern-root').waitFor(T);
       const close = page.locator('dialog[open]').getByRole('button', {name: 'Close'});
       if (await close.isVisible()) await close.click(T);
-      await page.locator('.goal-start summary').click(T);
-      await clickBtn(page, 'Find matching drivers');
+      await page.getByRole('button', {name: 'Help me choose a driver'}).click(T);
       await clickBtn(page, 'Music subwoofer');
       await page.locator('.design-guide .guide-footer').waitFor(T);
     } },

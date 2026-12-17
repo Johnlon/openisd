@@ -38,8 +38,8 @@ function opened(priority:ModernPriority) {
   page('workspace');
 }
 const startingGoal = ref<ModernPriority>('balanced');
-function startWithGoal(goal: ModernPriority) {
-  startingGoal.value = goal;
+function designForDriver() {
+  compareDriver.value=true;
   openPanel('new');
 }
 watch(project, current => {
@@ -256,21 +256,14 @@ function tune() {document.querySelector('.modern-root .enclosure-card')?.scrollI
     <section v-else-if="narrow" class="empty mobile-start" aria-label="Start designing">
       <p class="eyebrow">Speaker design</p>
       <h1>Where would you like to start?</h1>
-      <button class="start-choice" @click="openPanel('new')">
-        <strong>I have a driver</strong>
-        <span>Find it in the catalogue or enter its details.</span>
+      <button class="start-choice" @click="guide?.begin()">
+        <strong>Help me choose a driver</strong>
+        <span>Tell us what you want to build. Compare drivers and boxes that suit your goals.</span>
       </button>
-      <details class="goal-start">
-        <summary class="start-choice">
-          <strong>I have a goal</strong>
-          <span>Find drivers and boxes for your space and amplifier.</span>
-        </summary>
-        <div class="start-goals">
-          <button class="button primary search-start" @click="guide?.begin()">Find matching drivers</button>
-          <small>Or pick a priority and choose a driver yourself</small>
-          <button v-for="(label, key) in priorities" :key="key" class="button" @click="startWithGoal(key)">{{ label }}</button>
-        </div>
-      </details>
+      <button class="start-choice" @click="designForDriver">
+        <strong>I have a driver</strong>
+        <span>Find your model or enter its details, then compare boxes for that driver.</span>
+      </button>
       <button class="start-choice" @click="openPanel('projects')">
         <strong>I have a project</strong>
         <span>Open a saved design or an OpenISD or WinISD file.</span>
@@ -348,7 +341,7 @@ function tune() {document.querySelector('.modern-root .enclosure-card')?.scrollI
         <ModernDriverFields :mode="driverMode" @done="page('workspace')" />
       </template>
       <template v-else>
-        <p v-if="panel === 'new' && startingGoal !== 'balanced'" class="notice">{{ priorities[startingGoal] }} · Choose a driver to see the results for this goal.</p>
+        <p v-if="narrow && panel === 'new' && !project">Select your model to compare enclosures. For a custom driver, enter its details and use Explore alternatives in the workspace.</p>
         <button class="button" v-if="panel !== 'radiator'" @click="enterDriver">Enter my driver</button>
         <label v-if="narrow && panel==='new' && !project" class="check"><input v-model="compareDriver" type="checkbox">Compare boxes before opening</label>
         <label class="search-label">Search catalogue<input v-model="search" type="search" placeholder="Search brand or model"></label>

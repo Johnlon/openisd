@@ -15,13 +15,13 @@ defineExpose({begin});
   <dialog class="dialog design-guide" ref="modal" aria-label="Design assistant" @close="stop">
     <div class="dialog-body">
       <div class="dialog-heading">
-        <p class="eyebrow">{{ fixed || 'Design assistant' }}</p>
+        <p class="eyebrow">{{ fixed || 'Help me choose a driver' }}</p>
         <button class="button quiet" aria-label="Close assistant" @click="modal?.close()">×</button>
       </div>
       <p v-if="error" role="alert">{{ error }}</p>
       <template v-if="phase==='app'">
         <h2>What are you building?</h2>
-        <p>Choose a starting point for the bass response. You can change the target and priority next.</p>
+        <p>Choose a use and we’ll suggest drivers with matching boxes. You can adjust the bass target and available space next.</p>
         <div class="guide-options">
           <button v-for="item in applications" :key="item.name" class="button" @click="application(item)">{{ item.name }}</button>
         </div>
@@ -47,8 +47,8 @@ defineExpose({begin});
           <select v-model="brief.minLoad"><option :value="null">I'm not sure</option><option v-for="z in [1,2,4,8]" :key="z" :value="z">{{ z }} {{ ohm }}</option></select>
         </label>
         <p>Checks the lowest simulated impedance across the sweep. This can be lower than the nominal rating.</p>
-        <template v-if="!fixed">
-          <h3>Driver preferences</h3>
+        <details v-if="!fixed" class="driver-preferences">
+          <summary>Driver preferences (optional)</summary>
           <label class="search-label">Brand or model<input v-model="brand" type="search" placeholder="Any brand"></label>
           <div class="field-grid">
             <label class="select-field">Minimum size<select v-model="minSize"><option :value="0">Any</option><option v-for="v in [8,10,13,16,20,25,30,38,46]" :key="v" :value="v">{{ v }} {{ length.unitLabel() }}</option></select></label>
@@ -56,10 +56,10 @@ defineExpose({begin});
           </div>
           <label class="select-field">Drivers<select v-model="brief.count"><option v-for="v in [1,2,3,4]" :key="v" :value="v">{{ v }}</option></select></label>
           <p>Size uses nominal diameter or a cone area estimate. Multiple drivers use the project’s default wiring.</p>
-        </template>
+        </details>
         <h3>Enclosures to compare</h3>
         <label v-for="(name,key) in labels" :key="key" class="check"><input v-model="brief.types" type="checkbox" :value="key">{{ name }}</label>
-        <div class="guide-footer"><button class="button primary" @click="search">Compare designs</button></div>
+        <div class="guide-footer"><button class="button primary" @click="search">{{ fixed ? 'Compare designs' : 'Find drivers and boxes' }}</button></div>
       </template>
       <template v-else-if="phase==='search'">
         <h2>{{ status }}</h2>
@@ -69,7 +69,7 @@ defineExpose({begin});
         <button class="button" @click="go('limits')">Cancel search</button>
       </template>
       <template v-else>
-        <h2>{{ ordered.length ? 'Compare designs' : 'No designs met these limits' }}</h2>
+        <h2>{{ !ordered.length ? 'No designs met these limits' : fixed ? 'Compare boxes' : 'Suggested drivers and boxes' }}</h2>
         <p v-if="!fixed">{{ done }} of {{ eligible }} matching drivers simulated. The shortlist favours suitable resonance, size and complete data.</p>
         <p v-if="done<total">Stopped early at your request.</p>
         <p v-if="failures">{{ failures }} records or calculations failed. These results are partial.</p>
@@ -83,12 +83,13 @@ defineExpose({begin});
             <option value="">All designs</option>
             <option v-for="key in brief.types" :key="key" :value="key" :disabled="!rows.some(r=>r.type===key)">{{ labels[key] }}</option>
           </select></label>
-          <p>{{ reason }} Unflagged options come first. We show a mix of box types when possible.</p>
+          <p>{{ reason }} Unflagged options come first. {{ fixed ? 'Compare different boxes for your driver.' : 'Each driver is shown with its highest-ranked box first.' }}</p>
           <p>{{ target }} · {{ number(brief.watts) }} {{ watts }} · 10–1000 {{ hz }} sweep</p>
           <ModernResponseChart v-if="series.length" name="Sound pressure" :unit="level" :range="{min:10,max:1000}" :series="series" />
           <p>Compare up to three options{{ original ? ' against your current box' : '' }}. Check physical fit before building, especially port length.</p>
           <article v-for="(r,i) in candidates" :key="i" class="candidate">
-            <small>{{ r.driver }}</small>
+            <small v-if="fixed">{{ r.driver }}</small>
+            <strong v-else class="driver-name">{{ r.driver }}</strong>
             <h3>{{ labels[r.type] }} · {{ litres(r.volume) }}</h3>
             <p v-if="!r.assessment.warnings.length && !r.assessment.unknown.length">Within the checked limits at test power.</p>
             <p v-if="r.front">Rear {{ litres(r.volume-r.front) }} · Front {{ litres(r.front) }}</p>
