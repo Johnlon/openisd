@@ -84,3 +84,37 @@ test('recommend drivers from a goal without any driver input',async({page})=>{
   await expect(page.locator('.project-driver')).toHaveText(names[0]);
   await page.goto('/');
 });
+
+test('space first carries the cabinet limit into a search without a model',async({page})=>{
+  await page.setViewportSize({width:320,height:900});
+  await page.goto('/?ui=modern');
+  const button=(name:string)=>page.getByRole('button',{name});
+  await button('I have a box or a space').click();
+  await expect(page.locator('.space-total')).toContainText('22.34');
+  await button('Use this space').click();
+  await button('Music subwoofer').click();
+  await expect(page.locator('.space-summary')).toContainText('22.34');
+  await button('Find drivers and boxes').click();
+  await expect(page.locator('.candidate').first()).toBeVisible({timeout:30000});
+  await expect(page.locator('.candidate').first()).toContainText('Net air limit');
+  await button('Edit requirements').click();
+  await button('Edit space').click();
+  await expect(page.locator('.space-total')).toContainText('22.34');
+  await page.goto('/');
+});
+
+test('a plan can be checked for space before a driver is chosen',async({page})=>{
+  await page.setViewportSize({width:390,height:900});
+  await page.goto('/?ui=modern');
+  await page.getByRole('button',{name:'Check my design'}).click();
+  await expect(page.locator('.plan-result')).toContainText('2.66');
+  const fields=page.locator('.design-guide .field-grid input');
+  await fields.nth(3).fill('16');
+  await fields.nth(3).press('Tab');
+  await expect(page.locator('.design-guide [role=alert]')).toContainText('Two panels');
+  await expect(page.getByRole('button',{name:'Use this space'})).toHaveCount(0);
+  await page.getByLabel('Measurements').selectOption('inside');
+  await expect(page.locator('.plan-result')).toContainText('9.00');
+  await expect(page.locator('.project-count')).toHaveCount(0);
+  await page.goto('/');
+});

@@ -24,7 +24,8 @@ export function useModernGuide() {
   const modal = ref<HTMLDialogElement>();
   const brief = ref(defaultBrief());
   const selected = ref('Other / custom');
-  const phase = ref<'app'|'limits'|'search'|'results'>('app');
+  const phase = ref<'app'|'space'|'limits'|'search'|'results'>('app');
+  const choosingCount=ref(false);
   const fixed = ref(''), brand = ref(''), minSize = ref(0), maxSize = ref(0);
   const original=shallowRef<ModernSeries|null>(null);
   const family=ref<DesignCandidate['type']|''>('');
@@ -52,7 +53,43 @@ export function useModernGuide() {
     error.value='';
     modal.value?.scrollTo(0,0);
   }
+  // Dimensions in metres and volumes in cubic metres, as in the search brief.
+  const exampleSpace=()=>({basis:'outside',width:.4,height:.3,depth:.3,wall:.02,reserve:.002,planned:.025});
+  const space=ref(exampleSpace());
+  const checking=ref(false), usingSpace=ref(false);
+  let nextStep:'app'|'limits'='app';
+  const inside=computed(()=>{
+    const {basis,width,height,depth,wall}=space.value;
+    return [width,height,depth].map(v=>v-(basis==='outside'?2*wall:0));
+  });
+  const capacity=computed(()=>inside.value.every(v=>v>0) ? inside.value.reduce((a,b)=>a*b,1) : 0);
+  const available=computed(()=>capacity.value-space.value.reserve);
+  const margin=computed(()=>available.value-space.value.planned);
+  function startSpace(check:boolean) {
+    begin();
+    checking.value=check;
+    nextStep='app';
+    go('space');
+  }
+  function editSpace() {
+    nextStep='limits';
+    go('space');
+  }
+  function useSpace() {
+    if (!(available.value>0 && available.value<=10)) return;
+    usingSpace.value=true;
+    brief.value.maxVolume=available.value;
+    go(nextStep);
+  }
+  function removeSpace() {
+    usingSpace.value=false;
+    brief.value.maxVolume=null;
+  }
   function begin(id='',name='',priority:ModernPriority='balanced') {
+    space.value=exampleSpace();
+    checking.value=false;
+    if(usingSpace.value) removeSpace();
+    choosingCount.value=!!id;
     fixedId=id;
     const current = state.focusedProject();
     reference = current?.comparisonSnapshot().toOwprText() ?? '';
@@ -195,7 +232,9 @@ export function useModernGuide() {
   }
   const number=(v:number)=>String(Number(formatFixed(v,1)));
   const litres=(v:number)=>number(N.BOX_VB_L.toDisplay(v))+' '+N.BOX_VB_L.unitLabel();
-  return {family,original,finish,modal,applications,objectives,labels,brief,selected,phase,fixed,brand,minSize,maxSize,rows,picks,total,done,eligible,failures,show,
+  const volumeText=(v:number)=>formatFixed(N.BOX_VB_L.toDisplay(Math.abs(v)),2)+' '+N.BOX_VB_L.unitLabel();
+  return {choosingCount,space,inside,checking,usingSpace,capacity,available,margin,volumeText,startSpace,editSpace,useSpace,removeSpace,
+    family,original,finish,modal,applications,objectives,labels,brief,selected,phase,fixed,brand,minSize,maxSize,rows,picks,total,done,eligible,failures,show,
     error,status,target,reason,stop,go,begin,application,resetComparison,toggle,series,ordered,candidates,search,open,number,litres,f3Text:(v:number)=>formatFixed(v,1),
     hz:N.PLOT_FMAX_HZ.unitLabel(),level:TAB_META.SPL.unit,mm:TAB_META.Excursion.unit,speed:TAB_META.FrontPort.unit,
     ohm:N.ZNOM_OHM.unitLabel(),watts:N.SIGNAL_PIN_W.unitLabel(),length:N.VENT_L_CM,mass:N.PR_MADD_G};

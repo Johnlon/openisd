@@ -255,19 +255,24 @@ function tune() {document.querySelector('.modern-root .enclosure-card')?.scrollI
     </template>
     <section v-else-if="narrow" class="empty mobile-start" aria-label="Start designing">
       <p class="eyebrow">Speaker design</p>
-      <h1>Where would you like to start?</h1>
+      <h1>What do you have in mind?</h1>
       <button class="start-choice" @click="guide?.begin()">
         <strong>Help me choose a driver</strong>
-        <span>Tell us what you want to build. Compare drivers and boxes that suit your goals.</span>
+        <span>Start with a goal. Compare drivers and boxes together.</span>
       </button>
       <button class="start-choice" @click="designForDriver">
         <strong>I have a driver</strong>
-        <span>Find your model or enter its details, then compare boxes for that driver.</span>
+        <span>Find my model and compare enclosures for it.</span>
       </button>
-      <button class="start-choice" @click="openPanel('projects')">
-        <strong>I have a project</strong>
-        <span>Open a saved design or an OpenISD or WinISD file.</span>
+      <button class="start-choice" @click="guide?.startSpace(false)">
+        <strong>I have a box or a space</strong>
+        <span>Use my measurements to find designs within a volume limit.</span>
       </button>
+      <button class="start-choice" @click="guide?.startSpace(true)">
+        <strong>Check my design</strong>
+        <span>Will my planned air volume fit inside the cabinet?</span>
+      </button>
+      <button class="text-button" @click="openPanel('projects')">I have a project · Open or import</button>
       <button class="text-button start-example" @click="demo()" :disabled="busy">{{ busy ? 'Loading…' : 'Try an example' }}</button>
     </section>
     <section class="card empty" v-else aria-label="Start designing"><h1>Design a speaker enclosure</h1><p>Choose a driver and tune the box with live response charts.</p><div class="action-row"><button class="button primary" @click="openPanel('new')">Start a design</button><button class="button" @click="inputFile?.click()">Open project</button><button class="button" @click="demo()" :disabled="busy">{{ busy ? 'Loading…' : 'Try an example' }}</button></div></section>

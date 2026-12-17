@@ -280,6 +280,12 @@
 }
 
 @media(max-width:789px) {
+  .modern-root .candidate .measure { white-space:nowrap; }
+  .modern-root .mobile-start > .text-button { justify-self:center; min-height:44px; }
+  .modern-root .space-total,.modern-root .space-summary { padding:12px; background:var(--tint); color:var(--accent); border-radius:12px; margin:10px 0; }
+  .modern-root .space-total { display:flex; justify-content:space-between; flex-wrap:wrap; align-items:center; gap:4px; }
+  .modern-root .space-total strong { font-size:1.25rem; }
+  .modern-root .space-summary p { margin:6px 0 0; }
   .modern-root .mobile-start { display:grid; gap:12px; margin:0 auto; padding:18px 4px; max-width:520px; }
   .modern-root .mobile-start h1 { margin:-6px 0 8px; line-height:1.12; text-wrap:balance; }
   .modern-root .mobile-start .eyebrow { color:var(--accent); }
