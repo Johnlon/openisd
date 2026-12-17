@@ -8,9 +8,9 @@ import ModernResponseChart from './ModernResponseChart.vue';
 const emit = defineEmits<{opened:[objective:ModernPriority]}>();
 const {choosingCount,space,inside,checking,usingSpace,capacity,available,margin,volumeText,startSpace,editSpace,useSpace,removeSpace,
   rows,family,original,finish,modal,applications,objectives,labels,brief,selected,phase,fixed,brand,minSize,maxSize,picks,total,done,eligible,failures,show,
-  error,status,target,reason,stop,go,begin,application,resetComparison,toggle,series,ordered,candidates,search,open,number,litres,f3Text,
+  error,status,target,reason,stop,go,begin,explore,application,resetComparison,toggle,series,ordered,candidates,search,open,number,litres,f3Text,
   hz,level,mm,speed,ohm,watts,length,mass} = useModernGuide();
-defineExpose({begin,startSpace});
+defineExpose({begin,explore,startSpace});
 </script>
 <template>
   <dialog class="dialog design-guide" ref="modal" aria-label="Design assistant" @close="stop">

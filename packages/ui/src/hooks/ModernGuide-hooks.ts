@@ -85,13 +85,19 @@ export function useModernGuide() {
     usingSpace.value=false;
     brief.value.maxVolume=null;
   }
-  function begin(id='',name='',priority:ModernPriority='balanced') {
+  function begin(id='',name='') {
+    prepare(id,name,'balanced',false);
+  }
+  function explore(priority:ModernPriority) {
+    prepare('','',priority,true);
+  }
+  function prepare(id:string,name:string,priority:ModernPriority,compareCurrent:boolean) {
     space.value=exampleSpace();
     checking.value=false;
     if(usingSpace.value) removeSpace();
     choosingCount.value=!!id;
     fixedId=id;
-    const current = state.focusedProject();
+    const current = compareCurrent ? state.focusedProject() : null;
     reference = current?.comparisonSnapshot().toOwprText() ?? '';
     fixed.value=current?.title() ?? name;
     if (!reference) {
@@ -235,7 +241,7 @@ export function useModernGuide() {
   const volumeText=(v:number)=>formatFixed(N.BOX_VB_L.toDisplay(Math.abs(v)),2)+' '+N.BOX_VB_L.unitLabel();
   return {choosingCount,space,inside,checking,usingSpace,capacity,available,margin,volumeText,startSpace,editSpace,useSpace,removeSpace,
     family,original,finish,modal,applications,objectives,labels,brief,selected,phase,fixed,brand,minSize,maxSize,rows,picks,total,done,eligible,failures,show,
-    error,status,target,reason,stop,go,begin,application,resetComparison,toggle,series,ordered,candidates,search,open,number,litres,f3Text:(v:number)=>formatFixed(v,1),
+    error,status,target,reason,stop,go,begin,explore,application,resetComparison,toggle,series,ordered,candidates,search,open,number,litres,f3Text:(v:number)=>formatFixed(v,1),
     hz:N.PLOT_FMAX_HZ.unitLabel(),level:TAB_META.SPL.unit,mm:TAB_META.Excursion.unit,speed:TAB_META.FrontPort.unit,
     ohm:N.ZNOM_OHM.unitLabel(),watts:N.SIGNAL_PIN_W.unitLabel(),length:N.VENT_L_CM,mass:N.PR_MADD_G};
 }

@@ -14,6 +14,7 @@ import UIField from '../../components/UIField.vue';
 import UIFixedField from '../../components/UIFixedField.vue';
 import ModernDriverFields from './ModernDriverFields.vue';
 import ModernFilters from './ModernFilters.vue';
+import ModernStartChoices from './ModernStartChoices.vue';
 import ModernGuide from './ModernGuide.vue';
 import ModernCharts from './ModernCharts.vue';
 import './modern.css';
@@ -29,15 +30,20 @@ onUnmounted(stop);
 const guide = ref<InstanceType<typeof ModernGuide>>();
 const compareDriver = ref(false);
 function compareSelected(row:{uuid:string;name:string}) {
-  if (!compareDriver.value || !narrow.value || panel.value !== 'new' || project.value) return choose(row);
+  if (!compareDriver.value || !narrow.value || panel.value !== 'new') return choose(row);
   modal.value?.close();
-  guide.value?.begin(row.uuid,row.name,startingGoal.value);
+  guide.value?.begin(row.uuid,row.name);
 }
 function opened(priority:ModernPriority) {
   startingGoal.value=priority;
   page('workspace');
 }
 const startingGoal = ref<ModernPriority>('balanced');
+function newGuide(checkSpace?:boolean) {
+  modal.value?.close();
+  if (checkSpace === undefined) guide.value?.begin();
+  else guide.value?.startSpace(checkSpace);
+}
 function designForDriver() {
   compareDriver.value=true;
   openPanel('new');
@@ -91,7 +97,7 @@ function tune() {document.querySelector('.modern-root .enclosure-card')?.scrollI
                 <option v-for="(label,key) in priorities" :key="key" :value="key">{{ label }}</option>
               </select>
             </label>
-            <button class="button" @click="guide?.begin('', '', startingGoal)">Explore alternatives</button>
+            <button class="button" @click="guide?.explore(startingGoal)">Explore alternatives</button>
           </div>
           <div class="project-description" :class="{chambers: volumes.length > 1}">
             <UIField v-for="volume in volumes" :key="volume.label" class="modern-field volume-field"
@@ -256,22 +262,7 @@ function tune() {document.querySelector('.modern-root .enclosure-card')?.scrollI
     <section v-else-if="narrow" class="empty mobile-start" aria-label="Start designing">
       <p class="eyebrow">Speaker design</p>
       <h1>What do you have in mind?</h1>
-      <button class="start-choice" @click="guide?.begin()">
-        <strong>Help me choose a driver</strong>
-        <span>Start with a goal. Compare drivers and boxes together.</span>
-      </button>
-      <button class="start-choice" @click="designForDriver">
-        <strong>I have a driver</strong>
-        <span>Find my model and compare enclosures for it.</span>
-      </button>
-      <button class="start-choice" @click="guide?.startSpace(false)">
-        <strong>I have a box or a space</strong>
-        <span>Use my measurements to find designs within a volume limit.</span>
-      </button>
-      <button class="start-choice" @click="guide?.startSpace(true)">
-        <strong>Check my design</strong>
-        <span>Will my planned air volume fit inside the cabinet?</span>
-      </button>
+      <ModernStartChoices @goal="newGuide()" @driver="designForDriver" @space="newGuide" />
       <button class="text-button" @click="openPanel('projects')">I have a project · Open or import</button>
       <button class="text-button start-example" @click="demo()" :disabled="busy">{{ busy ? 'Loading…' : 'Try an example' }}</button>
     </section>
@@ -317,13 +308,13 @@ function tune() {document.querySelector('.modern-root .enclosure-card')?.scrollI
   <dialog ref="modal" @close="closeStartPanel" class="dialog" @pointerdown="closePanel.onPointerDown" @pointerup="closePanel.onPointerUp">
     <div class="dialog-body">
       <div class="dialog-heading">
-        <h2>{{ {projects:'Projects', new:'Start a design', driver:'Choose a driver', radiator:'Choose a passive radiator', parameters:'Driver parameters'}[panel] }}</h2>
+        <h2>{{ {projects:'Projects', start:'New project', new:'Start a design', driver:'Choose a driver', radiator:'Choose a passive radiator', parameters:'Driver parameters'}[panel] }}</h2>
         <button class="button quiet compact" aria-label="Close dialog" @click="modal?.close()">×</button>
       </div>
       <p v-if="error" role="alert">{{ error }}</p>
       <template v-if="panel === 'projects'">
         <div class="action-row">
-          <button class="button primary" @click="openPanel('new')">New project</button>
+          <button class="button primary" @click="openPanel(narrow ? 'start' : 'new')">New project</button>
           <button class="button" @click="inputFile?.click()">Open file</button>
           <button class="button" @click="demo" :disabled="busy">{{ busy ? 'Loading…' : 'Try an example' }}</button>
           <template v-if="project">
@@ -342,13 +333,16 @@ function tune() {document.querySelector('.modern-root .enclosure-card')?.scrollI
         <p v-if="!saved.length">No saved projects yet.</p>
         <button class="library-row" v-for="item in saved" :key="item.id" @click="openSaved(item.id)">{{ item.name }}</button>
       </template>
+      <div v-else-if="panel === 'start'" class="new-project-choices">
+        <ModernStartChoices @goal="newGuide()" @driver="designForDriver" @space="newGuide" />
+      </div>
       <template v-else-if="panel === 'parameters'">
         <ModernDriverFields :mode="driverMode" @done="page('workspace')" />
       </template>
       <template v-else>
-        <p v-if="narrow && panel === 'new' && !project">Select your model to compare enclosures. For a custom driver, enter its details and use Explore alternatives in the workspace.</p>
+        <p v-if="narrow && panel === 'new'">Select your model to compare enclosures. For a custom driver, enter its details and use Explore alternatives in the workspace.</p>
         <button class="button" v-if="panel !== 'radiator'" @click="enterDriver">Enter my driver</button>
-        <label v-if="narrow && panel==='new' && !project" class="check"><input v-model="compareDriver" type="checkbox">Compare boxes before opening</label>
+        <label v-if="narrow && panel==='new'" class="check"><input v-model="compareDriver" type="checkbox">Compare boxes before opening</label>
         <label class="search-label">Search catalogue<input v-model="search" type="search" placeholder="Search brand or model"></label>
         <p v-if="busy" role="status">{{ catalogueLoaded ? 'Opening selection…' : 'Loading catalogue…' }}</p>
         <div v-else-if="error && !catalogueLoaded" class="action-row dialog-actions"><button class="button" @click="openPanel(panel)">Retry catalogue</button></div>

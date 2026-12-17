@@ -7,7 +7,7 @@ import {currentMode} from '../logic/compatibilityModes.js';
 import {openStoredProject} from '../logic/storedProjectOpen.js';
 
 type Screen = 'workspace' | 'faq' | 'winisd';
-type Panel = 'projects' | 'driver' | 'new' | 'radiator' | 'parameters';
+type Panel = 'start' | 'projects' | 'driver' | 'new' | 'radiator' | 'parameters';
 type Row = {name: string; uuid: string};
 export function useModernShell() {
   const {appState: state, presentation, projectRepo, bundledDrivers, bundledPassiveRadiators, logging, designIO: io, confirmPort, selection} = useApp();
@@ -90,7 +90,7 @@ export function useModernShell() {
     panel.value = next;
     modal.value?.showModal();
     if (next === 'projects') saved.value = projectRepo.listStoredProjects();
-    else if (next !== 'parameters') {
+    else if (next !== 'parameters' && next !== 'start') {
       catalogue.value = [];
       void run(async current => {
         const rows = await (next === 'radiator' ? bundledPassiveRadiators : bundledDrivers).index();
