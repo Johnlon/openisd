@@ -36,6 +36,8 @@ import {phoneClassicFieldVars} from './phoneClassicFieldVars.js';
 
 /** The header's sizes (44 px controls, 14 px project name on two lines) as CSS variables. */
 const headerVars = Object.fromEntries(PhoneHeaderSizes.CLASSIC.cssVars());
+defineProps<{modernAvailable?:boolean}>();
+defineEmits<{modern:[]}>();
 const {
   projectOpen, destination, fileInput, openImportedFile, openNewProject, switchToDesktop, useAutomaticSkin, skinIsAutomatic,
   menuOpen, toggleMenu, closeMenu, exportProjectsArchive, openFromDisk, isModified, saveProject, saveAllProjects, anyUnsaved,
@@ -71,7 +73,11 @@ const diagnostics = injectDiagnosticsModal();
       <button type="button" class="mob-hamburger" title="Menu" aria-label="Menu" @click.stop="toggleMenu">
         <span></span><span></span><span></span>
       </button>
-      <div class="mob-brand">
+      <button v-if="modernAvailable" type="button" class="mob-brand mob-brand-button" aria-label="OpenISD menu" @click.stop="toggleMenu">
+        <img :src="'./icon.svg'" alt="">
+        <span>OpenISD</span>
+      </button>
+      <div v-else class="mob-brand">
         <img src="/icon.svg" alt="" aria-hidden="true">
         <span>OpenISD</span>
       </div>
@@ -91,7 +97,11 @@ const diagnostics = injectDiagnosticsModal();
     <MobileKeyStrip v-if="projectOpen && destination !== 'graph'" v-show="!fieldTyping" />
 
     <div v-if="!projectOpen" class="mob-empty">
-      <div class="mob-empty-brand">
+      <button v-if="modernAvailable" type="button" class="mob-empty-brand mob-brand-button" aria-label="OpenISD menu" @click.stop="toggleMenu">
+        <img :src="'./icon.svg'" alt="">
+        <span>OpenISD</span>
+      </button>
+      <div v-else class="mob-empty-brand">
         <img src="/icon.svg" alt="" aria-hidden="true">
         <span>OpenISD</span>
       </div>
@@ -178,7 +188,7 @@ const diagnostics = injectDiagnosticsModal();
     <div v-if="menuOpen" class="mob-menu-overlay" @click="closeMenu">
       <div class="mob-menu" @click.stop>
         <div class="mob-menu-brand">
-          <img src="/icon.svg" alt="" aria-hidden="true">
+          <img :src="modernAvailable ? './icon.svg' : '/icon.svg'" alt="" aria-hidden="true">
           <div class="mob-menu-brand-text">
             <span class="mob-menu-brand-line">
               <span class="mob-menu-brand-name">OpenISD</span>
@@ -187,6 +197,7 @@ const diagnostics = injectDiagnosticsModal();
             <span v-if="username" class="mob-menu-username">{{ username }}</span>
           </div>
         </div>
+        <button v-if="modernAvailable" type="button" class="mob-menu-item mob-switch-skin" @click="closeMenu(); $emit('modern')">Switch to Modern</button>
         <!-- The open projects, one tap away: show on the graphs, colour, switch to, close. -->
         <section v-if="projectOpen" class="mob-menu-section" aria-labelledby="mob-menu-head-open">
           <div id="mob-menu-head-open" class="mob-menu-section-head">Open projects</div>
@@ -403,6 +414,8 @@ button.mob-bar-note { min-height: 44px; text-decoration: underline; cursor: poin
   border: none;
   cursor: pointer;
 }
+.mob-brand-button { background:none; color:inherit; border:0; padding:0; cursor:pointer; }
+.mob-menu-item.mob-switch-skin { min-height:44px; color:var(--acc2); font-weight:600; }
 .mob-brand { display: flex; align-items: center; gap: 8px; margin-left: 4px; min-width: 0; white-space: nowrap; font-weight: 600; font-size: 17px; }
 .mob-brand img { width: 24px; height: 24px; display: block; }
 /* The focused project's name: takes the rest of the bar and wraps to three lines (ellipsis only past three). */

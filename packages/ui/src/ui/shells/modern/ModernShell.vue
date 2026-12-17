@@ -63,7 +63,7 @@ function tune() {document.querySelector('.modern-root .enclosure-card')?.scrollI
   <ModernGuide v-if="narrow" ref="guide" @opened="opened" />
   <header class="site-header">
     <div class="header-inner">
-      <button class="brand" type="button" @click="page('workspace')"><img :src="'./icon.svg'" alt=""><strong>OpenISD</strong><span>Modern</span></button>
+      <button class="brand" type="button" aria-label="OpenISD menu" aria-haspopup="dialog" @click="openPanel('menu')"><img :src="'./icon.svg'" alt=""><strong>OpenISD</strong><span>Modern</span></button>
       <nav aria-label="Primary">
         <button :aria-current="screen === 'workspace' ? 'page' : undefined" @click="page('workspace')">Workspace</button>
         <button :aria-current="screen === 'faq' ? 'page' : undefined" @click="page('faq')">FAQ</button>
@@ -305,14 +305,25 @@ function tune() {document.querySelector('.modern-root .enclosure-card')?.scrollI
       <h2>Moving a design between apps</h2><p>Save an OpenISD project to keep the full design. Use WinISD export from Projects when you need a <code>.wpr</code> file. OpenISD reports settings that WinISD’s file cannot represent.</p>
     </template>
   </main>
-  <dialog ref="modal" @close="closeStartPanel" class="dialog" @pointerdown="closePanel.onPointerDown" @pointerup="closePanel.onPointerUp">
+  <dialog ref="modal" aria-labelledby="modern-panel-title" :class="{'app-menu':panel==='menu'}" @close="closeStartPanel" class="dialog" @pointerdown="closePanel.onPointerDown" @pointerup="closePanel.onPointerUp">
     <div class="dialog-body">
       <div class="dialog-heading">
-        <h2>{{ {projects:'Projects', start:'New project', new:'Start a design', driver:'Choose a driver', radiator:'Choose a passive radiator', parameters:'Driver parameters'}[panel] }}</h2>
+        <h2 id="modern-panel-title">{{ {menu:'OpenISD menu', projects:'Projects', start:'New project', new:'Start a design', driver:'Choose a driver', radiator:'Choose a passive radiator', parameters:'Driver parameters'}[panel] }}</h2>
         <button class="button quiet compact" aria-label="Close dialog" @click="modal?.close()">×</button>
       </div>
       <p v-if="error" role="alert">{{ error }}</p>
-      <template v-if="panel === 'projects'">
+      <div v-if="panel === 'menu'" class="menu-actions">
+        <div class="skin-choice">
+          <div><small>Current skin</small><strong>Modern</strong></div>
+          <button class="button primary" @click="$emit('classic')">Switch to Classic</button>
+        </div>
+        <button @click="openPanel(narrow ? 'start' : 'new')">New project</button>
+        <button @click="openPanel('projects')">Projects</button>
+        <button @click="page('workspace')">Workspace</button>
+        <button @click="page('faq')">FAQ</button>
+        <button @click="page('winisd')">OpenISD vs WinISD</button>
+      </div>
+      <template v-else-if="panel === 'projects'">
         <div class="action-row">
           <button class="button primary" @click="openPanel(narrow ? 'start' : 'new')">New project</button>
           <button class="button" @click="inputFile?.click()">Open file</button>

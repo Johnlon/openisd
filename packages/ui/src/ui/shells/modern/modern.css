@@ -31,6 +31,12 @@
 .modern-root .site-header { position: sticky; top: 0; z-index: 5; background: #fbfdfa; border-bottom: 1px solid var(--hairline); }
 .modern-root .header-inner { max-width: 1510px; margin: auto; padding: 0 clamp(16px,4vw,52px); min-height: 62px; display:flex; gap:28px; align-items:center; }
 .modern-root .brand { display:flex; flex:none; gap:8px; align-items:center; padding:0; border:0; background:none; font-size:1.11rem; white-space:nowrap; letter-spacing:-.035em; }
+.modern-root .brand::after { content:""; width:6px; height:6px; border:solid var(--accent); border-width:0 2px 2px 0; transform:rotate(45deg); margin:-3px 4px 0 2px; }
+.modern-root .dialog.app-menu { width:min(360px,calc(100% - 24px)); max-height:90dvh; }
+.modern-root .skin-choice { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; margin:12px 0; padding:12px; border-radius:12px; background:var(--tint); }
+.modern-root .skin-choice strong { display:block; }
+.modern-root .menu-actions > button { display:block; width:100%; min-height:46px; padding:10px 4px; text-align:left; border:0; border-bottom:1px solid var(--hairline); background:none; font-weight:600; }
+.modern-root .menu-actions > button:hover { color:var(--accent); background:var(--tint); }
 .modern-root .brand img { width:31px;height:31px;border-radius:8px; }
 .modern-root .brand span { color:var(--muted); font-weight:500; font-size:.86rem; letter-spacing:0; }
 .modern-root .site-header nav { display:flex; align-items:center; align-self:stretch; gap:4px; margin-right:auto; }

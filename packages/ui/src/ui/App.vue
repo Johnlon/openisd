@@ -197,7 +197,7 @@ onUnmounted(() => {
          the manual override when set, else the live viewport. -->
     <button v-if="preview" class="return-modern" @click="modern = true">Modern preview</button>
     <FieldCatalogue v-if="fieldCatalogue" />
-    <MobileShell v-else-if="activeSkin === 'mobile'" />
+    <MobileShell v-else-if="activeSkin === 'mobile'" :modern-available="preview" @modern="modern = true" />
     <OriginalShell v-else ref="originalShell" />
     <!-- Global overlays — each self-gates internally and is safe with no project open. -->
     <MobileNewProject v-if="presentationState.newProjectOpen && activeSkin === 'mobile'" @close="presentationState.newProjectOpen = false" />

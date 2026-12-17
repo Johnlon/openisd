@@ -89,3 +89,31 @@ test('opening the picker while the sample is loading honours the later selection
     await page.goto('/');
   }
 });
+
+test('OpenISD icon menus switch skins and keep the unsaved project',async({page})=>{
+  await page.setViewportSize({width:390,height:900});
+  await page.goto('/?ui=modern');
+  const button=(name:string)=>page.getByRole('button',{name,exact:true});
+  const icon=page.locator('.brand img');
+  await icon.click();
+  const menu=page.getByRole('dialog',{name:'OpenISD menu'});
+  await expect(menu).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
+  await button('Try an example').click();
+  const volume=page.locator('.project-heading .volume-field input');
+  await volume.fill('13.75');
+  await volume.press('Tab');
+  await button('OpenISD menu').press('Enter');
+  await button('Switch to Classic').click();
+  await page.locator('.mob-tab').filter({hasText:/^Box$/}).click();
+  await expect(page.locator('#mob-box-volume')).toHaveValue('13.75');
+  await page.locator('.mob-brand img').click();
+  await button('Switch to Modern').click();
+  await expect(volume).toHaveValue('13.75');
+  await expect(page.locator('.project-count')).toHaveText('1');
+  await icon.click();
+  await menu.getByRole('button',{name:'New project'}).click();
+  await expect(page.locator('dialog[open] .start-choice')).toHaveCount(4);
+  await page.goto('/');
+});
