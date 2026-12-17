@@ -115,3 +115,5 @@ export {
   overlayRemainingDisplayMs,
 } from './loadingOverlay.js';
 
+export {DesignSearch, defaultBrief, rankDesigns, shortlist} from './guidedSearch.js';
+export type {DesignBrief, DesignCandidate, DesignAssessment, SearchSource, Objective} from './guidedSearch.js';

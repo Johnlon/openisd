@@ -115,6 +115,7 @@ export function useModernShell() {
       page('workspace');
     });
   }
+  const example = shallowRef<ReturnType<typeof state.focusedProject>>(null);
   function demo() {
     void run(async current => {
       const row = (await bundledDrivers.index()).find(r => r.path === 'tang-band/w5-1138smf');
@@ -122,7 +123,7 @@ export function useModernShell() {
       if (!current()) return;
       const sample = await bundledDrivers.load(row.uuid);
       if (!current()) return;
-      state.createProject(sample, b => b.vented().volume_m3(.011), p => {
+      example.value=state.createProject(sample, b => b.vented().volume_m3(.011), p => {
         p.name.set('Compact vented speaker');
         p.Rs_ohm.set(0);
         p.driveVoltage_V.set(2.83);
@@ -217,7 +218,7 @@ export function useModernShell() {
     editingName.value = false;
     if (titleDraft.value.trim()) edit(p => p.name.set(titleDraft.value.trim()));
   }
-  return {state, presentation, io, revision, projects, project, edit, boxNames, screen, panel, modal, prompt, request, inputFile, busy, error,
+  return {example,state, presentation, io, revision, projects, project, edit, boxNames, screen, panel, modal, prompt, request, inputFile, busy, error,
     search, matches, catalogueLoaded: computed(() => catalogue.value.length > 0), saved, page, openPanel, choose, demo, duplicate, openSaved, readProject, editingName, titleInput, titleDraft,
     type, currentBox, driver, driverLabel, ports, selectedRadiator, volumes, cutoff, projectInfo, val, applyPreset, rename, commitTitle,
     panelClosed, driverMode, enterDriver, closeProject, save, status: logging.message, answer: confirmPort.state.answer};

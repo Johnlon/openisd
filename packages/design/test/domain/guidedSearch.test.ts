@@ -1,0 +1,75 @@
+import {expect, it} from 'vitest';
+import {createEngine} from '@openisd/design/engine';
+import {runSweepJob, OpenISDPassiveRadiatorStandalone, OpenISDProject, ProjectBuilder} from '@openisd/design';
+import {DesignSearch, defaultBrief, rankDesigns} from '../../domain/guidedSearch.js';
+import {whatIfSpec, prSpecSection, driverFrom, driverJson} from '../fixtures/domainBuilders.js';
+
+const engine = createEngine();
+const searcher = new DesignSearch(engine,async job=>runSweepJob(engine.simulation,job));
+function source() {
+  const p = new ProjectBuilder(driverFrom({brand:'Test', model:'Bass', section:'woofer',
+    spec:whatIfSpec({Fs_hz:37,Vas_m3:0.03,Qes:0.4,Qms:7,Re_ohm:5.6})}),engine).sealed().volume_m3(.03).build();
+  const s = p.driver.specs;
+  s.Sd_m2.set(.0133);
+  s.Xmax_m.set(.005);
+  s.Pe_W.set(60);
+  s.Znom_ohm.set(8);
+  return p;
+}
+it('compares all enclosures without changing the source and opens the predicted curves', async () => {
+  const p = source();
+  const text = p.toOwprText();
+  const pr = OpenISDPassiveRadiatorStandalone.fromConformingRecord(driverJson({brand:'Test',model:'PR',section:'passive-radiator',
+    spec:prSpecSection({Fs_hz:1/(2*Math.PI*Math.sqrt(.09*.0009)), Sd_m2:.025, Cms_m_per_N:.0009,Mmd_kg:.09,Rms_Ns_per_m:1.5,Xmax_m:.015})}));
+  if (Array.isArray(pr)) throw Error(pr.join());
+  const brief = {...defaultBrief(),maxVolume:.04};
+  const rows = await searcher.search(brief,{project:text},[pr]);
+  expect(new Set(rows.map(r=>r.type))).toEqual(new Set(brief.types));
+  expect(p.toOwprText()).toBe(text);
+  for (const row of rows) {
+    expect(row.volume).toBeLessThanOrEqual(.040000001);
+    const copy = OpenISDProject.fromOwprText(row.project,engine);
+    if (Array.isArray(copy)) throw Error(copy.join());
+    const sweep = copy.sweep(brief.grid).values!;
+    expect(copy.rolloffFreq(sweep,3)).toBeCloseTo(row.f3,5);
+    expect(sweep.spl).toEqual(row.levels);
+  }
+  expect(rankDesigns(rows,'compact').length).toBe(rows.length);
+});
+it('rejects incompatible loads and flags missing travel limits',async()=>{
+  const p = source();
+  p.driver.specs.Xmax_m.clear();
+  const input = {project:p.toOwprText()};
+  expect(await searcher.search({...defaultBrief(),minLoad:16},input,[])).toEqual([]);
+  const rows = await searcher.search(defaultBrief(),input,[]);
+  expect(rows.length).toBeGreaterThan(0);
+  expect(rows.every(r=>r.assessment.unknown.includes('Xmax'))).toBe(true);
+});
+
+it('matches an independently configured sealed box and keeps the same test power',async()=>{
+  const p=source();
+  const b=defaultBrief();
+  b.types=['sealed'];
+  b.watts=7;
+  const rows=await searcher.search(b,{project:p.toOwprText()},[]);
+  expect(rows.length).toBeGreaterThan(0);
+  const manual=source();
+  manual.powerDrive_W.set(7);
+  manual.box.sealed.volume_m3.set(rows[0].volume);
+  const sw=manual.sweep(b.grid).values!;
+  expect(rows[0].levels).toEqual(sw.spl);
+  expect(rows[0].cone).toBeCloseTo(Math.max(...sw.exc),6);
+  expect(rows[0].impedance).toBeCloseTo(Math.min(...sw.zmag),6);
+  expect(rows[0].f3).toBeCloseTo(manual.rolloffFreq(sw,3)!,6);
+});
+
+it('ranks a compact option and respects an enclosure restriction',async()=>{
+  const b=defaultBrief();
+  b.types=['sealed'];
+  const rows=await searcher.search(b,{project:source().toOwprText()},[]);
+  const comparable=rows.map(r=>({...r,assessment:{unknown:[],warnings:[]}}));
+  expect(comparable.every(r=>r.type==='sealed')).toBe(true);
+  expect(rankDesigns(comparable,'compact')[0].volume).toBe(Math.min(...rows.map(r=>r.volume)));
+  expect(rankDesigns(comparable,'bass')[0].f3).toBe(Math.min(...rows.map(r=>r.f3)));
+  expect(rankDesigns(comparable,'output')[0].usable).toBe(Math.max(...rows.map(r=>r.usable)));
+});

@@ -1,0 +1,65 @@
+import {test,expect} from '../fixtures.js';
+
+test('compare all six families and keep the original when opening an alternative',async({page})=>{
+  await page.setViewportSize({width:390,height:900});
+  await page.goto('/?ui=modern');
+  const button=(name:string)=>page.getByRole('button',{name,exact:true});
+  await button('Try an example').click();
+  await button('Explore alternatives').click();
+  await button('Compare designs').click();
+  const guide=page.locator('.design-guide');
+  await expect(guide.locator('.candidate')).toHaveCount(3,{timeout:30000});
+  await expect(page.locator('.project-count')).toHaveText('1');
+  await button('Show all designs').click();
+  for(const family of ['Sealed','Ported','Passive radiator','4th-order bandpass','6th-order bandpass','Series-tuned bandpass']) {
+    await expect(guide.locator('.candidate h3').filter({hasText:family}).first()).toBeVisible();
+  }
+  const row=guide.locator('.candidate').filter({hasText:'Passive radiator'}).first();
+  const f3=await row.locator('.candidate-f3').innerText();
+  await row.getByRole('button',{name:'Open design'}).click();
+  await expect(page.locator('.project-count')).toHaveText('2');
+  await expect(page.locator('.cutoff strong')).toContainText(f3);
+  await page.locator('.projects-button').click();
+  await page.locator('dialog[open] .library-row').filter({hasText:'Compact vented speaker'}).first().click();
+  await expect(page.locator('.project-description input').first()).toHaveValue(/^11(\.0+)?$/);
+  await page.goto('/');
+});
+
+test('goal search is cancellable and honours a model filter',async({page})=>{
+  await page.setViewportSize({width:320,height:900});
+  await page.goto('/?ui=modern');
+  const button=(name:string)=>page.getByRole('button',{name,exact:true});
+  await page.locator('.goal-start summary').click();
+  await button('Find matching drivers').click();
+  await button('Music subwoofer').click();
+  await button('Compare designs').click();
+  await button('Cancel search').click();
+  await page.getByLabel('Brand or model').fill('W5-1138SMF');
+  await button('Compare designs').click();
+  await expect(page.locator('.candidate').first()).toContainText('W5-1138SMF',{timeout:30000});
+  await expect(page.locator('.project-count')).toHaveCount(0);
+  await button('Edit requirements').click();
+  await page.getByLabel('Brand or model').fill('NoSuchBrand9999999');
+  await button('Compare designs').click();
+  await expect(page.locator('.design-guide [role=alert]')).toContainText('No matching drivers');
+  await page.goto('/');
+});
+
+test('all example digits fit at 320px and a driver can go straight to a comparison',async({page})=>{
+  await page.setViewportSize({width:320,height:900});
+  await page.goto('/?ui=modern');
+  await page.getByRole('button',{name:'I have a driver'}).click();
+  await page.getByLabel('Compare boxes before opening').check();
+  await page.getByRole('searchbox').fill('W5-1138SMF');
+  await page.locator('dialog[open] .library-row').first().click();
+  await expect(page.locator('.design-guide')).toContainText('W5-1138SMF');
+  await expect(page.locator('.project-count')).toHaveCount(0);
+  await page.getByRole('button',{name:'Close assistant'}).click();
+  await page.getByRole('button',{name:'Try an example'}).click();
+  const inputs=page.locator('.project-description input');
+  await expect(inputs).toHaveCount(2);
+  expect(await inputs.evaluateAll(ns=>ns.every(n=>n.clientWidth>=n.scrollWidth))).toBe(true);
+  await page.locator('.example-help summary').click();
+  await expect(page.locator('.example-help ol')).toBeVisible();
+  await page.goto('/');
+});

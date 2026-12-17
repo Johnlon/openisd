@@ -259,10 +259,10 @@
 .modern-root .drive-controls .ui-field-dq:empty { display:none; }
 .modern-root .drive-controls .modern-field .ui-field-label { flex:none; }
 @media(max-width:789px) {
-  .modern-root .project-description { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); }
-  .modern-root .project-description.chambers { grid-template-columns:repeat(2,minmax(0,1fr)); }
-  .modern-root .project-description.chambers .modern-field { max-width:none; }
-  .modern-root .project-description.chambers .cutoff:last-child:nth-child(5) { grid-column:1/-1; display:flex; align-items:center; justify-content:space-between; }
+  .modern-root .project-description { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .modern-root .project-description .modern-field { max-width:none; }
+  .modern-root .project-description .cutoff { grid-column:1/-1; display:flex; align-items:center; justify-content:space-between; background:var(--tint); padding:4px 10px; border-radius:8px; }
+  .modern-root .project-description .cutoff strong { min-height:24px; background:none; padding:0; font-size:1rem; }
   .modern-root .cutoff small { font-size:.73rem; }
   .modern-root .priority-select { font-size:1rem; }
   .modern-root .project-description .ui-field-unit.unit-toggle {
@@ -294,4 +294,33 @@
   .modern-root .start-goals { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; padding:10px; background:white; border:1px solid #cfded6; border-top:none; border-radius:0 0 14px 14px; }
   .modern-root .start-goals button { min-height:44px; white-space:normal; padding:5px; }
   .modern-root .start-example { justify-self:center; min-height:44px; }
+}
+@media(max-width:789px) {
+  .modern-root .mobile-objective { display:flex; flex-wrap:wrap; align-items:end; gap:8px; margin-bottom:12px; }
+  .modern-root .mobile-objective label { flex:1 1 140px; }
+  .modern-root .mobile-objective select { min-width:0; width:100%; min-height:40px; font-size:.92rem; }
+  .modern-root .mobile-objective .button { flex:auto; padding:6px; min-height:40px; }
+  .modern-root .start-goals :is(.search-start,small) { grid-column:1/-1; }
+  .modern-root .start-goals small { color:var(--muted); margin:4px; }
+  .modern-root .design-guide { max-height:92dvh; overscroll-behavior:contain; }
+  .modern-root .design-guide .dialog-body { padding:16px; overflow-wrap:anywhere; }
+  .modern-root .design-guide .dialog-heading { margin-bottom:8px; }
+  .modern-root .design-guide h2 { font-size:1.45rem; margin:8px 0 14px; letter-spacing:-.04em; }
+  .modern-root .guide-options,.modern-root .guide-stats { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin:12px 0; }
+  .modern-root .guide-options button { white-space:normal; min-height:62px; color:var(--accent); }
+  .modern-root .design-guide .check { min-height:38px; }
+  .modern-root .design-guide .select-field,.modern-root .design-guide .search-label { margin-top:8px; }
+  .modern-root .design-guide .guide-footer { padding:12px 0 0; }
+  .modern-root .example-help { margin:0 0 10px; font-size:.85rem; background:var(--tint); padding:10px; border-radius:10px; }
+  .modern-root .example-help summary { color:var(--accent); cursor:pointer; font-weight:650; }
+  .modern-root .example-help ol { padding-left:22px; }
+  .modern-root .example-help li { margin-bottom:6px; }
+  .modern-root .guide-footer button,.modern-root .design-guide progress { width:100%; min-height:44px; }
+  .modern-root .candidate { padding:14px; border:1px solid var(--hairline); border-radius:14px; margin:12px 0; }
+  .modern-root .candidate h3 { margin:4px 0; font-size:1.1rem; color:var(--accent); }
+  .modern-root .candidate p { margin:6px 0; color:var(--muted); font-size:.84rem; }
+  .modern-root .candidate .action-row { justify-content:space-between; margin:10px 0 0; }
+  .modern-root .guide-stats { background:#f1f7f4; padding:10px; border-radius:8px; font-size:.8rem; }
+  .modern-root .guide-stats strong { display:block; font-size:1rem; }
+  .modern-root .candidate .caution,.modern-root .design-guide [role=alert] { background:#fff2d8; color:#71430a; border-radius:6px; padding:7px; }
 }

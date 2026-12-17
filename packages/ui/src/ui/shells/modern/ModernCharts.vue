@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import {NumberField, formatFixed} from '@openisd/design/fields';
-import {onUnmounted, ref} from 'vue';
+import {onUnmounted, ref, watch} from 'vue';
 import {useModernCharts, type ModernPriority} from '../../../hooks/ModernCharts-hooks.js';
 import {createViewportWatch} from '../../../logic/viewport.js';
 import ModernDriveControls from './ModernDriveControls.vue';
@@ -18,6 +18,7 @@ const measurementInput = ref<HTMLInputElement>();
 const dataDialog = ref<HTMLDialogElement>();
 const {narrow, stop} = createViewportWatch('(max-width:789px)');
 onUnmounted(stop);
+watch(() => props.initialPriority, value => { priority.value=value; });
 const card = ref<HTMLElement>();
 const visibleRows = ref(90);
 
@@ -37,7 +38,8 @@ function format(value: number | null, decimals: number) {
   <section class="results-column" aria-label="Simulation results">
     <div ref="card" class="card results-card">
       <div class="card-heading results-heading">
-        <label class="priority-control">
+        <strong v-if="narrow">Predicted results</strong>
+        <label v-else class="priority-control">
           <span class="eyebrow">Design priority</span>
           <select class="priority-select" v-model="priority">
             <option v-for="(label,key) in priorities" :key="key" :value="key">{{ label }}</option>

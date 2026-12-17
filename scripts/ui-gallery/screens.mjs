@@ -256,6 +256,18 @@ export const SCREENS = [
       }
       await page.waitForTimeout(500);
     } },
+  { key: 'modern-guide', label: 'Modern design assistant', vp: [PHONE], covers: ['ModernGuide'], act: async page => {
+      const url = new URL(page.url());
+      url.searchParams.set('ui', 'modern');
+      await page.goto(url.href);
+      await page.locator('.modern-root').waitFor(T);
+      const close = page.locator('dialog[open]').getByRole('button', {name: 'Close'});
+      if (await close.isVisible()) await close.click(T);
+      await page.locator('.goal-start summary').click(T);
+      await clickBtn(page, 'Find matching drivers');
+      await clickBtn(page, 'Music subwoofer');
+      await page.locator('.design-guide .guide-footer').waitFor(T);
+    } },
   { key: 'modern-preview', label: 'Modern workspace and response', vp: BOTH, covers: ['ModernShell', 'ModernCharts', 'ModernResponseChart', 'ModernFilters'], act: async page => {
       const url = new URL(page.url());
       url.searchParams.set('ui', 'modern');

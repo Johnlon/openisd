@@ -14,33 +14,47 @@ import UIField from '../../components/UIField.vue';
 import UIFixedField from '../../components/UIFixedField.vue';
 import ModernDriverFields from './ModernDriverFields.vue';
 import ModernFilters from './ModernFilters.vue';
+import ModernGuide from './ModernGuide.vue';
 import ModernCharts from './ModernCharts.vue';
 import './modern.css';
 
 defineEmits<{classic: []}>();
-const {state, presentation, io, revision, projects, project, edit, boxNames, screen, panel, modal, prompt, request, inputFile, busy, error,
+const {example,state, presentation, io, revision, projects, project, edit, boxNames, screen, panel, modal, prompt, request, inputFile, busy, error,
     search, matches, catalogueLoaded, saved, page, openPanel, choose, demo, duplicate, openSaved, readProject, editingName, titleInput, titleDraft,
     type, currentBox, driver, driverLabel, ports, selectedRadiator, volumes, cutoff, projectInfo, val, applyPreset, rename, commitTitle, panelClosed, driverMode, enterDriver, closeProject, save, status, answer} = useModernShell();
 provideCellScope({revision, written() {}});
 const closePanel = useModalClose(() => !request.value && !!modal.value?.open, () => modal.value?.close());
 const {narrow, stop} = createViewportWatch('(max-width:789px)');
 onUnmounted(stop);
-const startingGoal = ref<ModernPriority>();
+const guide = ref<InstanceType<typeof ModernGuide>>();
+const compareDriver = ref(false);
+function compareSelected(row:{uuid:string;name:string}) {
+  if (!compareDriver.value || !narrow.value || panel.value !== 'new' || project.value) return choose(row);
+  modal.value?.close();
+  guide.value?.begin(row.uuid,row.name,startingGoal.value);
+}
+function opened(priority:ModernPriority) {
+  startingGoal.value=priority;
+  page('workspace');
+}
+const startingGoal = ref<ModernPriority>('balanced');
 function startWithGoal(goal: ModernPriority) {
   startingGoal.value = goal;
   openPanel('new');
 }
 watch(project, current => {
-  if (!current) startingGoal.value = undefined;
+  if (!current) startingGoal.value = 'balanced';
 });
 function closeStartPanel() {
   panelClosed();
-  if (!modal.value?.open && !project.value) startingGoal.value = undefined;
+  compareDriver.value=false;
+  if (!modal.value?.open && !project.value) startingGoal.value = 'balanced';
 }
 function tune() {document.querySelector('.modern-root .enclosure-card')?.scrollIntoView();}
 </script>
 <template>
 <div class="modern-root">
+  <ModernGuide v-if="narrow" ref="guide" @opened="opened" />
   <header class="site-header">
     <div class="header-inner">
       <button class="brand" type="button" @click="page('workspace')"><img :src="'./icon.svg'" alt=""><strong>OpenISD</strong><span>Modern</span></button>
@@ -70,6 +84,15 @@ function tune() {document.querySelector('.modern-root .enclosure-card')?.scrollI
             <button v-if="!editingName" class="button quiet rename-button" aria-label="Rename project" title="Rename project" @click="rename">✎</button>
           </div>
           <p class="project-driver">{{ driverLabel || 'No driver selected' }}</p>
+          <div v-if="narrow" class="mobile-objective">
+            <label class="priority-control">
+              <span class="eyebrow">Design priority</span>
+              <select class="priority-select" v-model="startingGoal">
+                <option v-for="(label,key) in priorities" :key="key" :value="key">{{ label }}</option>
+              </select>
+            </label>
+            <button class="button" @click="guide?.begin('', '', startingGoal)">Explore alternatives</button>
+          </div>
           <div class="project-description" :class="{chambers: volumes.length > 1}">
             <UIField v-for="volume in volumes" :key="volume.label" class="modern-field volume-field"
               :label="volume.label" :stepper="false" :field="volume.front ? N.BOX_VF_L : N.BOX_VB_L" :cell="volume.field" />
@@ -92,6 +115,15 @@ function tune() {document.querySelector('.modern-root .enclosure-card')?.scrollI
         </div>
       </section>
 
+      <details v-if="narrow && example===project" class="example-help">
+        <summary>Try it · How does a smaller box sound?</summary>
+        <ol>
+          <li>Read the bass limit (F3) above. Pin the baseline below to keep the original curve.</li>
+          <li>Reduce net volume only. Leave tuning and drive alone. Look for the change in F3 and the gap between the two curves.</li>
+          <li>Switch to Excursion to compare cone movement. Undo the volume edit to return to the original design.</li>
+        </ol>
+        <p>For another experiment, keep the box size fixed and change tuning. Compare the port speed and the new port length under Enclosure.</p>
+      </details>
       <div class="workspace-grid">
         <aside class="control-column" aria-label="Design controls">
           <section class="card driver-card">
@@ -231,9 +263,11 @@ function tune() {document.querySelector('.modern-root .enclosure-card')?.scrollI
       <details class="goal-start">
         <summary class="start-choice">
           <strong>I have a goal</strong>
-          <span>Choose what matters most, then pick a driver.</span>
+          <span>Find drivers and boxes for your space and amplifier.</span>
         </summary>
         <div class="start-goals">
+          <button class="button primary search-start" @click="guide?.begin()">Find matching drivers</button>
+          <small>Or pick a priority and choose a driver yourself</small>
           <button v-for="(label, key) in priorities" :key="key" class="button" @click="startWithGoal(key)">{{ label }}</button>
         </div>
       </details>
@@ -257,6 +291,7 @@ function tune() {document.querySelector('.modern-root .enclosure-card')?.scrollI
         <p><strong>WinISD</strong> uses many of the same loudspeaker models. OpenISD can read its projects, but some results differ. For example, OpenISD accounts for how you wire an isobaric pair when calculating the load on your amplifier.</p>
         <button class="text-button" @click="page('winisd')">Compare the calculations</button>
       </details>
+      <details v-if="narrow"><summary>How are suggested boxes chosen?</summary><p>Choose an application, then set a frequency, test power and any limits you know. The search simulates a shortlist. It compares sealed and ported alignments, passive radiator combinations and two-chamber designs. F3 is the lower edge measured from each curve’s peak. Check both edges for a bandpass box. Limits apply to the simulation range. Confirm dimensions and driver data before building.</p></details>
       <details><summary>Can I open my OpenISD project?</summary><p>Yes. This workspace uses the same OpenISD engine and native <code>.owpr</code> project format. Open your project to continue editing it here.</p></details>
       <details><summary>Can I open my WinISD project?</summary><p>Yes. Import your <code>.wpr</code> project, or import a <code>.wdr</code> driver. <button class="text-button" @click="page('winisd')">See OpenISD vs WinISD</button>.</p></details>
       <details><summary>How do I see what lower box volume does?</summary><p>Pin a baseline above the chart, then change net box volume. The two traces let you compare response, cone travel and impedance at the displayed drive level.</p></details>
@@ -269,6 +304,7 @@ function tune() {document.querySelector('.modern-root .enclosure-card')?.scrollI
       <h1>OpenISD vs WinISD</h1>
       <p>OpenISD Modern and classic OpenISD share one calculation engine. When comparing either with WinISD, first check whether you are comparing two suggested boxes or the response of the same box.</p>
       <div class="action-row"><button class="button primary" @click="inputFile?.click();page('workspace')">Open a WinISD project</button><button class="button" @click="page('workspace')">Go to workspace</button></div>
+      <p v-if="narrow">Explore alternatives uses OpenISD to simulate several designs. A WinISD preset gives one starting alignment. To compare them, match the actual box, power, wiring and loss settings.</p>
       <h2>How does a preset choose a box?</h2>
       <p>A vented alignment is a starting design. It suggests a net box volume and a tuning frequency for your driver. OpenISD uses WinISD’s fitted formulas for QB3, C4, EBS3 and EBS6. BB4 uses a direct formula that includes box leakage.</p>
       <h2>What happens when I change the volume?</h2>
@@ -312,13 +348,14 @@ function tune() {document.querySelector('.modern-root .enclosure-card')?.scrollI
         <ModernDriverFields :mode="driverMode" @done="page('workspace')" />
       </template>
       <template v-else>
-        <p v-if="panel === 'new' && startingGoal" class="notice">{{ priorities[startingGoal] }} · Choose a driver to see the results for this goal.</p>
+        <p v-if="panel === 'new' && startingGoal !== 'balanced'" class="notice">{{ priorities[startingGoal] }} · Choose a driver to see the results for this goal.</p>
         <button class="button" v-if="panel !== 'radiator'" @click="enterDriver">Enter my driver</button>
+        <label v-if="narrow && panel==='new' && !project" class="check"><input v-model="compareDriver" type="checkbox">Compare boxes before opening</label>
         <label class="search-label">Search catalogue<input v-model="search" type="search" placeholder="Search brand or model"></label>
         <p v-if="busy" role="status">{{ catalogueLoaded ? 'Opening selection…' : 'Loading catalogue…' }}</p>
         <div v-else-if="error && !catalogueLoaded" class="action-row dialog-actions"><button class="button" @click="openPanel(panel)">Retry catalogue</button></div>
         <p v-else>{{ matches.length }} matches</p>
-        <button class="library-row" v-for="row in matches.slice(0,150)" :key="row.uuid" :disabled="busy" @click="choose(row)">{{ row.name }}</button>
+        <button class="library-row" v-for="row in matches.slice(0,150)" :key="row.uuid" :disabled="busy" @click="compareSelected(row)">{{ row.name }}</button>
         <p v-if="matches.length > 150">Showing the first 150 matches. Refine your search to see more.</p>
       </template>
     </div>

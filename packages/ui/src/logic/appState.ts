@@ -177,6 +177,7 @@ export interface AppState {
   focusedProject(): OpenISDProject | null;
   focusProject(index: number): void;
   removeProject(index: number): void;
+  openDesignCandidate(text:string): string | null;
   addProject(project: OpenISDProject): void;
   openProjectByIdentity(identity: OpenProjectIdentity): OpenISDProject | null;
   openProjectOnce(project: OpenISDProject, identity: OpenProjectIdentity): OpenISDProject;
@@ -488,6 +489,16 @@ export function createAppState(deps: AppStateDeps): AppState {
     const p = focusedProject();
     if (!p) throw new NoFocusedProjectError();
     return p;
+  }
+
+  function openDesignCandidate(text:string): string | null {
+    const project = OpenISDProject.fromOwprText(text,engine);
+    if (Array.isArray(project)) return project.join(' ');
+    project.assignNewId();
+    project.name.set(uniqueName(project.title(),openProjects().map(item=>item.title())));
+    project.save();
+    addProject(project);
+    return null;
   }
 
   /** Duplicate the FOCUSED project's own design into a brand-new, independent tab under
@@ -1005,7 +1016,7 @@ export function createAppState(deps: AppStateDeps): AppState {
     defaultExcursionConvention, setDefaultExcursionConvention,
     differenceCuesShown, setDifferenceCuesShown, ventedLimits, setVentedLimits, envDefaults, setEnvDefaults,
     engine, appContext,
-    openProjects, focusedProject, focusProject, removeProject, addProject, openProjectByIdentity,
+    openProjects, focusedProject, focusProject, removeProject, addProject, openDesignCandidate, openProjectByIdentity,
     openProjectOnce, replaceOpenProject, setOpenIdentity, restoreProjects, recordStartupRestoredProjects, requireFocusedProject, duplicateFocusedProject,
     driverName, projectDisplayName, projectHasUnsavedChanges, isSharedProject: p => sharedProjects.has(p), openDriverPicker, syncedP,
     sharedProjects: () => new Map(openProjects().flatMap(p => {
