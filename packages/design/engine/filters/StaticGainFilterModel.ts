@@ -1,6 +1,7 @@
 import {cx} from '../complex.js';
 import type {Complex, FilterSpec, StaticGainFilter, WprFilter} from '../types.js';
 import type {FilterModel} from './FilterModel.js';
+import type {DigitalSection} from './digital.js';
 
 
 /** A flat gain, no frequency dependence. */
@@ -9,6 +10,10 @@ export class StaticGainFilterModel implements FilterModel {
 
   response(): Complex {
     return cx(Math.pow(10, this.spec.gain / 20), 0);
+  }
+
+  digitalSections(): readonly DigitalSection[] {
+    return [{b0: Math.pow(10, this.spec.gain / 20), b1: 0, b2: 0, a1: 0, a2: 0}];
   }
 
   caption(): string {

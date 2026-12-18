@@ -3,6 +3,7 @@ import type {Complex} from '../../types.js';
 import {LINKWITZ_RILEY_ORDER_LIMITS} from '../../../fields/filterLimits.js';
 import type {PassFamilyModel} from './PassFamilyModel.js';
 import {ButterworthFamily} from './ButterworthFamily.js';
+import type {PassPrototype} from '../digital.js';
 
 /**
  * The Linkwitz-Riley pass family, even order n: Butterworth(n/2) squared. WinISD ignores the
@@ -21,6 +22,11 @@ export class LinkwitzRileyFamily implements PassFamilyModel {
   static evenOrder(order: number): number {
     const {min, max} = LINKWITZ_RILEY_ORDER_LIMITS;
     return Math.min(max, Math.max(min, 2 * Math.round(order / 2)));
+  }
+
+  /** Two copies of the Butterworth of half the order. */
+  digitalPrototype(): PassPrototype {
+    return {...this.half.digitalPrototype(), copies: 2};
   }
 
   lowpass(x: number): Complex {

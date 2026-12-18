@@ -1,6 +1,7 @@
 import {biquad} from './biquad.js';
 import type {Complex, FilterSpec, LinkwitzFilter, WprFilter} from '../types.js';
 import type {FilterModel} from './FilterModel.js';
+import {atOrAboveNyquist, bilinearSection, warped, type DigitalSection} from './digital.js';
 
 
 /**
@@ -19,6 +20,14 @@ export class LinkwitzFilterModel implements FilterModel {
     const w0 = 2 * Math.PI * f0;
     const wp = 2 * Math.PI * fp;
     return biquad(w, 1, w0 / Q0, w0 * w0, 1, wp / Qp, wp * wp);
+  }
+
+  digitalSections(sampleRate_hz: number): readonly DigitalSection[] | null {
+    const {f0, Q0, fp, Qp} = this.spec;
+    if (atOrAboveNyquist(Math.max(f0, fp), sampleRate_hz)) return null;
+    const w0 = warped(f0, sampleRate_hz);
+    const wp = warped(fp, sampleRate_hz);
+    return [bilinearSection([1, w0 / Q0, w0 ** 2], [1, wp / Qp, wp ** 2])];
   }
 
   caption(): string {

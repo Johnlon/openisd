@@ -32,6 +32,11 @@ export class PeakHighpassFilterModel implements FilterModel {
     return biquad(2 * Math.PI * f, 1, 0, 0, 1, w0 / Q, w0 * w0);
   }
 
+  /** No section form is built for this type. */
+  digitalSections(): null {
+    return null;
+  }
+
   caption(): string {
     const {fpk, gainPk} = this.spec;
     return `Peaking 2nd order highpass (Gpk=${gainPk.toFixed(2)} dB fpk=${fpk.toFixed(2)} Hz)`;

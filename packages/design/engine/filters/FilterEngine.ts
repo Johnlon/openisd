@@ -22,6 +22,7 @@ import {integerSpin, type FieldSpin} from '../../fields/field.js';
 import {clamp, roundClamp} from './limits.js';
 import {LinkwitzRileyFamily} from './passFamilies/LinkwitzRileyFamily.js';
 import type {CalculationIssue} from '../consistency.js';
+import type {DigitalSection} from './digital.js';
 
 /** How a low/high-pass filter's Order box takes entry, decided per family. */
 export interface PassOrderEntry {
@@ -56,6 +57,10 @@ export interface FilterEngine {
   default(type: FilterType): Filter;
   /** WinISD's Filters-list caption for one filter, exact wording. */
   caption(f: Filter): string;
+  /** `f` as second-order sections at `sampleRate_hz` (bilinear transform, corner pre-warped), or `null`
+   *  when it has none: Bessel, Allpass, Peak high-pass and Raised cosine, or a corner at or above Nyquist.
+   *  y[n] = b0 x[n] + b1 x[n-1] + b2 x[n-2] - a1 y[n-1] - a2 y[n-2]. */
+  digitalSections(f: Filter, sampleRate_hz: number): readonly DigitalSection[] | null;
   /** What prevents `f` from being calculated as entered, or `null` when nothing does. */
   issue(f: Filter): FilterIssue | null;
   /** The enabled filters with orders that prevent a sweep. */
@@ -136,6 +141,10 @@ export function enabledFilterOrderIssues(filters: readonly Filter[] | undefined)
 /** The one implementation. Built by `Engine`; nothing outside the engine names it. */
 export class FilterEngineImpl implements FilterEngine {
   readonly orderIssues = enabledFilterOrderIssues;
+
+  digitalSections(f: Filter, sampleRate_hz: number): readonly DigitalSection[] | null {
+    return filterModel(f, NO_WINISD_FILTER_ERRORS).digitalSections(sampleRate_hz);
+  }
 
   default(type: FilterType): Filter {
     switch (type) {

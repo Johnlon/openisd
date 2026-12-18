@@ -1,5 +1,6 @@
 import type {Complex, FilterSpec, PassFamily, PassFilter, WprFilter} from '../types.js';
 import type {FilterModel} from './FilterModel.js';
+import {atOrAboveNyquist, passSections, type DigitalSection} from './digital.js';
 import type {PassFamilyModel} from './passFamilies/PassFamilyModel.js';
 import {ButterworthFamily} from './passFamilies/ButterworthFamily.js';
 import {LinkwitzRileyFamily} from './passFamilies/LinkwitzRileyFamily.js';
@@ -71,6 +72,13 @@ export class PassFilterModel implements FilterModel {
     }
     const x = f / this.spec.fc;
     return this.spec.type === 'lowpass' ? this.family.lowpass(x) : this.family.highpass(x);
+  }
+
+  digitalSections(sampleRate_hz: number): readonly DigitalSection[] | null {
+    const {type, fc} = this.spec;
+    const prototype = this.family.digitalPrototype();
+    if (prototype === null || atOrAboveNyquist(fc, sampleRate_hz)) return null;
+    return passSections(type, fc, sampleRate_hz, prototype);
   }
 
   /** Lowpass/Highpass share this shape; only the leading word differs. Linkwitz-Riley shows the

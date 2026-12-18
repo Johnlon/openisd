@@ -1,6 +1,7 @@
 import {biquad} from './biquad.js';
 import type {Complex, FilterSpec, ParametricEqFilter, WprFilter} from '../types.js';
 import type {FilterModel} from './FilterModel.js';
+import {atOrAboveNyquist, bilinearSection, warped, type DigitalSection} from './digital.js';
 
 
 /**
@@ -17,6 +18,15 @@ export class ParametricEqFilterModel implements FilterModel {
     const V = Math.pow(10, gain / 20);
     if (V >= 1) return biquad(w, 1, V * w0 / Q, w0 * w0, 1, w0 / Q, w0 * w0);
     return biquad(w, 1, w0 / Q, w0 * w0, 1, w0 / (V * Q), w0 * w0);
+  }
+
+  /** Boost: numerator carries V; cut: denominator carries 1/V — the same split as `response`. */
+  digitalSections(sampleRate_hz: number): readonly DigitalSection[] | null {
+    const {fc, Q, gain} = this.spec;
+    if (atOrAboveNyquist(fc, sampleRate_hz)) return null;
+    const w = warped(fc, sampleRate_hz);
+    const V = Math.pow(10, gain / 20);
+    return [bilinearSection([1, Math.max(1, V) * w / Q, w ** 2], [1, Math.max(1, 1 / V) * w / Q, w ** 2])];
   }
 
   caption(): string {

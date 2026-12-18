@@ -1,6 +1,7 @@
 import {cAdd, cDiv, cMul, cScale, cx} from '../../complex.js';
 import type {Complex} from '../../types.js';
 import type {PassFamilyModel} from './PassFamilyModel.js';
+import type {PassPrototype} from '../digital.js';
 
 function factorial(k: number): number {
   let r = 1;
@@ -37,6 +38,11 @@ function besselDenominator(cm: readonly number[], terms: readonly Complex[]): Co
 export class BesselFamily implements PassFamilyModel {
   readonly label = 'Bessel';
   constructor(private readonly order: number, private readonly winisdHighpass: boolean) {}
+
+  /** Bessel has no pole-pair table here, so no digital sections. */
+  digitalPrototype(): PassPrototype | null {
+    return null;
+  }
 
   /** LP: c0 / Σ cm·(k·s)^m. */
   lowpass(x: number): Complex {

@@ -5,6 +5,7 @@
  * of these per `FilterSpec['type']`.
  */
 import type {Complex, WprFilter} from '../types.js';
+import type {DigitalSection} from './digital.js';
 
 export interface FilterModel {
   /** Complex response at f (Hz). */
@@ -14,4 +15,7 @@ export interface FilterModel {
   /** This filter's `.wpr` `[Filters]` `filter<i>type`/`filter<i>params` shape, or `null` for a
    *  type WinISD has no `.wpr` representation for (the OpenISD-only shelves). */
   wpr(): WprFilter | null;
+  /** The filter as second-order sections at `sampleRate_hz`, or `null` when it has none: a type with
+   *  no section form, or a corner at or above Nyquist. */
+  digitalSections(sampleRate_hz: number): readonly DigitalSection[] | null;
 }

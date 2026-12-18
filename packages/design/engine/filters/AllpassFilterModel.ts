@@ -45,6 +45,11 @@ export class AllpassFilterModel implements FilterModel {
     return cDiv(cx(d.re, -d.im), d);
   }
 
+  /** No section form is built for this type. */
+  digitalSections(): null {
+    return null;
+  }
+
   caption(): string {
     const {order, t, Q} = this.spec;
     const q = order >= 2 ? `, Q=${Q.toFixed(2)}` : '';

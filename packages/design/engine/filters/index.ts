@@ -20,6 +20,7 @@ import {RaisedCosineFilterModel} from './RaisedCosineFilterModel.js';
 import {ShelfFilterModel} from './ShelfFilterModel.js';
 
 export type {FilterModel} from './FilterModel.js';
+export type {DigitalSection} from './digital.js';
 export type {FilterEngine} from './FilterEngine.js';
 export {FilterEngineImpl} from './FilterEngine.js';
 // Re-exported so the `.wpr` import boundary (winIsdProjectConverter.ts) can hand a WinISD

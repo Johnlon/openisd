@@ -1,6 +1,7 @@
 import {biquad} from './biquad.js';
 import type {Complex, ShelfFilter} from '../types.js';
 import type {FilterModel} from './FilterModel.js';
+import {atOrAboveNyquist, bilinearSection, warped, type DigitalSection} from './digital.js';
 
 
 /**
@@ -21,6 +22,17 @@ export class ShelfFilterModel implements FilterModel {
     return this.spec.type === 'lowshelf'
       ? biquad(w, A, A * sqA * w0 / Q, A * A * w0 * w0, A, sqA * w0 / Q, w0 * w0)
       : biquad(w, A * A, A * sqA * w0 / Q, A * w0 * w0, 1, sqA * w0 / Q, A * w0 * w0);
+  }
+
+  digitalSections(sampleRate_hz: number): readonly DigitalSection[] | null {
+    const {type, fc, Q, gain} = this.spec;
+    if (atOrAboveNyquist(fc, sampleRate_hz)) return null;
+    const w = warped(fc, sampleRate_hz);
+    const A = Math.pow(10, gain / 40);
+    const ww = Math.sqrt(A) * w / Q;
+    return type === 'lowshelf'
+      ? [bilinearSection([A, A * ww, A * A * w ** 2], [A, ww, w ** 2])]
+      : [bilinearSection([A * A, A * ww, A * w ** 2], [1, ww, A * w ** 2])];
   }
 
   caption(): string {

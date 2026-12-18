@@ -18,6 +18,11 @@ export class RaisedCosineFilterModel implements FilterModel {
     return cx(Math.pow(10, (1 + Math.cos(Math.PI * x)) * (this.spec.gain / 20) * 0.5), 0);
   }
 
+  /** No section form is built for this type. */
+  digitalSections(): null {
+    return null;
+  }
+
   caption(): string {
     const {fc, bwOct, gain} = this.spec;
     return `DLP Raised Cosine (fc=${fc.toFixed(2)} Hz, BW=${bwOct.toFixed(2)} oct, Gain=${gain.toFixed(2)} dB)`;
