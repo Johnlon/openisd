@@ -51,7 +51,7 @@ void _assertRangedQuantitiesComplete;
 export function checkRange(params: DriverSolverParams): readonly OutOfRangeIssue[] {
   const issues: OutOfRangeIssue[] = [];
   for (const name of RANGED_QUANTITIES) {
-    const spec = NumberField.named(name);
+    const spec = NumberField.BY_KEY.get(name);
     if (!spec) continue;
     const field = params[name];
     const value = field.value;
@@ -85,7 +85,7 @@ export function checkMmdRange(mass: number | undefined, area: number | undefined
 
 /** A display-unit figure with its unit: 0.0129 kg of Mms_kg as "12.9 g". */
 function shown(name: string, valueSI: number): string {
-  const spec = NumberField.named(name);
+  const spec = NumberField.BY_KEY.get(name);
   if (!spec) return String(valueSI);
   const unit = spec.unitLabel();
   return `${formatSignificant(spec.toDisplay(valueSI))}${unit === '' ? '' : ` ${unit}`}`;
@@ -128,7 +128,7 @@ export function isPhysicallyPlausible(field: string, value: number): boolean {
  *  This is how a reading the projection drops as
  *  impossible (QO/T018) still reaches the tools as a warning (BUG_20260823 range marks). */
 export function rangeIssue(field: string, value: number): OutOfRangeIssue | undefined {
-  const spec = NumberField.named(field);
+  const spec = NumberField.BY_KEY.get(field);
   if (!spec) return undefined;
   if (value < spec.plausible.min) return outOfRange(field, value, spec.plausible.min, spec.plausible.max, 'below');
   if (value > spec.plausible.max) return outOfRange(field, value, spec.plausible.min, spec.plausible.max, 'above');
@@ -137,7 +137,7 @@ export function rangeIssue(field: string, value: number): OutOfRangeIssue | unde
 
 /** A What-if value inside its entry limits can still be outside the normal range. */
 export function whatIfRangeWarning<Q extends string>(issue: OutOfRangeIssue, target: Q): NormalBandIssue<Q> | OutOfRangeIssue {
-  const field = NumberField.named(target);
+  const field = NumberField.BY_KEY.get(target);
   if (field === undefined || numberEntryProblem(field.floor, field.limits, issue.value) !== null) return issue;
   const {min, max} = field.plausible;
   const unit = field.unitLabel();

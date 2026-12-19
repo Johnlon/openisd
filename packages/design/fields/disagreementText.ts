@@ -16,10 +16,10 @@ interface DisagreementDetails {
 
 /** A disagreement in the box's own labels and units. A single box carries its own guidance. */
 export function disagreementText({target, fields, formula, gap, expected, actual}: DisagreementDetails, targetEntered: boolean): string {
-    const others = fields.filter(name => name !== target && !(target === 'Mms_kg' && name === 'roo_kg_per_m3')).map(name => NumberField.named(name)?.label ?? name);
+    const others = fields.filter(name => name !== target && !(target === 'Mms_kg' && name === 'roo_kg_per_m3')).map(name => NumberField.BY_KEY.get(name)?.label ?? name);
     if (others.length === 0) return formula;
     const names = others.length === 1 ? others[0] : `${others.slice(0, -1).join(', ')} and ${others[others.length - 1]}`;
-    const field = NumberField.named(target);
+    const field = NumberField.BY_KEY.get(target);
     // The BL note uses four significant figures, so 26.74834 Tm reads as 26.75 Tm.
     const maxSignificant = field === NumberField.BL_TM ? 4 : undefined;
     const value = (si: number): string => field === undefined

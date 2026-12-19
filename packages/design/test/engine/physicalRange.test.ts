@@ -14,7 +14,7 @@ const engine = createEngine();
  *  `driver-solve.test.ts`'s own precedent for testing the driver solve's issue channel. */
 /** The out-of-range issue `field`'s own band raises for `value`. */
 function outOfRangeOf(field: string, value: number, side: 'below' | 'above'): OutOfRangeIssue {
-  const {min, max} = NumberField.named(field)!.plausible;
+  const {min, max} = NumberField.BY_KEY.get(field)!.plausible;
   return engine.issues.outOfRange(field, value, min, max, side);
 }
 

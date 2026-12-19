@@ -140,7 +140,7 @@ function input(spec: Omit<Input, 'label' | 'anyFinite' | 'clear'> & {label?: str
 function driverInputs(): Input[] {
   const names = DRIVER_SPEC_FIELD_NAMES.filter((n): n is NumericDriverSpecFieldName => n !== 'VCCon');
   return names.flatMap(name => {
-    const field = NumberField.named(name);
+    const field = NumberField.BY_KEY.get(name);
     if (field === undefined) return [];
     return [input({
       id: `driver.${name}`, field, where: 'Driver editor (desktop and phone)', projects: BASE_PROJECTS,

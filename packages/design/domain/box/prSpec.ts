@@ -29,7 +29,7 @@ export function prSpec(
         },
     };
     // A bad figure is named by its own box ("Passive radiator Mms is 0..."), never as "This value".
-    const field = NumberField.named(key);
+    const field = NumberField.BY_KEY.get(key);
     const named = (value: number): NamedValue => ({
         label: `Passive radiator ${field?.fullLabel ?? key}`,
         shown: field === undefined ? String(value) : `${field.toDisplay(value)} ${field.unitLabel()}`.trim(),

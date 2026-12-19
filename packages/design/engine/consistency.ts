@@ -240,7 +240,7 @@ export function outsideNormalBand<Q extends string>(target: Q, text: string): No
 export function outOfRange(
   field: string, value: number, lo: number, hi: number, side: 'below' | 'above',
 ): OutOfRangeIssue {
-  const spec = NumberField.named(field);
+  const spec = NumberField.BY_KEY.get(field);
   const show = (si: number): string => significantText(spec === undefined ? si : spec.toDisplay(si));
   const unit = spec === undefined ? '' : spec.unitLabel();
   const withUnit = (text: string): string => `${text} ${unit}`.trim();

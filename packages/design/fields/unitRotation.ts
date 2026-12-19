@@ -43,7 +43,7 @@ export function parseUnitRotation(stored: unknown): Readonly<Record<string, stri
   const rotation: Record<string, string> = {};
   const entries = Object.entries(stored);
   for (const [key, token] of entries) {
-    const field = NumberField.named(key);
+    const field = NumberField.BY_KEY.get(key);
     if (field !== undefined && field.rotatesTo(token)) rotation[field.value] = token;
   }
   for (const [key, token] of entries) {

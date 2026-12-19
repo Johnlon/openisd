@@ -526,7 +526,7 @@ export class PhoneEditorText {
 
   /** A formula input in the inspector, with the value it has now: "Qes = 0.420", "Fs = 45.00 Hz". A key no field claims, or an input with no value yet, shows the key alone. */
   static valueBadge(key: string, valueSI: number | null): string {
-    const field = NumberField.named(key);
+    const field = NumberField.BY_KEY.get(key);
     if (field === undefined) return key;
     if (valueSI === null) return field.label;
     const unit = field.unitLabel();

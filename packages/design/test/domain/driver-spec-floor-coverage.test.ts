@@ -18,7 +18,7 @@ const EXPECTED_WITHOUT_FIELD = [
 
 describe('every driver spec field has a floor, stated once', () => {
   it('states it on the field wherever the registry has one', () => {
-    const withoutField = DRIVER_SPEC_FIELD_NAMES.filter(name => !NumberField.named(name));
+    const withoutField = DRIVER_SPEC_FIELD_NAMES.filter(name => !NumberField.BY_KEY.get(name));
     expect([...withoutField].sort()).toEqual([...EXPECTED_WITHOUT_FIELD].sort());
   });
 

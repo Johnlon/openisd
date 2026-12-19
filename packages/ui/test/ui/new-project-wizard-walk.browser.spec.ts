@@ -351,7 +351,7 @@ async function walk(page: Page, skin: Skin): Promise<void> {
   // Every field the record holds gets a row: the Thiele/Small set first in its order, Type last.
   // A record that states Mms but no Mmd also gets an Mmd row, worked out from Mms, Sd and the record's air and marked calculated.
   const calculatedMmd = driver.figure('Mmd_kg') === null;
-  const heldLabels = [...driver.figureKeys().map(key => NumberField.named(key)?.label ?? RANGE_LABELS[key] ?? key),
+  const heldLabels = [...driver.figureKeys().map(key => NumberField.BY_KEY.get(key)?.label ?? RANGE_LABELS[key] ?? key),
     ...(calculatedMmd ? [NumberField.MMD_KG.label] : [])];
   if (calculatedMmd) {
     const mmd = required(driver, 'Mms_kg') - (16 / 3) * required(driver, 'roo_kg_per_m3') * Math.sqrt(required(driver, 'Sd_m2') / Math.PI) ** 3;

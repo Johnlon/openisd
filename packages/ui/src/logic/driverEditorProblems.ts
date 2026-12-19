@@ -58,7 +58,7 @@ const routeColors = ['#1a73e8', '#188038', '#a142f4'];
 function fieldName(field: string): string {
   if (field === 'no') return 'η0';
   if (field === 'SPLref_dB') return 'calculated reference SPL';
-  return NumberField.named(field)?.label ?? field;
+  return NumberField.BY_KEY.get(field)?.label ?? field;
 }
 
 function blankFigureGuidance(field: string, opening: string, provenance: ProvenanceMap): DriverProblemGuidance | undefined {
@@ -141,7 +141,7 @@ function missingFigureSubject(field: string): string {
     case 'Vas_m3': return 'equivalent volume (Vas)';
     case 'Re_ohm': return 'coil resistance (Re)';
     case 'Sd_m2': return 'cone area (Sd)';
-    default: return NumberField.named(field)?.label ?? field;
+    default: return NumberField.BY_KEY.get(field)?.label ?? field;
   }
 }
 

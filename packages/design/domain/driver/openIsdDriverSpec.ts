@@ -97,7 +97,7 @@ export function driverSpecFloor(key: DriverSpecFieldName): ValueFloor {
 
 /** `key`'s label and `v` as its box shows it, for a message that names the field. */
 function namedValue(key: DriverSpecFieldName, v: number): {label: string; shown: string} | undefined {
-    const field = NumberField.named(key);
+    const field = NumberField.BY_KEY.get(key);
     return field === undefined ? undefined : {label: field.fullLabel, shown: `${field.toDisplay(v)} ${field.unitLabel()}`.trim()};
 }
 

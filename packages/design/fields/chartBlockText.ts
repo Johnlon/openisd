@@ -67,7 +67,7 @@ const PLACES: ReadonlyMap<string, Place> = new Map<string, Place>([
 function placeOf(key: string): Place | undefined {
   const known = PLACES.get(key);
   if (known !== undefined) return known;
-  const driverField = NumberField.named(key);
+  const driverField = NumberField.BY_KEY.get(key);
   return driverField === undefined ? undefined : {field: driverField, place: 'Driver'};
 }
 

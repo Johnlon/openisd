@@ -29,14 +29,14 @@ const driverFigureNames: Readonly<Record<string, string>> = {
 };
 
 function driverFigureName(key: string): string {
-  const field = NumberField.named(key);
+  const field = NumberField.BY_KEY.get(key);
   return driverFigureNames[key] ?? field?.description.split('\n', 1)[0] ?? key;
 }
 
 function fieldSymbol(key: string): string {
   if (key === 'no') return 'η0';
   if (key === 'SPLref_dB') return 'calculated reference SPL';
-  return NumberField.named(key)?.label ?? key;
+  return NumberField.BY_KEY.get(key)?.label ?? key;
 }
 
 interface ChartProblem {

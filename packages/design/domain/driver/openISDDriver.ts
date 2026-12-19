@@ -59,7 +59,7 @@ function titleWatched(record: SimpleField<DriverDeviceJson>): SimpleField<Driver
 
 /** A value of the quantity `key` in the field's display unit, to 3 significant figures, then its unit. */
 function displayed(key: string, valueSI: number): string {
-    const field = NumberField.named(key);
+    const field = NumberField.BY_KEY.get(key);
     if (field === undefined) return String(valueSI);
     const unit = field.unitLabel();
     return `${formatSignificant(field.toDisplay(valueSI))}${unit === '' ? '' : ` ${unit}`}`;

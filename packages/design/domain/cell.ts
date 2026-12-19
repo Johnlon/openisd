@@ -113,7 +113,7 @@ function calculatedFieldLabel(name: string): string {
     case 'ventAchievedFb': return 'Achieved vent tuning';
     case 'ventMaxReachableFb': return 'Maximum vent tuning';
     case 'resonance_hz': return 'Box resonance';
-    default: return NumberField.named(name)?.label ?? name;
+    default: return NumberField.BY_KEY.get(name)?.label ?? name;
   }
 }
 

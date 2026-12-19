@@ -508,7 +508,7 @@ export class OpenISDBox implements Box {
                 return {Mms_kg, Cms_m_per_N, Rms_kg_per_s, Sd_m2: figures.Sd_m2, refusal: null,
                     warning: spec.invalidFigures.map(f => {
                         const value = spec[f.key].value ?? 0;
-                        const field = NumberField.named(f.key);
+                        const field = NumberField.BY_KEY.get(f.key);
                         const shown = field === undefined ? String(value) : `${field.toDisplay(value)} ${field.unitLabel()}`.trim();
                         return this.#engine.issues.positiveValueIssue(value, {label: `Passive radiator ${f.label}`, shown, standIn: "The dashed curve is for the radiator's other figures."})?.text ?? '';
                     }).join(' ')};

@@ -311,20 +311,20 @@ test.describe('Original driver bundle selection', () => {
         };
       });
       const uiSpecKeys = Object.keys(source.specs.woofer)
-        .filter(key => NumberField.named(key) !== undefined);
+        .filter(key => NumberField.BY_KEY.get(key) !== undefined);
       const missingUiFields = uiSpecKeys.filter(key => !(key in renderedValues));
       const wrongUiValues = uiSpecKeys.filter(key =>
-        renderedValues[key]?.value !== visibleNumber(editorSpecs[key], NumberField.named(key), renderedValues[key]?.unit ?? ''));
+        renderedValues[key]?.value !== visibleNumber(editorSpecs[key], NumberField.BY_KEY.get(key), renderedValues[key]?.unit ?? ''));
       const wrongUiStates = uiSpecKeys.filter(key => renderedValues[key]?.state !== source.specs.woofer[key]?.state);
       expect(missingUiFields, `${model} editor does not expose every bundled parameter`).toEqual([]);
       expect(wrongUiStates.map(key => ({key, rendered: renderedValues[key]?.state, bundled: source.specs.woofer[key]?.state})),
         `${model} editor changed a bundled field's Entered/Calculated/Not available state`).toEqual([]);
-      expect(wrongUiValues.map(key => ({key, rendered: renderedValues[key], editor: editorSpecs[key], formatted: visibleNumber(editorSpecs[key], NumberField.named(key), renderedValues[key]?.unit ?? '')})),
+      expect(wrongUiValues.map(key => ({key, rendered: renderedValues[key], editor: editorSpecs[key], formatted: visibleNumber(editorSpecs[key], NumberField.BY_KEY.get(key), renderedValues[key]?.unit ?? '')})),
         `${model} editor values do not match the detached editor driver's resolved data`).toEqual([]);
       const wrongEnteredValues = uiSpecKeys.filter(key => {
         const bundled = source.specs.woofer[key];
         return bundled?.state === 'E'
-          && renderedValues[key]?.value !== visibleNumber(bundled, NumberField.named(key), renderedValues[key]?.unit ?? '');
+          && renderedValues[key]?.value !== visibleNumber(bundled, NumberField.BY_KEY.get(key), renderedValues[key]?.unit ?? '');
       });
       expect(wrongEnteredValues, `${model} editor values do not match the bundled entered figures`).toEqual([]);
     });

@@ -153,12 +153,12 @@ export function numericProjectProblems(project: OpenISDProject): ProjectProblem[
     check('enclosure', 'addedMass', NumberField.PR_MADD_G, pr.addedMass_kg);
     check('enclosure', 'count', NumberField.PR_NUM, pr.count);
     for (const [key, cell] of Object.entries(pr.radiator.spec)) {
-      const field = NumberField.named(key);
+      const field = NumberField.BY_KEY.get(key);
       if (field !== undefined && isNumericCell(cell)) check('enclosure', `radiator.${key}`, field, cell);
     }
   }
   for (const [key, cell] of Object.entries(project.driver.specs)) {
-    const field = NumberField.named(key);
+    const field = NumberField.BY_KEY.get(key);
     if (key === 'c_m_per_s' || key === 'roo_kg_per_m3') continue;
     if (field !== undefined && isNumericCell(cell)) check('driver', key, field, cell);
   }
@@ -199,14 +199,14 @@ function problemCollector(): {problems: ProjectProblem[]; add: (issue: DqIssue, 
       }
     } else {
       const key = field.split('.').at(-1) ?? field;
-      const label = NumberField.named(key)?.fullLabel;
+      const label = NumberField.BY_KEY.get(key)?.fullLabel;
       const subject = area === 'driver' ? 'Driver' : field.startsWith('radiator.') ? 'Passive radiator' : null;
       // A bad-value sentence already names its field: no prefix in front of it.
       const namesItself = issue.kind === 'invalid-value' || issue.kind === 'negative-value'
         || (issue.kind === 'out-of-range' && label !== undefined && (issue.text.startsWith(`${label} is `) || issue.text.startsWith(`${label} must `)));
       const text = namesItself ? issue.text : [subject, label, issue.text].filter(Boolean).join(': ');
       const title = issue.kind === 'inconsistent-inputs'
-        ? `${NumberField.named(issue.target)?.label ?? issue.target} differs by ${issue.gap}`
+        ? `${NumberField.BY_KEY.get(issue.target)?.label ?? issue.target} differs by ${issue.gap}`
         : undefined;
       const problem = {kind: issue.kind, severity: dqProblemSeverity(issue), text, title, destinations: [destination]};
       shared.set(issue, problem);
@@ -360,7 +360,7 @@ export function driverFigureErrors(driver: Pick<OpenISDDriver, 'specs'>, mode: '
     if (key === 'c_m_per_s' || key === 'roo_kg_per_m3') continue;
     if (mode === 'editor' && (!isNumericCell(value) || value.entered !== true || value.value === null)) continue;
     cell(value, 'driver', key);
-    const field = NumberField.named(key);
+    const field = NumberField.BY_KEY.get(key);
     if (field === undefined || !isNumericCell(value)) continue;
     const problem = numericEntryProblem('driver', key, field, value);
     if (problem !== null) numeric.push(problem);

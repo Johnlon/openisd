@@ -44,7 +44,7 @@ export interface SweepInput {
 const PHONE = {width: 374, height: 705};
 
 export function field(key: string): NumberField {
-  const found = NumberField.named(key);
+  const found = NumberField.BY_KEY.get(key);
   if (found === undefined) throw new Error(`no NumberField named ${key}`);
   return found;
 }

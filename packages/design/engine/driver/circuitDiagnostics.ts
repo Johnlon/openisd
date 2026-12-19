@@ -51,7 +51,7 @@ export function missingCircuitFields(readings: CircuitReadings): CircuitField[] 
 type RepairRoute = {readonly target: RouteQuantity; readonly inputs: readonly RouteQuantity[]};
 
 function editable(field: RouteQuantity): boolean {
-  return field !== 'c_m_per_s' && field !== 'roo_kg_per_m3' && NumberField.named(field) !== undefined;
+  return field !== 'c_m_per_s' && field !== 'roo_kg_per_m3' && NumberField.BY_KEY.get(field) !== undefined;
 }
 
 function tabOf(field: RouteQuantity): string {
@@ -59,7 +59,7 @@ function tabOf(field: RouteQuantity): string {
 }
 
 function label(field: RouteQuantity): string {
-  return NumberField.named(field)?.label ?? plainNames(field);
+  return NumberField.BY_KEY.get(field)?.label ?? plainNames(field);
 }
 
 function list(items: readonly string[]): string {

@@ -90,7 +90,7 @@ function qesMoves(shown: WhatIfFigures, Qes: number, air: Air): readonly (readon
 /** Every figure that moves when `figure` is typed as `value`, from the figures the boxes show now, the driver's sensitivity read in
  *  `air`. The typed figure itself is not listed. */
 export function whatIfMoves(figure: WhatIfFigure, value: number, shown: WhatIfFigures, air: Air): WhatIfMoves {
-  const field = NumberField.named(figure);
+  const field = NumberField.BY_KEY.get(figure);
   if (field === undefined || numberEntryProblem(field.floor, {min: -Infinity, max: undefined}, value) !== null) return {};
   switch (figure) {
     case 'Fs_hz': {

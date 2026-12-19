@@ -85,7 +85,7 @@ export function driverInfoRows(driver: OpenISDDriver, fallback?: ExcursionDefaul
         const cell = driver.specField(key);
         const v = cell.value;
         if (v === null || !isFinite(v) || v === 0) continue;
-        const field = NumberField.named(key);
+        const field = NumberField.BY_KEY.get(key);
         const range = RANGE_FIELDS[key];
         const display = field ?? NumberField.FS_HZ;
         if (field === undefined && range === undefined) {

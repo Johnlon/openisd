@@ -13,7 +13,7 @@
  * option list is the reverse. The class IS the kind, so `NumberField.BOX_VB_L.limits` needs no
  * null check and `ToggleField.X.limits` does not compile.
  *
- * A caller names the member and the compiler checks it. `NumberField.named()` is the one
+ * A caller names the member and the compiler checks it. `NumberField.BY_KEY` is the one
  * exception, for the one case where a field name genuinely arrives from outside: a scraper
  * reading names its field by the record key before anything has resolved it.
  *
@@ -1445,11 +1445,10 @@ export class NumberField extends Field {
   static readonly ALL: readonly NumberField[] =
     Object.freeze(Object.values(NumberField).filter((v): v is NumberField => v instanceof NumberField));
 
-  /** The member a record key names, or `undefined` for a key no field claims. A field's `value`
-   *  IS its record key, so this is the same string either way. */
-  static named(value: string): NumberField | undefined {
-    return NumberField.ALL.find(f => f.value === value);
-  }
+  /** The member each record key names; `get` answers `undefined` for a key no field claims. A
+   *  field's `value` IS its record key. Built from the reversed list so the first member wins. */
+  static readonly BY_KEY: ReadonlyMap<string, NumberField> =
+    new Map([...NumberField.ALL].reverse().map(f => [f.value, f]));
 }
 
 interface EnumFieldSpec extends FieldSpec {
