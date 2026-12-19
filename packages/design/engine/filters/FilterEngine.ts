@@ -4,6 +4,7 @@
  * the typed edits an editor may make. The maths of each filter type stays on its own
  * `*FilterModel` class; this is the one door to them.
  */
+import {DEFAULT_FILTER_Q} from '../../fields/defaults.js';
 import type {
   AllpassFilter, AllpassPatch, Filter, FilterIssue, FilterSpec, FilterType, LinkwitzFilter, LinkwitzPatch,
   ParametricEqFilter, ParametricEqPatch, PassFilter, PassPatch, PeakHighpassFilter, PeakHighpassPatch,
@@ -154,16 +155,16 @@ export class FilterEngineImpl implements FilterEngine {
 
   default(type: FilterType): Filter {
     switch (type) {
-      case 'lowpass':      return {type, enabled: true, family: 'butterworth', order: 2, fc: 50, Q: 0.707};
-      case 'highpass':     return {type, enabled: true, family: 'butterworth', order: 2, fc: 20, Q: 0.707};
-      case 'allpass':       return {type, enabled: true, order: 1, t: 0.001, Q: 0.707};
+      case 'lowpass':      return {type, enabled: true, family: 'butterworth', order: 2, fc: 50, Q: DEFAULT_FILTER_Q};
+      case 'highpass':     return {type, enabled: true, family: 'butterworth', order: 2, fc: 20, Q: DEFAULT_FILTER_Q};
+      case 'allpass':       return {type, enabled: true, order: 1, t: 0.001, Q: DEFAULT_FILTER_Q};
       case 'linkwitz':      return {type, enabled: true, f0: 50, Q0: 0.7, fp: 20, Qp: 0.5};
       case 'peaking':        return {type, enabled: true, fc: 30, Q: 2, gain: 6};
       case 'peakHighpass':   return {type, enabled: true, fpk: 20, gainPk: 6};
       case 'staticGain':     return {type, enabled: true, gain: 0};
       case 'raisedCosine':   return {type, enabled: true, fc: 100, bwOct: 0.333, gain: 6};
-      case 'lowshelf':       return {type, enabled: true, fc: 150, Q: Math.SQRT1_2, gain: 6};
-      case 'highshelf':      return {type, enabled: true, fc: 2000, Q: Math.SQRT1_2, gain: 6};
+      case 'lowshelf':       return {type, enabled: true, fc: 150, Q: DEFAULT_FILTER_Q, gain: 6};
+      case 'highshelf':      return {type, enabled: true, fc: 2000, Q: DEFAULT_FILTER_Q, gain: 6};
     }
     // No default arm: `type` is `FilterType`, a closed 10-member union, so an unhandled new
     // variant fails to COMPILE ("not all code paths return a value").

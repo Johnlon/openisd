@@ -43,6 +43,9 @@ export const DEFAULT_SEALED_VOLUME_L = 7;
 /** The sealed box's starting target Qtc: 0.707, the flat (Butterworth) alignment. */
 export const DEFAULT_SEALED_QTC = 0.707;
 
+/** A new filter's starting Q: WinISD's own value for a filter it adds. */
+export const DEFAULT_FILTER_Q = 0.707;
+
 /** Points a sweep steps through when it names no count: 400 steps, 401 frequencies. */
 export const DEFAULT_SWEEP_POINTS = 400;
 

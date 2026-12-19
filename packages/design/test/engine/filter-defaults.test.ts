@@ -69,4 +69,9 @@ describe('FilterEngine.default', () => {
     expect(createEngine().filters.default('lowshelf')).toMatchObject({fc: 150, gain: 6});
     expect(createEngine().filters.default('highshelf')).toMatchObject({fc: 2000, gain: 6});
   });
+
+  it('the shelves start at the same Q as the other filters, 0.707', () => {
+    expect(createEngine().filters.default('lowshelf')).toMatchObject({Q: 0.707});
+    expect(createEngine().filters.default('highshelf')).toMatchObject({Q: 0.707});
+  });
 });
