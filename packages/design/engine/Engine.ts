@@ -32,6 +32,10 @@ import type {SimulationEngine} from './simulation/SimulationEngine.js';
 import {SimulationEngineImpl} from './simulation/SimulationEngine.js';
 import type {BoxEngine} from './box/BoxEngine.js';
 import {BoxEngineImpl} from './box/BoxEngine.js';
+import type {EnvelopeEngine} from './envelope/EnvelopeEngine.js';
+import {EnvelopeEngineImpl} from './envelope/EnvelopeEngine.js';
+import type {CabinetEngine} from './cabinet/CabinetEngine.js';
+import {CabinetEngineImpl} from './cabinet/CabinetEngine.js';
 
 export interface Engine {
   /** The air a design runs in, and the app's environment defaults. */
@@ -56,7 +60,10 @@ export interface Engine {
   readonly simulation: SimulationEngine;
   /** Which topologies simulate, which charts a box shows, the display defaults. */
   readonly box: BoxEngine;
-
+  /** Limits of a swept design: drive electrics, drive scale, levels, the lower −3 dB crossing. */
+  readonly envelope: EnvelopeEngine;
+  /** Space inside a box and whether the parts fit. */
+  readonly cabinet: CabinetEngine;
 }
 
 class EngineImpl implements Engine {
@@ -71,6 +78,8 @@ class EngineImpl implements Engine {
   readonly filters: FilterEngine = new FilterEngineImpl();
   readonly simulation: SimulationEngine;
   readonly box: BoxEngine = new BoxEngineImpl();
+  readonly envelope: EnvelopeEngine = new EnvelopeEngineImpl();
+  readonly cabinet: CabinetEngine = new CabinetEngineImpl();
 
   constructor(settings: AppSettings) {
     this.environment = new EnvironmentEngineImpl(settings);

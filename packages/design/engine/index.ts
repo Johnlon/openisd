@@ -70,3 +70,7 @@ export type { SealedAlignmentSolverParams } from './solverTypes.js';
 export type { PresentSolverField, SignalSolverParams } from './solverTypes.js';
 export type { DriverSolverParams, DriverValues, SweepDriver } from './solverTypes.js';
 export type {DriverBlankFigure, DriverCircuitFieldIssue} from './driver/circuitDiagnostics.js';
+
+export type {EnvelopeEngine, LimitScaling, LimitLoad, DrivePoint, DriveElectrics} from './envelope/EnvelopeEngine.js';
+export type {CabinetEngine, Dimensions, Duct, NetVolume} from './cabinet/CabinetEngine.js';
+export type {PortSection} from './vent/VentEngine.js';

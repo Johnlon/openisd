@@ -67,6 +67,8 @@ export interface PrEngine {
   /** Moving mass per radiator that tunes the box to `fp` — the inverse of `tuning`:
    *  `Map = N/((2π·fp)²·Cpar)`, `Mmp = Map·prSd²`. */
   massForFp(p: PrParams, fp: number, air: Air): number;
+  /** The mass to add to a radiator of `bare_kg` to reach `moving_kg`; negative when it is already heavier. */
+  addedMass_kg(moving_kg: number, bare_kg: number): number;
   /** Whether a geometry figure (Vb, Mmd, Sd, Cms) is a number above 0, the only kind the solves can use. */
   readonly isPositiveGeometry: (value: number | null) => value is number;
   /** Free-air resonance loaded with added cone mass: `1/(2π·√((Mmd+Madd)·Cms))` — the
@@ -171,6 +173,10 @@ export class PrEngineImpl implements PrEngine {
       : `between ${decimal(assessment.start_hz)} and ${decimal(assessment.end_hz)} Hz`;
     const countAdvice = assessment.minimumCount === null ? '' : `use at least ${assessment.minimumCount} radiators and/or `;
     return `⚠ ${context} ${count === 1 ? 'exceeds' : 'exceed'} Xmax ${band}. To bring it within Xmax, ${countAdvice}reduce the signal power and/or adjust the filters.`;
+  }
+
+  addedMass_kg(moving_kg: number, bare_kg: number): number {
+    return moving_kg - bare_kg;
   }
 
   displacement(prSd_m2: number | null, prXmax_m: number | null): number | null {

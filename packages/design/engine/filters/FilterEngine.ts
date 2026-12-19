@@ -22,7 +22,7 @@ import {integerSpin, type FieldSpin} from '../../fields/field.js';
 import {clamp, roundClamp} from './limits.js';
 import {LinkwitzRileyFamily} from './passFamilies/LinkwitzRileyFamily.js';
 import type {CalculationIssue} from '../consistency.js';
-import type {DigitalSection} from './digital.js';
+import {NYQUIST_SHARE, type DigitalSection} from './digital.js';
 
 /** How a low/high-pass filter's Order box takes entry, decided per family. */
 export interface PassOrderEntry {
@@ -61,6 +61,8 @@ export interface FilterEngine {
    *  when it has none: Bessel, Allpass, Peak high-pass and Raised cosine, or a corner at or above Nyquist.
    *  y[n] = b0 x[n] + b1 x[n-1] + b2 x[n-2] - a1 y[n-1] - a2 y[n-2]. */
   digitalSections(f: Filter, sampleRate_hz: number): readonly DigitalSection[] | null;
+  /** The Nyquist frequency of `sampleRate_hz`: nothing at or above it has a digital section. */
+  nyquist_hz(sampleRate_hz: number): number;
   /** What prevents `f` from being calculated as entered, or `null` when nothing does. */
   issue(f: Filter): FilterIssue | null;
   /** The enabled filters with orders that prevent a sweep. */
@@ -141,6 +143,10 @@ export function enabledFilterOrderIssues(filters: readonly Filter[] | undefined)
 /** The one implementation. Built by `Engine`; nothing outside the engine names it. */
 export class FilterEngineImpl implements FilterEngine {
   readonly orderIssues = enabledFilterOrderIssues;
+
+  nyquist_hz(sampleRate_hz: number): number {
+    return sampleRate_hz * NYQUIST_SHARE;
+  }
 
   digitalSections(f: Filter, sampleRate_hz: number): readonly DigitalSection[] | null {
     return filterModel(f, NO_WINISD_FILTER_ERRORS).digitalSections(sampleRate_hz);

@@ -58,7 +58,23 @@ export interface VentEngine {
    *  match WinISD's own "1st port resonance" readout exactly. `null` for a non-positive length —
    *  there is no port to resonate. */
   firstResonance_hz(length_m: number, air: Air): number | null;
+  /** Cross-section of one port from its inside dimensions. */
+  crossSectionArea_m2(section: PortSection): number;
+  /** The diameter of the round port with area `Sp`. */
+  equivalentDiameter_m(Sp: number): number;
+  /** The diameter of the round port that tunes `fb` with a duct of physical length `L`: the
+   *  inverse of `lengthForTuning` for a round port's size. */
+  diameterForTuning_m(Vb: number, fb: number, L: number, count: number, air: Air, endCorrection: number): number;
+  /** The net volume that tunes `fb` with a duct of physical length `L` and area `Sp`. */
+  volumeForTuning(fb: number, L: number, Sp: number, count: number, air: Air, endCorrection: number): number;
+  /** The end correction, in equivalent diameters, that explains a measured effective length. */
+  endCorrectionFor(effectiveLength_m: number, physicalLength_m: number, Sp: number): number;
 }
+
+export type PortSection =
+  | {readonly shape: 'round'; readonly diameter_m: number}
+  | {readonly shape: 'slotted'; readonly width_m: number; readonly height_m: number}
+  | {readonly shape: 'area'; readonly area_m2: number};
 
 /** The vent geometry every route below needs, beside `tuning_goal_hz`/`length_m` themselves. */
 const VENT_GEOMETRY: readonly (keyof VentSolverParams)[] = Object.freeze(['Vb_m3', 'area_m2']);
@@ -87,6 +103,36 @@ export class VentEngineImpl implements VentEngine {
 
   firstResonance_hz(length_m: number, air: Air): number | null {
     return length_m > 0 ? air.c() / (2 * length_m) : null;
+  }
+
+  crossSectionArea_m2(section: PortSection): number {
+    switch (section.shape) {
+      case 'round': return Math.PI * (section.diameter_m / 2) ** 2;
+      case 'slotted': return section.width_m * section.height_m;
+      case 'area': return section.area_m2;
+    }
+  }
+
+  equivalentDiameter_m(Sp: number): number {
+    return 2 * Math.sqrt(Sp / Math.PI);
+  }
+
+  diameterForTuning_m(Vb: number, fb: number, L: number, count: number, air: Air, endCorrection: number): number {
+    // Effective length grows with diameter; inertance gives a second constraint
+    // proportional to diameter squared. Keep the positive root.
+    const diameterScale = this.lengthForTuning(Vb, fb, Math.PI / 4, count, air, 0);
+    const halfCorrection = endCorrection / (2 * diameterScale);
+    return halfCorrection + Math.hypot(halfCorrection, Math.sqrt(L / diameterScale));
+  }
+
+  volumeForTuning(fb: number, L: number, Sp: number, count: number, air: Air, endCorrection: number): number {
+    // At fixed duct geometry the tuning varies with the inverse square root of volume.
+    const atOneCubicMetre = this.tuningFromLength(1, L, Sp, count, air, endCorrection);
+    return (atOneCubicMetre / fb) ** 2;
+  }
+
+  endCorrectionFor(effectiveLength_m: number, physicalLength_m: number, Sp: number): number {
+    return (effectiveLength_m - physicalLength_m) / this.equivalentDiameter_m(Sp);
   }
 
   solve(params: VentSolverParams & {readonly tuningField?: NumberField}, air: Air): VentIssue[] {

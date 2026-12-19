@@ -23,9 +23,12 @@ export function warped(f: number, sampleRate_hz: number): number {
   return Math.tan(Math.PI * f / sampleRate_hz);
 }
 
+/** The Nyquist frequency is this share of the sample rate. */
+export const NYQUIST_SHARE = 0.5;
+
 /** True when `f` is at or above Nyquist, where the bilinear transform has no section for it. */
 export function atOrAboveNyquist(f: number, sampleRate_hz: number): boolean {
-  return f >= sampleRate_hz / 2;
+  return f >= sampleRate_hz * NYQUIST_SHARE;
 }
 
 /** Numerator over denominator, both in s with s = (1 - z^-1)/(1 + z^-1), normalised to a0 = 1. */
