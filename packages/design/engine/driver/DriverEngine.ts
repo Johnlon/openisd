@@ -246,8 +246,18 @@ export interface DriverEngine {
 
 const isPositive = (x: number | null | undefined): x is number => typeof x === 'number' && Number.isFinite(x) && x > 0;
 
+/** How many solved drivers an engine keeps. */
+const KEPT_SOLVES = 32;
+
+interface DriverSolveOutcome {
+  readonly solved: DriverWorkingSet;
+  readonly widths: Partial<Record<NumericDriverQuantityName, number>>;
+  readonly issues: readonly DriverIssue[];
+}
+
 export class DriverEngineImpl implements DriverEngine {
   readonly excursionLimit: ExcursionLimit;
+  private readonly outcomes = new Map<string, DriverSolveOutcome>();
 
   constructor(
     private readonly routes: RouteGroup,
@@ -370,15 +380,8 @@ export class DriverEngineImpl implements DriverEngine {
       wiring: params.wiring.value ?? undefined,
     };
 
-    const solved = this.solveValues(working, air);
-    const issues: DriverIssue[] = [
-      ...this.checkConsistency(working, params, air), ...checkRange(params),
-      ...checkMmdRange(working.Mmd_kg, solved.Sd_m2),
-      // Mmd is worked out from Mms only when it is not stated; a stated Mmd needs no note.
-      ...(working.Mmd_kg === undefined ? checkMmsAirLoad(solved.Mms_kg, solved.Sd_m2, air.rho()) : []),
-    ];
-    issues.push(...geometryRefusals(working, solved));
-    const widths = this.calculatedWidths(working, solved, air, field => params[field].precision ?? 0);
+    const {solved, widths, issues: found} = this.solvedOnce(working, params, air);
+    const issues: DriverIssue[] = [...found];
 
     writeDriverBack(params.Fs_hz, solved.Fs_hz, widths.Fs_hz); writeDriverBack(params.Re_ohm, solved.Re_ohm, widths.Re_ohm);
     writeDriverBack(params.Znom_ohm, solved.Znom_ohm, widths.Znom_ohm); writeDriverBack(params.Le_H, solved.Le_H, widths.Le_H);
@@ -406,6 +409,33 @@ export class DriverEngineImpl implements DriverEngine {
     params.roo_kg_per_m3.setCalculated(air.rho());
 
     return issues;
+  }
+
+  /** What a solve works out, before it is written back: a pure function of the entered values,
+   *  each one's precision and the air. The last few results are kept, so a driver that has not
+   *  changed is not solved again each time the project around it is. */
+  private solvedOnce(working: DriverWorkingSet, params: DriverSolverParams, air: Air): DriverSolveOutcome {
+    const exact = (v: unknown) => typeof v === 'number' ? (Object.is(v, -0) ? '-0' : String(v)) : v;
+    const key = JSON.stringify([
+      NUMERIC_QUANTITY_NAMES.map(name => [exact(working[name]), exact(params[name].entered ? params[name].precision : null)]),
+      working.wiring, exact(air.c()), exact(air.rho()),
+    ]);
+    const kept = this.outcomes.get(key);
+    if (kept) return kept;
+
+    const solved = this.solveValues(working, air);
+    const issues: DriverIssue[] = [
+      ...this.checkConsistency(working, params, air), ...checkRange(params),
+      ...checkMmdRange(working.Mmd_kg, solved.Sd_m2),
+      // Mmd is worked out from Mms only when it is not stated; a stated Mmd needs no note.
+      ...(working.Mmd_kg === undefined ? checkMmsAirLoad(solved.Mms_kg, solved.Sd_m2, air.rho()) : []),
+    ];
+    issues.push(...geometryRefusals(working, solved));
+    const widths = this.calculatedWidths(working, solved, air, field => params[field].precision ?? 0);
+    const outcome: DriverSolveOutcome = {solved, widths, issues};
+    if (this.outcomes.size >= KEPT_SOLVES) this.outcomes.delete(this.outcomes.keys().next().value!);
+    this.outcomes.set(key, outcome);
+    return outcome;
   }
 
   /**

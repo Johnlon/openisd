@@ -649,7 +649,7 @@ export class OpenISDProject {
             const base = this.#whatif?.record ?? this.#ensureEditing();
             if (this.#whatif) this.#whatif.record = {...base, [key]: value};
             else this.#edited = this.#stampModified(base, {...base, [key]: value});
-            this.#resolve();
+            this.#resolveAfterWrite();
             this.#notify();
         });
     }
@@ -676,7 +676,7 @@ export class OpenISDProject {
         return simpleField(() => this.#current(), (json) => {
             if (this.#whatif) this.#whatif.record = json;
             else this.#edited = this.#stampModified(this.#ensureEditing(), json);
-            this.#resolve();
+            this.#resolveAfterWrite();
             this.#notify();
         });
     }
@@ -1239,6 +1239,18 @@ export class OpenISDProject {
      *  readout — not-available when the box is not vented or the geometry is incomplete. */
     get ventMaxReachableFb(): Readable<number | null> & Calculated {
         return ventMaxReachableFbOf(this.#sweepSource());
+    }
+
+    /** Several writes as one update: each value written is stored and readable at once, and the
+     *  project is solved once, when the outermost update ends, with one subscriber notification.
+     *  Inside it a CALCULATED value is the one from before the update, so `fn` reads none. */
+    bulkUpdate<T>(fn: () => T): T {
+        return this.#listeners.bulk(fn, () => this.#resolve());
+    }
+
+    /** Solve after a write, or leave it to the end of the bulk update the write is part of. */
+    #resolveAfterWrite(): void {
+        this.#listeners.solveNowOrAfterBulk(() => this.#resolve());
     }
 
     /** Batch multiple mutations into a single subscriber notification. */

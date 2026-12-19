@@ -143,7 +143,7 @@ export abstract class BoxProjectBuilder {
         this.afterWrap(project);
         // Whatever the builder was not told gets the box type's starting values — one
         // implementation, shared with a later box-type switch (`OpenISDBox.applyStartingValues`).
-        project.box.applyStartingValues();
+        project.bulkUpdate(() => project.box.applyStartingValues());
         // Those writes land in `#edited`, because every write does. A project the user has just
         // created has no UNSAVED changes, though — so the assembled state IS its saved baseline.
         // Without this a new project is born modified, and Cancel would discard its own driver.
